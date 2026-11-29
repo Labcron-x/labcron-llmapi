@@ -20,32 +20,39 @@ export function setSetupCompleted(done: boolean) {
   try { if (done) localStorage.setItem(DONE_KEY, '1'); else localStorage.removeItem(DONE_KEY); localStorage.removeItem(STEP_KEY) } catch { /* ignore */ }
 }
 
-type Proveedor = { nombre: string; url: string; para: string; nota?: string; platform: string }
+type Proveedor = { nombre: string; url: string; para: string; nota?: string; platform: string; pasos: string }
 const GRUPOS: { titulo: string; detalle: string; items: Proveedor[] }[] = [
   {
     titulo: 'Principales',
     detalle: 'Los modelos más conocidos.',
     items: [
       { nombre: 'ChatGPT (OpenAI)', url: 'https://platform.openai.com/api-keys', para: 'GPT, el más usado', platform: 'openai',
+        pasos: 'Inicia sesión o crea tu cuenta → “Create new secret key” → copia la key (empieza con sk-).',
         nota: 'De pago: la API se cobra aparte de la suscripción ChatGPT Plus.' },
-      { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes', platform: 'google' },
+      { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes', platform: 'google',
+        pasos: 'Entra con tu cuenta de Google → “Create API key” → copia la key.' },
     ],
   },
   {
     titulo: 'Más proveedores',
     detalle: 'Cuota gratis con tu cuenta; cada key suma tokens.',
     items: [
-      { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código', platform: 'groq' },
-      { nombre: 'Cerebras', url: 'https://cloud.cerebras.ai', para: 'modelos grandes y rápidos', platform: 'cerebras' },
-      { nombre: 'Mistral', url: 'https://console.mistral.ai', para: 'código (Codestral)', platform: 'mistral' },
-      { nombre: 'NVIDIA', url: 'https://build.nvidia.com', para: 'modelos abiertos', platform: 'nvidia' },
+      { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código', platform: 'groq',
+        pasos: 'Inicia sesión o crea tu cuenta → “Create API Key” → copia la key. Si dice “Access denied”, tu red está bloqueada: usa otro.' },
+      { nombre: 'Cerebras', url: 'https://cloud.cerebras.ai', para: 'modelos grandes y rápidos', platform: 'cerebras',
+        pasos: 'Regístrate o inicia sesión → menú izquierdo “API Keys” → “Generate API Key” → copia la key.' },
+      { nombre: 'Mistral', url: 'https://console.mistral.ai/api-keys', para: 'código (Codestral)', platform: 'mistral',
+        pasos: 'Inicia sesión o crea tu cuenta → “New key” → ponle nombre → copia la key (solo se muestra una vez).' },
+      { nombre: 'NVIDIA', url: 'https://build.nvidia.com/meta/llama-3_1-8b-instruct', para: 'modelos abiertos', platform: 'nvidia',
+        pasos: 'En la página del modelo pulsa “Get API Key” → escribe tu correo → “Next” → crea tu cuenta → “Copy Key”.' },
     ],
   },
   {
     titulo: 'Free',
     detalle: 'Modelos gratuitos de respaldo.',
     items: [
-      { nombre: 'OpenRouter', url: 'https://openrouter.ai/keys', para: 'decenas de modelos :free', platform: 'openrouter' },
+      { nombre: 'OpenRouter', url: 'https://openrouter.ai/settings/keys', para: 'decenas de modelos :free', platform: 'openrouter',
+        pasos: 'Sign up o Sign in → “Create Key” → copia la key (empieza con sk-or-).' },
     ],
   },
 ]
@@ -297,6 +304,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                         <td className="px-3 py-2 font-medium">
                           {p.nombre}
                           {p.nota && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{p.nota}</div>}
+                          <div className="mt-1 text-xs font-normal text-muted-foreground"><span className="font-medium text-foreground/80">Cómo: </span>{p.pasos}</div>
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{p.para}</td>
                         <td className="px-3 py-2 text-right">
