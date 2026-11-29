@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2 } from 'lucide-react'
@@ -20,32 +20,32 @@ export function setSetupCompleted(done: boolean) {
   try { if (done) localStorage.setItem(DONE_KEY, '1'); else localStorage.removeItem(DONE_KEY); localStorage.removeItem(STEP_KEY) } catch { /* ignore */ }
 }
 
-type Proveedor = { nombre: string; url: string; para: string; nota?: string }
+type Proveedor = { nombre: string; url: string; para: string; nota?: string; platform: string }
 const GRUPOS: { titulo: string; detalle: string; items: Proveedor[] }[] = [
   {
     titulo: 'Principales',
     detalle: 'Los modelos más conocidos.',
     items: [
-      { nombre: 'ChatGPT (OpenAI)', url: 'https://platform.openai.com/api-keys', para: 'GPT, el más usado',
-        nota: 'De pago: la API se cobra aparte de la suscripción ChatGPT Plus. Se agrega como modelo personalizado (ver abajo).' },
-      { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes' },
+      { nombre: 'ChatGPT (OpenAI)', url: 'https://platform.openai.com/api-keys', para: 'GPT, el más usado', platform: 'openai',
+        nota: 'De pago: la API se cobra aparte de la suscripción ChatGPT Plus.' },
+      { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes', platform: 'google' },
     ],
   },
   {
     titulo: 'Más proveedores',
     detalle: 'Cuota gratis con tu cuenta; cada key suma tokens.',
     items: [
-      { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código' },
-      { nombre: 'Cerebras', url: 'https://cloud.cerebras.ai', para: 'modelos grandes y rápidos' },
-      { nombre: 'Mistral', url: 'https://console.mistral.ai', para: 'código (Codestral)' },
-      { nombre: 'NVIDIA', url: 'https://build.nvidia.com', para: 'modelos abiertos' },
+      { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código', platform: 'groq' },
+      { nombre: 'Cerebras', url: 'https://cloud.cerebras.ai', para: 'modelos grandes y rápidos', platform: 'cerebras' },
+      { nombre: 'Mistral', url: 'https://console.mistral.ai', para: 'código (Codestral)', platform: 'mistral' },
+      { nombre: 'NVIDIA', url: 'https://build.nvidia.com', para: 'modelos abiertos', platform: 'nvidia' },
     ],
   },
   {
     titulo: 'Free',
     detalle: 'Modelos gratuitos de respaldo.',
     items: [
-      { nombre: 'OpenRouter', url: 'https://openrouter.ai/keys', para: 'decenas de modelos :free' },
+      { nombre: 'OpenRouter', url: 'https://openrouter.ai/keys', para: 'decenas de modelos :free', platform: 'openrouter' },
     ],
   },
 ]
@@ -75,6 +75,59 @@ function CopyBox({ value, label, display }: { value: string; label: string; disp
   )
 }
 
+// Pegar la key de un proveedor sin salir del asistente. ChatGPT va como endpoint personalizado de OpenAI.
+const OPENAI_BASE = 'https://api.openai.com/v1'
+function PegarKey({ p, onListo }: { p: Proveedor; onListo: () => void }) {
+  const queryClient = useQueryClient()
+  const [abierto, setAbierto] = useState(false)
+  const [key, setKey] = useState('')
+  const [modelo, setModelo] = useState('')
+  const esOpenai = p.platform === 'openai'
+  const guardar = useMutation({
+    mutationFn: () => esOpenai
+      ? apiFetch('/api/keys/custom', { method: 'POST', body: JSON.stringify({
+          baseUrl: OPENAI_BASE, apiKey: key.trim(), model: modelo.trim(), displayName: `ChatGPT ${modelo.trim()}`, label: 'ChatGPT', supportsTools: true }) })
+      : apiFetch('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform, key: key.trim() }) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['keys'] })
+      toast.success(`${p.nombre}: key guardada`)
+      setKey(''); setModelo(''); setAbierto(false); onListo()
+    },
+    onError: (e: unknown) => toast.error(`No se pudo guardar: ${e instanceof Error ? e.message : String(e)}`),
+  })
+  if (!abierto) {
+    return <Button size="sm" variant="outline" onClick={() => setAbierto(true)}>Pegar key</Button>
+  }
+  const listo = key.trim().length >= 8 && (!esOpenai || modelo.trim().length > 0)
+  return (
+    <form
+      className="mt-2 flex w-full flex-col gap-2"
+      onSubmit={e => { e.preventDefault(); if (listo) guardar.mutate() }}
+    >
+      <input
+        type="password" autoComplete="off" autoFocus value={key} onChange={e => setKey(e.target.value)}
+        placeholder={esOpenai ? 'sk-...' : `Pega aquí tu key de ${p.nombre}`}
+        aria-label={`Key de ${p.nombre}`}
+        className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      />
+      {esOpenai && (
+        <input
+          value={modelo} onChange={e => setModelo(e.target.value)}
+          placeholder="Modelo de OpenAI que quieres usar (como aparece en tu cuenta)"
+          aria-label="Modelo de OpenAI"
+          className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        />
+      )}
+      <div className="flex justify-end gap-2">
+        <Button type="button" size="sm" variant="ghost" onClick={() => setAbierto(false)}>Cancelar</Button>
+        <Button type="submit" size="sm" disabled={!listo || guardar.isPending}>
+          {guardar.isPending && <Loader2 className="size-3.5 animate-spin" />} Guardar
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   const queryClient = useQueryClient()
   // El paso se recuerda: "Ir a Claves" sale de esta página y al volver sigue donde iba.
@@ -97,6 +150,8 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   })
 
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
+  const conectados = new Set(reales.map(k => k.platform))
+  const [openaiOk, setOpenaiOk] = useState(false)
   const proveedores = new Set(reales.map(k => k.platform ?? '')).size
   const apiKey = keyData?.apiKey ?? ''
   const esInteligente = routing?.strategy === 'smartest'
@@ -156,8 +211,8 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
         {paso === 1 && (<>
           <h2 className="text-xl font-semibold">Conecta tus proveedores de IA</h2>
           <p className="text-sm text-muted-foreground">
-            Cada key suma su cuota: mientras más proveedores, más tokens. Saca la key en la web del proveedor y
-            agrégala en <b className="text-foreground">Claves → Añadir clave</b>. Empieza por ChatGPT y Gemini; luego suma más.
+            Cada key suma su cuota: mientras más proveedores, más tokens. Saca la key en la web del proveedor
+            (<b className="text-foreground">Sacar key</b>) y pégala aquí con <b className="text-foreground">Pegar key</b>. Empieza por ChatGPT y Gemini; luego suma más.
           </p>
           <div className="space-y-3">
             {GRUPOS.map(g => (
@@ -169,36 +224,38 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                 <table className="w-full text-sm">
                   <tbody>
                     {g.items.map(p => (
-                      <tr key={p.nombre} className="border-t align-top">
+                      <Fragment key={p.nombre}>
+                      <tr className="border-t align-top">
                         <td className="px-3 py-2 font-medium">
                           {p.nombre}
                           {p.nota && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{p.nota}</div>}
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{p.para}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right">
-                          <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs underline underline-offset-2">
-                            Sacar key <ExternalLink className="size-3" />
-                          </a>
+                        <td className="px-3 py-2 text-right">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-2">
+                              Sacar key <ExternalLink className="size-3" />
+                            </a>
+                            {(p.platform === 'openai' ? openaiOk : conectados.has(p.platform))
+                              ? <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium"><Check className="size-3.5" /> Conectado</span>
+                              : null}
+                          </div>
                         </td>
                       </tr>
+                      <tr className="align-top">
+                        <td colSpan={3} className="px-3 pb-2">
+                          <div className="flex justify-end">
+                            <PegarKey p={p} onListo={() => { if (p.platform === 'openai') setOpenaiOk(true) }} />
+                          </div>
+                        </td>
+                      </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
               </div>
             ))}
           </div>
-          <details className="rounded-xl border px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-medium">Cómo agregar la key de ChatGPT (OpenAI)</summary>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
-              <li>Ve a <b className="text-foreground">Claves → Añadir un modelo personalizado compatible con OpenAI</b>.</li>
-              <li>En <b className="text-foreground">URL base</b> pon:</li>
-            </ol>
-            <div className="mt-2"><CopyBox value="https://api.openai.com/v1" label="URL copiada" /></div>
-            <ol start={3} className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
-              <li>Pega tu key de OpenAI (empieza con <code className="font-mono">sk-</code>) y el nombre del modelo que quieras usar.</li>
-              <li>Pulsa <b className="text-foreground">Probar el endpoint</b> y guarda.</li>
-            </ol>
-          </details>
           <p className="text-xs text-muted-foreground">
             Algunos proveedores gratis que no piden key ya vienen activados. Si la web de un proveedor no abre o dice
             “Access denied”, usa otro: con tres cualquiera basta.
