@@ -81,7 +81,8 @@ const navItems = [
   // Labcron: sección propia (texto en español, sin clave de i18n).
   { to: '/orquestador', labelKey: 'nav.orquestador', label: 'Orquestador' },
   { to: '/analytics', labelKey: 'nav.analytics' },
-  { to: '/premium', labelKey: 'nav.premium' },
+  // Premium oculto para los usuarios de Labcron (es la suscripción del autor original). La página sigue en
+  // /premium para el dueño; reactivar aquí cuando Labcron ofrezca su propio servicio.
 ]
 
 // The modality pages behind "Models"; surfaced in the nav dropdown and
@@ -270,7 +271,8 @@ function Navbar() {
   })
   const showLocalCredentials = authStatus?.hasLocalPassword !== false
   const { data: premium, licensed, isLoading: premiumLoading, isError: premiumError } = usePremium()
-  const showUpgrade = Boolean(premium) && !licensed && !premiumLoading && !premiumError
+  // Labcron: sin botón 'Actualizar' a Premium para los usuarios (ver navItems).
+  const showUpgrade = false && Boolean(premium) && !licensed && !premiumLoading && !premiumError
 
   return (
     <>
