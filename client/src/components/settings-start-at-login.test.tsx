@@ -5,6 +5,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { I18nProvider } from '@/i18n'
 import { ThemeProvider } from '@/theme'
 import { SettingsDialog } from './settings-dialog'
@@ -32,7 +33,9 @@ async function render() {
   act(() => root.render(
     <ThemeProvider>
       <I18nProvider initialLocale="en">
-        <SettingsDialog open onOpenChange={() => {}} />
+        <MemoryRouter>
+          <SettingsDialog open onOpenChange={() => {}} />
+        </MemoryRouter>
       </I18nProvider>
     </ThemeProvider>,
   ))

@@ -15,8 +15,8 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { Boxes, ChevronDown, Search, X } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Boxes, ChevronDown, Search, Settings, X } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
@@ -98,7 +98,16 @@ function readOptionsCollapsed(): boolean {
 
 
 export default function FallbackPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [wizardOpen, setWizardOpen] = useState(() => !setupCompleted())
+  const abrirPorParametro = searchParams.get('asistente') === '1'
+  const mostrarAsistente = wizardOpen || abrirPorParametro || !setupCompleted()
+  useEffect(() => {
+    if (abrirPorParametro) {
+      setSetupCompleted(false)
+      setSearchParams(prev => { prev.delete('asistente'); return prev }, { replace: true })
+    }
+  }, [abrirPorParametro, setSearchParams])
   const { t } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -390,7 +399,7 @@ export default function FallbackPage() {
   }
 
   // Labcron: asistente paso a paso hasta terminar la configuración; después, el panel completo.
-  if (wizardOpen) {
+  if (mostrarAsistente) {
     return (
       <div>
         <PageHeader title="Configura Labcron" description="Un paso a la vez. Lo demás ya viene configurado." divider={false} />
@@ -406,8 +415,7 @@ export default function FallbackPage() {
         description={t('strategies.description')}
         divider={false}
         actions={<div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => { setSetupCompleted(false); setWizardOpen(true) }}
-            className="rounded-lg border px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground">Asistente de configuración</button>
+          <Button variant="outline" size="sm" onClick={() => { setSetupCompleted(false); setWizardOpen(true) }}><Settings className="size-4" />Asistente de configuración</Button>
           <ModelsTabs />
         </div>}
       />

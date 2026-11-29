@@ -9,6 +9,7 @@ import {
   Monitor,
   Moon,
   Search,
+  Settings,
   SlidersHorizontal,
   Sun,
   Wrench,
@@ -20,9 +21,12 @@ import {
   DialogPopup,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { setSetupCompleted } from '@/components/labcron-setup-wizard'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip } from '@/components/tooltip'
+import { useNavigate } from 'react-router-dom'
 import { SUPPORTED_LOCALES, type Locale, useI18n } from '@/i18n'
 import { type Theme, useTheme } from '@/theme-context'
 import { apiFetch } from '@/lib/api'
@@ -548,9 +552,10 @@ function PreviewSection({ state }: { state: CompressionState }) {
 
 type SystemDateMode = 'off' | 'web_search' | 'always'
 
-function GeneralSection({ open }: { open: boolean }) {
+function GeneralSection({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useI18n()
   const { theme, setTheme } = useTheme()
+  const navigate = useNavigate()
   const loginItem = useDesktopLoginItem()
   const [systemDateMode, setSystemDateMode] = useState<SystemDateMode>('off')
 
@@ -631,6 +636,23 @@ function GeneralSection({ open }: { open: boolean }) {
           )}
         />
       )}
+      <Row label="Asistente de configuración">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs leading-relaxed text-muted-foreground">Vuelve a recorrer paso a paso los proveedores, keys y agentes.</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSetupCompleted(false)
+              onOpenChange(false)
+              navigate('/models/chat?asistente=1')
+            }}
+          >
+            <Settings />
+            Repetir asistente
+          </Button>
+        </div>
+      </Row>
     </>
   )
 }
@@ -693,7 +715,7 @@ export function SettingsDialog({
 
           {/* min-height keeps the popup from resizing as sections are switched. */}
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:min-h-[27rem] sm:px-6 sm:py-6">
-            {section === 'general' && <GeneralSection open={open} />}
+            {section === 'general' && <GeneralSection open={open} onOpenChange={onOpenChange} />}
             {loading && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" />
