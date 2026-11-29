@@ -151,6 +151,29 @@ function PegarKey({ p }: { p: Proveedor }) {
   const [key, setKey] = useState('')
   const [modelo, setModelo] = useState('')
   const esOpenai = p.platform === 'openai'
+  // ChatGPT: busca los modelos de chat de la cuenta con la key pegada, para elegir uno en vez de escribirlo.
+  const [modelos, setModelos] = useState<string[]>([])
+  const [buscando, setBuscando] = useState(false)
+  const [errorBusqueda, setErrorBusqueda] = useState('')
+  async function buscarModelos() {
+    setBuscando(true); setErrorBusqueda('')
+    try {
+      const res = await apiFetch<{ models?: { id: string }[] }>('/api/keys/custom/discover-models', {
+        method: 'POST', body: JSON.stringify({ baseUrl: OPENAI_BASE, apiKey: key.trim() }) })
+      const ids = (res.models ?? []).map(m => m.id)
+        .filter(id => /^(gpt|o\d|chatgpt)/i.test(id) && !/(embed|tts|whisper|dall|image|audio|realtime|transcribe|moderation|search)/i.test(id))
+        .sort()
+      setModelos(ids)
+      // Por defecto el "mini" más nuevo sin fecha (barato y capaz), luego cualquier mini, luego el primero.
+      const sinFecha = ids.filter(i => !/\d{4}-\d{2}-\d{2}/.test(i))
+      const mini = sinFecha.filter(i => /-mini$/i.test(i)).sort().reverse()
+      if (ids.length && !modelo) setModelo(mini[0] ?? ids.find(i => /mini/i.test(i)) ?? ids[0]!)
+      if (!ids.length) setErrorBusqueda('Tu cuenta no devolvió modelos de chat. Escribe el nombre del modelo a mano.')
+    } catch (e) {
+      const a = ayudaError('error', e instanceof Error ? e.message : String(e), 'OpenAI')
+      setErrorBusqueda(`${a.titulo}. ${a.hacer}`)
+    } finally { setBuscando(false) }
+  }
   const guardar = useMutation({
     mutationFn: async () => {
       const res = await (esOpenai
@@ -174,7 +197,10 @@ function PegarKey({ p }: { p: Proveedor }) {
   if (!abierto) {
     return <Button size="sm" variant="outline" onClick={() => setAbierto(true)}>Pegar key</Button>
   }
-  const listo = key.trim().length >= 8 && (!esOpenai || modelo.trim().length > 0)
+  const faltaKey = key.trim().length < 8
+  const faltaModelo = esOpenai && modelo.trim().length === 0
+  const listo = !faltaKey && !faltaModelo
+  const motivo = faltaKey ? 'Pega la key completa.' : faltaModelo ? 'Elige o escribe el modelo de OpenAI.' : ''
   return (
     <form
       className="mt-2 flex w-full flex-col gap-2"
@@ -186,15 +212,28 @@ function PegarKey({ p }: { p: Proveedor }) {
         aria-label={`Key de ${p.nombre}`}
         className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
-      {esOpenai && (
+      {esOpenai && (<>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={faltaKey || buscando} onClick={() => void buscarModelos()}>
+            {buscando && <Loader2 className="size-3.5 animate-spin" />} Buscar mis modelos
+          </Button>
+          {modelos.length > 0 && (
+            <select value={modelo} onChange={e => setModelo(e.target.value)} aria-label="Modelos de tu cuenta"
+              className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 font-mono text-xs">
+              {modelos.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          )}
+        </div>
         <input
           value={modelo} onChange={e => setModelo(e.target.value)}
-          placeholder="Modelo de OpenAI que quieres usar (como aparece en tu cuenta)"
+          placeholder="o escribe el nombre del modelo de OpenAI"
           aria-label="Modelo de OpenAI"
           className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         />
-      )}
-      <div className="flex justify-end gap-2">
+        {errorBusqueda && <div role="alert" className="text-xs text-red-600 dark:text-red-400">{errorBusqueda}</div>}
+      </>)}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {motivo && <span className="mr-auto text-xs text-amber-600 dark:text-amber-400">{motivo}</span>}
         <Button type="button" size="sm" variant="ghost" onClick={() => setAbierto(false)}>Cancelar</Button>
         <Button type="submit" size="sm" disabled={!listo || guardar.isPending}>
           {guardar.isPending && <Loader2 className="size-3.5 animate-spin" />} Guardar
