@@ -52,7 +52,7 @@ const GRUPOS: { titulo: string; detalle: string; items: Proveedor[] }[] = [
 
 const PASOS = ['Bienvenida', 'Proveedores', 'Estrategia', 'Tu clave', 'Probar', 'Listo'] as const
 
-type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; status?: string; enabled?: boolean }
+type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; status?: string; enabled?: boolean; lastHealthError?: string | null }
 type Routing = { strategy?: string }
 
 function CopyBox({ value, label, display }: { value: string; label: string; display?: string }) {
@@ -87,12 +87,52 @@ export function estadoProveedor(keys: Key[]): Estado {
   return { color: 'rojo', texto: 'Error' }
 }
 const COLOR_LUZ = { verde: 'bg-emerald-500 shadow-[0_0_6px] shadow-emerald-500/70', naranja: 'bg-amber-500 shadow-[0_0_6px] shadow-amber-500/60', rojo: 'bg-red-500 shadow-[0_0_6px] shadow-red-500/70' }
+// Explicación para el cliente cuando la luz está en rojo: qué pasó, qué hacer y el detalle técnico.
+type Ayuda = { titulo: string; hacer: string; corto: string }
+export function ayudaError(status: string | undefined, detalle: string | null | undefined, proveedor: string): Ayuda {
+  const d = (detalle ?? '').toLowerCase()
+  if (/access denied|forbidden|403|region|country|not available in your|unsupported_country|network settings/.test(d))
+    return { corto: 'Bloqueado', titulo: 'El proveedor bloquea tu conexión', hacer: `${proveedor} no acepta conexiones desde tu red o país. Apaga el VPN o proxy y vuelve a probar, o usa otro proveedor.` }
+  if (/insufficient_quota|billing|payment|credit|balance|402|exceeded your current quota/.test(d))
+    return { corto: 'Sin saldo', titulo: 'Tu cuenta no tiene saldo', hacer: `La key es correcta, pero tu cuenta de ${proveedor} no tiene crédito. Agrega un método de pago o saldo en su web, o usa un proveedor gratis.` }
+  if (status === 'rate_limited' || /429|rate limit|too many requests|quota/.test(d))
+    return { corto: 'Cuota agotada', titulo: 'Se agotó la cuota por ahora', hacer: `Usaste el límite gratis de ${proveedor} por el momento. Se renueva solo (en minutos u horas). Mientras tanto Labcron usa los demás proveedores.` }
+  if (status === 'invalid' || /401|invalid|unauthorized|incorrect api key|api key not valid|authentication/.test(d))
+    return { corto: 'Key inválida', titulo: 'La key no es válida', hacer: `Revisa que copiaste la key completa, sin espacios al inicio o al final. Si sigue igual, crea una key nueva en ${proveedor} (Sacar key) y pégala otra vez.` }
+  if (/timeout|timed out|econn|enotfound|fetch failed|network|socket/.test(d))
+    return { corto: 'Sin conexión', titulo: 'No se pudo conectar con el proveedor', hacer: 'Revisa tu internet o el VPN. Puede ser una caída temporal del proveedor: vuelve a probar en unos minutos.' }
+  return { corto: 'Error', titulo: 'El proveedor devolvió un error', hacer: `Vuelve a probar en unos minutos. Si sigue, crea una key nueva en ${proveedor} o usa otro proveedor.` }
+}
+
 function Luz({ estado }: { estado: Estado }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium" title={estado.texto}>
       <span aria-hidden="true" className={`inline-block size-2.5 rounded-full ${COLOR_LUZ[estado.color]} ${estado.texto === 'Comprobando…' ? 'animate-pulse' : ''}`} />
       {estado.texto}
     </span>
+  )
+}
+
+function ErrorKey({ k, proveedor }: { k: Key; proveedor: string }) {
+  const queryClient = useQueryClient()
+  const probar = useMutation({
+    mutationFn: () => apiFetch(`/api/health/check/${k.id}`, { method: 'POST' }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['keys'] }),
+  })
+  const a = ayudaError(k.status, k.lastHealthError, proveedor)
+  return (
+    <div role="alert" className="mt-1 w-full rounded-lg border border-red-500/40 bg-red-500/5 px-3 py-2 text-left text-xs">
+      <div className="font-semibold text-red-600 dark:text-red-400">{a.titulo}</div>
+      <div className="mt-0.5 text-foreground/90">{a.hacer}</div>
+      {k.lastHealthError && (
+        <div className="mt-1 break-all font-mono text-[11px] text-muted-foreground">Detalle: {k.lastHealthError.slice(0, 180)}</div>
+      )}
+      {k.id && (
+        <Button size="sm" variant="outline" className="mt-2" disabled={probar.isPending} onClick={() => probar.mutate()}>
+          {probar.isPending && <Loader2 className="size-3.5 animate-spin" />} Volver a probar
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -264,12 +304,21 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                             <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-2">
                               Sacar key <ExternalLink className="size-3" />
                             </a>
-                            <Luz estado={estadoProveedor(keysDe(p.platform))} />
+                            {(() => {
+                              const ks = keysDe(p.platform), e = estadoProveedor(ks)
+                              const mala = e.color === 'rojo' ? ks.find(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : undefined
+                              return <Luz estado={mala ? { color: 'rojo', texto: ayudaError(mala.status, mala.lastHealthError, p.nombre).corto } : e} />
+                            })()}
                           </div>
                         </td>
                       </tr>
                       <tr className="align-top">
                         <td colSpan={3} className="px-3 pb-2">
+                          {(() => {
+                            const ks = keysDe(p.platform)
+                            const malas = estadoProveedor(ks).color === 'rojo' ? ks.filter(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : []
+                            return malas.slice(0, 1).map(k => <ErrorKey key={k.id ?? 0} k={k} proveedor={p.nombre.replace(/ \(.*\)$/, '')} />)
+                          })()}
                           <div className="flex justify-end">
                             <PegarKey p={p} />
                           </div>
