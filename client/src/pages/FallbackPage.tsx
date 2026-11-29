@@ -39,7 +39,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { CustomWeightsPopover } from '@/components/custom-weights-popover'
 import { EmptyState } from '@/components/empty-state'
-import { GettingStarted } from '@/components/getting-started'
+import { LabcronSetupWizard, setupCompleted, setSetupCompleted } from '@/components/labcron-setup-wizard'
 import { GroupHeaderCells, ModelTableHead, SortableGroupRow } from '@/components/model-table'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { TokenUsageBar } from '@/components/token-usage-bar'
@@ -98,6 +98,7 @@ function readOptionsCollapsed(): boolean {
 
 
 export default function FallbackPage() {
+  const [wizardOpen, setWizardOpen] = useState(() => !setupCompleted())
   const { t } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -388,18 +389,30 @@ export default function FallbackPage() {
     persistGroupOrder(arrayMove(orderedGroups, oldI, newI))
   }
 
+  // Labcron: asistente paso a paso hasta terminar la configuración; después, el panel completo.
+  if (wizardOpen) {
+    return (
+      <div>
+        <PageHeader title="Configura Labcron" description="Un paso a la vez. Lo demás ya viene configurado." divider={false} />
+        <LabcronSetupWizard onFinish={() => setWizardOpen(false)} />
+      </div>
+    )
+  }
+
   return (
     <div>
       <PageHeader
         title={t('models.title')}
         description={t('strategies.description')}
         divider={false}
-        actions={<ModelsTabs />}
+        actions={<div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => { setSetupCompleted(false); setWizardOpen(true) }}
+            className="rounded-lg border px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground">Asistente de configuración</button>
+          <ModelsTabs />
+        </div>}
       />
 
       <div className="space-y-6">
-        {/* First-run checklist: hides itself once the install has keys + a request */}
-        <GettingStarted />
 
         {/* Monthly token budget — moved to the top */}
         {tokenUsage && tokenUsage.totalBudget > 0 && <TokenUsageBar data={tokenUsage} />}

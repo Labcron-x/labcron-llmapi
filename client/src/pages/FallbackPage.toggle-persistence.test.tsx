@@ -65,6 +65,8 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  // Estas pruebas cubren el panel completo: el asistente de Labcron ya se dio por terminado.
+  localStorage.setItem('labcron.setup.completed', '1')
   apiFetchMock.mockReset()
   container = document.createElement('div')
   document.body.appendChild(container)
