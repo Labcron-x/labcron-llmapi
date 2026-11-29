@@ -72,7 +72,7 @@ const FREE_VISIBLES = 8
 
 const PASOS = ['Bienvenida', 'Proveedores', 'Estrategia', 'Tu clave', 'Probar', 'Listo'] as const
 
-type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; status?: string; enabled?: boolean; lastHealthError?: string | null }
+type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; status?: string; enabled?: boolean; lastHealthError?: string | null; autoHealthCheck?: boolean }
 type Routing = { strategy?: string }
 
 function CopyBox({ value, label, display }: { value: string; label: string; display?: string }) {
@@ -101,6 +101,10 @@ export function estadoProveedor(keys: Key[]): Estado {
   if (!keys.length) return { color: 'naranja', texto: 'Falta' }
   const st = keys.map(k => k.status ?? 'unknown')
   if (st.includes('healthy')) return { color: 'verde', texto: 'Conectado' }
+  // Algunos proveedores (KiosAPI, etc.) no permiten comprobar la key sin gastar cuota: queda guardada y se
+  // verifica con la primera petición real. No es "comprobando": no hay nada en curso.
+  if (keys.some(k => (k.status ?? 'unknown') === 'unknown' && k.autoHealthCheck === false))
+    return { color: 'naranja', texto: 'Guardada · se verifica al usarla' }
   if (st.includes('unknown')) return { color: 'naranja', texto: 'Comprobando…' }
   if (st.includes('rate_limited')) return { color: 'rojo', texto: 'Límite alcanzado' }
   if (st.includes('invalid')) return { color: 'rojo', texto: 'Key inválida' }
@@ -392,6 +396,13 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                           {(() => {
                             const ks = keysDe(p.platform)
                             const malas = estadoProveedor(ks).color === 'rojo' ? ks.filter(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : []
+                            const sinCheck = estadoProveedor(ks).texto.startsWith('Guardada')
+                            if (sinCheck) return [
+                              <div key="sin-check" className="mt-1 w-full rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-left text-xs">
+                                Este proveedor no permite comprobar la key sin gastar su cuota gratis, así que no se prueba ahora.
+                                Se verifica sola la primera vez que se use (por ejemplo en el paso <b>Probar</b>). Si estaba mal, la luz pasará a rojo.
+                              </div>,
+                            ]
                             return malas.slice(0, 1).map(k => <ErrorKey key={k.id ?? 0} k={k} proveedor={p.nombre.replace(/ \(.*\)$/, '')} />)
                           })()}
                           <div className="flex justify-end">

@@ -9,6 +9,7 @@ describe('estadoProveedor (luz del asistente)', () => {
     expect(estadoProveedor([{ status: 'invalid' }])).toEqual({ color: 'rojo', texto: 'Key inválida' })
     expect(estadoProveedor([{ status: 'rate_limited' }]).texto).toBe('Límite alcanzado')
     expect(estadoProveedor([{ status: 'error' }]).texto).toBe('Error')
+    expect(estadoProveedor([{ status: 'unknown', autoHealthCheck: false }]).texto).toBe('Guardada · se verifica al usarla')
   })
 })
 
