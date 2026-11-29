@@ -25,5 +25,6 @@ describe('ayudaError (qué le falta al cliente)', () => {
   it('nombra al proveedor en la indicación', () => {
     expect(ayudaError('invalid', null, 'Cerebras').hacer).toContain('Cerebras')
     expect(ayudaError('error', 'HTTP 403: Access denied', 'Groq').corto).toBe('Bloqueado')
+    expect(ayudaError('invalid', 'JamAI requires both a project ID (proj_…) and a PAT (jamai_pat_…)', 'JamAI').corto).toBe('Falta el proyecto')
   })
 })

@@ -60,13 +60,16 @@ const OPENROUTER: Proveedor = { nombre: 'OpenRouter', url: 'https://openrouter.a
   pasos: 'Sign up o Sign in → “Create Key” → copia la key (empieza con sk-or-).' }
 // Todos los proveedores gratis del catálogo del panel, menos los ya listados arriba, los que no piden key
 // (ya vienen activados), los de búsqueda web y los que solo sirven para decisiones de enrutamiento.
+const PASOS_ESPECIALES: Record<string, string> = {
+  jamai: 'Crea tu cuenta → crea o abre un proyecto y copia su ID (empieza con proj_) → en tu perfil, “Personal Access Tokens” → crea uno (jamai_pat_…) → pega los dos aquí.',
+}
 const YA_LISTADOS = new Set(['openai', 'google', 'groq', 'cerebras', 'mistral', 'nvidia', 'openrouter'])
 const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, ...LISTED_PLATFORMS
   .filter(pl => !pl.keyless && !YA_LISTADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label))
   .map(pl => {
     const m = pl.label.match(/^(.*?)\s*\((.*)\)\s*$/)
     return { nombre: m ? m[1]! : pl.label, para: m ? m[2]! : 'plan gratis', url: pl.url, platform: pl.value,
-      pasos: 'Crea tu cuenta en su web → genera una API key → pégala aquí con Pegar key.' }
+      pasos: PASOS_ESPECIALES[pl.value] ?? 'Crea tu cuenta en su web → genera una API key → pégala aquí con Pegar key.' }
   })]
 const FREE_VISIBLES = 8
 
@@ -117,6 +120,8 @@ export function ayudaError(status: string | undefined, detalle: string | null | 
   const d = (detalle ?? '').toLowerCase()
   if (/access denied|forbidden|403|region|country|not available in your|unsupported_country|network settings/.test(d))
     return { corto: 'Bloqueado', titulo: 'El proveedor bloquea tu conexión', hacer: `${proveedor} no acepta conexiones desde tu red o país. Apaga el VPN o proxy y vuelve a probar, o usa otro proveedor.` }
+  if (/project id \(proj_|project_id:pat/.test(d))
+    return { corto: 'Falta el proyecto', titulo: 'Falta el ID del proyecto', hacer: 'JamAI necesita dos datos: el ID del proyecto (proj_…) y tu token (jamai_pat_…). Pulsa Pegar key y completa los dos campos.' }
   if (/insufficient_quota|billing|payment|credit|balance|402|exceeded your current quota/.test(d))
     return { corto: 'Sin saldo', titulo: 'Tu cuenta no tiene saldo', hacer: `La key es correcta, pero tu cuenta de ${proveedor} no tiene crédito. Agrega un método de pago o saldo en su web, o usa un proveedor gratis.` }
   if (status === 'rate_limited' || /429|rate limit|too many requests|quota/.test(d))
@@ -168,6 +173,8 @@ function PegarKey({ p }: { p: Proveedor }) {
   const [key, setKey] = useState('')
   const [modelo, setModelo] = useState('')
   const esOpenai = p.platform === 'openai'
+  const esJamai = p.platform === 'jamai'
+  const [proyecto, setProyecto] = useState('')
   // ChatGPT: busca los modelos de chat de la cuenta con la key pegada, para elegir uno en vez de escribirlo.
   const [modelos, setModelos] = useState<string[]>([])
   const [buscando, setBuscando] = useState(false)
@@ -196,7 +203,8 @@ function PegarKey({ p }: { p: Proveedor }) {
       const res = await (esOpenai
         ? apiFetch<{ keyId?: number }>('/api/keys/custom', { method: 'POST', body: JSON.stringify({
             baseUrl: OPENAI_BASE, apiKey: key.trim(), model: modelo.trim(), displayName: `ChatGPT ${modelo.trim()}`, label: 'ChatGPT', supportsTools: true }) })
-        : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform, key: key.trim() }) }))
+        : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform,
+            key: esJamai ? `${proyecto.trim()}:${key.trim()}` : key.trim() }) }))
       // Comprobar la key ya mismo, para que la luz pase a verde o rojo sin esperar la revisión periódica.
       const id = (res as { id?: number; keyId?: number })?.id ?? (res as { keyId?: number })?.keyId
       if (id) void apiFetch(`/api/health/check/${id}`, { method: 'POST' })
@@ -207,7 +215,7 @@ function PegarKey({ p }: { p: Proveedor }) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['keys'] })
       toast.success(`${p.nombre}: key guardada`)
-      setKey(''); setModelo(''); setAbierto(false)
+      setKey(''); setModelo(''); setProyecto(''); setAbierto(false)
     },
     onError: (e: unknown) => toast.error(`No se pudo guardar: ${e instanceof Error ? e.message : String(e)}`),
   })
@@ -216,16 +224,28 @@ function PegarKey({ p }: { p: Proveedor }) {
   }
   const faltaKey = key.trim().length < 8
   const faltaModelo = esOpenai && modelo.trim().length === 0
-  const listo = !faltaKey && !faltaModelo
-  const motivo = faltaKey ? 'Pega la key completa.' : faltaModelo ? 'Elige o escribe el modelo de OpenAI.' : ''
+  const malProyecto = esJamai && !/^proj_[A-Za-z0-9_-]+$/.test(proyecto.trim())
+  const malPat = esJamai && !faltaKey && !/^jamai_pat_[A-Za-z0-9_-]+$/.test(key.trim())
+  const listo = !faltaKey && !faltaModelo && !malProyecto && !malPat
+  const motivo = esJamai && malProyecto ? 'Pega el ID del proyecto (empieza con proj_).'
+    : faltaKey ? 'Pega la key completa.'
+    : malPat ? 'El token debe empezar con jamai_pat_.'
+    : faltaModelo ? 'Elige o escribe el modelo de OpenAI.' : ''
   return (
     <form
       className="mt-2 flex w-full flex-col gap-2"
       onSubmit={e => { e.preventDefault(); if (listo) guardar.mutate() }}
     >
+      {esJamai && (
+        <input
+          autoComplete="off" autoFocus value={proyecto} onChange={e => setProyecto(e.target.value)}
+          placeholder="ID del proyecto (proj_…)" aria-label="ID del proyecto de JamAI"
+          className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        />
+      )}
       <input
-        type="password" autoComplete="off" autoFocus value={key} onChange={e => setKey(e.target.value)}
-        placeholder={esOpenai ? 'sk-...' : `Pega aquí tu key de ${p.nombre}`}
+        type="password" autoComplete="off" autoFocus={!esJamai} value={key} onChange={e => setKey(e.target.value)}
+        placeholder={esOpenai ? 'sk-...' : esJamai ? 'Personal Access Token (jamai_pat_…)' : `Pega aquí tu key de ${p.nombre}`}
         aria-label={`Key de ${p.nombre}`}
         className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
