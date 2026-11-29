@@ -148,7 +148,7 @@ function NavItem({ to, children }: { to: string; children: React.ReactNode }) {
 function Brand() {
   return (
     <Link to="/" className="flex items-center gap-2 transition-opacity hover:opacity-70">
-      <span className="inline-block size-2 rounded-full bg-foreground" />
+      <img src={`${import.meta.env.BASE_URL}labcron-logo.png`} alt="" className="size-7 shrink-0" />
       <span className="font-semibold tracking-tight text-sm">Labcron</span>
     </Link>
   )
