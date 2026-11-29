@@ -60,12 +60,21 @@ const OPENROUTER: Proveedor = { nombre: 'OpenRouter', url: 'https://openrouter.a
   pasos: 'Sign up o Sign in → “Create Key” → copia la key (empieza con sk-or-).' }
 // Todos los proveedores gratis del catálogo del panel, menos los ya listados arriba, los que no piden key
 // (ya vienen activados), los de búsqueda web y los que solo sirven para decisiones de enrutamiento.
+// Proveedores cuya credencial son dos datos unidos con ":" (el router los separa).
+type DosCampos = { primero: string; patron1?: RegExp; segundo: string; patron2?: RegExp }
+const DOS_CAMPOS: Record<string, DosCampos> = {
+  jamai: { primero: 'ID del proyecto (proj_…)', patron1: /^proj_[A-Za-z0-9_-]+$/, segundo: 'Personal Access Token (jamai_pat_…)', patron2: /^jamai_pat_[A-Za-z0-9_-]+$/ },
+  cloudflare: { primero: 'Account ID (32 caracteres)', patron1: /^[a-f0-9]{32}$/i, segundo: 'API Token de Workers AI' },
+}
 const PASOS_ESPECIALES: Record<string, string> = {
+  cloudflare: 'Entra a dash.cloudflare.com → copia tu Account ID (barra lateral) → My Profile → API Tokens → “Create Token” con permiso Workers AI → pega los dos aquí.',
   jamai: 'Crea tu cuenta → crea o abre un proyecto y copia su ID (empieza con proj_) → en tu perfil, “Personal Access Tokens” → crea uno (jamai_pat_…) → pega los dos aquí.',
 }
 const YA_LISTADOS = new Set(['openai', 'google', 'groq', 'cerebras', 'mistral', 'nvidia', 'openrouter'])
 const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, ...LISTED_PLATFORMS
-  .filter(pl => !pl.keyless && !YA_LISTADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label))
+  .filter(pl => !pl.keyless && !YA_LISTADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label)
+    // Solo voz, transcripción, embeddings o imágenes: no sirven para chat ni para los agentes.
+    && !(/transcri|tts|speech|embedding|clip|image \+ tts/i.test(pl.label) && !/chat/i.test(pl.label)))
   .map(pl => {
     const m = pl.label.match(/^(.*?)\s*\((.*)\)\s*$/)
     return { nombre: m ? m[1]! : pl.label, para: m ? m[2]! : 'plan gratis', url: pl.url, platform: pl.value,
@@ -120,6 +129,8 @@ export function ayudaError(status: string | undefined, detalle: string | null | 
   const d = (detalle ?? '').toLowerCase()
   if (/access denied|forbidden|403|region|country|not available in your|unsupported_country|network settings/.test(d))
     return { corto: 'Bloqueado', titulo: 'El proveedor bloquea tu conexión', hacer: `${proveedor} no acepta conexiones desde tu red o país. Apaga el VPN o proxy y vuelve a probar, o usa otro proveedor.` }
+  if (/account_id:api_token/.test(d))
+    return { corto: 'Faltan datos', titulo: 'Falta el Account ID', hacer: 'Cloudflare necesita dos datos: tu Account ID y un API Token. Pulsa Pegar key y completa los dos campos.' }
   if (/project id \(proj_|project_id:pat/.test(d))
     return { corto: 'Falta el proyecto', titulo: 'Falta el ID del proyecto', hacer: 'JamAI necesita dos datos: el ID del proyecto (proj_…) y tu token (jamai_pat_…). Pulsa Pegar key y completa los dos campos.' }
   if (/insufficient_quota|billing|payment|credit|balance|402|exceeded your current quota/.test(d))
@@ -173,7 +184,7 @@ function PegarKey({ p }: { p: Proveedor }) {
   const [key, setKey] = useState('')
   const [modelo, setModelo] = useState('')
   const esOpenai = p.platform === 'openai'
-  const esJamai = p.platform === 'jamai'
+  const dos = DOS_CAMPOS[p.platform]
   const [proyecto, setProyecto] = useState('')
   // ChatGPT: busca los modelos de chat de la cuenta con la key pegada, para elegir uno en vez de escribirlo.
   const [modelos, setModelos] = useState<string[]>([])
@@ -204,7 +215,7 @@ function PegarKey({ p }: { p: Proveedor }) {
         ? apiFetch<{ keyId?: number }>('/api/keys/custom', { method: 'POST', body: JSON.stringify({
             baseUrl: OPENAI_BASE, apiKey: key.trim(), model: modelo.trim(), displayName: `ChatGPT ${modelo.trim()}`, label: 'ChatGPT', supportsTools: true }) })
         : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform,
-            key: esJamai ? `${proyecto.trim()}:${key.trim()}` : key.trim() }) }))
+            key: dos ? `${proyecto.trim()}:${key.trim()}` : key.trim() }) }))
       // Comprobar la key ya mismo, para que la luz pase a verde o rojo sin esperar la revisión periódica.
       const id = (res as { id?: number; keyId?: number })?.id ?? (res as { keyId?: number })?.keyId
       if (id) void apiFetch(`/api/health/check/${id}`, { method: 'POST' })
@@ -224,28 +235,28 @@ function PegarKey({ p }: { p: Proveedor }) {
   }
   const faltaKey = key.trim().length < 8
   const faltaModelo = esOpenai && modelo.trim().length === 0
-  const malProyecto = esJamai && !/^proj_[A-Za-z0-9_-]+$/.test(proyecto.trim())
-  const malPat = esJamai && !faltaKey && !/^jamai_pat_[A-Za-z0-9_-]+$/.test(key.trim())
+  const malProyecto = !!dos && (proyecto.trim() === '' || (dos.patron1 ? !dos.patron1.test(proyecto.trim()) : false))
+  const malPat = !!dos && !faltaKey && (dos.patron2 ? !dos.patron2.test(key.trim()) : false)
   const listo = !faltaKey && !faltaModelo && !malProyecto && !malPat
-  const motivo = esJamai && malProyecto ? 'Pega el ID del proyecto (empieza con proj_).'
-    : faltaKey ? 'Pega la key completa.'
-    : malPat ? 'El token debe empezar con jamai_pat_.'
+  const motivo = dos && malProyecto ? `Revisa el campo: ${dos.primero}.`
+    : faltaKey ? (dos ? `Pega: ${dos.segundo}.` : 'Pega la key completa.')
+    : malPat && dos ? `Revisa el campo: ${dos.segundo}.`
     : faltaModelo ? 'Elige o escribe el modelo de OpenAI.' : ''
   return (
     <form
       className="mt-2 flex w-full flex-col gap-2"
       onSubmit={e => { e.preventDefault(); if (listo) guardar.mutate() }}
     >
-      {esJamai && (
+      {dos && (
         <input
           autoComplete="off" autoFocus value={proyecto} onChange={e => setProyecto(e.target.value)}
-          placeholder="ID del proyecto (proj_…)" aria-label="ID del proyecto de JamAI"
+          placeholder={dos.primero} aria-label={`${dos.primero} de ${p.nombre}`}
           className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         />
       )}
       <input
-        type="password" autoComplete="off" autoFocus={!esJamai} value={key} onChange={e => setKey(e.target.value)}
-        placeholder={esOpenai ? 'sk-...' : esJamai ? 'Personal Access Token (jamai_pat_…)' : `Pega aquí tu key de ${p.nombre}`}
+        type="password" autoComplete="off" autoFocus={!dos} value={key} onChange={e => setKey(e.target.value)}
+        placeholder={esOpenai ? 'sk-...' : dos ? dos.segundo : `Pega aquí tu key de ${p.nombre}`}
         aria-label={`Key de ${p.nombre}`}
         className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
