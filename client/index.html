@@ -31,6 +31,21 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Labcron necesita JavaScript activado en el navegador.</noscript>
+    <!-- Aviso si el panel no llega a cargar (caché vieja, router reiniciando, compilación incompleta):
+         así nadie se queda mirando una pantalla en blanco. Se quita solo si la app se monta. -->
+    <div id="labcron-aviso" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;background:#0a0a0a;color:#eee">
+      <div style="max-width:460px;border:1px solid #333;border-radius:16px;padding:24px;background:#111">
+        <h2 style="margin:0 0 8px;font-size:18px">El panel de Labcron no terminó de cargar</h2>
+        <ol style="margin:0 0 16px;padding-left:20px;line-height:1.6;color:#bbb;font-size:14px">
+          <li>Pulsa <b>Recargar</b> (o <b>Ctrl + Shift + R</b>) para cargarlo sin caché.</li>
+          <li>Si sigue igual, ábrelo en una ventana de incógnito (<b>Ctrl + Shift + N</b>).</li>
+          <li>Comprueba que el router esté encendido:<br><code style="font-size:12px">bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh</code></li>
+        </ol>
+        <button id="labcron-recargar" style="width:100%;padding:10px;border:0;border-radius:8px;background:#eee;color:#111;font-weight:600;cursor:pointer">Recargar</button>
+      </div>
+    </div>
+    <script src="/labcron-aviso.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
