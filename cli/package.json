@@ -1,7 +1,7 @@
 {
   "name": "freellmapi",
   "version": "0.8.4",
-  "description": "Set up coding agents to use a FreeLLMAPI gateway",
+  "description": "Set up coding agents to use a Labcron gateway",
   "license": "MIT",
   "repository": {
     "type": "git",

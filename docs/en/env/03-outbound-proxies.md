@@ -2,7 +2,7 @@
 
 # Outbound proxies
 
-How FreeLLMAPI routes its provider-bound traffic through proxies, which variables win when several are set, and the Docker networking gotchas that come with that.
+How Labcron routes its provider-bound traffic through proxies, which variables win when several are set, and the Docker networking gotchas that come with that.
 
 Sources: [`.env.example`](../../../.env.example) (proxy block), [`docker-compose.yml`](../../../docker-compose.yml), the container-networking notes in [docs/en/install/01-install.md](../install/01-install.md), the proxy transports in [`../proxy/01-fetch-relay.md`](../proxy/01-fetch-relay.md) / [`../proxy/OVERVIEW.md`](../proxy/OVERVIEW.md) (`server/src/lib/proxy.ts:52-414`, `server/src/lib/config.ts:95-110` for `TRUST_PROXY`).
 
@@ -29,7 +29,7 @@ The standard variables are also read in their lower-case spellings (`all_proxy`,
 
 | Variable | Role in the chain |
 | --- | --- |
-| `PROXY_URL` | Explicit FreeLLMAPI proxy setting; highest precedence. Checked via `readEnv('PROXY_URL')` (upper- or lower-case). |
+| `PROXY_URL` | Explicit Labcron proxy setting; highest precedence. Checked via `readEnv('PROXY_URL')` (upper- or lower-case). |
 | Dashboard setting | Keys → Outbound proxy (`getSetting('proxy_url')`); beats the generic environment variables — a proxy deliberately typed into the UI must not be silently overridden by a machine-wide `ALL_PROXY` exported for curl/git. |
 | `ALL_PROXY` | Standard catch-all proxy variable. |
 | `HTTPS_PROXY` / `HTTP_PROXY` | Conventional per-scheme variables, lowest of the explicit env vars. |
@@ -99,7 +99,7 @@ isLoopbackRelayHostname(hostname): localhost, 127.0.0.1, ::1, [::1], 127.*  // s
 Otherwise `https` is required; plaintext to a remote host earns `Fetch Relay URL must use https, or http only for a loopback relay.` at boot. The same guard is shared by the settings validator so the dashboard and headless installs agree.
 
 > **Callout — inbound vs outbound proxy.**
-> The outbound chain above (`PROXY_URL`, dashboard, `ALL_PROXY`, … `detectSystemProxy()`, per-key proxy, `NO_PROXY`, loopback guard) steers **FreeLLMAPI → provider** traffic. `TRUST_PROXY` steers the opposite direction — **client → FreeLLMAPI** — by telling Express whether to trust `X-Forwarded-For` / `X-Forwarded-Proto` from a reverse proxy (Caddy/nginx/Traefik). They are independent knobs; setting one does not imply the other. See `server/src/lib/config.ts:95-110` `parseTrustProxy()` vs `server/src/lib/proxy.ts:52-414` outbound chain.
+> The outbound chain above (`PROXY_URL`, dashboard, `ALL_PROXY`, … `detectSystemProxy()`, per-key proxy, `NO_PROXY`, loopback guard) steers **Labcron → provider** traffic. `TRUST_PROXY` steers the opposite direction — **client → Labcron** — by telling Express whether to trust `X-Forwarded-For` / `X-Forwarded-Proto` from a reverse proxy (Caddy/nginx/Traefik). They are independent knobs; setting one does not imply the other. See `server/src/lib/config.ts:95-110` `parseTrustProxy()` vs `server/src/lib/proxy.ts:52-414` outbound chain.
 
 See also [`../proxy/OVERVIEW.md`](../proxy/OVERVIEW.md) for the full transport scope.
 
@@ -107,7 +107,7 @@ See also [`../proxy/OVERVIEW.md`](../proxy/OVERVIEW.md) for the full transport s
 
 Inside a container, `127.0.0.1` is the container itself — not your machine (#733). If your proxy client runs on the host (Clash, v2rayN, sing-box, a corporate proxy), two adjustments are needed:
 
-1. Point FreeLLMAPI at the host's address instead of loopback:
+1. Point Labcron at the host's address instead of loopback:
 
    ```env
    PROXY_URL=socks5h://host.docker.internal:7890
@@ -133,7 +133,7 @@ docker compose exec freellmapi node -e "fetch('https://generativelanguage.google
 ## TRUST_PROXY: inbound vs outbound
 
 > **Inbound vs outbound — different directions.**
-> Outbound (`PROXY_URL`, dashboard, `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `detectSystemProxy()`, per-key proxy, `NO_PROXY`, loopback guard) controls **FreeLLMAPI → provider** egress. `TRUST_PROXY` controls **client → FreeLLMAPI** ingress: whether Express trusts `X-Forwarded-For` / `X-Forwarded-Proto` from a reverse proxy so Analytics and the per-IP rate limiters see the real client. One does not imply the other.
+> Outbound (`PROXY_URL`, dashboard, `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `detectSystemProxy()`, per-key proxy, `NO_PROXY`, loopback guard) controls **Labcron → provider** egress. `TRUST_PROXY` controls **client → Labcron** ingress: whether Express trusts `X-Forwarded-For` / `X-Forwarded-Proto` from a reverse proxy so Analytics and the per-IP rate limiters see the real client. One does not imply the other.
 >
 > | Outbound | `PROXY_URL` / `ALL_PROXY` / `detectSystemProxy()` etc. | `server/src/lib/proxy.ts:52-414` | Provider-bound traffic |
 > | Inbound | `TRUST_PROXY` (`false\|true\|<hops>\|addr/CIDR`, `.env.example:314`) | `server/src/lib/config.ts:95-110` `parseTrustProxy()` → Express `trust proxy` | Client IP for `REQUEST_ANALYTICS_LOG_CLIENT` + `PROXY_RATE_LIMIT_RPM` / `ADMIN_RATE_LIMIT_RPM` |
@@ -151,7 +151,7 @@ When trusted, `client-context` (`server/src/lib/client-context.ts`) and limiters
 
 ## Related inbound rate-limit knobs
 
-Despite the shared “proxy” name, these two variables throttle *inbound* traffic to FreeLLMAPI itself, not outbound provider calls. They count the **real client IP** when `TRUST_PROXY` is set, otherwise the socket peer:
+Despite the shared “proxy” name, these two variables throttle *inbound* traffic to Labcron itself, not outbound provider calls. They count the **real client IP** when `TRUST_PROXY` is set, otherwise the socket peer:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

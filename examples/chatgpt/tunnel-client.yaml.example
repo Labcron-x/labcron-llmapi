@@ -1,4 +1,4 @@
-# FreeLLMAPI -> ChatGPT private MCP connection.
+# Labcron -> ChatGPT private MCP connection.
 # Secrets are read from environment variables and are never stored here.
 config_version: 1
 

@@ -1,4 +1,4 @@
-# FreeLLMAPI documentation
+# Labcron documentation
 
 Pick a language:
 

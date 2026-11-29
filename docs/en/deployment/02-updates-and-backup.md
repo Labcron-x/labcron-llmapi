@@ -39,7 +39,7 @@ Two build-level facts back the version display: `FREELLMAPI_INSTALL_METHOD=docke
 
 Everything that matters lives in one place: the named volume `freellmapi-data` mounted at `/app/server/data`, containing the SQLite database (`freeapi.db`, or wherever `FREEAPI_DB_PATH` points), its `-wal`/`-shm` sidecars, and the `.encryption-key` file for dev-style installs. Back up all of it together, and keep the matching `ENCRYPTION_KEY` safe — without it, backed-up provider keys are undecryptable ciphertext.
 
-Built-in encrypted backups (recommended, zero downtime). FreeLLMAPI can push an encrypted backup of the live database on a schedule:
+Built-in encrypted backups (recommended, zero downtime). Labcron can push an encrypted backup of the live database on a schedule:
 
 ```env
 FREEAPI_DB_BACKUP_PATH=/app/server/data/freellmapi.db.backup
@@ -50,7 +50,7 @@ FREEAPI_DB_BACKUP_KEY=64-char-hex-backup-key        # defaults to ENCRYPTION_KEY
 FREEAPI_DB_BACKUP_INTERVAL_MS=300000
 ```
 
-Restore semantics: when the configured database file is missing at startup, FreeLLMAPI restores the backup before migrations run; while the server is running it uploads a fresh encrypted backup periodically. On hosts with ephemeral disks this is the primary protection.
+Restore semantics: when the configured database file is missing at startup, Labcron restores the backup before migrations run; while the server is running it uploads a fresh encrypted backup periodically. On hosts with ephemeral disks this is the primary protection.
 
 Volume snapshot (plain Docker approach). The standard pattern works unchanged:
 
@@ -63,7 +63,7 @@ Because the server keeps the database open (WAL mode), prefer doing this while t
 
 ## Declarative config & catalog controls (#f4cd7b4)
 
-For repeatable Docker/server installs, FreeLLMAPI can apply a JSON config on every boot. Set `FREEAPI_CONFIG_PATH=/path/to/freellmapi.config.json`, or put the same JSON inline in `FREEAPI_CONFIG_JSON`. The application is idempotent: existing keys, custom providers, model edits, fallback rows, and routing settings are updated instead of duplicated, after migrations, on every boot.
+For repeatable Docker/server installs, Labcron can apply a JSON config on every boot. Set `FREEAPI_CONFIG_PATH=/path/to/freellmapi.config.json`, or put the same JSON inline in `FREEAPI_CONFIG_JSON`. The application is idempotent: existing keys, custom providers, model edits, fallback rows, and routing settings are updated instead of duplicated, after migrations, on every boot.
 
 ```json
 {

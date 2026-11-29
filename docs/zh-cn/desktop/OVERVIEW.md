@@ -4,7 +4,7 @@
 
 ## 范围
 
-本域文档记录 FreeLLMAPI 桌面应用 —— 一个精简的 Electron 菜单栏工具（`desktop/`），它把整个路由器与仪表盘打包进单一本地进程。该应用从 Finder/Explorer 启动时没有附带的 `stdout`，因此操作输出（包括一次性密码重置码）原本会丢失；它把服务器钉在扫描到的环回端口、为仪表盘铸造隐藏的机器用户（`desktop@localhost`），并暴露托盘、悬浮窗与更新管道——这些在 Docker 或纯 Node 流程中并不存在。
+本域文档记录 Labcron 桌面应用 —— 一个精简的 Electron 菜单栏工具（`desktop/`），它把整个路由器与仪表盘打包进单一本地进程。该应用从 Finder/Explorer 启动时没有附带的 `stdout`，因此操作输出（包括一次性密码重置码）原本会丢失；它把服务器钉在扫描到的环回端口、为仪表盘铸造隐藏的机器用户（`desktop@localhost`），并暴露托盘、悬浮窗与更新管道——这些在 Docker 或纯 Node 流程中并不存在。
 
 权威来源：[`desktop/package.json`](../../../desktop/package.json)（版本 `0.9.2`、`electron@38.8.6`、`better-sqlite3@12.10.0`、scripts）、[`desktop/electron-builder.yml`](../../../desktop/electron-builder.yml)（AppId `com.freellmapi.desktop`、发布方 `github:tashfeenahmed/freellmapi`、`asar` + `client-dist` extraResources、按系统划分的签名目标）、[`desktop/src/logger.ts`](../../../desktop/src/logger.ts)（在 `<userData>/logs/freeapi.log` 的文件分流，1 MB 轮转、同步永不崩溃包装）、[`desktop/src/server-host.ts`](../../../desktop/src/server-host.ts)（唯一允许引入 `server/src/*` 的模块，`startServer`/`ensureSessionToken`/`listenWithScan`，启动一致性与 `server/src/index.ts` 经 `__tests__/server-host-boot.test.ts` 交叉校验）、[`desktop/src/main.ts`](../../../desktop/src/main.ts)（单实例锁、`userData` 覆盖、`installFileLogger` 顺序、主题/语言镜像、局域网开关、`FREEAPI_SHOT`）、[`desktop/src/config.ts`](../../../desktop/src/config.ts)、[`desktop/src/tray.ts`](../../../desktop/src/tray.ts)、[`desktop/src/window.ts`](../../../desktop/src/window.ts)、[`desktop/src/popover.ts`](../../../desktop/src/popover.ts)、[`desktop/scripts/bundle-server.mjs`](../../../desktop/scripts/bundle-server.mjs)（为 `FREELLMAPI_COMMIT_SHA` + `FREELLMAPI_INSTALL_METHOD` 的 esbuild `define`）、以及 [`desktop/scripts/refresh-mac-update-metadata.mjs`](../../../desktop/scripts/refresh-mac-update-metadata.mjs)（票据钉装后对 DMG 的重新戳记）。
 
@@ -24,7 +24,7 @@
 | --- | --- |
 | 包 | `freellmapi-desktop` `0.9.2` 位于 [`desktop/package.json`](../../../desktop/package.json) |
 | 入口 | `build/main.mjs`（`type: module`，Electron `38.8.6`） |
-| 数据库 + 配置 | `<userData>/freeapi.db` + `<userData>/config.json`（macOS 上为 `~/Library/Application Support/FreeLLMAPI`，Windows 上为 `%APPDATA%/FreeLLMAPI`） |
+| 数据库 + 配置 | `<userData>/freeapi.db` + `<userData>/config.json`（macOS 上为 `~/Library/Application Support/Labcron`，Windows 上为 `%APPDATA%/Labcron`） |
 | 日志文件 | `<userData>/logs/freeapi.log`（1 MB，轮转至 `freeapi.log.1`，同步分流 —— [`desktop/src/logger.ts`](../../../desktop/src/logger.ts)） |
 | 备份 | `<userData>/backups`（托盘 → 打开备份文件夹；服务端经 `services/backups.ts` 写入） |
 | 默认端口 | `31415` 于 `127.0.0.1`；冲突时扫描 `+50`，持久化到 `config.json`；`lanAccess` → `0.0.0.0`（需重启） |

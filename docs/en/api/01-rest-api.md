@@ -356,7 +356,7 @@ The default family, per-provider toggles, and priorities live on the dashboard's
 
 ## Anthropic / Claude clients
 
-FreeLLMAPI also speaks Anthropic's Messages API, so anything built for Claude — including **Claude Code** and the official Anthropic SDKs — can run against your free pool. Point the client at your server's **origin** (Anthropic clients append `/v1/messages` themselves) and authenticate with your unified key. Both `x-api-key` and `Authorization: Bearer` are accepted.
+Labcron also speaks Anthropic's Messages API, so anything built for Claude — including **Claude Code** and the official Anthropic SDKs — can run against your free pool. Point the client at your server's **origin** (Anthropic clients append `/v1/messages` themselves) and authenticate with your unified key. Both `x-api-key` and `Authorization: Bearer` are accepted.
 
 ```bash
 curl http://localhost:3001/v1/messages \
@@ -376,13 +376,13 @@ caller's `system` turn, exactly as on `/v1/chat/completions`.
 
 Claude model names map to your free pool on the **Keys → Anthropic** tab: each family (`default`, `opus`, `sonnet`, `haiku`) routes to `auto` (the router picks a free model) or a model you pin. `POST /v1/messages/count_tokens` and a content-negotiated `GET /v1/models` (Anthropic shape when `anthropic-version` is sent) are implemented too. Streaming, system prompts, tool use, and image input all translate across the same router as the OpenAI endpoints.
 
-**Claude Code auto mode (#1589, #2011).** In auto mode, Claude Code asks the server to review tool calls: it sends a `safeguards` request field (type `dangerous_tool_use`) with an `anthropic-beta` value, and reads `safeguard_results` from the reply. Anthropic's server runs that review. FreeLLMAPI routes to non-Anthropic models, so the review cannot run here, and FreeLLMAPI does not invent verdicts.
+**Claude Code auto mode (#1589, #2011).** In auto mode, Claude Code asks the server to review tool calls: it sends a `safeguards` request field (type `dangerous_tool_use`) with an `anthropic-beta` value, and reads `safeguard_results` from the reply. Anthropic's server runs that review. Labcron routes to non-Anthropic models, so the review cannot run here, and Labcron does not invent verdicts.
 
 What the gateway does:
 
 - It accepts `safeguards` and `anthropic-beta`, and does not forward them to the OpenAI-compatible upstreams (they reject unknown fields).
 - When a provider returns its own `safeguard_results`, they go back unchanged: top level in a JSON reply, `message_delta.delta` in a stream.
-- When Claude Code asked for the review and no provider answered, the reply carries the protocol's explicit "not supported here" status, `[{"type":"dangerous_tool_use","status":{"type":"unsupported"}}]`. This is not a verdict. Claude Code then checks actions with its own classifier requests, which also come through FreeLLMAPI to your free pool.
+- When Claude Code asked for the review and no provider answered, the reply carries the protocol's explicit "not supported here" status, `[{"type":"dangerous_tool_use","status":{"type":"unsupported"}}]`. This is not a verdict. Claude Code then checks actions with its own classifier requests, which also come through Labcron to your free pool.
 
 Claude Code still shows the "isn't eligible" notice in that case, and says that a later release removes the fallback. To keep auto mode working unattended, start Claude Code with Anthropic's documented setting for a gateway that cannot run the server-side review:
 
@@ -396,7 +396,7 @@ On Windows PowerShell:
 $env:CLAUDE_CODE_AUTO_MODE_SERVER = "0"
 ```
 
-`freellmapi setup-claude` writes this into the generated `settings.json`, and `freellmapi launch` sets it unless your shell already sets it. With it, Claude Code does not ask the server, does not show the notice, and checks each action with its own classifier requests. Auto mode safety checks and permissions stay on. Those classifier requests go to FreeLLMAPI and use your free providers' allowance; they are not sent to Anthropic. Anthropic documents the variable as temporary ([auto mode classifier billing](https://code.claude.com/docs/en/auto-mode-classifier-billing#make-the-session-eligible)).
+`freellmapi setup-claude` writes this into the generated `settings.json`, and `freellmapi launch` sets it unless your shell already sets it. With it, Claude Code does not ask the server, does not show the notice, and checks each action with its own classifier requests. Auto mode safety checks and permissions stay on. Those classifier requests go to Labcron and use your free providers' allowance; they are not sent to Anthropic. Anthropic documents the variable as temporary ([auto mode classifier billing](https://code.claude.com/docs/en/auto-mode-classifier-billing#make-the-session-eligible)).
 
 **Claude Code** — point it at your server and start it:
 

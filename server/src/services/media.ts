@@ -682,7 +682,7 @@ async function queuedImage(platform:'aihorde'|'xkiro',model:string,key:string|nu
   if(!horde&&!key)throw new MediaError('xKiro key required',401);
   if(!cpuCanRunSharp())throw new MediaError('Image decoder unavailable',502);
   const sharp=(await import('sharp')).default,base=horde?'https://aihorde.net/api/v2/generate/':'https://api.xkiro.com/v1/images/generations';
-  const headers:Record<string,string>=horde?{apikey:'0000000000','Client-Agent':'FreeLLMAPI:1:freellmapi.co'}:{Authorization:'Bearer '+key};
+  const headers:Record<string,string>=horde?{apikey:'0000000000','Client-Agent':'Labcron:1:freellmapi.co'}:{Authorization:'Bearer '+key};
   const deadline=Date.now()+120000, remaining=()=>{const t=deadline-Date.now();if(t<=0)throw new MediaError('Image generation timed out',504);return t;};
   const json=async(path:string,body?:unknown,max=256000)=>await boundedMediaJson(await mediaFetch(base+path,platform,'image',{method:body?'POST':'GET',headers:{...headers,'Content-Type':'application/json'},redirect:'error',...(body?{body:JSON.stringify(body)}:{})},remaining()),max) as
     {id?:string;model?:string;status?:string;faulted?:boolean;done?:boolean;generations?:{model?:string;censored?:boolean;img?:string}[];data?:{url?:string}[]};
