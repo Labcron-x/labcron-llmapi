@@ -5,7 +5,7 @@
 > Versión de Labcron basada en [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) de Tashfeen Ahmed (licencia MIT, ver `LICENSE`).
 >
 > **Arrancar:** doble clic en `iniciar-labcron.cmd` (Windows) o `bash iniciar-labcron.sh`. Panel y API en http://localhost:3001.
-> **Con el orquestador Labcron** ([oquestado-labcron](https://github.com/Labcron-x/oquestado-labcron)): `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh instalar`
+> **Con el orquestador Labcron** ([orquestador-labcron](https://github.com/Labcron-x/orquestador-labcron)): `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh instalar`
 > instala, configura y arranca este router como el agente `labcron` (guía en `guias/labcron-llm.md` del orquestador).
 
 **10.1 billion tokens per month.  87 free LLM providers. 1,313 free model endpoints. One OpenAI-compatible endpoint.**

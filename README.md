@@ -78,7 +78,7 @@ Elige **una** de estas formas.
 
 ### Opción A: con el orquestador Labcron (recomendada si usas Claude Code)
 
-Si ya tienes el [orquestador Labcron](https://github.com/Labcron-x/oquestado-labcron) en `~/.claude/skills/orquestar-agentes`:
+Si ya tienes el [orquestador Labcron](https://github.com/Labcron-x/orquestador-labcron) en `~/.claude/skills/orquestar-agentes`:
 
 ```bash
 bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh instalar
@@ -204,7 +204,7 @@ todos aceptan `--dry-run` para ver antes qué harían). Para Cursor u otro clien
 
 ## 7. Usarlo con el orquestador Labcron
 
-El [orquestador Labcron](https://github.com/Labcron-x/oquestado-labcron) es una skill de Claude Code: Claude reparte
+El [orquestador Labcron](https://github.com/Labcron-x/orquestador-labcron) es una skill de Claude Code: Claude reparte
 el trabajo entre agentes de CLI. Con este router, el agente **`labcron`** trabaja con cuota gratis que no se acaba.
 
 ```bash
