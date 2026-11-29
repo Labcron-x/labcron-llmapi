@@ -25,3 +25,8 @@ update-hermes.sh
 
 # Monetization planning — private, never committed
 monetization/
+
+# Registros locales del orquestador Labcron
+labcron.log
+labcron.log.err
+instalacion.log
