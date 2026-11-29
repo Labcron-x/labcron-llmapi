@@ -70,9 +70,13 @@ const PASOS_ESPECIALES: Record<string, string> = {
   cloudflare: 'Entra a dash.cloudflare.com → copia tu Account ID (barra lateral) → My Profile → API Tokens → “Create Token” con permiso Workers AI → pega los dos aquí.',
   jamai: 'Crea tu cuenta → crea o abre un proyecto y copia su ID (empieza con proj_) → en tu perfil, “Personal Access Tokens” → crea uno (jamai_pat_…) → pega los dos aquí.',
 }
+// Retirados del asistente por pedido de Labcron: su key es difícil de conseguir o daba problemas. El router
+// los sigue soportando (quien ya los tenga configurados no pierde nada); solo no se ofrecen aquí.
+const RETIRADOS = new Set(['kiosapi', 'iteracompute', 'llmtr', 'novai', 'typecast', 'cartesia', 'freeinference', 'freemodel',
+  'logfare', 'radeon', 'llm7', 'huggingface', 'reka', 'nara', 'llmkiwi', 'modelscope', 'qianfan', 'volcengine', 'longcat', 'xfyun'])
 const YA_LISTADOS = new Set(['openai', 'google', 'groq', 'cerebras', 'mistral', 'nvidia', 'openrouter'])
 const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, ...LISTED_PLATFORMS
-  .filter(pl => !pl.keyless && !YA_LISTADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label)
+  .filter(pl => !pl.keyless && !YA_LISTADOS.has(pl.value) && !RETIRADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label)
     // Solo voz, transcripción, embeddings o imágenes: no sirven para chat ni para los agentes.
     && !(/transcri|tts|speech|embedding|clip|image \+ tts/i.test(pl.label) && !/chat/i.test(pl.label)))
   .map(pl => {
