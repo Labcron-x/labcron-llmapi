@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
+import { decryptKeyBundle, isKeyBundleCryptoAvailable, parseKeyBundle } from '@/lib/key-bundle'
 import { invalidateSearchQueries } from '@/lib/search'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,6 +30,11 @@ export function ImportKeysSection({ onImported }: { onImported?: () => void } = 
   const [files, setFiles] = useState<File[]>([])
   const [rows, setRows] = useState<ImportRow[]>([])
   const [skipped, setSkipped] = useState<string[]>([])
+  const [needsBundlePassword, setNeedsBundlePassword] = useState(false)
+  const [bundlePassword, setBundlePassword] = useState('')
+  const [bundleError, setBundleError] = useState<string | null>(null)
+  const [unlocking, setUnlocking] = useState(false)
+  const cryptoAvailable = isKeyBundleCryptoAvailable()
 
   // 'custom' is not one of PLATFORMS — it is configured through its own form,
   // so it is deliberately absent from the generic provider dropdown. An
@@ -106,13 +112,42 @@ export function ImportKeysSection({ onImported }: { onImported?: () => void } = 
     setRows(prev => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)))
   }
 
-  function chooseFiles(e: React.ChangeEvent<HTMLInputElement>) {
+  async function chooseFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const nextFiles = Array.from(e.target.files ?? [])
     setFiles(nextFiles)
     setRows([])
     setSkipped([])
+    setNeedsBundlePassword(false)
+    setBundlePassword('')
+    setBundleError(null)
     preview.reset()
     importSelected.reset()
+    if (nextFiles.length === 1) {
+      const file = nextFiles[0]
+      const isBundle = file.name.toLowerCase().endsWith('.labcron')
+        || (/\.jsonc?$/i.test(file.name) && parseKeyBundle(await file.text()) !== null)
+      if (isBundle) setNeedsBundlePassword(true)
+    }
+  }
+
+  async function unlockBundle() {
+    setBundleError(null)
+    if (!cryptoAvailable) { setBundleError(t('keys.bundleCryptoUnavailable')); return }
+    setUnlocking(true)
+    try {
+      const bundle = parseKeyBundle(await files[0].text())
+      if (!bundle) throw new Error('Invalid key bundle')
+      const plaintext = await decryptKeyBundle(bundle, bundlePassword)
+      const unlocked = new File([plaintext], 'labcron-keys.json', { type: 'application/json' })
+      setFiles([unlocked])
+      setNeedsBundlePassword(false)
+      setBundlePassword('')
+      preview.mutate([unlocked])
+    } catch {
+      setBundleError(t('keys.bundleDecryptFailed'))
+    } finally {
+      setUnlocking(false)
+    }
   }
 
   const previewButton = (
@@ -121,7 +156,7 @@ export function ImportKeysSection({ onImported }: { onImported?: () => void } = 
       size="sm"
       variant="outline"
       onClick={() => preview.mutate(files)}
-      disabled={files.length === 0 || preview.isPending}
+      disabled={files.length === 0 || preview.isPending || needsBundlePassword}
     >
       <Upload className="size-3.5" />
       {preview.isPending ? t('keys.previewing') : t('keys.previewFiles')}
@@ -136,7 +171,7 @@ export function ImportKeysSection({ onImported }: { onImported?: () => void } = 
             <Input
               type="file"
               multiple
-              accept=".env,.json,.jsonc,.md,.txt,.csv"
+              accept=".env,.json,.jsonc,.md,.txt,.csv,.labcron"
               onChange={chooseFiles}
               className="cursor-pointer text-xs file:mr-2"
             />
@@ -147,6 +182,30 @@ export function ImportKeysSection({ onImported }: { onImported?: () => void } = 
             </span>
           )}
         </div>
+
+        {needsBundlePassword && (
+          <div className="mt-3 space-y-2 rounded-lg border p-3">
+            <p className="text-xs text-muted-foreground">{t('keys.bundlePasswordPrompt')}</p>
+            <Label className="text-xs" htmlFor="bundle-unlock-password">{t('keys.bundlePassword')}</Label>
+            <Input
+              id="bundle-unlock-password"
+              type="password"
+              autoComplete="current-password"
+              value={bundlePassword}
+              onChange={e => setBundlePassword(e.target.value)}
+            />
+            {!cryptoAvailable && <p className="text-xs text-destructive">{t('keys.bundleCryptoUnavailable')}</p>}
+            {bundleError && <p className="text-xs text-destructive">{bundleError}</p>}
+            <Button
+              type="button"
+              size="sm"
+              disabled={!bundlePassword || unlocking || !cryptoAvailable}
+              onClick={unlockBundle}
+            >
+              {unlocking ? t('keys.bundleUnlocking') : t('keys.bundleUnlock')}
+            </Button>
+          </div>
+        )}
 
         {preview.isError && (
           <p className="mt-3 text-xs text-destructive">{(preview.error as Error).message}</p>

@@ -9,11 +9,12 @@ import { Input } from '@/components/ui/input'
 import { FieldError } from '@/components/ui/field-error'
 import { useI18n } from '@/i18n'
 import { apiFetch, getToken, type ApiError } from '@/lib/api'
+import { encryptKeyBundle, isKeyBundleCryptoAvailable, KEY_BUNDLE_MIN_PASSWORD_LENGTH } from '@/lib/key-bundle'
 import { toast } from '@/lib/toast'
 import type { AuthStatus } from '@/components/auth-gate'
 import type { ApiKey } from '../../../../shared/types'
 
-type ExportFormat = 'json' | 'env' | 'csv'
+type ExportFormat = 'json' | 'env' | 'csv' | 'labcron'
 
 // Two-step flow: choose what to export, then re-authenticate to actually get it.
 type Step = 'options' | 'password'
@@ -22,6 +23,7 @@ const FORMAT_OPTIONS: { value: ExportFormat; label: string; ext: string }[] = [
   { value: 'json', label: 'JSON', ext: 'json' },
   { value: 'env', label: '.env', ext: 'env' },
   { value: 'csv', label: 'CSV', ext: 'csv' },
+  { value: 'labcron', label: '', ext: 'labcron' },
 ]
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -33,9 +35,9 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 const isDesktopApp = typeof window !== 'undefined'
   && (window as Window & { __FREEAPI_DESKTOP__?: boolean }).__FREEAPI_DESKTOP__ === true
 
-async function downloadExport(format: ExportFormat, healthyOnly: boolean, password: string) {
+async function requestExport(format: ExportFormat, healthyOnly: boolean, password: string) {
   const token = getToken()
-  const params = new URLSearchParams({ format })
+  const params = new URLSearchParams({ format: format === 'labcron' ? 'json' : format })
   if (healthyOnly) params.set('healthy', 'true')
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
@@ -48,12 +50,14 @@ async function downloadExport(format: ExportFormat, healthyOnly: boolean, passwo
     err.code = body.error?.type
     throw err
   }
-  const blob = await res.blob()
-  const ext = FORMAT_OPTIONS.find(f => f.value === format)?.ext ?? format
+  return res.blob()
+}
+
+function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `freellmapi-keys.${ext}`
+  a.download = name
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -71,6 +75,8 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
   // reopened dialog to inherit the last password typed into it.
   const [step, setStep] = useState<Step>('options')
   const [password, setPassword] = useState('')
+  const [bundlePassword, setBundlePassword] = useState('')
+  const [bundleConfirm, setBundleConfirm] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [needsOidcReauth, setNeedsOidcReauth] = useState(false)
@@ -94,6 +100,7 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
     && authStatus?.reauthenticatedUntilMs != null
     && authStatus.reauthenticatedUntilMs > openedAtMs
   const providerName = authStatus?.oidc?.providerName || 'SSO'
+  const cryptoAvailable = isKeyBundleCryptoAvailable()
 
   async function startOidcReauth() {
     setExporting(true)
@@ -120,10 +127,24 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
 
   async function handleExport(e?: FormEvent) {
     e?.preventDefault()
+    if (format === 'labcron') {
+      if (!cryptoAvailable) { setError(t('keys.bundleCryptoUnavailable')); return }
+      if (bundlePassword.length < KEY_BUNDLE_MIN_PASSWORD_LENGTH) { setError(t('keys.bundlePasswordTooShort')); return }
+      if (bundlePassword !== bundleConfirm) { setError(t('keys.bundlePasswordMismatch')); return }
+    }
     setExporting(true)
     setError(null)
     try {
-      await downloadExport(format, healthyOnly, password)
+      if (format === 'labcron') {
+        const json = await (await requestExport(format, healthyOnly, password)).text()
+        const bundle = await encryptKeyBundle(json, bundlePassword)
+        const name = 'super-key.labcron'
+        saveBlob(new Blob([JSON.stringify(bundle)], { type: 'application/json' }), name)
+      } else {
+        const blob = await requestExport(format, healthyOnly, password)
+        const ext = FORMAT_OPTIONS.find(f => f.value === format)?.ext ?? format
+        saveBlob(blob, `freellmapi-keys.${ext}`)
+      }
       toast.success(t('keys.exportSuccess', { count: exportCount }))
       onOpenChange(false)
     } catch (err) {
@@ -140,6 +161,28 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
       setExporting(false)
     }
   }
+
+  const bundleFields = format === 'labcron' ? (
+    <div className="space-y-2">
+      <Label className="text-xs" htmlFor="bundle-password">{t('keys.bundlePassword')}</Label>
+      <Input
+        id="bundle-password"
+        type="password"
+        autoComplete="new-password"
+        value={bundlePassword}
+        onChange={e => setBundlePassword(e.target.value)}
+      />
+      <Label className="text-xs" htmlFor="bundle-password-confirm">{t('keys.bundlePasswordConfirm')}</Label>
+      <Input
+        id="bundle-password-confirm"
+        type="password"
+        autoComplete="new-password"
+        value={bundleConfirm}
+        onChange={e => setBundleConfirm(e.target.value)}
+      />
+      {!cryptoAvailable && <FieldError error={t('keys.bundleCryptoUnavailable')} />}
+    </div>
+  ) : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -194,6 +237,8 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
                 <FieldError error={error} />
               </div>
 
+              {bundleFields}
+
               <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
                 <span>{t('keys.exportWillExport')}</span>
                 <span className="font-medium text-foreground">
@@ -231,11 +276,13 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
                   variant={format === opt.value ? 'default' : 'outline'}
                   onClick={() => setFormat(opt.value)}
                 >
-                  {opt.label}
+                  {opt.value === 'labcron' ? t('keys.exportFormatEncrypted') : opt.label}
                 </Button>
               ))}
             </div>
           </div>
+
+          {bundleFields}
 
           <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
             <div className="space-y-0.5">
@@ -262,12 +309,12 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
             type="button"
             className="w-full"
             onClick={() => (isDesktopApp || hasFreshOidcReauth ? handleExport() : setStep('password'))}
-            disabled={exportCount === 0 || exporting}
+            disabled={exportCount === 0 || exporting || (format === 'labcron' && !cryptoAvailable)}
           >
             <Download className="size-3.5" />
             {exporting ? t('keys.exporting') : t('keys.exportDownload')}
           </Button>
-          {(isDesktopApp || hasFreshOidcReauth) && error && <FieldError error={error} />}
+          {(format === 'labcron' || isDesktopApp || hasFreshOidcReauth) && error && <FieldError error={error} />}
         </div>
         )}
       </DialogPopup>
