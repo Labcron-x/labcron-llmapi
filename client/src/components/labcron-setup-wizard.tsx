@@ -52,7 +52,7 @@ const GRUPOS: { titulo: string; detalle: string; items: Proveedor[] }[] = [
 
 const PASOS = ['Bienvenida', 'Proveedores', 'Estrategia', 'Tu clave', 'Probar', 'Listo'] as const
 
-type Key = { keyless?: boolean; platform?: string }
+type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; status?: string; enabled?: boolean }
 type Routing = { strategy?: string }
 
 function CopyBox({ value, label, display }: { value: string; label: string; display?: string }) {
@@ -75,23 +75,52 @@ function CopyBox({ value, label, display }: { value: string; label: string; disp
   )
 }
 
+// Luz de estado por proveedor: verde funciona, naranja falta o se está comprobando, rojo error o límite.
+type Estado = { color: 'verde' | 'naranja' | 'rojo'; texto: string }
+export function estadoProveedor(keys: Key[]): Estado {
+  if (!keys.length) return { color: 'naranja', texto: 'Falta' }
+  const st = keys.map(k => k.status ?? 'unknown')
+  if (st.includes('healthy')) return { color: 'verde', texto: 'Conectado' }
+  if (st.includes('unknown')) return { color: 'naranja', texto: 'Comprobando…' }
+  if (st.includes('rate_limited')) return { color: 'rojo', texto: 'Límite alcanzado' }
+  if (st.includes('invalid')) return { color: 'rojo', texto: 'Key inválida' }
+  return { color: 'rojo', texto: 'Error' }
+}
+const COLOR_LUZ = { verde: 'bg-emerald-500 shadow-[0_0_6px] shadow-emerald-500/70', naranja: 'bg-amber-500 shadow-[0_0_6px] shadow-amber-500/60', rojo: 'bg-red-500 shadow-[0_0_6px] shadow-red-500/70' }
+function Luz({ estado }: { estado: Estado }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium" title={estado.texto}>
+      <span aria-hidden="true" className={`inline-block size-2.5 rounded-full ${COLOR_LUZ[estado.color]} ${estado.texto === 'Comprobando…' ? 'animate-pulse' : ''}`} />
+      {estado.texto}
+    </span>
+  )
+}
+
 // Pegar la key de un proveedor sin salir del asistente. ChatGPT va como endpoint personalizado de OpenAI.
 const OPENAI_BASE = 'https://api.openai.com/v1'
-function PegarKey({ p, onListo }: { p: Proveedor; onListo: () => void }) {
+function PegarKey({ p }: { p: Proveedor }) {
   const queryClient = useQueryClient()
   const [abierto, setAbierto] = useState(false)
   const [key, setKey] = useState('')
   const [modelo, setModelo] = useState('')
   const esOpenai = p.platform === 'openai'
   const guardar = useMutation({
-    mutationFn: () => esOpenai
-      ? apiFetch('/api/keys/custom', { method: 'POST', body: JSON.stringify({
-          baseUrl: OPENAI_BASE, apiKey: key.trim(), model: modelo.trim(), displayName: `ChatGPT ${modelo.trim()}`, label: 'ChatGPT', supportsTools: true }) })
-      : apiFetch('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform, key: key.trim() }) }),
+    mutationFn: async () => {
+      const res = await (esOpenai
+        ? apiFetch<{ keyId?: number }>('/api/keys/custom', { method: 'POST', body: JSON.stringify({
+            baseUrl: OPENAI_BASE, apiKey: key.trim(), model: modelo.trim(), displayName: `ChatGPT ${modelo.trim()}`, label: 'ChatGPT', supportsTools: true }) })
+        : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform, key: key.trim() }) }))
+      // Comprobar la key ya mismo, para que la luz pase a verde o rojo sin esperar la revisión periódica.
+      const id = (res as { id?: number; keyId?: number })?.id ?? (res as { keyId?: number })?.keyId
+      if (id) void apiFetch(`/api/health/check/${id}`, { method: 'POST' })
+        .catch(() => undefined)
+        .finally(() => void queryClient.invalidateQueries({ queryKey: ['keys'] }))
+      return res
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['keys'] })
       toast.success(`${p.nombre}: key guardada`)
-      setKey(''); setModelo(''); setAbierto(false); onListo()
+      setKey(''); setModelo(''); setAbierto(false)
     },
     onError: (e: unknown) => toast.error(`No se pudo guardar: ${e instanceof Error ? e.message : String(e)}`),
   })
@@ -139,7 +168,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   })
   const [prueba, setPrueba] = useState<{ estado: 'nada' | 'probando' | 'ok' | 'error'; texto?: string; modelo?: string }>({ estado: 'nada' })
 
-  const { data: keys } = useQuery<Key[]>({ queryKey: ['keys'], queryFn: () => apiFetch('/api/keys'), refetchInterval: paso === 1 ? 5000 : false })
+  const { data: keys } = useQuery<Key[]>({ queryKey: ['keys'], queryFn: () => apiFetch('/api/keys'), refetchInterval: paso === 1 ? 4000 : false })
   const { data: routing } = useQuery<Routing>({ queryKey: ['fallback', 'routing'], queryFn: () => apiFetch('/api/fallback/routing') })
   const { data: keyData } = useQuery<{ apiKey: string }>({ queryKey: ['unified-key'], queryFn: () => apiFetch('/api/settings/api-key') })
 
@@ -150,8 +179,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   })
 
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
-  const conectados = new Set(reales.map(k => k.platform))
-  const [openaiOk, setOpenaiOk] = useState(false)
+  const keysDe = (pl: string) => reales.filter(k => pl === 'openai' ? (k.platform === 'custom' && k.label === 'ChatGPT') : k.platform === pl)
   const proveedores = new Set(reales.map(k => k.platform ?? '')).size
   const apiKey = keyData?.apiKey ?? ''
   const esInteligente = routing?.strategy === 'smartest'
@@ -236,16 +264,14 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                             <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-2">
                               Sacar key <ExternalLink className="size-3" />
                             </a>
-                            {(p.platform === 'openai' ? openaiOk : conectados.has(p.platform))
-                              ? <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium"><Check className="size-3.5" /> Conectado</span>
-                              : null}
+                            <Luz estado={estadoProveedor(keysDe(p.platform))} />
                           </div>
                         </td>
                       </tr>
                       <tr className="align-top">
                         <td colSpan={3} className="px-3 pb-2">
                           <div className="flex justify-end">
-                            <PegarKey p={p} onListo={() => { if (p.platform === 'openai') setOpenaiOk(true) }} />
+                            <PegarKey p={p} />
                           </div>
                         </td>
                       </tr>
@@ -256,6 +282,11 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
               </div>
             ))}
           </div>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <Luz estado={{ color: 'verde', texto: 'Funciona' }} />
+            <Luz estado={{ color: 'naranja', texto: 'Falta o comprobando' }} />
+            <Luz estado={{ color: 'rojo', texto: 'Error o límite: revisa la key' }} />
+          </p>
           <p className="text-xs text-muted-foreground">
             Algunos proveedores gratis que no piden key ya vienen activados. Si la web de un proveedor no abre o dice
             “Access denied”, usa otro: con tres cualquiera basta.
