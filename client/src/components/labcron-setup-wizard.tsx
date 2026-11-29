@@ -6,6 +6,8 @@ import { apiFetch } from '@/lib/api'
 import { copyText } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { LISTED_PLATFORMS } from '@/components/keys/shared'
+import { SEARCH_PLATFORMS } from '@/lib/search'
 
 // Asistente de configuración de Labcron: guía paso a paso al entrar a Modelos hasta que se termina.
 // Muestra una sola decisión por pantalla y deja el resto en los valores predeterminados; al terminar
@@ -34,6 +36,11 @@ const GRUPOS: { titulo: string; detalle: string; items: Proveedor[] }[] = [
     ],
   },
   {
+    titulo: 'Free',
+    detalle: 'Modelos gratuitos: todos los proveedores con plan gratis.',
+    items: [], // se llena con el catálogo (ver PROVEEDORES_FREE)
+  },
+  {
     titulo: 'Más proveedores',
     detalle: 'Cuota gratis con tu cuenta; cada key suma tokens.',
     items: [
@@ -47,15 +54,21 @@ const GRUPOS: { titulo: string; detalle: string; items: Proveedor[] }[] = [
         pasos: 'En la página del modelo pulsa “Get API Key” → escribe tu correo → “Next” → crea tu cuenta → “Copy Key”.' },
     ],
   },
-  {
-    titulo: 'Free',
-    detalle: 'Modelos gratuitos de respaldo.',
-    items: [
-      { nombre: 'OpenRouter', url: 'https://openrouter.ai/settings/keys', para: 'decenas de modelos :free', platform: 'openrouter',
-        pasos: 'Sign up o Sign in → “Create Key” → copia la key (empieza con sk-or-).' },
-    ],
-  },
 ]
+
+const OPENROUTER: Proveedor = { nombre: 'OpenRouter', url: 'https://openrouter.ai/settings/keys', para: 'decenas de modelos :free', platform: 'openrouter',
+  pasos: 'Sign up o Sign in → “Create Key” → copia la key (empieza con sk-or-).' }
+// Todos los proveedores gratis del catálogo del panel, menos los ya listados arriba, los que no piden key
+// (ya vienen activados), los de búsqueda web y los que solo sirven para decisiones de enrutamiento.
+const YA_LISTADOS = new Set(['openai', 'google', 'groq', 'cerebras', 'mistral', 'nvidia', 'openrouter'])
+const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, ...LISTED_PLATFORMS
+  .filter(pl => !pl.keyless && !YA_LISTADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label))
+  .map(pl => {
+    const m = pl.label.match(/^(.*?)\s*\((.*)\)\s*$/)
+    return { nombre: m ? m[1]! : pl.label, para: m ? m[2]! : 'plan gratis', url: pl.url, platform: pl.value,
+      pasos: 'Crea tu cuenta en su web → genera una API key → pégala aquí con Pegar key.' }
+  })]
+const FREE_VISIBLES = 8
 
 const PASOS = ['Bienvenida', 'Proveedores', 'Estrategia', 'Tu clave', 'Probar', 'Listo'] as const
 
@@ -265,6 +278,8 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   })
 
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
+  const [verTodosFree, setVerTodosFree] = useState(false)
+  const [filtroFree, setFiltroFree] = useState('')
   const keysDe = (pl: string) => reales.filter(k => pl === 'openai' ? (k.platform === 'custom' && k.label === 'ChatGPT') : k.platform === pl)
   const proveedores = new Set(reales.map(k => k.platform ?? '')).size
   const apiKey = keyData?.apiKey ?? ''
@@ -329,16 +344,29 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
             (<b className="text-foreground">Sacar key</b>) y pégala aquí con <b className="text-foreground">Pegar key</b>. Empieza por ChatGPT y Gemini; luego suma más.
           </p>
           <div className="space-y-3">
-            {GRUPOS.map(g => (
+            {GRUPOS.map(g => {
+              const esFree = g.titulo === 'Free'
+              const filtrados = esFree
+                ? PROVEEDORES_FREE.filter(p => !filtroFree || `${p.nombre} ${p.para}`.toLowerCase().includes(filtroFree.toLowerCase()))
+                : g.items
+              const items = esFree && !verTodosFree && !filtroFree ? filtrados.slice(0, FREE_VISIBLES) : filtrados
+              return (
               <div key={g.titulo} className="overflow-hidden rounded-xl border">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
                   <span className="text-xs font-semibold uppercase tracking-wide">{g.titulo}</span>
-                  <span className="text-xs text-muted-foreground">{g.detalle}</span>
+                  <span className="text-xs text-muted-foreground">{esFree ? `${PROVEEDORES_FREE.length} proveedores gratis` : g.detalle}</span>
                 </div>
+                {esFree && (
+                  <div className="border-t px-3 py-2">
+                    <input value={filtroFree} onChange={e => setFiltroFree(e.target.value)} placeholder="Buscar proveedor gratis…"
+                      aria-label="Buscar proveedor gratis"
+                      className="w-full rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />
+                  </div>
+                )}
                 <table className="w-full text-sm">
                   <tbody>
-                    {g.items.map(p => (
-                      <Fragment key={p.nombre}>
+                    {items.map(p => (
+                      <Fragment key={p.platform}>
                       <tr className="border-t align-top">
                         <td className="px-3 py-2 font-medium">
                           {p.nombre}
@@ -375,8 +403,18 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                     ))}
                   </tbody>
                 </table>
+                {esFree && !filtroFree && filtrados.length > FREE_VISIBLES && (
+                  <button type="button" onClick={() => setVerTodosFree(v => !v)}
+                    className="w-full border-t px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+                    {verTodosFree ? 'Mostrar menos' : `Ver todos los gratis (${filtrados.length})`}
+                  </button>
+                )}
+                {esFree && filtroFree && !filtrados.length && (
+                  <div className="border-t px-3 py-2 text-xs text-muted-foreground">Ningún proveedor coincide con “{filtroFree}”.</div>
+                )}
               </div>
-            ))}
+              )
+            })}
           </div>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <Luz estado={{ color: 'verde', texto: 'Funciona' }} />
