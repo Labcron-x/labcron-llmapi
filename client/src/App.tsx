@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { MutationCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { ChevronDown, KeyRound, LogOut, Menu, MoreHorizontal, RefreshCw, Search, Settings, Sparkles } from 'lucide-react'
+import { BookOpen, ChevronDown, KeyRound, LogOut, Menu, MoreHorizontal, RefreshCw, Search, Settings, Sparkles } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -52,6 +52,7 @@ const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const AgentsPage = lazy(() => import('@/pages/AgentsPage'))
 const OrquestadorPage = lazy(() => import('@/pages/OrquestadorPage'))
 const SkillsPage = lazy(() => import('@/pages/SkillsPage'))
+const AyudaPage = lazy(() => import('@/pages/AyudaPage'))
 
 // Every failed mutation surfaces as an error toast, so no action fails
 // silently. A page that already shows the failure inline can opt out with
@@ -210,6 +211,7 @@ function AccountMenuItems({
   onChangeEmail: () => void
   onChangePassword: () => void
 }) {
+  const navigate = useNavigate()
   return (
     <>
       {showUpgrade && (
@@ -231,6 +233,10 @@ function AccountMenuItems({
       {!isDesktopApp && (
         <>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => navigate('/ayuda')}>
+            <BookOpen />
+            Manual de uso
+          </DropdownMenuItem>
           {showLocalCredentials && (
             <>
               <DropdownMenuItem onClick={onChangeEmail}>
@@ -529,6 +535,7 @@ function App() {
                       <Route path="/agents" element={<AgentsPage />} />
                       <Route path="/orquestador" element={<OrquestadorPage />} />
                       <Route path="/skills" element={<SkillsPage />} />
+                      <Route path="/ayuda" element={<AyudaPage />} />
                       <Route path="/fallback" element={<Navigate to="/models/chat" replace />} />
                       <Route path="/analytics" element={<AnalyticsPage />} />
                       <Route path="/logs" element={<LogsPage />} />
