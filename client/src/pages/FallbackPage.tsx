@@ -415,7 +415,7 @@ export default function FallbackPage() {
         description={t('strategies.description')}
         divider={false}
         actions={<div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => { setSetupCompleted(false); setWizardOpen(true) }}><Settings className="size-4" />Asistente de configuración</Button>
+          <Button variant="outline" size="sm" className="border-transparent bg-[#d90bfe] text-white hover:bg-[#b809d8] hover:text-white dark:bg-[#d90bfe] dark:hover:bg-[#b809d8]" onClick={() => { setSetupCompleted(false); setWizardOpen(true) }}><Settings className="size-4" />Asistente de configuración</Button>
           <ModelsTabs />
         </div>}
       />
