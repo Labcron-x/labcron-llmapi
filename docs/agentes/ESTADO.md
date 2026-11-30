@@ -36,6 +36,6 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-1. Router con código viejo: el proceso node PID 47600 (puerto 3001) se arrancó como admin y no se puede detener desde aquí; el usuario lo detiene, luego `labcron-llm.sh iniciar` (servidor ya compilado con T07) y el usuario regenera su clave en Keys (saldrá `labcron-`). Esperando también `npm login`. Orden: publicar `labcron@0.8.4` a mano (`npm publish -w cli --access public` en ~/labcron-llmapi) y DESPUÉS push de `main` (pedido por el usuario): así cli-release ve la versión publicada y no intenta publicar sin Trusted Publisher. Vigilar CI, Docker y cli-release con esperar-gh.sh.
+1. Push hecho (d03e038): CI y Docker en verde; cli-release falla con E404 hasta la primera publicación manual. Router reiniciado con el código nuevo (sin admin). Pendiente del usuario: regenerar la clave en Keys (labcron-) y guardarla con labcron-llm.sh clave; `npm login`. Luego: publicar `labcron@0.8.4` (`npm publish -w cli --access public`), re-ejecutar cli-release y pedir al usuario Trusted Publisher en npmjs.com. Pregunta abierta: ¿clientes con app de escritorio o Docker? (necesitan un release con tag).
 2. Después: el usuario configura Trusted Publisher en npmjs.com para `labcron` (Labcron-x / labcron-llmapi / cli-release.yml).
 3. El botón `setup-claude` de la tarjeta de Claude Code se queda (decisión del usuario).
