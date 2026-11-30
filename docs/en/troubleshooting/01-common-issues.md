@@ -89,9 +89,9 @@ The Store package is built by `npm --prefix desktop run dist:store` on Windows a
 **Fix:** If your large-window models have enough quota, size Claude Code to them:
 
 ```bash
-npx freellmapi setup-claude --url http://localhost:3001 --context-window max
+npx labcron setup-claude --url http://localhost:3001 --context-window max
 # or for one session:
-npx freellmapi launch --context-window max
+npx labcron launch --context-window max
 ```
 
 `max` uses `max_context_window` on the `auto` entry of `GET /v1/models`: the largest window among the active chain's enabled, tool-capable models that have a key, after the 1.25 margin and the model's per-minute token limit. It can be lower than the default when the large models have no tool support or a small per-minute token limit. `setup-claude` prints the window it wrote, and the larger one when there is one. You can also give a number (`--context-window 400k`). Claude Code does not accept values below 100k. Prompts above the median window then go only to the models that can hold them. Run the command again after you add or remove keys for large-window models.

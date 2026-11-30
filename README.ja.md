@@ -129,7 +129,7 @@
 ほとんどのエージェントは、1 つのコマンドで自動設定できます。このコマンドは稼働中のカタログを読み取り、既存の設定をバックアップしてからマージします。
 
 ```bash
-npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
+npx labcron setup-claude --url http://localhost:3001 --api-key <unified-key>
 ```
 
 **[対応エージェントの一覧とセットアップコマンド →](docs/en/clients/02-supported-agents.md)** · [ツールごとのレシピ、MCP サーバー、URL トークン →](docs/en/clients/01-agent-clients.md)
@@ -194,7 +194,7 @@ macOS 12 Monterey 以降では、**arm64 (Apple Silicon)** か **x64 (Intel)** �
 
 ## OpenAI 互換クライアントでの利用
 
-OpenAI 互換のベース URL を指定できるものなら何でも動きます。ベース URL を `http://localhost:3001/v1` に設定し、ダッシュボードの統合キーを使ってください。どのジェネレーターも `--dry-run` に対応しており、`npx freellmapi launch`(Claude Code)と `launch-codex`(Codex)は、認証情報を設定ファイルにまったく残しません。ルーターは、エージェントがセッションの途中で内部を調べられる MCP サーバーとしても機能します。
+OpenAI 互換のベース URL を指定できるものなら何でも動きます。ベース URL を `http://localhost:3001/v1` に設定し、ダッシュボードの統合キーを使ってください。どのジェネレーターも `--dry-run` に対応しており、`npx labcron launch`(Claude Code)と `launch-codex`(Codex)は、認証情報を設定ファイルにまったく残しません。ルーターは、エージェントがセッションの途中で内部を調べられる MCP サーバーとしても機能します。
 
 **ChatGPT** は、非公開の Secure MCP Tunnel を通じて、同じローカルルーターに接続します。
 `ask_freellmapi` MCP ツールは、ChatGPT から依頼されたタスクを `/v1/chat/completions` 経由でルーティングし、
@@ -203,7 +203,7 @@ URL と Bearer 認証はトンネルクライアントの設定に置かれ、�
 `MCP_INFERENCE_DEFAULT_MODEL` で設定します(未設定の場合は `auto`)。キーを Git や
 MCP の URL に含めてはいけません。**[ChatGPT のセットアップ →](docs/en/clients/01-agent-clients.md#chatgpt-private-secure-mcp-tunnel)**
 
-プロバイダーのキーは、ダッシュボードのセッショントークン(`FREELLMAPI_DASHBOARD_TOKEN` または `--token`)を使えばターミナルからも管理できます。`npx freellmapi keys add|list|remove|test <platform>` で、`keys test` は保存済みのキーを再確認します。[cli/README.md](cli/README.md#provider-keys) をご覧ください。
+プロバイダーのキーは、ダッシュボードのセッショントークン(`FREELLMAPI_DASHBOARD_TOKEN` または `--token`)を使えばターミナルからも管理できます。`npx labcron keys add|list|remove|test <platform>` で、`keys test` は保存済みのキーを再確認します。[cli/README.md](cli/README.md#provider-keys) をご覧ください。
 
 Labcron は設計上、ローカルファースト・シングルユーザーです。プロバイダーのキーは SQLite データベース内に暗号化して保存され、リクエストはあなたのマシンから、有効にした上流プロバイダーへ直接送られます。
 

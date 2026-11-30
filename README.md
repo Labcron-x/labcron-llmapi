@@ -192,10 +192,10 @@ console.log(r.choices[0].message.content);
 La CLI incluida configura cada agente con un comando: lee tu catálogo, respalda tu config y la combina.
 
 ```bash
-npx freellmapi setup-claude   --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Claude Code
-npx freellmapi setup-opencode --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # OpenCode
-npx freellmapi setup-qwen     --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Qwen Code
-npx freellmapi launch-codex   --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Codex, sin guardar la clave
+npx labcron setup-claude   --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Claude Code
+npx labcron setup-opencode --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # OpenCode
+npx labcron setup-qwen     --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Qwen Code
+npx labcron launch-codex   --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Codex, sin guardar la clave
 ```
 
 También hay comandos para Cline, Roo Code, Continue, Aider, Goose, Kilo Code, Crush y otros (`setup-<agente>`;
