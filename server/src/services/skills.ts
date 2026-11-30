@@ -27,6 +27,7 @@ export interface SkillItem {
 type SkillItemBase = Omit<SkillItem, 'descripcionEs' | 'categoria'>;
 
 export const CATEGORIAS = [
+  { id: 'ahorro', etiqueta: 'Ahorro de tokens y costos' },
   { id: 'desarrollo', etiqueta: 'Desarrollo y código' },
   { id: 'pruebas', etiqueta: 'Pruebas y calidad' },
   { id: 'seguridad', etiqueta: 'Seguridad' },

@@ -46,6 +46,7 @@ const FUENTE_FILTRO_LABEL: Record<'todas' | SkillSource, string> = {
 }
 
 const CATEGORIAS = [
+  { id: 'ahorro', label: 'Ahorro de tokens y costos' },
   { id: 'desarrollo', label: 'Desarrollo y código' },
   { id: 'pruebas', label: 'Pruebas y calidad' },
   { id: 'seguridad', label: 'Seguridad' },
@@ -135,6 +136,14 @@ export default function SkillsPage() {
     })
   }, [data?.items, q, fuente, categoria, tipo, estado])
 
+  const conteos = useMemo(() => {
+    const all = data?.items ?? []
+    return {
+      todas: all.length,
+      ...Object.fromEntries(CATEGORIAS.map(({ id }) => [id, all.filter((item) => categoriaDe(item) === id).length])),
+    } as Record<Categoria, number>
+  }, [data?.items])
+
   const grupos = useMemo(() => CATEGORIAS.map(({ id, label }) => {
     const groupItems = items.filter((item) => categoriaDe(item) === id)
     return {
@@ -171,7 +180,7 @@ export default function SkillsPage() {
           <p className="text-xs text-muted-foreground">Los cambios se aplican al abrir una nueva sesión de Claude Code.</p>
         </div>
 
-        <div className="grid gap-2 md:grid-cols-[1fr_160px_160px_160px_170px]">
+        <div className="grid gap-2 md:grid-cols-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar skill, agente o comando" className="pl-8" />
@@ -183,15 +192,6 @@ export default function SkillsPage() {
               <SelectItem value="ecc">{FUENTE_FILTRO_LABEL.ecc}</SelectItem>
               <SelectItem value="orquestador">{FUENTE_FILTRO_LABEL.orquestador}</SelectItem>
               <SelectItem value="propia">{FUENTE_FILTRO_LABEL.propia}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={categoria} onValueChange={(v) => setCategoria((v ?? 'todas') as Categoria)}>
-            <SelectTrigger><SelectValue>{(v: string) => (v === 'todas' ? 'Todas las categorías' : CATEGORIA_LABEL[v as CategoriaId] ?? 'Categoría')}</SelectValue></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todas">Todas las categorías</SelectItem>
-              {CATEGORIAS.map(({ id, label }) => (
-                <SelectItem key={id} value={id}>{label}</SelectItem>
-              ))}
             </SelectContent>
           </Select>
           <Select value={tipo} onValueChange={(v) => setTipo((v ?? 'todos') as 'todos' | SkillType)}>
@@ -213,6 +213,27 @@ export default function SkillsPage() {
           </Select>
         </div>
 
+        <div className="flex flex-wrap gap-2">
+          <Button
+            key="todas"
+            variant={categoria === 'todas' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setCategoria('todas')}
+          >
+            {`Todas (${conteos.todas})`}
+          </Button>
+          {CATEGORIAS.map(({ id }) => (
+            <Button
+              key={id}
+              variant={categoria === id ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCategoria(id)}
+            >
+              {`${CATEGORIA_LABEL[id]} (${conteos[id]})`}
+            </Button>
+          ))}
+        </div>
+
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Cargando…</p>
         ) : (
@@ -230,7 +251,13 @@ export default function SkillsPage() {
                     <div key={`${item.tipo}:${item.nombre}`} className="flex items-start gap-3 px-4 py-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-sm">{item.nombre}</span>
+                          <span className="inline-flex items-center gap-2">
+                            <span
+                              className={`size-2 shrink-0 rounded-full ${item.activa ? 'bg-emerald-500' : 'bg-orange-500'}`}
+                              title={item.activa ? 'Activa' : 'Desactivada'}
+                            />
+                            <span className="font-medium text-sm">{item.nombre}</span>
+                          </span>
                           {item.tipo === 'comando' ? (
                             <code className="font-mono text-xs text-muted-foreground">{item.uso ?? `/${item.nombre}`}</code>
                           ) : null}

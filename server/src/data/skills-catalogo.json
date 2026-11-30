@@ -133,7 +133,7 @@
   },
   "agente:harness-optimizer": {
     "es": "Mejora la fiabilidad y coste de la configuración local del agente mediante evaluación basada en métricas pass@k.",
-    "categoria": "ia"
+    "categoria": "ahorro"
   },
   "agente:healthcare-reviewer": {
     "es": "Revisa código de aplicaciones de salud para garantizar seguridad clínica, precisión de sistemas y cumplimiento de PHI.",
@@ -289,7 +289,7 @@
   },
   "comando:aside": {
     "es": "Responde preguntas rápidas sin interrumpir el contexto de la tarea actual, reanudando el trabajo automáticamente después de responder.",
-    "categoria": "productividad"
+    "categoria": "ahorro"
   },
   "comando:astra-review": {
     "es": "Envía el código a GPT-6-Astra para una revisión independiente entre proveedores y corrige los hallazgos encontrados.",
@@ -313,7 +313,7 @@
   },
   "comando:cost-report": {
     "es": "Genera informes locales de costes de Claude Code a partir del registro de métricas de seguimiento de gastos, con exportación a CSV.",
-    "categoria": "negocio"
+    "categoria": "ahorro"
   },
   "comando:cpp-build": {
     "es": "Corrige errores de compilación, problemas de CMake y errores de enlazar en C++ de forma incremental con cambios quirúrgicos mínimos.",
@@ -481,7 +481,7 @@
   },
   "comando:model-route": {
     "es": "Recomienda el mejor nivel de modelo para la tarea actual según su complejidad, riesgo y presupuesto.",
-    "categoria": "ia"
+    "categoria": "ahorro"
   },
   "comando:multi-backend": {
     "es": "Ejecuta un flujo de trabajo multi-modelo enfocado en el backend para APIs, algoritmos y lógica.",
@@ -665,7 +665,7 @@
   },
   "comando:token-card": {
     "es": "Genera una tarjeta de estadísticas de uso de tokens a partir de registros locales.",
-    "categoria": "productividad"
+    "categoria": "ahorro"
   },
   "comando:ui-canvas": {
     "es": "Previsualiza y edita maquetas de componentes UI en el navegador para exportarlas.",
@@ -673,7 +673,7 @@
   },
   "comando:update-codemaps": {
     "es": "Analiza la estructura del proyecto y genera mapas de arquitectura con tokens optimizados.",
-    "categoria": "docs"
+    "categoria": "ahorro"
   },
   "comando:update-docs": {
     "es": "Sincroniza la documentación con archivos fuente como scripts, esquemas, rutas y exportaciones.",
@@ -909,7 +909,7 @@
   },
   "skill:context-budget": {
     "es": "Consulta el uso de contexto nativo sin escanear archivos y realiza auditorías estáticas de componentes solo cuando se solicita explícitamente.",
-    "categoria": "productividad"
+    "categoria": "ahorro"
   },
   "skill:continuous-agent-loop": {
     "es": "Patrones para bucles de agentes autónomos continuos con controles de calidad, evaluaciones y mecanismos de recuperación ante fallos.",
@@ -933,11 +933,11 @@
   },
   "skill:cost-aware-llm-pipeline": {
     "es": "Patrones de optimización de costos para el uso de APIs de LLM mediante enrutamiento, seguimiento de presupuestos y caché.",
-    "categoria": "ia"
+    "categoria": "ahorro"
   },
   "skill:cost-tracking": {
     "es": "Rastrea e informa sobre el uso de tokens, gastos y presupuestos de Claude Code desde el registro de métricas.",
-    "categoria": "productividad"
+    "categoria": "ahorro"
   },
   "skill:council": {
     "es": "Convoca un consejo de cuatro voces para decisiones ambiguas, compensaciones y llamadas de aprobación.",
@@ -1073,7 +1073,7 @@
   },
   "skill:documentation-lookup": {
     "es": "Consulta documentación actualizada de librerías y frameworks vía Context7 MCP en lugar de datos de entrenamiento.",
-    "categoria": "docs"
+    "categoria": "ahorro"
   },
   "skill:dotnet-patterns": {
     "es": "Patrones idiomáticos de C# y .NET: inyección de dependencias, async/await y convenciones para apps robustas.",
@@ -1309,7 +1309,7 @@
   },
   "skill:iterative-retrieval": {
     "es": "Patrón para refinar progresivamente la recuperación de contexto para resolver problemas de contexto en subagentes mediante múltiples pasadas.",
-    "categoria": "ia"
+    "categoria": "ahorro"
   },
   "skill:ito-baskets": {
     "es": "Herramienta de solo lectura para datos de cestas Itô y mercados de predicción: indexación de catálogos, comparación con investigación y creación de resúmenes de mercado.",
@@ -1573,7 +1573,7 @@
   },
   "skill:orquestar-agentes": {
     "es": "Orquesta y delega tareas en agentes de CLI para ahorrar tokens, dividiendo el trabajo en tareas paralelas y validando resultados.",
-    "categoria": "productividad"
+    "categoria": "ahorro"
   },
   "skill:osint-investigation": {
     "es": "Metodología de investigación OSINT para extraer pistas, conectar evidencia fragmentada y verificar entidades en investigaciones complejas.",
@@ -1649,7 +1649,7 @@
   },
   "skill:prompt-caching-strategy": {
     "es": "Optimiza la tasa de aciertos de caché en los mensajes para reducir costes de API y mejorar la latencia en modelos de lenguaje.",
-    "categoria": "ia"
+    "categoria": "ahorro"
   },
   "skill:prompt-optimizer": {
     "es": "Analiza borradores de instrucciones, detecta la intención y genera un mensaje optimizado con diagnóstico y justificación.",
@@ -1865,7 +1865,7 @@
   },
   "skill:strategic-compact": {
     "es": "Sugiere compactación manual del contexto en intervalos lógicos para preservar la información durante las fases de la tarea.",
-    "categoria": "productividad"
+    "categoria": "ahorro"
   },
   "skill:swift-actor-persistence": {
     "es": "Persistencia de datos segura en hilos en Swift usando actores, con caché en memoria y almacenamiento en archivo.",
@@ -1933,11 +1933,11 @@
   },
   "skill:token-budget-advisor": {
     "es": "Ofrece opciones de profundidad de respuesta (25%/50%/75%/100%) con estimaciones de tokens antes de responder, ayudando a controlar la longitud de la respuesta o el presupuesto de tokens.",
-    "categoria": "productividad"
+    "categoria": "ahorro"
   },
   "skill:token-card": {
     "es": "Renderiza una tarjeta de estadísticas de uso de tokens a partir de registros de sesiones locales de Claude Code, Codex, Gemini CLI y OpenCode, y la confirma como archivo en el repositorio.",
-    "categoria": "productividad"
+    "categoria": "ahorro"
   },
   "skill:typescript-patterns": {
     "es": "Patrones de TypeScript para código estricto, seguro y mantenible en aplicaciones modernas de TypeScript y JavaScript, abarcando configuración del compilador, tipos y manejo de errores.",

@@ -7,6 +7,7 @@ const catalogoPath = fileURLToPath(new URL('../server/src/data/skills-catalogo.j
 const { listSkills } = await import(pathToFileURL(skillsModulePath).href);
 
 const CATEGORIAS = [
+  ['ahorro', 'Ahorro de tokens y costos'],
   ['desarrollo', 'Desarrollo y código'],
   ['pruebas', 'Pruebas y calidad'],
   ['seguridad', 'Seguridad'],
