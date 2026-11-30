@@ -149,14 +149,14 @@ Con *Test* compruebas cada key. La lista completa, con los límites de cada mode
 **Paso 3. Ordenar la cadena de respaldo** (opcional). En **Fallback Chain**, arrastra los modelos en el orden que
 prefieras. `auto` sigue ese orden; las estrategias `auto:*` lo ignoran y ordenan por puntaje.
 
-**Paso 4. Copiar tu clave unificada.** Está en el encabezado de la página **Keys** y empieza con `freellmapi-`. Es
+**Paso 4. Copiar tu clave unificada.** Está en el encabezado de la página **Keys** y empieza con `labcron-` (claves antiguas: `freellmapi-`). Es
 la **única** clave que usan tus programas. No la confundas con la licencia premium (`fla_...`).
 
 **Paso 5. Probar.** En el **Playground** del panel, o desde la terminal:
 
 ```bash
 curl http://localhost:3001/v1/chat/completions \
-  -H "Authorization: Bearer freellmapi-TU-CLAVE" \
+  -H "Authorization: Bearer labcron-TU-CLAVE" \
   -H "Content-Type: application/json" \
   -d '{"model":"auto","messages":[{"role":"user","content":"Hola, ¿qué modelo eres?"}]}'
 ```
@@ -168,7 +168,7 @@ Cualquier cliente de OpenAI sirve: cambia la URL base a `http://localhost:3001/v
 **Python**
 ```python
 from openai import OpenAI
-cliente = OpenAI(base_url="http://localhost:3001/v1", api_key="freellmapi-TU-CLAVE")
+cliente = OpenAI(base_url="http://localhost:3001/v1", api_key="labcron-TU-CLAVE")
 r = cliente.chat.completions.create(model="auto", messages=[{"role": "user", "content": "Resume esto en 3 líneas: ..."}])
 print(r.choices[0].message.content)
 ```
@@ -176,7 +176,7 @@ print(r.choices[0].message.content)
 **JavaScript / TypeScript**
 ```js
 import OpenAI from "openai";
-const cliente = new OpenAI({ baseURL: "http://localhost:3001/v1", apiKey: "freellmapi-TU-CLAVE" });
+const cliente = new OpenAI({ baseURL: "http://localhost:3001/v1", apiKey: "labcron-TU-CLAVE" });
 const r = await cliente.chat.completions.create({ model: "auto:fast", messages: [{ role: "user", content: "Hola" }] });
 console.log(r.choices[0].message.content);
 ```
@@ -192,10 +192,10 @@ console.log(r.choices[0].message.content);
 La CLI incluida configura cada agente con un comando: lee tu catálogo, respalda tu config y la combina.
 
 ```bash
-npx labcron setup-claude   --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Claude Code
-npx labcron setup-opencode --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # OpenCode
-npx labcron setup-qwen     --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Qwen Code
-npx labcron launch-codex   --url http://localhost:3001 --api-key freellmapi-TU-CLAVE   # Codex, sin guardar la clave
+npx labcron setup-claude   --url http://localhost:3001 --api-key labcron-TU-CLAVE   # Claude Code
+npx labcron setup-opencode --url http://localhost:3001 --api-key labcron-TU-CLAVE   # OpenCode
+npx labcron setup-qwen     --url http://localhost:3001 --api-key labcron-TU-CLAVE   # Qwen Code
+npx labcron launch-codex   --url http://localhost:3001 --api-key labcron-TU-CLAVE   # Codex, sin guardar la clave
 ```
 
 También hay comandos para Cline, Roo Code, Continue, Aider, Goose, Kilo Code, Crush y otros (`setup-<agente>`;
@@ -211,7 +211,7 @@ el trabajo entre agentes de CLI. Con este router, el agente **`labcron`** trabaj
 S=~/.claude/skills/orquestar-agentes/scripts
 bash $S/labcron-llm.sh instalar          # 1. instala, configura y arranca
 bash $S/labcron-llm.sh panel             # 2. cuenta local + keys de proveedores
-bash $S/labcron-llm.sh clave freellmapi-TU-CLAVE   # 3. guarda la clave unificada
+bash $S/labcron-llm.sh clave labcron-TU-CLAVE   # 3. guarda la clave unificada
 bash $S/labcron-llm.sh prueba            # 4. comprueba (✔ en todo y "respuesta: OK")
 ```
 
@@ -249,7 +249,7 @@ Si el router está apagado, el agente lo arranca solo. A mano: `lanzar.sh labcro
 | Síntoma | Solución |
 |---|---|
 | `npm install` falla con `better-sqlite3` | Usas Node 25 o superior. Instala Node 22 LTS o usa la opción A, que baja uno portátil |
-| `401 Invalid API key` | Usa la clave unificada `freellmapi-...` del encabezado de Keys, no la licencia `fla_...` |
+| `401 Invalid API key` | Usa la clave unificada `labcron-...` del encabezado de Keys, no la licencia `fla_...` |
 | `All models exhausted` | Todas tus keys llegaron a su límite. Agrega keys de más proveedores o espera al reinicio de cuota |
 | Puerto 3001 ocupado | Cambia `PORT` en `.env` (y `LABCRON_URL` en la config del orquestador) |
 | En Windows aparece "ERROR: El sistema no ha podido encontrar la clave... del Registro" | Es la detección de proxy de Windows; no afecta al router |

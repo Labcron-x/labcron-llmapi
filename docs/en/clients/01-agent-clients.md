@@ -425,7 +425,7 @@ Gemini CLI and Gemini-lineage clients can speak Google's wire format directly:
 
 ```bash
 export GOOGLE_GEMINI_BASE_URL=http://localhost:3001
-export GEMINI_API_KEY=freellmapi-your-unified-key
+export GEMINI_API_KEY=labcron-your-unified-key
 gemini
 ```
 
@@ -495,7 +495,7 @@ For Claude Code:
 
 ```bash
 claude mcp add --transport http freellmapi http://localhost:3001/mcp \
-  --header "Authorization: Bearer freellmapi-your-unified-key"
+  --header "Authorization: Bearer labcron-your-unified-key"
 ```
 
 Any MCP client that speaks Streamable HTTP works the same way: point it at `/mcp` with the
@@ -514,7 +514,7 @@ The three relevant settings are deliberately separate:
 | Setting | Where it lives | Example |
 | --- | --- | --- |
 | Base URL | `mcp.server_urls[].url` in tunnel-client | `http://127.0.0.1:3001/mcp` |
-| API key | `FREELLMAPI_MCP_AUTHORIZATION` environment variable | `Bearer freellmapi-...` |
+| API key | `FREELLMAPI_MCP_AUTHORIZATION` environment variable | `Bearer labcron-...` |
 | Default model | Labcron `MCP_INFERENCE_DEFAULT_MODEL` | `auto`, a model id, or `auto:<profile>` |
 
 1. Enable the MCP surface as shown above. Optionally set the default model before starting
@@ -568,7 +568,7 @@ models:
     provider: openai
     model: auto
     apiBase: http://localhost:3001/v1
-    apiKey: freellmapi-your-unified-key
+    apiKey: labcron-your-unified-key
     useLegacyCompletionsEndpoint: true
     roles:
       - autocomplete
