@@ -16,7 +16,8 @@
     "modelsMenu": "Procházet typy modelů",
     "agents": "Agenti",
     "logs": "Logy",
-    "analyticsMenu": "Stránky analytiky"
+    "analyticsMenu": "Stránky analytiky",
+    "skills": "Skills"
   },
   "auth": {
     "createYourAccount": "Vytvořte si účet",

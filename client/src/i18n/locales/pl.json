@@ -16,7 +16,8 @@
     "modelsMenu": "Przeglądaj typy modeli",
     "agents": "Agenci",
     "logs": "Logi",
-    "analyticsMenu": "Strony analityki"
+    "analyticsMenu": "Strony analityki",
+    "skills": "Skills"
   },
   "auth": {
     "createYourAccount": "Utwórz swoje konto",

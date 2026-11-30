@@ -16,7 +16,8 @@
     "modelsMenu": "მოდელის ტიპების დათვალიერება",
     "agents": "აგენტები",
     "logs": "ჟურნალი",
-    "analyticsMenu": "ანალიტიკის გვერდები"
+    "analyticsMenu": "ანალიტიკის გვერდები",
+    "skills": "Skills"
   },
   "auth": {
     "createYourAccount": "შექმენით თქვენი ანგარიში",

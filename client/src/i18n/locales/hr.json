@@ -16,7 +16,8 @@
     "modelsMenu": "Pregledajte vrste modela",
     "agents": "Agenti",
     "logs": "Logovi",
-    "analyticsMenu": "Stranice analitike"
+    "analyticsMenu": "Stranice analitike",
+    "skills": "Skills"
   },
   "auth": {
     "createYourAccount": "Kreirajte svoj račun",

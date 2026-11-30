@@ -16,7 +16,8 @@
     "modelsMenu": "Parcourir les types de modèles",
     "agents": "Agents",
     "logs": "Journaux",
-    "analyticsMenu": "Pages d'analytique"
+    "analyticsMenu": "Pages d'analytique",
+    "skills": "Skills"
   },
   "auth": {
     "createYourAccount": "Créez votre compte",

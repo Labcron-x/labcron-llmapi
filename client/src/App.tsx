@@ -51,6 +51,7 @@ const PremiumPage = lazy(() => import('@/pages/PremiumPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const AgentsPage = lazy(() => import('@/pages/AgentsPage'))
 const OrquestadorPage = lazy(() => import('@/pages/OrquestadorPage'))
+const SkillsPage = lazy(() => import('@/pages/SkillsPage'))
 
 // Every failed mutation surfaces as an error toast, so no action fails
 // silently. A page that already shows the failure inline can opt out with
@@ -80,6 +81,7 @@ const navItems = [
   { to: '/agents', labelKey: 'nav.agents' },
   // Labcron: sección propia (texto en español, sin clave de i18n).
   { to: '/orquestador', labelKey: 'nav.orquestador', label: 'Orquestador' },
+  { to: '/skills', labelKey: 'nav.skills', label: 'Skills' },
   { to: '/analytics', labelKey: 'nav.analytics' },
   // Premium oculto para los usuarios de Labcron (es la suscripción del autor original). La página sigue en
   // /premium para el dueño; reactivar aquí cuando Labcron ofrezca su propio servicio.
@@ -526,6 +528,7 @@ function App() {
                       <Route path="/keys" element={<KeysPage />} />
                       <Route path="/agents" element={<AgentsPage />} />
                       <Route path="/orquestador" element={<OrquestadorPage />} />
+                      <Route path="/skills" element={<SkillsPage />} />
                       <Route path="/fallback" element={<Navigate to="/models/chat" replace />} />
                       <Route path="/analytics" element={<AnalyticsPage />} />
                       <Route path="/logs" element={<LogsPage />} />
