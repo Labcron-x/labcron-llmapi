@@ -318,7 +318,7 @@ build signs the dashboard in automatically with a hidden local account, so
 you're never prompted for credentials and never need one.
 
 The only credential you need is your **unified API key** — the
-`freellmapi-…` token your OpenAI/Anthropic client points at. Get it from:
+`labcron-…` token your OpenAI/Anthropic client points at. Get it from:
 
 - the tray popover — click the tray icon, then **Copy Key**, or
 - the dashboard **Keys** page header (tray → **Open Dashboard**).

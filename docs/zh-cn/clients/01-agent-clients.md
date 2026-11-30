@@ -170,7 +170,7 @@ Gemini CLI 和 Gemini 系客户端能直接说 Google 的线上格式：
 
 ```bash
 export GOOGLE_GEMINI_BASE_URL=http://localhost:3001
-export GEMINI_API_KEY=freellmapi-your-unified-key
+export GEMINI_API_KEY=labcron-your-unified-key
 gemini
 ```
 
@@ -224,7 +224,7 @@ curl -X PUT http://localhost:3001/api/settings/enable-mcp \
 
 ```bash
 claude mcp add --transport http freellmapi http://localhost:3001/mcp \
-  --header "Authorization: Bearer freellmapi-your-unified-key"
+  --header "Authorization: Bearer labcron-your-unified-key"
 ```
 
 任何说 Streamable HTTP 的 MCP 客户端都一样：指向 `/mcp`，用统一密钥作 Bearer 令牌。
@@ -241,7 +241,7 @@ models:
     provider: openai
     model: auto
     apiBase: http://localhost:3001/v1
-    apiKey: freellmapi-your-unified-key
+    apiKey: labcron-your-unified-key
     useLegacyCompletionsEndpoint: true
     roles:
       - autocomplete
