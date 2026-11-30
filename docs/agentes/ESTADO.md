@@ -19,10 +19,13 @@
 
 | ID | Tarea | Agente | Modelo | Estado |
 |---|---|---|---|---|
-| T01 | Quitar la sección "Inicio rápido" de /agents | agy | gemini-3.8-flash-medium | En curso |
+| T01 | Quitar la sección "Inicio rápido" de /agents | opencode (agy sin cuota) | opencode/big-pickle | Hecha |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
+- `npm run lint -w client` ya fallaba en `main` antes de T01 (38 problemas en otros archivos): compara contra esa base.
+- agy sin cuota individual hasta ~2026-12-03; mientras tanto, código y UI a `opencode` / `labcron`.
+
 ## Siguiente paso
 
-1. Validar T01, integrarla y recompilar el panel.
+1. Sin tareas pendientes. Push de `main` solo si el usuario lo pide.
