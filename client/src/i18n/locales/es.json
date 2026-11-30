@@ -2,7 +2,7 @@
   "nav": {
     "models": "Modelos",
     "playground": "Entorno de pruebas",
-    "keys": "Claves",
+    "keys": "API Keys",
     "analytics": "Analíticas",
     "premium": "Premium",
     "upgrade": "Actualizar",
@@ -407,7 +407,7 @@
     }
   },
   "keys": {
-    "pageTitle": "Claves",
+    "pageTitle": "API Keys",
     "pageDescription": "Las credenciales de los proveedores y la clave API unificada con la que se conectan tus aplicaciones.",
     "tabProviders": "Proveedores",
     "checklistSummary": "{configured} de {total} proveedores configurados",

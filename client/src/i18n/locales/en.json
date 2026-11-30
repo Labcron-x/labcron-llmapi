@@ -2,7 +2,7 @@
   "nav": {
     "models": "Models",
     "playground": "Playground",
-    "keys": "Keys",
+    "keys": "API Keys",
     "agents": "Agents",
     "analytics": "Analytics",
     "premium": "Premium",
@@ -407,7 +407,7 @@
     }
   },
   "keys": {
-    "pageTitle": "Keys",
+    "pageTitle": "API Keys",
     "pageDescription": "Provider credentials and the unified API key your apps connect with.",
     "tabProviders": "Providers",
     "checklistSummary": "{configured} of {total} providers configured",
