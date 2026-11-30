@@ -1,7 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import type { Express } from 'express';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { createUpdateRouter } from '../../routes/update.js';
 
 const LOCAL_SHA = '0123456789abcdef0123456789abcdef01234567';
@@ -86,22 +89,35 @@ function compareBody(status: 'identical' | 'ahead' | 'behind' | 'diverged', mess
   };
 }
 
-function createTestApp(overrides: Parameters<typeof createUpdateRouter>[0] = {}) {
+function createTestApp(
+  overrides: Parameters<typeof createUpdateRouter>[0] = {},
+  network: { remoteAddress?: string; realDiscovery?: boolean } = {},
+) {
   const app = express();
+  if (network.remoteAddress) {
+    app.use((req, _res, next) => {
+      Object.defineProperty(req.socket, 'remoteAddress', { value: network.remoteAddress, configurable: true });
+      next();
+    });
+  }
   const fetchMock = overrides.fetch ?? vi.fn(async () => response(compareBody('identical')));
   const execMock = overrides.execFile ?? vi.fn(async () => ({ stdout: `${LOCAL_SHA}\n` }));
   const logger = overrides.logger ?? { error: vi.fn(), log: vi.fn() };
+  const spawnMock = overrides.spawn ?? vi.fn(() => ({ unref: vi.fn() }));
   app.use('/api/update', createUpdateRouter({
     env: {},
     cwd: '/worktree/server',
     now: () => NOW,
     version: () => VERSION,
+    findLabcronScript: network.realDiscovery ? undefined : () => null,
+    findBash: network.realDiscovery ? undefined : () => null,
     ...overrides,
     fetch: fetchMock,
     execFile: execMock,
     logger,
+    spawn: spawnMock,
   }));
-  return { app, fetchMock, execMock, logger };
+  return { app, fetchMock, execMock, logger, spawnMock };
 }
 
 describe('Update API', () => {
@@ -128,7 +144,22 @@ describe('Update API', () => {
         checkedAt: '2026-07-28T14:00:00.000Z',
       });
       expect(fetchMock).toHaveBeenCalledWith(
-        `https://api.github.com/repos/tashfeenahmed/freellmapi/compare/${LOCAL_SHA}...main`,
+        `https://api.github.com/repos/Labcron-x/labcron-llmapi/compare/${LOCAL_SHA}...main`,
+        expect.any(Object),
+      );
+    });
+
+    it('uses the configured repository override, trimming whitespace', async () => {
+      const fetchMock = vi.fn(async () => response(compareBody('identical')));
+      const { app } = createTestApp({
+        env: { LABCRON_UPDATE_REPOSITORY: '  Otro-org/otro-repo  ' },
+        fetch: fetchMock,
+      });
+
+      await httpGet(app, '/api/update/check');
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        `https://api.github.com/repos/Otro-org/otro-repo/compare/${LOCAL_SHA}...main`,
         expect.any(Object),
       );
     });
@@ -136,7 +167,7 @@ describe('Update API', () => {
     it('prefers a validated packaged-build identity and truncates commit messages', async () => {
       const longMessage = 'x'.repeat(250);
       const fetchMock = vi.fn(async (url: string | URL | RequestInfo) => (String(url).includes('/releases/latest')
-        ? response({ tag_name: 'v0.12.0', html_url: 'https://github.com/tashfeenahmed/freellmapi/releases/tag/v0.12.0' })
+        ? response({ tag_name: 'v0.12.0', html_url: 'https://github.com/Labcron-x/labcron-llmapi/releases/tag/v0.12.0' })
         : response(compareBody('ahead', longMessage))));
       const execMock = vi.fn(async () => ({ stdout: `${REMOTE_SHA}\n` }));
       const { app } = createTestApp({
@@ -191,7 +222,7 @@ describe('Update API', () => {
           if (String(url).includes('/releases/latest')) {
             return response({
               tag_name: 'v0.11.0',
-              html_url: 'https://github.com/tashfeenahmed/freellmapi/releases/tag/v0.11.0',
+              html_url: 'https://github.com/Labcron-x/labcron-llmapi/releases/tag/v0.11.0',
             });
           }
           return response(compareBody('identical'));
@@ -205,7 +236,7 @@ describe('Update API', () => {
 
         expect(result.body).toMatchObject({ status: 'current', installation });
         expect(fetchMock).toHaveBeenCalledWith(
-          `https://api.github.com/repos/tashfeenahmed/freellmapi/compare/${LOCAL_SHA}...v0.11.0`,
+          `https://api.github.com/repos/Labcron-x/labcron-llmapi/compare/${LOCAL_SHA}...v0.11.0`,
           expect.any(Object),
         );
         // 'identical' against the tag: no update offered for untagged main commits.
@@ -217,7 +248,7 @@ describe('Update API', () => {
           if (String(url).includes('/releases/latest')) {
             return response({
               tag_name: 'v0.12.0',
-              html_url: 'https://github.com/tashfeenahmed/freellmapi/releases/tag/v0.12.0',
+              html_url: 'https://github.com/Labcron-x/labcron-llmapi/releases/tag/v0.12.0',
             });
           }
           return response(compareBody('ahead'));
@@ -254,7 +285,7 @@ describe('Update API', () => {
           if (String(url).includes('/releases/latest')) {
             return response({
               tag_name: 'v0.11.0',
-              html_url: 'https://github.com/tashfeenahmed/freellmapi/releases/tag/v0.11.0',
+              html_url: 'https://github.com/Labcron-x/labcron-llmapi/releases/tag/v0.11.0',
             });
           }
           return response({ message: 'rate limited' }, 403);
@@ -324,7 +355,7 @@ describe('Update API', () => {
       });
       expect(fetchMock).toHaveBeenNthCalledWith(
         2,
-        'https://github.com/tashfeenahmed/freellmapi/commits/main.atom',
+        'https://github.com/Labcron-x/labcron-llmapi/commits/main.atom',
         expect.any(Object),
       );
     });
@@ -787,6 +818,178 @@ describe('Update API', () => {
 
       const { app: plain } = createTestApp({ env: { FREELLMAPI_INSTALL_METHOD: 'docker', FREELLMAPI_COMMIT_SHA: LOCAL_SHA } });
       expect((await httpGet(plain, '/api/update/status')).body).not.toHaveProperty('selfUpdate');
+    });
+  });
+
+  describe('source self-update capability', () => {
+    const script = '/home/labcron/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh';
+    const bash = 'C:\\Program Files\\Git\\bin\\bash.exe';
+
+    it('advertises selfUpdate on /status and /check when script and bash are found', async () => {
+      const { app } = createTestApp({ findLabcronScript: () => script, findBash: () => bash });
+
+      expect((await httpGet(app, '/api/update/status')).body.selfUpdate).toBe(true);
+      expect((await httpGet(app, '/api/update/check')).body.selfUpdate).toBe(true);
+    });
+
+    it('does not advertise selfUpdate without bash', async () => {
+      const { app } = createTestApp({ findLabcronScript: () => script, findBash: () => null });
+
+      expect((await httpGet(app, '/api/update/status')).body).not.toHaveProperty('selfUpdate');
+      expect((await httpGet(app, '/api/update/check')).body).not.toHaveProperty('selfUpdate');
+    });
+  });
+
+  describe('Git Bash discovery', () => {
+    const script = '/home/labcron/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh';
+
+    it('prefers the Program Files Git Bash without consulting git.exe', async () => {
+      const whichGit = vi.fn(() => 'D:/Tools/Git/cmd/git.exe');
+      const { app } = createTestApp({
+        env: { ProgramFiles: 'C:\\Program Files' },
+        platform: 'win32',
+        exists: file => file === 'C:\\Program Files\\Git\\bin\\bash.exe',
+        whichGit,
+        findLabcronScript: () => script,
+      }, { realDiscovery: true });
+
+      expect((await httpGet(app, '/api/update/status')).body.selfUpdate).toBe(true);
+      expect(whichGit).not.toHaveBeenCalled();
+    });
+
+    it('uses the git.exe sibling but never WSL bash', async () => {
+      const gitExe = 'D:/Tools/Git/cmd/git.exe';
+      const gitBash = resolve(dirname(gitExe), '..', 'bin', 'bash.exe');
+      const exists = vi.fn((file: string) => (
+        file === gitBash || file.replace(/\//g, '\\').toLowerCase() === 'c:\\windows\\system32\\bash.exe'
+      ));
+      const { app } = createTestApp({
+        env: { ProgramFiles: 'C:\\Windows' },
+        platform: 'win32',
+        exists,
+        whichGit: () => gitExe,
+        findLabcronScript: () => script,
+      }, { realDiscovery: true });
+
+      expect((await httpGet(app, '/api/update/status')).body.selfUpdate).toBe(true);
+      expect(exists).toHaveBeenCalledWith(gitBash);
+      expect(exists).not.toHaveBeenCalledWith('c:\\windows\\system32\\bash.exe');
+    });
+  });
+
+  describe('POST /api/update/apply (source self-update)', () => {
+    const script = '/home/labcron/.codex/skills/orquestar-codex/scripts/labcron-llm.sh';
+    const bash = 'C:\\Program Files\\Git\\bin\\bash.exe';
+    let repoRoot: string;
+
+    beforeEach(async () => {
+      repoRoot = await mkdtemp(join(tmpdir(), 'labcron-update-'));
+      await mkdir(join(repoRoot, 'server'));
+    });
+
+    afterEach(async () => {
+      await rm(repoRoot, { recursive: true, force: true });
+    });
+
+    it('starts the orchestrator script from loopback with no client data in the command', async () => {
+      const unref = vi.fn();
+      const spawnMock = vi.fn((_command: string, _args: string[], _options: unknown) => ({ unref }));
+      const { app } = createTestApp({
+        cwd: join(repoRoot, 'server'),
+        findLabcronScript: () => script,
+        findBash: () => bash,
+        spawn: spawnMock,
+      });
+
+      const result = await httpPost(app, '/api/update/apply?script=malicious&args=evil');
+
+      expect(result).toEqual({ status: 202, body: { started: true } });
+      expect(spawnMock).toHaveBeenCalledOnce();
+      const [command, args, options] = spawnMock.mock.calls[0];
+      expect(command).toBe(bash);
+      expect(args).toEqual([script, 'actualizar']);
+      expect(options.cwd).toBe(repoRoot);
+      expect(options.detached).toBe(true);
+      expect(options.windowsHide).toBe(true);
+      expect(options.stdio[0]).toBe('ignore');
+      expect(options.stdio[1]).toBe(options.stdio[2]);
+      expect(typeof options.stdio[1]).toBe('number');
+      expect(unref).toHaveBeenCalledOnce();
+      expect(await readFile(join(repoRoot, 'actualizacion.log'), 'utf8')).toBe('');
+    });
+
+    it('uses the repo root itself when started from the repository root', async () => {
+      const spawnMock = vi.fn((_command: string, _args: string[], options: { cwd: string }) => ({ unref: vi.fn(), options }));
+      const { app } = createTestApp({
+        cwd: repoRoot,
+        findLabcronScript: () => script,
+        findBash: () => bash,
+        spawn: spawnMock,
+      });
+
+      const result = await httpPost(app, '/api/update/apply');
+
+      expect(result.status).toBe(202);
+      expect(spawnMock.mock.calls[0][2].cwd).toBe(repoRoot);
+      expect(await readFile(join(repoRoot, 'actualizacion.log'), 'utf8')).toBe('');
+    });
+
+    it('accepts an IPv4-mapped IPv6 loopback address', async () => {
+      const spawnMock = vi.fn((_command: string, _args: string[], _options: unknown) => ({ unref: vi.fn() }));
+      const { app } = createTestApp({
+        cwd: join(repoRoot, 'server'),
+        findLabcronScript: () => script,
+        findBash: () => bash,
+        spawn: spawnMock,
+      }, { remoteAddress: '::ffff:127.0.0.1' });
+
+      const result = await httpPost(app, '/api/update/apply');
+
+      expect(result).toEqual({ status: 202, body: { started: true } });
+      expect(spawnMock).toHaveBeenCalledOnce();
+    });
+
+    it('refuses a source install without script or bash', async () => {
+      const { app, spawnMock } = createTestApp({ cwd: join(repoRoot, 'server') });
+
+      const result = await httpPost(app, '/api/update/apply');
+
+      expect(result.status).toBe(409);
+      expect(result.body.error.type).toBe('not_configured');
+      expect(spawnMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses a source update from a non-loopback address', async () => {
+      const spawnMock = vi.fn((_command: string, _args: string[], _options: unknown) => ({ unref: vi.fn() }));
+      const { app } = createTestApp({
+        repoRoot,
+        findLabcronScript: () => script,
+        findBash: () => bash,
+        spawn: spawnMock,
+      }, { remoteAddress: '192.168.1.20' });
+
+      const result = await httpPost(app, '/api/update/apply');
+
+      expect(result.status).toBe(403);
+      expect(result.body.error.type).toBe('local_only');
+      expect(spawnMock).not.toHaveBeenCalled();
+    });
+
+    it('returns a stable 502 when spawning fails', async () => {
+      const { app } = createTestApp({
+        repoRoot,
+        findLabcronScript: () => script,
+        findBash: () => bash,
+        spawn: vi.fn(() => { throw new Error('detalle interno'); }),
+      });
+
+      const result = await httpPost(app, '/api/update/apply');
+
+      expect(result.status).toBe(502);
+      expect(result.body).toEqual({
+        error: { message: 'The update could not be started', type: 'upstream_error' },
+      });
+      expect(JSON.stringify(result.body)).not.toContain('detalle interno');
     });
   });
 });

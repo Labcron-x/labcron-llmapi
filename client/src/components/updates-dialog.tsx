@@ -7,8 +7,8 @@ import { CopyButton } from '@/components/copy-button'
 import { UPDATE_CHECK_CHANGED_EVENT } from '@/components/update-reminder'
 import { apiFetch } from '@/lib/api'
 import { checkDesktopUpdates, useDesktopUpdater } from '@/lib/desktop-updater'
-import { useDockerUpdate } from '@/lib/docker-update'
-import { RELEASES_URL } from '@/lib/updates'
+import { useServerUpdate } from '@/lib/docker-update'
+import { RELEASES_URL, SOURCE_NOTES_URL } from '@/lib/updates'
 import { useI18n } from '@/i18n'
 
 type Installation = 'source' | 'docker' | 'desktop' | 'unknown'
@@ -27,7 +27,8 @@ function isNetworkError(message: string): boolean {
 }
 
 const DOCKER_COMMAND = 'docker compose pull && docker compose up -d'
-const SOURCE_COMMAND = 'git fetch https://github.com/tashfeenahmed/freellmapi.git main && git merge --ff-only FETCH_HEAD && npm ci && npm run build'
+const SOURCE_COMMAND = 'bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh actualizar'
+const SOURCE_GIVE_UP_MS = 8 * 60 * 1000
 
 /**
  * The one place updates live: opened from the ⋯ menu or the update pill.
@@ -49,7 +50,7 @@ export function UpdatesDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 function UpdatesContent() {
   const { t } = useI18n()
   const desktop = useDesktopUpdater()
-  const docker = useDockerUpdate()
+  const updater = useServerUpdate()
   const shellVersion = typeof window !== 'undefined'
     ? (window as { __FREEAPI_VERSION__?: string | null }).__FREEAPI_VERSION__ ?? null
     : null
@@ -94,7 +95,7 @@ function UpdatesContent() {
   }, [])
 
   function retry() {
-    docker.reset()
+    updater.reset()
     setChecking(true)
     setFailed(false)
     setAttempt(n => n + 1)
@@ -117,8 +118,9 @@ function UpdatesContent() {
 
   const version = shellVersion ?? result?.version ?? serverVersion
   const subtitle = version ? `Labcron v${version}` : result?.localSha ? `Labcron ${result.localSha}` : 'Labcron'
+  const releaseNotesUrl = result?.installation === 'source' ? SOURCE_NOTES_URL : RELEASES_URL
   const releaseNotes = (
-    <a href={RELEASES_URL} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+    <a href={releaseNotesUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
       {t('updates.releaseNotes')}
       <ArrowUpRight className="size-3" aria-hidden />
     </a>
@@ -185,21 +187,25 @@ function UpdatesContent() {
     switch (result.status) {
       case 'current':
         return <Status icon="ok" title={t('settings.upToDate')} />
-      case 'available':
-        if (result.installation === 'docker' && result.selfUpdate) {
-          if (docker.phase === 'starting' || docker.phase === 'waiting') {
-            return <Status icon="busy" title={t('settings.updatingContainer')} />
+      case 'available': {
+        const canApplyUpdate = (result.installation === 'docker' || result.installation === 'source') && result.selfUpdate === true
+        if (canApplyUpdate) {
+          const isSource = result.installation === 'source'
+          if (updater.phase === 'starting' || updater.phase === 'waiting') {
+            return <Status icon="busy" title={t(isSource ? 'settings.updatingSource' : 'settings.updatingContainer')} />
           }
-          if (docker.phase === 'failed' || docker.phase === 'timeout') {
-            const message = docker.phase === 'failed' ? t('settings.updateNowFailed') : t('settings.updateNowTimeout')
-            return <Status icon="error" title={t('settings.updateInstallFailed')} detail={message} action={retryButton} />
+          if (updater.phase === 'failed' || updater.phase === 'timeout') {
+            const key = updater.phase === 'failed'
+              ? (isSource ? 'settings.updateSourceFailed' : 'settings.updateNowFailed')
+              : (isSource ? 'settings.updateSourceTimeout' : 'settings.updateNowTimeout')
+            return <Status icon="error" title={t('settings.updateInstallFailed')} detail={t(key)} action={retryButton} />
           }
           return (
             <Status
               icon="new"
               title={t('settings.updateAvailable')}
               detail={releaseNotes}
-              action={<Button size="sm" onClick={() => void docker.start()}>{t('settings.updateNow')}</Button>}
+              action={<Button size="sm" onClick={() => void updater.start(isSource ? SOURCE_GIVE_UP_MS : undefined)}>{t('settings.updateNow')}</Button>}
             />
           )
         }
@@ -222,13 +228,14 @@ function UpdatesContent() {
             icon="new"
             title={t('settings.updateAvailable')}
             action={(
-              <a href={RELEASES_URL} target="_blank" rel="noreferrer noopener" className={buttonVariants({ size: 'sm' })}>
+              <a href={releaseNotesUrl} target="_blank" rel="noreferrer noopener" className={buttonVariants({ size: 'sm' })}>
                 {t('updates.releaseNotes')}
                 <ArrowUpRight aria-hidden />
               </a>
             )}
           />
         )
+      }
       case 'ahead':
         return <Status icon="info" title={t('settings.buildAhead')} />
       case 'diverged':

@@ -1,4 +1,7 @@
-import { execFile as nodeExecFile } from 'node:child_process';
+import { execFile as nodeExecFile, execFileSync as nodeExecFileSync, spawn as nodeSpawn } from 'node:child_process';
+import { closeSync as nodeCloseSync, existsSync as nodeExistsSync, openSync as nodeOpenSync } from 'node:fs';
+import { homedir as nodeHomedir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
@@ -7,8 +10,12 @@ import { getAppVersion } from '../lib/app-version.js';
 
 const execFileAsync = promisify(nodeExecFile);
 
-const REPOSITORY = 'tashfeenahmed/freellmapi';
-const RELEASES_URL = `https://github.com/${REPOSITORY}/releases`;
+const DEFAULT_REPOSITORY = 'Labcron-x/labcron-llmapi';
+const LABCRON_SCRIPTS = [
+  join('.claude', 'skills', 'orquestar-agentes', 'scripts', 'labcron-llm.sh'),
+  join('.codex', 'skills', 'orquestar-codex', 'scripts', 'labcron-llm.sh'),
+];
+const WSL_BASH = 'c:\\windows\\system32\\bash.exe';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 /**
  * The automatic release check is opt-in (see UPDATE_CHECK_SETTING), and even
@@ -98,6 +105,12 @@ type ExecFile = (
   options: { cwd: string; encoding: 'utf8'; timeout: number },
 ) => Promise<{ stdout: string | Buffer }>;
 
+type Spawn = (
+  command: string,
+  args: string[],
+  options: { cwd: string; detached: boolean; windowsHide: boolean; stdio: ['ignore', number, number] },
+) => { unref(): void };
+
 export interface UpdateRouterOptions {
   fetch?: typeof globalThis.fetch;
   execFile?: ExecFile;
@@ -108,6 +121,13 @@ export interface UpdateRouterOptions {
   version?: () => string | null;
   /** Reads the opt-in flag; injectable so the endpoint is testable without a DB. */
   autoCheckEnabled?: () => boolean;
+  findLabcronScript?: () => string | null;
+  findBash?: () => string | null;
+  spawn?: Spawn;
+  platform?: NodeJS.Platform;
+  exists?: (file: string) => boolean;
+  whichGit?: () => string | null;
+  repoRoot?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -346,6 +366,11 @@ function parseAtomFallback(
 export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
   const router = Router();
   const env = options.env ?? process.env;
+  const repository = env.LABCRON_UPDATE_REPOSITORY?.trim() || DEFAULT_REPOSITORY;
+  const releasesUrl = `https://github.com/${repository}/releases`;
+  const root = options.cwd ?? process.cwd();
+  const repoRoot = options.repoRoot ?? (basename(root) === 'server' ? dirname(root) : root);
+  const exists = options.exists ?? nodeExistsSync;
   const fetchImpl = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const execFile: ExecFile = options.execFile ?? ((file, args, execOptions) => (
     execFileAsync(file, args, execOptions)
@@ -361,7 +386,65 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
   const selfUpdateUrl = env.FREELLMAPI_SELF_UPDATE_URL?.trim().replace(/\/+$/, '');
   const selfUpdateToken = env.FREELLMAPI_SELF_UPDATE_TOKEN?.trim();
   const selfUpdateConfigured = Boolean(selfUpdateUrl && selfUpdateToken);
-  const canSelfUpdate = (installation: Installation) => installation === 'docker' && selfUpdateConfigured;
+
+  function defaultFindLabcronScript(): string | null {
+    return LABCRON_SCRIPTS
+      .map(relative => join(nodeHomedir(), relative))
+      .find(file => exists(file)) ?? null;
+  }
+
+  function defaultWhichGit(): string | null {
+    try {
+      const output = nodeExecFileSync('where', ['git'], {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 5_000,
+        windowsHide: true,
+      });
+      return output.split(/\r?\n/).map(line => line.trim()).find(Boolean) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function defaultFindBash(): string | null {
+    if ((options.platform ?? process.platform) !== 'win32') return 'bash';
+    const candidates = [
+      env.ProgramFiles && join(env.ProgramFiles, 'Git', 'bin', 'bash.exe'),
+      env['ProgramFiles(x86)'] && join(env['ProgramFiles(x86)'], 'Git', 'bin', 'bash.exe'),
+      env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'Programs', 'Git', 'bin', 'bash.exe'),
+    ].filter((file): file is string => Boolean(file));
+    const isGitBash = (file: string) => file.replace(/\//g, '\\').toLowerCase() !== WSL_BASH && exists(file);
+    const known = candidates.find(isGitBash);
+    if (known) return known;
+    const git = (options.whichGit ?? defaultWhichGit)();
+    if (git) {
+      const fromGit = resolve(dirname(git), '..', 'bin', 'bash.exe');
+      if (isGitBash(fromGit)) return fromGit;
+    }
+    return null;
+  }
+
+  let resolvedScript: string | null | undefined;
+  let resolvedBash: string | null | undefined;
+  function findLabcronScript(): string | null {
+    if (resolvedScript === undefined) {
+      resolvedScript = (options.findLabcronScript ?? defaultFindLabcronScript)();
+    }
+    return resolvedScript;
+  }
+  function findBash(): string | null {
+    if (resolvedBash === undefined) {
+      resolvedBash = (options.findBash ?? defaultFindBash)();
+    }
+    return resolvedBash;
+  }
+
+  const spawnChild: Spawn = options.spawn
+    ?? ((command, args, spawnOptions) => nodeSpawn(command, args, spawnOptions));
+  const canSelfUpdate = (installation: Installation) =>
+    (installation === 'docker' && selfUpdateConfigured)
+    || (installation === 'source' && findLabcronScript() !== null && findBash() !== null);
 
   let identity: Identity | undefined;
   let cache: CachedResult | null = null;
@@ -397,7 +480,7 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
 
     try {
       const { stdout } = await execFile('git', ['rev-parse', 'HEAD'], {
-        cwd: options.cwd ?? process.cwd(),
+        cwd: root,
         encoding: 'utf8',
         timeout: 5_000,
       });
@@ -438,7 +521,7 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
       }
     }
 
-    const url = `https://api.github.com/repos/${REPOSITORY}/compare/${currentIdentity.sha}...${compareTarget}`;
+    const url = `https://api.github.com/repos/${repository}/compare/${currentIdentity.sha}...${compareTarget}`;
     const response = await fetchImpl(url, {
       headers: githubHeaders('application/vnd.github+json'),
       signal: AbortSignal.timeout(10_000),
@@ -453,7 +536,7 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
       if (releaseOnly) {
         throw new Error(`GitHub compare request returned HTTP ${response.status}`);
       }
-      const atomResponse = await fetchImpl(`https://github.com/${REPOSITORY}/commits/main.atom`, {
+      const atomResponse = await fetchImpl(`https://github.com/${repository}/commits/main.atom`, {
         headers: {
           Accept: 'application/atom+xml',
           'User-Agent': 'freellmapi-update-checker',
@@ -515,7 +598,7 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
   }
 
   async function performReleaseCheck(): Promise<LatestRelease> {
-    const response = await fetchImpl(`https://api.github.com/repos/${REPOSITORY}/releases/latest`, {
+    const response = await fetchImpl(`https://api.github.com/repos/${repository}/releases/latest`, {
       headers: githubHeaders('application/vnd.github+json'),
       signal: AbortSignal.timeout(10_000),
     });
@@ -532,9 +615,9 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
     // The release notes are rendered as Markdown in the dashboard, so the body
     // is capped rather than trusted at whatever length GitHub returns, and the
     // link is only honoured when it points back at this repository.
-    const htmlUrl = typeof body.html_url === 'string' && body.html_url.startsWith(`${RELEASES_URL}/`)
+    const htmlUrl = typeof body.html_url === 'string' && body.html_url.startsWith(`${releasesUrl}/`)
       ? body.html_url
-      : RELEASES_URL;
+      : releasesUrl;
 
     return {
       tagName: body.tag_name.trim().slice(0, MAX_TAG_LENGTH),
@@ -614,6 +697,7 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
       return res.json({
         status: 'unsupported',
         installation: currentIdentity.installation,
+        ...(canSelfUpdate(currentIdentity.installation) ? { selfUpdate: true } : {}),
         localSha: null,
         checkedAt: new Date(now()).toISOString(),
         version: appVersion(),
@@ -661,8 +745,20 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
    * synchronous call could never return. The dashboard then waits for the
    * server to come back on the new build.
    */
-  router.post('/apply', async (_req: Request, res: Response) => {
+  router.post('/apply', async (req: Request, res: Response) => {
     const currentIdentity = await resolveIdentity();
+    const isSource = currentIdentity.installation === 'source';
+    if (isSource) {
+      const remoteAddress = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
+      if (remoteAddress !== '127.0.0.1' && remoteAddress !== '::1') {
+        return res.status(403).json({
+          error: {
+            message: 'Source updates can only be started from this computer.',
+            type: 'local_only',
+          },
+        });
+      }
+    }
     if (!canSelfUpdate(currentIdentity.installation)) {
       return res.status(409).json({
         error: {
@@ -670,6 +766,40 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
           type: 'not_configured',
         },
       });
+    }
+    if (isSource) {
+      let fdLog: number;
+      try {
+        fdLog = nodeOpenSync(join(repoRoot, 'actualizacion.log'), 'a');
+      } catch {
+        return res.status(502).json({
+          error: {
+            message: 'The update could not be started',
+            type: 'upstream_error',
+          },
+        });
+      }
+      try {
+        const child = spawnChild(findBash()!, [findLabcronScript()!, 'actualizar'], {
+          cwd: repoRoot,
+          detached: true,
+          windowsHide: true,
+          stdio: ['ignore', fdLog, fdLog],
+        });
+        child.unref();
+      } catch (err) {
+        nodeCloseSync(fdLog);
+        logger.error(`[update] the orchestrator update script did not start: ${err instanceof Error ? err.message : String(err)}`);
+        return res.status(502).json({
+          error: {
+            message: 'The update could not be started',
+            type: 'upstream_error',
+          },
+        });
+      }
+      nodeCloseSync(fdLog);
+      logger.log('[update] started the orchestrator update script');
+      return res.status(202).json({ started: true });
     }
     try {
       const response = await fetchImpl(`${selfUpdateUrl}/v1/update?async=true`, {

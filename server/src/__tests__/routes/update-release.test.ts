@@ -8,8 +8,8 @@ import { createUpdateRouter, UPDATE_CHECK_SETTING } from '../../routes/update.js
 import { mintDashboardToken } from '../helpers/auth.js';
 
 const NOW = Date.parse('2026-08-09T14:00:00.000Z');
-const RELEASE_URL = 'https://api.github.com/repos/tashfeenahmed/freellmapi/releases/latest';
-const RELEASES_PAGE = 'https://github.com/tashfeenahmed/freellmapi/releases';
+const RELEASE_URL = 'https://api.github.com/repos/Labcron-x/labcron-llmapi/releases/latest';
+const RELEASES_PAGE = 'https://github.com/Labcron-x/labcron-llmapi/releases';
 
 function httpGet(app: Express, path: string): Promise<{ status: number; body: any }> {
   return new Promise((resolve, reject) => {
@@ -107,6 +107,24 @@ describe('GET /api/update/release', () => {
     expect(fetchMock).toHaveBeenCalledWith(RELEASE_URL, expect.objectContaining({
       headers: expect.objectContaining({ Accept: 'application/vnd.github+json' }),
     }));
+  });
+
+  it('uses the configured repository override, trimmed, for release URLs', async () => {
+    const fetchMock = vi.fn(async () => response(releaseBody()));
+    const { app } = createTestApp({
+      env: { LABCRON_UPDATE_REPOSITORY: '  Otro-org/otro-repo  ' },
+      fetch: fetchMock,
+      autoCheckEnabled: () => true,
+    });
+
+    const result = await httpGet(app, '/api/update/release');
+
+    expect(result.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.github.com/repos/Otro-org/otro-repo/releases/latest',
+      expect.any(Object),
+    );
+    expect(result.body.htmlUrl).toBe('https://github.com/Otro-org/otro-repo/releases');
   });
 
   it('serves a second dashboard load from cache instead of calling GitHub again', async () => {

@@ -3,9 +3,10 @@ import { apiFetch } from '@/lib/api'
 import { fetchLatestIndex, isNewBuild, loadedEntryScript } from '@/lib/new-build'
 
 const POLL_MS = 3000
-const GIVE_UP_MS = 5 * 60 * 1000
+const DEFAULT_GIVE_UP_MS = 5 * 60 * 1000
 
-export type DockerUpdatePhase = 'idle' | 'starting' | 'waiting' | 'failed' | 'timeout'
+export type ServerUpdatePhase = 'idle' | 'starting' | 'waiting' | 'failed' | 'timeout'
+export type DockerUpdatePhase = ServerUpdatePhase
 
 /**
  * Docker "Update now": the server asks its Watchtower sidecar to pull the new
@@ -13,10 +14,11 @@ export type DockerUpdatePhase = 'idle' | 'starting' | 'waiting' | 'failed' | 'ti
  * server down mid-session. The page then polls for index.html and reloads
  * once the server is back — on a new build, or after it was seen restarting.
  */
-export function useDockerUpdate() {
-  const [phase, setPhase] = useState<DockerUpdatePhase>('idle')
+export function useServerUpdate(giveUpMs = DEFAULT_GIVE_UP_MS) {
+  const [phase, setPhase] = useState<ServerUpdatePhase>('idle')
 
-  async function start() {
+  async function start(timeoutMs = giveUpMs) {
+    const deadline = Date.now() + timeoutMs
     setPhase('starting')
     try {
       await apiFetch('/api/update/apply', { method: 'POST' })
@@ -26,9 +28,8 @@ export function useDockerUpdate() {
     }
     setPhase('waiting')
     const loaded = loadedEntryScript()
-    const started = Date.now()
     let wentDown = false
-    while (Date.now() - started < GIVE_UP_MS) {
+    while (Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, POLL_MS))
       try {
         const html = await fetchLatestIndex()
@@ -44,4 +45,8 @@ export function useDockerUpdate() {
   }
 
   return { phase, start, reset: () => setPhase('idle') }
+}
+
+export function useDockerUpdate() {
+  return useServerUpdate()
 }

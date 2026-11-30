@@ -12,6 +12,7 @@ const shell = window as Window & { __FREEAPI_UPDATER__?: unknown }
 let root: Root
 let container: HTMLDivElement
 let updateResponse: Response
+let applyResponse: Response
 let fetchMock: ReturnType<typeof vi.fn<(url: string) => Promise<Response>>>
 
 beforeAll(() => {
@@ -23,8 +24,11 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   updateResponse = Response.json({ installation: 'desktop', status: 'available', version: '0.16.37' })
+  applyResponse = new Response(null, { status: 204 })
   fetchMock = vi.fn(async (url) => {
     if (url === '/api/update/check') return updateResponse
+    if (url === '/api/update/apply') return applyResponse
+    if (url === '/') return new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
     if (url === '/api/settings/version') return Response.json({ version: '0.16.37' })
     if (url === '/api/settings/update-check') return Response.json({ enabled: true })
     throw new Error(`Unexpected request to ${url}`)
@@ -36,6 +40,8 @@ afterEach(() => {
   act(() => root.unmount())
   container.remove()
   delete shell.__FREEAPI_UPDATER__
+  vi.clearAllTimers()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -50,12 +56,16 @@ async function render(state: DesktopUpdateState) {
   })
 }
 
+async function flushMicrotasks() {
+  for (let i = 0; i < 10; i++) await Promise.resolve()
+}
+
 describe('desktop update checks', () => {
   it('checks the server and links to releases when the package cannot update itself', async () => {
     await render(unsupported)
     expect(fetchMock).toHaveBeenCalledWith('/api/update/check', expect.any(Object))
     expect(document.body.textContent).toContain('Update available')
-    expect(document.querySelector('a[href="https://github.com/tashfeenahmed/freellmapi/releases/latest"]')).not.toBeNull()
+    expect(document.querySelector('a[href="https://github.com/Labcron-x/labcron-llmapi/releases/latest"]')).not.toBeNull()
     expect(document.body.textContent).not.toContain('Checking…')
   })
 
@@ -75,5 +85,48 @@ describe('desktop update checks', () => {
     await render(current)
     expect(document.body.textContent).toContain('Up to date')
     expect(fetchMock).not.toHaveBeenCalledWith('/api/update/check', expect.any(Object))
+  })
+})
+
+describe('source update checks', () => {
+  it('applies a self-updating source build through the server and shows the wait status', async () => {
+    updateResponse = Response.json({ installation: 'source', status: 'available', version: '0.16.38', selfUpdate: true })
+    await render(unsupported)
+    vi.useFakeTimers()
+    const updateNow = [...document.querySelectorAll('button')].find(button => button.textContent === 'Update now')
+    expect(updateNow).toBeDefined()
+    expect(document.querySelector('a[href="https://github.com/Labcron-x/labcron-llmapi/commits/main"]')).not.toBeNull()
+
+    await act(async () => {
+      updateNow?.click()
+      await flushMicrotasks()
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/update/apply', expect.any(Object))
+    expect(document.body.textContent).toContain('Updating Labcron: downloading, building and restarting (a few minutes)…')
+  })
+
+  it('offers the shell command when the source build cannot update itself', async () => {
+    updateResponse = Response.json({ installation: 'source', status: 'available', version: '0.16.38', selfUpdate: false })
+    await render(unsupported)
+
+    expect(document.body.textContent).toContain('bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh actualizar')
+    expect(document.querySelector('a[href="https://github.com/Labcron-x/labcron-llmapi/commits/main"]')).not.toBeNull()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/update/apply', expect.any(Object))
+  })
+
+  it('shows a retry when the server rejects the source update request', async () => {
+    updateResponse = Response.json({ installation: 'source', status: 'available', version: '0.16.38', selfUpdate: true })
+    applyResponse = Response.json({ error: { message: 'nope' } }, { status: 500 })
+    await render(unsupported)
+    const updateNow = [...document.querySelectorAll('button')].find(button => button.textContent === 'Update now')
+
+    await act(async () => {
+      updateNow?.click()
+      await flushMicrotasks()
+    })
+
+    expect(document.body.textContent).toContain('The update could not be installed.')
+    expect(document.body.textContent).toContain('The updater could not start. Check actualizacion.log in the repository.')
   })
 })
