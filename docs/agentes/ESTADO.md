@@ -20,6 +20,8 @@
 | ID | Tarea | Agente | Modelo | Estado |
 |---|---|---|---|---|
 | T01 | Quitar la sección "Inicio rápido" de /agents | opencode (agy sin cuota) | opencode/big-pickle | Hecha |
+| T02 | CLI `freellmapi` → `labcron` (paquete, bin, textos, panel) | codex | @high | En curso |
+| T03 | Documentación: `npx freellmapi` → `npx labcron` | opencode | opencode/big-pickle | En curso |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -28,4 +30,4 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-1. Sin tareas pendientes. Push de `main` solo si el usuario lo pide.
+1. Validar T02 y T03, integrarlas y recompilar panel y CLI. Publicar `labcron` en npm lo hace el usuario (npm login); push solo si lo pide.
