@@ -133,7 +133,7 @@ Labcron는 여러 제공자의 무료 플랜을 하나의 `/v1` API로 묶습니
 대부분의 에이전트는 명령 한 줄로 설정할 수 있습니다. 설정 명령은 현재 카탈로그를 읽고, 기존 설정 파일을 백업한 뒤 필요한 내용을 추가합니다.
 
 ```bash
-npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
+npx labcron setup-claude --url http://localhost:3001 --api-key <unified-key>
 ```
 
 **[지원 에이전트 전체 목록과 설정 명령](docs/en/clients/02-supported-agents.md)** · [도구별 설정, MCP 서버, URL 토큰](docs/en/clients/01-agent-clients.md)
@@ -208,11 +208,11 @@ macOS 12 Monterey 이상에서는 **arm64(Apple Silicon)**와 **x64(Intel)** 중
 
 ## OpenAI 호환 클라이언트 연결
 
-OpenAI 호환 기본 URL을 지정할 수 있는 클라이언트라면 `http://localhost:3001/v1`과 대시보드의 통합 API 키로 연결할 수 있습니다. 설정을 생성하는 모든 명령은 `--dry-run`을 지원합니다. `npx freellmapi launch`(Claude Code)와 `launch-codex`(Codex)를 쓰면 설정 파일에 인증 정보를 남기지 않습니다. 라우터는 MCP 서버로도 동작해, 에이전트가 작업 중에 모델 목록과 라우팅 정보를 조회할 수 있습니다.
+OpenAI 호환 기본 URL을 지정할 수 있는 클라이언트라면 `http://localhost:3001/v1`과 대시보드의 통합 API 키로 연결할 수 있습니다. 설정을 생성하는 모든 명령은 `--dry-run`을 지원합니다. `npx labcron launch`(Claude Code)와 `launch-codex`(Codex)를 쓰면 설정 파일에 인증 정보를 남기지 않습니다. 라우터는 MCP 서버로도 동작해, 에이전트가 작업 중에 모델 목록과 라우팅 정보를 조회할 수 있습니다.
 
 **ChatGPT**는 비공개 Secure MCP Tunnel로 같은 로컬 라우터에 연결합니다. MCP 도구 `ask_freellmapi`는 ChatGPT의 요청을 `/v1/chat/completions`로 보내고, 답변과 함께 실제 사용한 모델, 폴백, 캐시, 실행, 토큰 정보를 돌려줍니다. 기본 URL과 Bearer 인증은 터널 클라이언트에서 설정합니다. 기본 모델은 `MCP_INFERENCE_DEFAULT_MODEL`로 지정하며, 값을 비워 두면 `auto`를 씁니다. Git 저장소나 MCP URL에 키를 넣지 마세요. **[ChatGPT 연결 방법](docs/en/clients/01-agent-clients.md#chatgpt-private-secure-mcp-tunnel)**
 
-터미널에서 제공자 키를 관리하려면 `FREELLMAPI_DASHBOARD_TOKEN` 또는 `--token`으로 대시보드 세션 토큰을 전달하고 `npx freellmapi keys add|list|remove|test <platform>`을 사용하세요. `keys test`는 저장된 키가 아직 유효한지 다시 확인합니다. [CLI의 제공자 키 관리](cli/README.md#provider-keys)
+터미널에서 제공자 키를 관리하려면 `FREELLMAPI_DASHBOARD_TOKEN` 또는 `--token`으로 대시보드 세션 토큰을 전달하고 `npx labcron keys add|list|remove|test <platform>`을 사용하세요. `keys test`는 저장된 키가 아직 유효한지 다시 확인합니다. [CLI의 제공자 키 관리](cli/README.md#provider-keys)
 
 Labcron는 한 사람이 자기 기기에서 쓰는 것을 전제로 설계했습니다. 제공자 키는 로컬 SQLite 데이터베이스에 암호화해 저장합니다. 요청은 사용자 기기에서 활성화된 제공자에게 바로 보냅니다.
 
