@@ -28,6 +28,7 @@
 | T07 | Clave unificada con prefijo `labcron-` (servidor + redacción) | codex | @high | Hecha |
 | T08 | Documentación: ejemplos de clave `labcron-` | opencode → gemini-cli → codex | opencode/big-pickle | Hecha |
 | T09 | Volver a mostrar "Inicio rápido" en /agents con `npx labcron` (revierte T01) | Claude (git revert) | - | Hecha |
+| T10 | Orquestador: medidores de límite (Claude y Codex) y botones para abrir orquestador en terminal nueva | codex | @high | Hecha (integrada; panel y servidor recompilados, router reiniciado) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
