@@ -20,14 +20,16 @@
 | ID | Tarea | Agente | Modelo | Estado |
 |---|---|---|---|---|
 | T01 | Quitar la sección "Inicio rápido" de /agents | opencode (agy sin cuota) | opencode/big-pickle | Hecha |
-| T02 | CLI `freellmapi` → `labcron` (paquete, bin, textos, panel) | codex | @high | En curso |
-| T03 | Documentación: `npx freellmapi` → `npx labcron` | opencode | opencode/big-pickle | En curso |
+| T02 | CLI `freellmapi` → `labcron` (paquete, bin, textos, panel) | codex | @high | Hecha |
+| T03 | Documentación: `npx freellmapi` → `npx labcron` | opencode | opencode/big-pickle | Hecha |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
 - `npm run lint -w client` ya fallaba en `main` antes de T01 (38 problemas en otros archivos): compara contra esa base.
+- `npm run test -w cli` ya fallaba en `main` antes de T02 (2 pruebas: golden de setup-zero y sync de agent-tools.json).
 - agy sin cuota individual hasta ~2026-12-03; mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
 
-1. Validar T02 y T03, integrarlas y recompilar panel y CLI. Publicar `labcron` en npm lo hace el usuario (npm login); push solo si lo pide.
+1. Usuario: publicar el CLI en npm (`npm login` y `npm publish -w cli --access public`) para que `npx labcron` funcione en cualquier PC. Push de `main` solo si lo pide.
+2. Pendiente de decisión: quitar el botón `setup-claude` de la tarjeta de Claude Code en /agents.
