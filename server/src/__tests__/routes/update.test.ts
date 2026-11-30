@@ -4,7 +4,7 @@ import type { Express } from 'express';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { createUpdateRouter } from '../../routes/update.js';
 
 const LOCAL_SHA = '0123456789abcdef0123456789abcdef01234567';
@@ -843,12 +843,16 @@ describe('Update API', () => {
   describe('Git Bash discovery', () => {
     const script = '/home/labcron/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh';
 
-    it('prefers the Program Files Git Bash without consulting git.exe', async () => {
+    it.each([
+      ['Program Files', { ProgramFiles: 'C:\\Program Files' }, 'C:\\Program Files\\Git\\bin\\bash.exe'],
+      ['Program Files (x86)', { 'ProgramFiles(x86)': 'C:\\Program Files (x86)' }, 'C:\\Program Files (x86)\\Git\\bin\\bash.exe'],
+      ['Local AppData', { LOCALAPPDATA: 'C:\\Users\\labcron\\AppData\\Local' }, 'C:\\Users\\labcron\\AppData\\Local\\Programs\\Git\\bin\\bash.exe'],
+    ])('prefers the %s Git Bash without consulting git.exe', async (_label, env, bash) => {
       const whichGit = vi.fn(() => 'D:/Tools/Git/cmd/git.exe');
       const { app } = createTestApp({
-        env: { ProgramFiles: 'C:\\Program Files' },
+        env,
         platform: 'win32',
-        exists: file => file === 'C:\\Program Files\\Git\\bin\\bash.exe',
+        exists: file => file === bash,
         whichGit,
         findLabcronScript: () => script,
       }, { realDiscovery: true });
@@ -859,7 +863,7 @@ describe('Update API', () => {
 
     it('uses the git.exe sibling but never WSL bash', async () => {
       const gitExe = 'D:/Tools/Git/cmd/git.exe';
-      const gitBash = resolve(dirname(gitExe), '..', 'bin', 'bash.exe');
+      const gitBash = 'D:\\Tools\\Git\\bin\\bash.exe';
       const exists = vi.fn((file: string) => (
         file === gitBash || file.replace(/\//g, '\\').toLowerCase() === 'c:\\windows\\system32\\bash.exe'
       ));
