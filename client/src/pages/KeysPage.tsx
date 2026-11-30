@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { PageHeader } from '@/components/page-header'
 import type { ApiKey, Platform } from '../../../shared/types'
-import { Plus, Download } from 'lucide-react'
+import { Plus, Download, Info, X } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { LISTED_PLATFORMS, type HealthData } from '@/components/keys/shared'
 import { QuotaSignalsSection } from '@/components/keys/quota-signals-section'
@@ -31,6 +31,44 @@ const KEYS_TABS: { id: KeysTab; labelKey: string }[] = [
   { id: 'anthropic', labelKey: 'keys.tabAnthropic' },
   { id: 'agents', labelKey: 'keys.tabAgents' },
 ]
+
+const SIN_KEY_AVISO = 'Los marcados como "sin key" son servicios gratis que no piden registro; vienen activados para que Labcron funcione desde el primer minuto. Son limitados (pocos modelos, algunos lentos). Para más capacidad, agrega keys gratis (Groq, Gemini, Cerebras, OpenRouter…) con el ⚙ Asistente de configuración. Para que Codex y los agentes usen Labcron, copia la clave unificada y guárdala con labcron-llm.sh clave <clave>.'
+
+function AvisoSinKey() {
+  const [visible, setVisible] = useState(() => {
+    try {
+      return localStorage.getItem('labcron.aviso.sinkey') !== '1'
+    } catch {
+      return true
+    }
+  })
+  if (!visible) return null
+  const close = () => {
+    try {
+      localStorage.setItem('labcron.aviso.sinkey', '1')
+    } catch {
+      void 0
+    }
+    setVisible(false)
+  }
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3" role="status">
+      <Info className="mt-0.5 size-4 flex-shrink-0 text-sky-700 dark:text-sky-300" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">Ya tienes proveedores activos sin poner ninguna key</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{SIN_KEY_AVISO}</p>
+      </div>
+      <button
+        type="button"
+        aria-label="Cerrar aviso"
+        onClick={close}
+        className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <X className="size-3.5" />
+      </button>
+    </div>
+  )
+}
 
 export default function KeysPage() {
   const { t } = useI18n()
@@ -132,6 +170,7 @@ export default function KeysPage() {
 
         {tab === 'providers' && (
           <>
+            <AvisoSinKey />
             <div className="flex flex-wrap items-start justify-between gap-3">
               <ProviderChecklistSection onAddKey={platform => openAddKey(platform as Platform)} />
               <KeylessNotice />

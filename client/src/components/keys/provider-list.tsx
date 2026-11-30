@@ -51,6 +51,14 @@ import { invalidateSearchQueries, SEARCH_PROVIDERS, isSearchPlatform } from '@/l
 
 type StatusFilter = 'all' | 'healthy' | 'issues' | 'disabled'
 
+function usoProveedorSinKey(k: ApiKey): string {
+  const nombre = `${PLATFORMS.find(p => p.value === k.platform)?.label ?? ''} ${k.platform} ${k.label ?? ''}`.toLowerCase()
+  if (isSearchPlatform(k.platform)) return 'Búsqueda web: la usan Codex y Claude cuando buscan en internet. No es para chatear.'
+  if (nombre.includes('decision')) return 'Ayuda al router a elegir el mejor modelo. No es para chatear.'
+  if (nombre.includes('slow') || k.platform === 'aihorde') return 'Modelos de chat gratis de una red comunitaria; lentos.'
+  return 'Modelos de chat gratis, sin registro.'
+}
+
 // One collapsible section of the Keys page: a platform, or one named group of
 // custom endpoints (#1176), which is why `value` and `platform` can differ.
 interface ProviderGroup {
@@ -752,14 +760,19 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                             <code className={`text-xs font-mono flex-shrink-0 ${k.enabled ? '' : 'opacity-50'}`}>{k.maskedKey}</code>
                             {/* Clicking the label is still the edit affordance (#705),
                                 but the dialog also lets a credential be replaced in place. */}
-                            <button
-                              type="button"
-                              onClick={() => startEditing(k)}
-                              title={t('keys.editKey')}
-                              className={`max-w-[220px] truncate rounded text-xs hover:text-foreground hover:underline underline-offset-2 ${k.label ? 'text-muted-foreground' : 'text-muted-foreground/50'} ${k.enabled ? '' : 'opacity-50'}`}
-                            >
-                              {k.label || t('keys.editKey')}
-                            </button>
+                            <div className="flex min-w-0 flex-col">
+                              <button
+                                type="button"
+                                onClick={() => startEditing(k)}
+                                title={t('keys.editKey')}
+                                className={`max-w-[220px] truncate rounded text-xs hover:text-foreground hover:underline underline-offset-2 ${k.label ? 'text-muted-foreground' : 'text-muted-foreground/50'} ${k.enabled ? '' : 'opacity-50'}`}
+                              >
+                                {k.label || t('keys.editKey')}
+                              </button>
+                              {k.keyless && (
+                                <span className="text-[11px] text-muted-foreground">{usoProveedorSinKey(k)}</span>
+                              )}
+                            </div>
                             {k.baseUrl && (
                               <code className={`text-[11px] text-muted-foreground font-mono truncate max-w-[260px] ${k.enabled ? '' : 'opacity-50'}`} title={k.baseUrl}>
                                 {k.baseUrl}

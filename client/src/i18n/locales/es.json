@@ -1359,7 +1359,7 @@
     "featureFullContent": "also reads pages",
     "badge": "Search",
     "keysSection": "Search",
-    "keysSectionHint": "Web search keys. Used by /v1/search and by Claude Code / Codex web search, never for chat.",
+    "keysSectionHint": "Keys de búsqueda web. Las usan /v1/search y la búsqueda web de Claude Code y Codex; nunca se usan para chatear.",
     "keysModelsSection": "Models",
     "pickerSearch": "Search",
     "pickerModels": "Models",
