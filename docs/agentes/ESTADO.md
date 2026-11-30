@@ -22,6 +22,9 @@
 | T01 | Quitar la sección "Inicio rápido" de /agents | opencode (agy sin cuota) | opencode/big-pickle | Hecha |
 | T02 | CLI `freellmapi` → `labcron` (paquete, bin, textos, panel) | codex | @high | Hecha |
 | T03 | Documentación: `npx freellmapi` → `npx labcron` | opencode | opencode/big-pickle | Hecha |
+| T04 | CLI: arreglar 2 pruebas + cli-release.yml a `labcron` | codex | @high | En curso |
+| T05 | Servidor: prueba Git Bash de update.test.ts en CI (Linux) | codex | @high | En curso |
+| T06 | Docker: nombre de imagen en minúsculas | opencode | opencode/big-pickle | En curso |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -31,5 +34,6 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-1. Usuario: publicar el CLI en npm (`npm login` y `npm publish -w cli --access public`) para que `npx labcron` funcione en cualquier PC. Push de `main` solo si lo pide.
-2. Pendiente de decisión: quitar el botón `setup-claude` de la tarjeta de Claude Code en /agents.
+1. Validar e integrar T04-T06; luego push de `main` (pedido por el usuario) y vigilar CI, Docker y cli-release.
+2. Primera publicación de `labcron` en npm a mano (requiere `npm login` del usuario); después, Trusted Publisher en npmjs.com (Labcron-x / labcron-llmapi / cli-release.yml).
+3. El botón `setup-claude` de la tarjeta de Claude Code se queda (decisión del usuario).
