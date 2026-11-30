@@ -1,0 +1,211 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import type { Server } from 'node:http';
+import { comandoTerminal } from '../../lib/orquestador-terminal.js';
+import { labcronRouter } from '../../routes/labcron.js';
+
+vi.mock('node:child_process', async (original) => ({
+  ...await original<typeof import('node:child_process')>(),
+  spawn: vi.fn(),
+}));
+
+const prompt = 'orquestar-agentes Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
+const keyFalsa = 'sk-fixture-orquestador-t10';
+let home: string;
+let cwd: string;
+let server: Server;
+let base: string;
+
+function guardar(relativa: string, datos: string) {
+  const file = path.join(home, relativa);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, datos);
+  return file;
+}
+
+function iniciar(data: unknown, externa = false) {
+  return fetch(base + '/iniciar-orquestador', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(externa && { 'X-Test-Remote': '1' }) },
+    body: JSON.stringify(data),
+  });
+}
+
+beforeEach(async () => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'orquestador-t10-'));
+  vi.spyOn(os, 'homedir').mockReturnValue(home);
+  vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(home, '.claude'));
+  vi.stubEnv('CODEX_HOME', path.join(home, '.codex'));
+  cwd = path.join(home, 'proyectos', 'Proyecto con espacios');
+  fs.mkdirSync(cwd, { recursive: true });
+  vi.mocked(spawn).mockReset();
+  vi.mocked(spawn).mockImplementation(() => {
+    const child = Object.assign(new EventEmitter(), { unref: vi.fn() });
+    queueMicrotask(() => {
+      child.emit('spawn');
+      child.emit('exit', 0);
+    });
+    return child as unknown as ReturnType<typeof spawn>;
+  });
+  const app = express();
+  app.use(express.json(), (req, _res, next) => {
+    Object.defineProperty(req.socket, 'remoteAddress', { configurable: true,
+      value: req.headers['x-test-remote'] ? '192.0.2.100' : '127.0.0.1' });
+    next();
+  }, labcronRouter);
+  await new Promise<void>(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
+  const addr = server.address();
+  if (!addr || typeof addr === 'string') throw new Error('No se inició el servidor de pruebas.');
+  base = `http://127.0.0.1:${addr.port}`;
+});
+
+afterEach(async () => {
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+describe('rutas del orquestador', () => {
+  it('rechaza peticiones externas, modos inválidos, carpetas fuera de la lista y API sin clave', async () => {
+    for (const [datos, externa, status] of [
+      [{ modo: 'claude', cwd }, true, 403],
+      [{ modo: 'constructor', cwd }, false, 400],
+      [{ modo: 'codex', cwd: home }, false, 400],
+      [{ modo: 'claude', cwd, continuar: 'true' }, false, 400],
+      [{ modo: 'codex-api', cwd }, false, 400],
+    ] as const) {
+      const res = await iniciar(datos, externa);
+      expect(res.status).toBe(status);
+      expect(await res.json()).toEqual({ error: { message: expect.any(String) } });
+    }
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('lista directorios existentes sin duplicar sesiones y reserva el indicador de clave al acceso local', async () => {
+    const sesion = path.join(home, 'Trabajo anterior');
+    fs.mkdirSync(sesion);
+    const mensaje = (carpeta: string) => JSON.stringify({ type: 'user', cwd: carpeta, message: { role: 'user', content: 'hola' } });
+    guardar('.claude/projects/proj/11111111-1111-4111-8111-111111111111.jsonl', mensaje(cwd));
+    guardar('.claude/projects/proj/22222222-2222-4222-8222-222222222222.jsonl', mensaje(sesion));
+    guardar('proyectos/no-es-carpeta.txt', '');
+    guardar('.config/orquestar-agentes/config', `ORQ_OPENAI_API_KEY="${keyFalsa}"`);
+    const local = await fetch(base + '/proyectos');
+    expect(await local.json()).toEqual({ carpetas: [cwd, sesion], puedeAbrir: true });
+    expect(local.headers.get('X-Orquestador-Codex-Api')).toBe('true');
+    const externa = await fetch(base + '/proyectos', { headers: { 'X-Test-Remote': '1' } });
+    expect(await externa.json()).toEqual({ carpetas: [cwd, sesion], puedeAbrir: false });
+    expect(externa.headers.get('X-Orquestador-Codex-Api')).toBe('false');
+  });
+
+  it('pasa la clave solo por entorno y devuelve un error genérico si falla el lanzamiento', async () => {
+    guardar('.config/orquestar-agentes/config', `ORQ_OPENAI_API_KEY="${keyFalsa}"`);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const res = await iniciar({ modo: 'codex-api', cwd });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    const [file, args, options] = vi.mocked(spawn).mock.calls[0]!;
+    expect(JSON.stringify([file, args])).not.toContain(keyFalsa);
+    expect(options).toMatchObject({ cwd, env: { ORQ_OPENAI_API_KEY: keyFalsa } });
+    vi.mocked(spawn).mockImplementationOnce(() => { throw new Error(keyFalsa); });
+    const fallo = await iniciar({ modo: 'codex-api', cwd });
+    expect(fallo.status).toBe(500);
+    expect(await fallo.text()).not.toContain(keyFalsa);
+    expect(JSON.stringify([log.mock.calls, error.mock.calls])).not.toContain(keyFalsa);
+  });
+
+  it('al cambiar de ChatGPT a API retoma la última sesión de la carpeta por ID', async () => {
+    const id = '33333333-3333-4333-8333-333333333333';
+    guardar('.config/orquestar-agentes/config', `ORQ_OPENAI_API_KEY=${keyFalsa}`);
+    guardar('.codex/sessions/rollout-previo.jsonl', [
+      { type: 'session_meta', payload: { id, cwd, source: 'cli', model_provider: 'openai' } },
+      { type: 'event_msg', payload: { type: 'user_message', message: 'hola' } },
+    ].map(evento => JSON.stringify(evento)).join('\n'));
+    const res = await iniciar({ modo: 'codex-api', cwd, continuar: true });
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(vi.mocked(spawn).mock.calls[0]![1])).toContain(id);
+  });
+
+  it('construye los cuatro comandos con los argumentos esperados y el prompt de Windows entre comillas', () => {
+    const armar = (modo: Parameters<typeof comandoTerminal>[0], continuar = false, plataforma: NodeJS.Platform = 'linux') =>
+      comandoTerminal(modo, continuar, cwd, home, plataforma);
+
+    expect(armar('claude')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude', '/' + prompt] });
+    expect(armar('claude', true).args).toEqual(['-e', 'claude', '--continue', '/' + prompt]);
+    expect(armar('labcron').args).toEqual(['-e', 'claude-labcron', '/' + prompt]);
+    expect(armar('labcron', true).args).toEqual(['-e', 'claude-labcron', '--continue', '/' + prompt]);
+    expect(armar('codex').args).toEqual(['-e', 'codex', '$' + prompt]);
+    expect(armar('codex', true).args).toEqual(['-e', 'codex', 'resume', '--last']);
+    const api = armar('codex-api').args;
+    expect(api.slice(0, 3)).toEqual(['-e', 'codex', '--no-daemon']);
+    expect(api).toContain('model_provider=orq_openai_api');
+    expect(api).toContain('model_providers.orq_openai_api.base_url=https://api.openai.com/v1');
+    expect(api).toContain('model_providers.orq_openai_api.env_key=ORQ_OPENAI_API_KEY');
+    expect(api.at(-1)).toBe('$' + prompt);
+    expect(armar('codex-api', true).args.slice(-2)).toEqual(['resume', '--last']);
+    expect(armar('codex', false, 'win32').args.at(-1)).toBe(`codex "$${prompt}"`);
+    expect(armar('labcron', true, 'win32').args.at(-1)).toBe(`claude-labcron --continue "/${prompt}"`);
+    expect(armar('codex-api', false, 'darwin').args[1]).toContain('ORQ_OPENAI_API_KEY=');
+  });
+
+  it('devuelve motivos si faltan lecturas y toma el último evento con límites del rollout más reciente', async () => {
+    const get = async () => (await fetch(base + '/limites')).json();
+    expect(await get()).toEqual({
+      claude: { disponible: false, motivo: 'claudeMissing' },
+      codex: { disponible: false, motivo: 'codexMissing' },
+    });
+    guardar('.claude/orq-limites.json', JSON.stringify({
+      actualizado: new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString(),
+      cincoHoras: { usado: 99 },
+    }));
+    const actualizado = '2026-11-30T21:00:00.000Z';
+    const tokenCount = (rate_limits: unknown) => JSON.stringify({
+      type: 'event_msg', timestamp: actualizado, payload: { type: 'token_count', rate_limits },
+    });
+    const anterior = guardar('.codex/sessions/a/rollout-viejo.jsonl', tokenCount({ primary: { used_percent: 10 } }));
+    fs.utimesSync(anterior, 1, 1);
+    guardar('.codex/sessions/b/rollout-reciente.jsonl', [
+      tokenCount({ primary: { used_percent: 20 } }),
+      tokenCount({ primary: { used_percent: 90, resets_in_seconds: 60 }, secondary: { used_percent: 0 } }),
+      tokenCount(null),
+      '{incompleto',
+    ].join('\n'));
+    expect(await get()).toEqual({
+      claude: { disponible: false, motivo: 'claudeStale' },
+      codex: { disponible: true, actualizado, cincoHoras: { usado: 90, renueva: '2026-11-30T21:01:00.000Z' }, semanal: { usado: 0 } },
+    });
+    const ahora = new Date().toISOString();
+    guardar('.claude/orq-limites.json', JSON.stringify({ actualizado: ahora, semanal: { usado: 85 } }));
+    expect((await get()).claude).toEqual({ disponible: true, actualizado: ahora, semanal: { usado: 85 } });
+  });
+
+  it('la statusLine convierte el epoch, conserva la captura si faltan límites y termina bien ante JSON inválido', () => {
+    const script = fileURLToPath(new URL('../../../../scripts/claude-limites-statusline.mjs', import.meta.url));
+    const run = (input: string) => spawnSync(process.execPath, [script], {
+      input, encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home },
+    });
+    const res = run(JSON.stringify({ rate_limits: {
+      five_hour: { used_percentage: 23, resets_at: 1796086245 },
+      seven_day: { used_percentage: 40 },
+    } }));
+    expect(res.status).toBe(0);
+    expect(res.stdout.trim()).toBe('5h 23% · sem 40%');
+    const file = path.join(home, '.claude', 'orq-limites.json');
+    const antes = fs.readFileSync(file, 'utf8');
+    expect(JSON.parse(antes)).toEqual({
+      actualizado: expect.any(String),
+      cincoHoras: { usado: 23, renueva: new Date(1796086245000).toISOString() },
+      semanal: { usado: 40 },
+    });
+    expect(run('{}')).toMatchObject({ status: 0, stdout: '' });
+    expect(run('{')).toMatchObject({ status: 0, stdout: '' });
+    expect(fs.readFileSync(file, 'utf8')).toBe(antes);
+  });
+});

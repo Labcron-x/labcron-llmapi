@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Loader2, Play, RefreshCw, TerminalSquare, Zap } from 'lucide-react'
-import { apiFetch } from '@/lib/api'
+import { API_BASE, apiFetch, getToken } from '@/lib/api'
+import { useI18n } from '@/i18n'
 import { copyText } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
@@ -14,8 +15,179 @@ type SesionProveedor = Sesion & { proveedor: Proveedor }
 type RespuestaSesiones = { sessions?: Sesion[]; puedeAbrir?: boolean; perfilLabcron?: boolean }
 type Perfil = { id: number; name: string; is_active?: boolean | number }
 type FilaPerfil = { model_db_id: number; priority: number; enabled: boolean; platform: string; model_id: string }
+type Ventana = { usado: number; renueva?: string }
+type Medidor = { disponible: boolean; motivo?: 'claudeMissing' | 'claudeStale' | 'codexMissing'; cincoHoras?: Ventana; semanal?: Ventana }
+type Limites = Record<Proveedor, Medidor>
+type Proyectos = { carpetas: string[]; puedeAbrir: boolean }
+type Modo = Proveedor | 'labcron' | 'codex-api'
 
 const COMANDO_CODEX = 'codex --profile labcron -m auto:codex-primero --sandbox workspace-write --ask-for-approval on-request'
+
+function VentanaLimite({ titulo, ventana, semanal }: { titulo: string; ventana?: Ventana; semanal?: boolean }) {
+  const { t, locale } = useI18n()
+  const usado = ventana?.usado
+  const porcentaje = usado === undefined ? undefined : new Intl.NumberFormat(locale, {
+    style: 'percent', maximumFractionDigits: 2,
+  }).format(usado / 100)
+  const color = usado === undefined ? '' : usado >= 90 ? 'bg-red-500' : usado >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
+  const renueva = ventana?.renueva && new Intl.DateTimeFormat(locale, {
+    ...(semanal && { weekday: 'long', month: 'short', day: 'numeric' }),
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(ventana.renueva))
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span>{titulo}</span>
+        <span className="text-muted-foreground tabular-nums">
+          {porcentaje === undefined ? t('orquestador.noData') : t('orquestador.used', { porcentaje })}
+        </span>
+      </div>
+      {usado !== undefined && (
+        <>
+          <div role="meter" aria-label={titulo} aria-valuemin={0} aria-valuemax={100} aria-valuenow={usado}
+            aria-valuetext={t('orquestador.used', { porcentaje: porcentaje ?? '' })} className="h-2 overflow-hidden rounded-full bg-muted">
+            <div className={`h-full rounded-full ${color}`} style={{ width: `${usado}%` }} />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {renueva ? t(semanal ? 'orquestador.resetsOn' : 'orquestador.resetsAt', { renueva }) : t('orquestador.resetUnknown')}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function MedidoresLimites() {
+  const { t } = useI18n()
+  const queryClient = useQueryClient()
+  const limites = useQuery<Limites>({
+    queryKey: ['labcron', 'limites'],
+    queryFn: () => apiFetch('/api/labcron/limites'),
+    refetchInterval: 30_000,
+  })
+  const actualizando = useIsFetching({ queryKey: ['labcron'] }) > 0
+  const medidores = limites.data
+  const claude = medidores?.claude
+  const aviso = (claude?.cincoHoras?.usado ?? 0) >= 85 || (claude?.semanal?.usado ?? 0) >= 85
+
+  return (
+    <section aria-labelledby="orquestador-limites" className="space-y-4 rounded-3xl border bg-card p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="orquestador-limites" className="text-lg font-semibold">{t('orquestador.limits')}</h2>
+        <Button size="sm" variant="outline" disabled={actualizando}
+          onClick={() => void queryClient.refetchQueries({ queryKey: ['labcron'] })}>
+          <RefreshCw className={`size-3.5 ${actualizando ? 'animate-spin' : ''}`} /> {t('orquestador.refresh')}
+        </Button>
+      </div>
+      {limites.isPending && <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+      {limites.isError && <p role="status" className="text-sm text-muted-foreground">{t('orquestador.limitsError')}</p>}
+      {medidores && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {(['claude', 'codex'] as const).map(proveedor => {
+            const medidor = medidores[proveedor]
+            return (
+              <div key={proveedor} className="space-y-3 rounded-xl border p-4">
+                <h3 className="font-semibold">{proveedor === 'claude' ? 'Claude' : 'Codex'}</h3>
+                <VentanaLimite titulo={t('orquestador.fiveHours')} ventana={medidor.cincoHoras} />
+                <VentanaLimite titulo={t('orquestador.weekly')} ventana={medidor.semanal} semanal />
+                {!medidor.disponible && medidor.motivo && (
+                  <p className="text-xs text-muted-foreground">{t(`orquestador.${medidor.motivo}`)}</p>
+                )}
+                {medidor.disponible && (!medidor.cincoHoras || !medidor.semanal) && (
+                  <p className="text-xs text-muted-foreground">{t('orquestador.missingWindow')}</p>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {aviso && (
+        <p role="status" className="rounded-xl bg-amber-500/15 px-3 py-2 text-sm font-medium text-amber-800 dark:text-amber-300">
+          {t('orquestador.claudeWarning')}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function IniciarOrquestador() {
+  const { t } = useI18n()
+  const [seleccion, setSeleccion] = useState('')
+  const [continuar, setContinuar] = useState(false)
+  const proyectos = useQuery({
+    queryKey: ['labcron', 'proyectos'],
+    queryFn: async () => {
+      const token = getToken()
+      const res = await fetch(`${API_BASE}/api/labcron/proyectos`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data: Proyectos = await res.json()
+      return { ...data, codexApi: res.headers.get('X-Orquestador-Codex-Api') === 'true' }
+    },
+  })
+  const carpetas = proyectos.data?.carpetas
+  const faltaKey = proyectos.data?.puedeAbrir && !proyectos.data.codexApi
+  const cwd = carpetas?.includes(seleccion) ? seleccion : ''
+  const abrir = useMutation({
+    mutationFn: (modo: Modo) => apiFetch<{ ok: true }>('/api/labcron/iniciar-orquestador', {
+      method: 'POST', body: JSON.stringify({ modo, cwd, continuar }),
+    }),
+    onSuccess: () => toast.success(t('orquestador.opened')),
+    onError: () => {
+      toast.error(t('orquestador.openError'))
+      void proyectos.refetch()
+    },
+  })
+  const modos = [
+    ['claude', 'Claude'],
+    ['labcron', t('orquestador.labcron')],
+    ['codex', t('orquestador.codexChatgpt')],
+    ['codex-api', t('orquestador.codexApi')],
+  ] as const
+
+  return (
+    <section aria-labelledby="orquestador-terminal" className="space-y-4 rounded-3xl border bg-card p-6">
+      <h2 id="orquestador-terminal" className="text-lg font-semibold">{t('orquestador.openTerminal')}</h2>
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="grid w-full gap-1 text-sm sm:max-w-xl">
+          {t('orquestador.projectFolder')}
+          <select value={cwd} title={cwd || undefined} onChange={e => setSeleccion(e.target.value)} disabled={!carpetas?.length || abrir.isPending}
+            className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
+            <option value="" disabled>{t('orquestador.chooseFolder')}</option>
+            {carpetas?.map(carpeta => {
+              const nombre = carpeta.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1)
+              return <option key={carpeta} value={carpeta}>{nombre ? `${nombre} — ${carpeta}` : carpeta}</option>
+            })}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 py-2 text-sm">
+          <input type="checkbox" checked={continuar} onChange={e => setContinuar(e.target.checked)} disabled={abrir.isPending} />
+          {t('orquestador.resumeLast')}
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {modos.map(([modo, etiqueta]) => (
+          <Button key={modo} size="sm" variant="outline"
+            disabled={!cwd || !proyectos.data?.puedeAbrir || abrir.isPending || (modo === 'codex-api' && !proyectos.data.codexApi)}
+            aria-describedby={modo === 'codex-api' && faltaKey ? 'orquestador-codex-key' : undefined}
+            onClick={() => abrir.mutate(modo)}>
+            {abrir.isPending && abrir.variables === modo && <Loader2 className="size-3.5 animate-spin" />}
+            {etiqueta}
+          </Button>
+        ))}
+      </div>
+      {proyectos.isPending && <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+      {proyectos.isError && <p role="status" className="text-sm text-muted-foreground">{t('orquestador.projectsError')}</p>}
+      {proyectos.data?.puedeAbrir === false && <p className="text-sm text-muted-foreground">{t('orquestador.localOnly')}</p>}
+      {carpetas?.length === 0 && <p className="text-sm text-muted-foreground">{t('orquestador.noProjects')}</p>}
+      {faltaKey && (
+        <p id="orquestador-codex-key" className="text-sm text-muted-foreground">{t('orquestador.apiKeyMissing')}</p>
+      )}
+    </section>
+  )
+}
 
 function hace(iso: string): string {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
@@ -245,7 +417,6 @@ function ListaConversaciones() {
   }
   const visibles = filtro === 'todas' ? sesiones : sesiones.filter(s => s.proveedor === filtro)
   const cargando = claude.isLoading || codex.isLoading
-  const actualizando = claude.isFetching || codex.isFetching
 
   return (
     <section className="rounded-3xl border bg-card p-6">
@@ -254,9 +425,6 @@ function ListaConversaciones() {
           <h2 className="text-lg font-semibold">Tus conversaciones</h2>
           <p className="mt-1 text-sm text-muted-foreground">Retoma la conversación que estabas usando con los modelos gratis del router.</p>
         </div>
-        <Button size="sm" variant="outline" onClick={() => { void claude.refetch(); void codex.refetch() }} disabled={actualizando}>
-          <RefreshCw className={`size-3.5 ${actualizando ? 'animate-spin' : ''}`} /> Actualizar
-        </Button>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -333,6 +501,8 @@ export default function OrquestadorPage() {
         divider={false}
       />
       <div className="space-y-6">
+        <MedidoresLimites />
+        <IniciarOrquestador />
         <div className="grid gap-6 lg:grid-cols-2">
           <TarjetaClaude />
           <TarjetaCodex />
