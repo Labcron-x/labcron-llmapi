@@ -1,8 +1,9 @@
 import { execFile as execFileCb } from 'node:child_process';
 import fs from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const execFile = promisify(execFileCb);
@@ -14,12 +15,32 @@ export interface SkillItem {
   tipo: SkillType;
   nombre: string;
   descripcion: string;
+  descripcionEs?: string;
+  categoria: string;
   fuente: SkillSource;
   activa: boolean;
   tokens: number;
   protegida: boolean;
   uso?: string;
 }
+
+type SkillItemBase = Omit<SkillItem, 'descripcionEs' | 'categoria'>;
+
+export const CATEGORIAS = [
+  { id: 'desarrollo', etiqueta: 'Desarrollo y código' },
+  { id: 'pruebas', etiqueta: 'Pruebas y calidad' },
+  { id: 'seguridad', etiqueta: 'Seguridad' },
+  { id: 'frontend', etiqueta: 'Frontend y diseño' },
+  { id: 'backend', etiqueta: 'Backend, APIs y datos' },
+  { id: 'devops', etiqueta: 'DevOps, despliegue e infraestructura' },
+  { id: 'ia', etiqueta: 'IA, agentes y LLM' },
+  { id: 'docs', etiqueta: 'Documentación y escritura' },
+  { id: 'negocio', etiqueta: 'Negocio, marketing y contenido' },
+  { id: 'productividad', etiqueta: 'Productividad y flujo de trabajo' },
+  { id: 'otros', etiqueta: 'Otros' },
+] as const;
+
+export const CATEGORIA_IDS: ReadonlySet<string> = new Set(CATEGORIAS.map(c => c.id));
 
 export interface SkillsListResult {
   items: SkillItem[];
@@ -39,6 +60,34 @@ const MD_DIRS: Record<MdTipo, { activo: string; inactivo: string; ecc: MdEccDir 
 };
 
 const TYPE_ORDER: Record<SkillType, number> = { skill: 0, agente: 1, comando: 2 };
+
+interface CatalogoEntry {
+  es?: unknown;
+  categoria?: unknown;
+}
+type Catalogo = Record<string, CatalogoEntry>;
+
+function loadCatalogo(): Catalogo {
+  const rutas = process.env.LABCRON_SKILLS_CATALOGO
+    ? [process.env.LABCRON_SKILLS_CATALOGO]
+    : [
+        fileURLToPath(new URL('../data/skills-catalogo.json', import.meta.url)),
+        path.join(process.cwd(), 'src', 'data', 'skills-catalogo.json'),
+      ];
+  for (const ruta of rutas) {
+    try {
+      if (!existsSync(ruta)) continue;
+      const parsed: unknown = JSON.parse(readFileSync(ruta, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Catalogo;
+      return {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+const CATALOGO = loadCatalogo();
 
 export function claudeDir(): string {
   return process.env.LABCRON_CLAUDE_DIR || path.join(os.homedir(), '.claude');
@@ -213,9 +262,9 @@ function computeFuente(nombre: string, eccNames: Set<string>, orchNames: Set<str
   return 'propia';
 }
 
-async function collectSkills(ecc: Map<string, string>, orch: Set<string>): Promise<SkillItem[]> {
-  const items = new Map<string, SkillItem>();
-  const add = (item: SkillItem) => { items.set(item.nombre, item); };
+async function collectSkills(ecc: Map<string, string>, orch: Set<string>): Promise<SkillItemBase[]> {
+  const items = new Map<string, SkillItemBase>();
+  const add = (item: SkillItemBase) => { items.set(item.nombre, item); };
 
   // active
   for (const name of await readDirSafe(activeSkillsDir())) {
@@ -256,12 +305,12 @@ async function collectSkills(ecc: Map<string, string>, orch: Set<string>): Promi
   return [...items.values()];
 }
 
-async function collectMarkdownItems(tipo: MdTipo, ecc: Map<string, string>, orch: Set<string>): Promise<SkillItem[]> {
-  const items = new Map<string, SkillItem>();
+async function collectMarkdownItems(tipo: MdTipo, ecc: Map<string, string>, orch: Set<string>): Promise<SkillItemBase[]> {
+  const items = new Map<string, SkillItemBase>();
   const eccNames = new Set(ecc.keys());
-  const add = (item: SkillItem) => { items.set(item.nombre, item); };
-  const makeItem = (name: string, descripcion: string, fuente: SkillSource, activa: boolean): SkillItem => {
-    const item: SkillItem = {
+  const add = (item: SkillItemBase) => { items.set(item.nombre, item); };
+  const makeItem = (name: string, descripcion: string, fuente: SkillSource, activa: boolean): SkillItemBase => {
+    const item: SkillItemBase = {
       tipo, nombre: name, descripcion, fuente, activa,
       tokens: tokenCount(name, descripcion),
       protegida: tipo === 'comando' ? false : isProtected(name),
@@ -315,9 +364,24 @@ export async function listSkills(): Promise<SkillsListResult> {
     collectMarkdownItems('agente', eccAgents, orch),
     collectMarkdownItems('comando', eccComandos, orch),
   ]);
-  const items = [...skills, ...agents, ...comandos].sort((a, b) =>
+  const ordenados = [...skills, ...agents, ...comandos].sort((a, b) =>
     TYPE_ORDER[a.tipo] - TYPE_ORDER[b.tipo] || a.nombre.localeCompare(b.nombre),
   );
+  const items: SkillItem[] = ordenados.map(item => {
+    const entrada = CATALOGO[`${item.tipo}:${item.nombre}`];
+    const es = entrada && typeof entrada === 'object' && typeof entrada.es === 'string' && entrada.es.length > 0
+      ? entrada.es
+      : undefined;
+    const categoria = entrada && typeof entrada === 'object'
+      && typeof entrada.categoria === 'string' && CATEGORIA_IDS.has(entrada.categoria)
+      ? entrada.categoria
+      : 'otros';
+    return {
+      ...item,
+      ...(es !== undefined ? { descripcionEs: es } : {}),
+      categoria,
+    };
+  });
   const totalActivosTokens = items.filter(i => i.activa).reduce((s, i) => s + i.tokens, 0);
   return { items, totalActivosTokens, ecc };
 }

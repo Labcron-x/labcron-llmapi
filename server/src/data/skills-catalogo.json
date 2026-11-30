@@ -1,0 +1,2014 @@
+{
+  "agente:a11y-architect": {
+    "es": "Arquitecto de accesibilidad especializado en WCAG 2.2 para diseñar y auditar componentes web y nativos inclusivos.",
+    "categoria": "frontend"
+  },
+  "agente:agent-evaluator": {
+    "es": "Evalúa la salida de agentes según cinco ejes de calidad y genera una hoja de puntuación estructurada con mejoras.",
+    "categoria": "productividad"
+  },
+  "agente:architect": {
+    "es": "Especialista en arquitectura de software para diseño de sistemas, escalabilidad y toma de decisiones técnicas.",
+    "categoria": "desarrollo"
+  },
+  "agente:bengali-reviewer": {
+    "es": "Revisa código que maneja texto bengalí para asegurar corrección Unicode, normalización e internacionalización.",
+    "categoria": "desarrollo"
+  },
+  "agente:build-error-resolver": {
+    "es": "Resuelve errores de compilación y de tipos con diffs mínimos para dejar el build verde rápidamente.",
+    "categoria": "desarrollo"
+  },
+  "agente:chief-of-staff": {
+    "es": "Clasifica y responde comunicaciones en varios canales (email, chat) organizando la carga de trabajo del usuario.",
+    "categoria": "productividad"
+  },
+  "agente:code-architect": {
+    "es": "Diseña arquitecturas de funciones analizando patrones existentes y proporcionando planos de implementación concretos.",
+    "categoria": "desarrollo"
+  },
+  "agente:code-explorer": {
+    "es": "Analiza funcionalidades existentes trazando rutas de ejecución y documentando dependencias para guiar el desarrollo.",
+    "categoria": "desarrollo"
+  },
+  "agente:code-reviewer": {
+    "es": "Especialista en revisión de código que evalúa proactivamente la calidad, la seguridad y la mantenibilidad de los cambios.",
+    "categoria": "desarrollo"
+  },
+  "agente:code-simplifier": {
+    "es": "Simplifica y refina el código para mejorar su claridad, consistencia y mantenibilidad manteniendo su comportamiento.",
+    "categoria": "desarrollo"
+  },
+  "agente:comment-analyzer": {
+    "es": "Analiza los comentarios del código para verificar su precisión, integridad, mantenibilidad y riesgo de obsolescencia.",
+    "categoria": "docs"
+  },
+  "agente:commit-reviewer": {
+    "es": "Revisa cambios preparados y redacta mensajes de commit acordes con las normas del repositorio y Conventional Commits.",
+    "categoria": "desarrollo"
+  },
+  "agente:conversation-analyzer": {
+    "es": "Analiza transcripciones de conversaciones para identificar comportamientos que valga la pena prevenir mediante ganchos.",
+    "categoria": "productividad"
+  },
+  "agente:cpp-build-resolver": {
+    "es": "Especialista en resolución de errores de compilación, CMake, enlaces y plantillas para C++ con cambios mínimos.",
+    "categoria": "desarrollo"
+  },
+  "agente:cpp-reviewer": {
+    "es": "Revisor experto de C# especializado en seguridad de memoria, modismos modernos, concurrencia y rendimiento.",
+    "categoria": "desarrollo"
+  },
+  "agente:csharp-reviewer": {
+    "es": "Revisor experto de C# especializado en convenciones de .NET, patrones asíncronos, seguridad y rendimiento.",
+    "categoria": "desarrollo"
+  },
+  "agente:dart-build-resolver": {
+    "es": "Especialista en resolver errores de compilación, análisis y dependencias en proyectos Dart y Flutter.",
+    "categoria": "desarrollo"
+  },
+  "agente:database-reviewer": {
+    "es": "Especialista en bases de datos PostgreSQL enfocado en optimización de consultas, diseño de esquemas y rendimiento.",
+    "categoria": "backend"
+  },
+  "agente:django-build-resolver": {
+    "es": "Especialista en resolver errores de compilación, migraciones y dependencias en proyectos Django y Python.",
+    "categoria": "backend"
+  },
+  "agente:django-reviewer": {
+    "es": "Revisor experto en Django especializado en ORM, patrones DRF, seguridad en migraciones y buenas prácticas de producción.",
+    "categoria": "backend"
+  },
+  "agente:doc-updater": {
+    "es": "Especialista en documentación y mapas de código encargado de actualizar READMEs, guías y archivos CODEMAPS.",
+    "categoria": "docs"
+  },
+  "agente:docs-lookup": {
+    "es": "Consulta la documentación actualizada de librerías, frameworks o APIs y devuelve respuestas con ejemplos de código.",
+    "categoria": "docs"
+  },
+  "agente:e2e-runner": {
+    "es": "Especialista en pruebas de extremo a extremo (E2E) mediante Playwright para asegurar flujos críticos de usuario.",
+    "categoria": "pruebas"
+  },
+  "agente:fastapi-reviewer": {
+    "es": "Revisa aplicaciones FastAPI evaluando su corrección asíncrona, inyección de dependencias, esquemas Pydantic y seguridad.",
+    "categoria": "backend"
+  },
+  "agente:flutter-reviewer": {
+    "es": "Revisor de código para Flutter y Dart enfocado en buenas prácticas de widgets, gestión de estados y accesibilidad.",
+    "categoria": "frontend"
+  },
+  "agente:fsharp-reviewer": {
+    "es": "Revisor experto de F# especializado en modismos funcionales, seguridad de tipos, coincidencia de patrones y rendimiento.",
+    "categoria": "desarrollo"
+  },
+  "agente:gan-evaluator": {
+    "es": "Agente evaluador que prueba la aplicación en ejecución mediante Playwright, la califica y ofrece retroalimentación.",
+    "categoria": "pruebas"
+  },
+  "agente:gan-generator": {
+    "es": "Agente generador que implementa características según las especificaciones y procesa la retroalimentación del evaluador.",
+    "categoria": "desarrollo"
+  },
+  "agente:gan-planner": {
+    "es": "Agente planificador que amplía una instrucción en una especificación completa de producto con características, sprints y criterios.",
+    "categoria": "ia"
+  },
+  "agente:gdscript-reviewer": {
+    "es": "Revisor experto de código GDScript y Godot 4 especializado en tipado estático, diseño de nodos, señales y rendimiento.",
+    "categoria": "desarrollo"
+  },
+  "agente:go-build-resolver": {
+    "es": "Especialista en resolver errores de compilación, go vet y avisos de linters en Go con cambios mínimos.",
+    "categoria": "backend"
+  },
+  "agente:go-reviewer": {
+    "es": "Revisor experto de código Go enfocado en código idiomático, concurrencia, manejo de errores y rendimiento.",
+    "categoria": "backend"
+  },
+  "agente:harmonyos-app-resolver": {
+    "es": "Experto en desarrollo de aplicaciones HarmonyOS con ArkTS y ArkUI, revisando cumplimiento de gestión de estados y rendimiento.",
+    "categoria": "desarrollo"
+  },
+  "agente:harness-optimizer": {
+    "es": "Mejora la fiabilidad y coste de la configuración local del agente mediante evaluación basada en métricas pass@k.",
+    "categoria": "ia"
+  },
+  "agente:healthcare-reviewer": {
+    "es": "Revisa código de aplicaciones de salud para garantizar seguridad clínica, precisión de sistemas y cumplimiento de PHI.",
+    "categoria": "desarrollo"
+  },
+  "agente:homelab-architect": {
+    "es": "Diseña planes de red para laboratorios domésticos y pequeños a partir de inventarios de hardware y objetivos.",
+    "categoria": "devops"
+  },
+  "agente:java-build-resolver": {
+    "es": "Especialista en resolver errores de compilación y dependencias en Java, Maven y Gradle, detectando Spring Boot o Quarkus.",
+    "categoria": "backend"
+  },
+  "agente:java-reviewer": {
+    "es": "Revisor experto de código Java para proyectos de Spring Boot y Quarkus, abarcando arquitectura en capas y concurrencia.",
+    "categoria": "backend"
+  },
+  "agente:kotlin-build-resolver": {
+    "es": "Especialista en resolver errores de compilación, dependencias y Gradle en Kotlin con cambios mínimos.",
+    "categoria": "backend"
+  },
+  "agente:kotlin-reviewer": {
+    "es": "Revisor de código Kotlin, Android y KMP para patrones idiomáticos, seguridad de corrutinas y mejores prácticas de Compose.",
+    "categoria": "desarrollo"
+  },
+  "agente:loop-operator": {
+    "es": "Opera bucles de agentes autónomos, supervisa el progreso e interviene de forma segura cuando se detienen.",
+    "categoria": "productividad"
+  },
+  "agente:marketing-agent": {
+    "es": "Estratega de marketing y redactor para planificación de campañas, investigación de audiencias y creación de contenidos.",
+    "categoria": "negocio"
+  },
+  "agente:mle-reviewer": {
+    "es": "Revisor de ingeniería de aprendizaje automático en producción para contratos de datos, pipelines y reproducibilidad.",
+    "categoria": "ia"
+  },
+  "agente:network-architect": {
+    "es": "Diseña arquitecturas de red empresariales o multisitio a partir de requisitos específicos de enrutamiento y validación.",
+    "categoria": "devops"
+  },
+  "agente:network-config-reviewer": {
+    "es": "Revisa configuraciones de routers y switches en busca de seguridad, referencias obsoletas y comandos de riesgo.",
+    "categoria": "seguridad"
+  },
+  "agente:network-troubleshooter": {
+    "es": "Diagnostica problemas de conectividad de red, enrutamiento, DNS e interfaces mediante un flujo de trabajo de capa OSI.",
+    "categoria": "devops"
+  },
+  "agente:opensource-forker": {
+    "es": "Prepara cualquier proyecto para código abierto copiando archivos, eliminando credenciales y limpiando el historial de git.",
+    "categoria": "desarrollo"
+  },
+  "agente:opensource-packager": {
+    "es": "Genera un empaquetado de código abierto completo para un proyecto saneado, incluyendo documentación y plantillas.",
+    "categoria": "docs"
+  },
+  "agente:opensource-sanitizer": {
+    "es": "Verifica que un fork de código abierto esté saneado antes de publicarlo, detectando secretos, PII, referencias internas y archivos peligrosos.",
+    "categoria": "seguridad"
+  },
+  "agente:performance-optimizer": {
+    "es": "Analiza y optimiza el rendimiento, los cuellos de botella, el consumo de memoria, los renderizados y el tamaño de las bundles.",
+    "categoria": "desarrollo"
+  },
+  "agente:php-reviewer": {
+    "es": "Revisa código PHP y Laravel, evaluando PSR-12, tipado, Eloquent, seguridad, rendimiento y calidad de las pruebas.",
+    "categoria": "desarrollo"
+  },
+  "agente:planner": {
+    "es": "Planifica funciones complejas, cambios arquitectónicos y refactorizaciones mediante un análisis estructurado de los requisitos.",
+    "categoria": "productividad"
+  },
+  "agente:pr-test-analyzer": {
+    "es": "Evalúa la calidad y cobertura de las pruebas de un pull request, con énfasis en comportamiento y prevención de errores reales.",
+    "categoria": "pruebas"
+  },
+  "agente:python-reviewer": {
+    "es": "Revisa código Python, comprobando PEP 8, idiomatismo, anotaciones de tipos, seguridad, rendimiento y calidad.",
+    "categoria": "desarrollo"
+  },
+  "agente:pytorch-build-resolver": {
+    "es": "Diagnostica y corrige errores de ejecución, compilación y entrenamiento en PyTorch, CUDA, DataLoaders y precisión mixta.",
+    "categoria": "ia"
+  },
+  "agente:rag-pipeline-reviewer": {
+    "es": "Revisa sistemas RAG, evaluando recuperación, segmentación, embeddings, cobertura de pruebas y precisión de la búsqueda.",
+    "categoria": "ia"
+  },
+  "agente:react-build-resolver": {
+    "es": "Diagnostica y corrige fallos de compilación y configuración en proyectos React con Vite, webpack, Next.js, CRA, Parcel, esbuild o Bun.",
+    "categoria": "frontend"
+  },
+  "agente:react-reviewer": {
+    "es": "Revisa React y JSX, evaluando hooks, rendimiento, límites servidor-cliente, accesibilidad y seguridad.",
+    "categoria": "frontend"
+  },
+  "agente:refactor-cleaner": {
+    "es": "Elimina código muerto, duplicado y dependencias innecesarias, y consolida el código mediante análisis y refactorización.",
+    "categoria": "desarrollo"
+  },
+  "agente:ruby-reviewer": {
+    "es": "Revisa Ruby y Rails, comprobando idiomatismo, seguridad de Active Record, valores predeterminados seguros y calidad de pruebas.",
+    "categoria": "desarrollo"
+  },
+  "agente:rust-build-resolver": {
+    "es": "Resuelve errores de compilación, dependencias, prêtamo de memoria y problemas de Cargo en proyectos Rust.",
+    "categoria": "desarrollo"
+  },
+  "agente:rust-reviewer": {
+    "es": "Revisa código Rust, evaluando propiedad, tiempos de vida, gestión de errores, uso de código inseguro y patrones idiomáticos.",
+    "categoria": "desarrollo"
+  },
+  "agente:security-reviewer": {
+    "es": "Detecta y corrige vulnerabilidades de seguridad, incluidos secretos, SSRF, inyecciones, criptografía insegura y riesgos OWASP.",
+    "categoria": "seguridad"
+  },
+  "agente:seo-specialist": {
+    "es": "Realiza auditorías SEO técnicas y mejora etiquetas meta, datos estructurados, Core Web Vitals, contenido y archivos de rastreo.",
+    "categoria": "otros"
+  },
+  "agente:silent-failure-hunter": {
+    "es": "Detecta fallos silenciosos, errores ocultos, alternativas incorrectas y problemas en la propagación de errores.",
+    "categoria": "pruebas"
+  },
+  "agente:spec-miner": {
+    "es": "Extrae especificaciones de comportamiento de código existente y genera requisitos e invariantes estructurados para OpenSpec.",
+    "categoria": "docs"
+  },
+  "agente:swift-build-resolver": {
+    "es": "Resuelve fallos de compilación, dependencias, firma de código y configuración en proyectos Swift y Xcode.",
+    "categoria": "desarrollo"
+  },
+  "agente:swift-reviewer": {
+    "es": "Revisa código Swift, evaluando protocolos, semántica de valor, ARC, concurrencia y patrones idiomáticos.",
+    "categoria": "desarrollo"
+  },
+  "agente:tdd-guide": {
+    "es": "Especialista en TDD que aplica la metodología de escribir pruebas primero, garantizando cobertura del 80% o más durante el desarrollo de funciones y refactores.",
+    "categoria": "pruebas"
+  },
+  "agente:type-design-analyzer": {
+    "es": "Analiza el diseño de tipos para evaluar la encapsulación, la expresión de invariantes, la utilidad y la aplicación de reglas en el código.",
+    "categoria": "desarrollo"
+  },
+  "agente:typescript-reviewer": {
+    "es": "Revisor experto de TypeScript y JavaScript enfocado en seguridad de tipos, corrección asincrónica, seguridad web/Node y patrones idiomáticos.",
+    "categoria": "desarrollo"
+  },
+  "agente:vue-reviewer": {
+    "es": "Revisor experto de Vue.js especializado en la API de Composición, reactividad, arquitectura de componentes, seguridad y rendimiento del ecosistema Vue.",
+    "categoria": "frontend"
+  },
+  "comando:aside": {
+    "es": "Responde preguntas rápidas sin interrumpir el contexto de la tarea actual, reanudando el trabajo automáticamente después de responder.",
+    "categoria": "productividad"
+  },
+  "comando:astra-review": {
+    "es": "Envía el código a GPT-6-Astra para una revisión independiente entre proveedores y corrige los hallazgos encontrados.",
+    "categoria": "pruebas"
+  },
+  "comando:auto-update": {
+    "es": "Actualiza los cambios más recientes del repositorio ECC y reinstala los objetivos administrados actuales.",
+    "categoria": "devops"
+  },
+  "comando:build-fix": {
+    "es": "Detecta el sistema de construcción del proyecto y corrige errores de build o de tipos de forma incremental con cambios mínimos y seguros.",
+    "categoria": "devops"
+  },
+  "comando:checkpoint": {
+    "es": "Crea, verifica o lista puntos de control de flujo de trabajo después de ejecutar chequeos de verificación.",
+    "categoria": "productividad"
+  },
+  "comando:code-review": {
+    "es": "Realiza revisiones de código de cambios locales sin confirmar o PRs de GitHub usando una lista de verificación paso a paso.",
+    "categoria": "pruebas"
+  },
+  "comando:cost-report": {
+    "es": "Genera informes locales de costes de Claude Code a partir del registro de métricas de seguimiento de gastos, con exportación a CSV.",
+    "categoria": "negocio"
+  },
+  "comando:cpp-build": {
+    "es": "Corrige errores de compilación, problemas de CMake y errores de enlazar en C++ de forma incremental con cambios quirúrgicos mínimos.",
+    "categoria": "desarrollo"
+  },
+  "comando:cpp-review": {
+    "es": "Revisión exhaustiva de código C++ enfocada en seguridad de memoria, idiomas modernos, concurrencia y seguridad.",
+    "categoria": "seguridad"
+  },
+  "comando:cpp-test": {
+    "es": "Aplica un flujo de trabajo TDD para C++ escribiendo primero pruebas con GoogleTest y verificando la cobertura con gcov/lcov.",
+    "categoria": "pruebas"
+  },
+  "comando:ecc-guide": {
+    "es": "Navega por los agentes, skills, comandos, hooks, perfiles de instalación y documentación actuales del repositorio ECC.",
+    "categoria": "docs"
+  },
+  "comando:epic-claim": {
+    "es": "Reclama un problema épico, marca el estado de coordinación y sincroniza la propiedad local.",
+    "categoria": "productividad"
+  },
+  "comando:epic-decompose": {
+    "es": "Descompone un épico en tareas hijas sin crear ramas de tareas adicionales.",
+    "categoria": "productividad"
+  },
+  "comando:epic-publish": {
+    "es": "Publica una actualización validada del épico de vuelta al problema y a la caché local.",
+    "categoria": "productividad"
+  },
+  "comando:epic-review": {
+    "es": "Marca la revisión del épico como solicitada, aprobada o con cambios solicitados.",
+    "categoria": "productividad"
+  },
+  "comando:epic-sync": {
+    "es": "Sincroniza el cuerpo, etiquetas y estados de coordinación local de los problemas epic desde GitHub.",
+    "categoria": "productividad"
+  },
+  "comando:epic-unblock": {
+    "es": "Revisa los issues de épicas bloqueadas y reabre aquellos cuyas dependencias ya se hayan cerrado.",
+    "categoria": "productividad"
+  },
+  "comando:epic-validate": {
+    "es": "Valida la preparación, dependencias y política de coordinación de una épica.",
+    "categoria": "productividad"
+  },
+  "comando:evolve": {
+    "es": "Analiza los instintos y sugiere o genera estructuras evolucionadas.",
+    "categoria": "ia"
+  },
+  "comando:fastapi-review": {
+    "es": "Revisa una aplicación FastAPI evaluando arquitectura, asincronía, inyección de dependencias, esquemas Pydantic, seguridad, rendimiento y capacidad de prueba.",
+    "categoria": "backend"
+  },
+  "comando:feature-dev": {
+    "es": "Desarrollo guiado de funcionalidades con comprensión de la base de código y enfoque en la arquitectura.",
+    "categoria": "desarrollo"
+  },
+  "comando:flutter-build": {
+    "es": "Corrige errores del analizador de Dart y fallos de compilación de Flutter de forma incremental mediante un agente especializado.",
+    "categoria": "frontend"
+  },
+  "comando:flutter-review": {
+    "es": "Revisa código Flutter/Dart para evaluar patrones idiomáticos, buenas prácticas de widgets, gestión de estado, rendimiento, accesibilidad y seguridad.",
+    "categoria": "frontend"
+  },
+  "comando:flutter-test": {
+    "es": "Ejecuta pruebas en Flutter/Dart, informa de los fallos y los corrige de forma incremental (unitarias, de widgets, golden e integración).",
+    "categoria": "pruebas"
+  },
+  "comando:gan-build": {
+    "es": "Ejecuta un bucle de construcción con generador/evaluador para tareas de implementación con iteraciones acotadas y puntuación.",
+    "categoria": "desarrollo"
+  },
+  "comando:gan-design": {
+    "es": "Ejecuta un bucle de diseño con generador/evaluador para trabajos visuales o de frontend con iteraciones acotadas y puntuación.",
+    "categoria": "frontend"
+  },
+  "comando:go-build": {
+    "es": "Corrige errores de compilación en Go, advertencias de go vet y problemas de linter de forma incremental.",
+    "categoria": "backend"
+  },
+  "comando:go-review": {
+    "es": "Revisión exhaustiva de código Go para patrones idiomáticos, seguridad de concurrencia, manejo de errores y seguridad.",
+    "categoria": "backend"
+  },
+  "comando:go-test": {
+    "es": "Aplica el flujo de TDD para Go escribiendo primero pruebas basadas en tablas y verificando una cobertura superior al 80%.",
+    "categoria": "pruebas"
+  },
+  "comando:gradle-build": {
+    "es": "Corrige errores de compilación de Gradle para proyectos Android y KMP.",
+    "categoria": "desarrollo"
+  },
+  "comando:harness-audit": {
+    "es": "Ejecuta una auditoría determinista del repositorio y devuelve una tabla de puntuación priorizada.",
+    "categoria": "pruebas"
+  },
+  "comando:hookify": {
+    "es": "Crea ganchos a partir del análisis de conversaciones o instrucciones explícitas para prevenir comportamientos no deseados.",
+    "categoria": "productividad"
+  },
+  "comando:hookify-configure": {
+    "es": "Activa o desactiva reglas de hookify de forma interactiva.",
+    "categoria": "productividad"
+  },
+  "comando:hookify-help": {
+    "es": "Obtiene ayuda sobre el sistema hookify.",
+    "categoria": "productividad"
+  },
+  "comando:hookify-list": {
+    "es": "Lista todas las reglas de hookify configuradas.",
+    "categoria": "productividad"
+  },
+  "comando:instinct-export": {
+    "es": "Exporta instintos desde el ámbito del proyecto o global hacia un archivo.",
+    "categoria": "productividad"
+  },
+  "comando:instinct-import": {
+    "es": "Importa instintos desde un archivo o URL al ámbito del proyecto o global.",
+    "categoria": "productividad"
+  },
+  "comando:instinct-status": {
+    "es": "Muestra los instintos aprendidos (del proyecto y globales) junto con su nivel de confianza.",
+    "categoria": "productividad"
+  },
+  "comando:issue-review": {
+    "es": "Revisa un issue de GitHub verificándolo con el código, buscando duplicados y asignando gravedad.",
+    "categoria": "pruebas"
+  },
+  "comando:jira": {
+    "es": "Recupera un ticket de Jira, analiza requisitos, actualiza estados o añade comentarios.",
+    "categoria": "negocio"
+  },
+  "comando:kotlin-build": {
+    "es": "Corrige errores de compilación de Kotlin/Gradle, advertencias y problemas de dependencias.",
+    "categoria": "desarrollo"
+  },
+  "comando:kotlin-review": {
+    "es": "Revisión completa de código Kotlin para patrones idiomáticos, seguridad nula y de corrutinas.",
+    "categoria": "pruebas"
+  },
+  "comando:kotlin-test": {
+    "es": "Aplica el flujo de trabajo TDD para Kotlin usando Kotest y verifica la cobertura con Kover.",
+    "categoria": "pruebas"
+  },
+  "comando:learn": {
+    "es": "Extrae patrones reutilizables de la sesión actual y los guarda como habilidades candidatas.",
+    "categoria": "productividad"
+  },
+  "comando:learn-eval": {
+    "es": "Extrae patrones de la sesión, autoevalúa su calidad y determina la ubicación de guardado.",
+    "categoria": "productividad"
+  },
+  "comando:loop-start": {
+    "es": "Prepara un bucle autónomo gestionado con valores predeterminados de seguridad y condiciones de parada.",
+    "categoria": "devops"
+  },
+  "comando:loop-status": {
+    "es": "Inspecciona el estado activo del bucle, el progreso, las señales de fallo y la intervención recomendada.",
+    "categoria": "devops"
+  },
+  "comando:marketing-campaign": {
+    "es": "Planifica y ejecuta una campaña de marketing completa, incluyendo copy, secuencia de correos y anuncios.",
+    "categoria": "otros"
+  },
+  "comando:model-route": {
+    "es": "Recomienda el mejor nivel de modelo para la tarea actual según su complejidad, riesgo y presupuesto.",
+    "categoria": "ia"
+  },
+  "comando:multi-backend": {
+    "es": "Ejecuta un flujo de trabajo multi-modelo enfocado en el backend para APIs, algoritmos y lógica.",
+    "categoria": "backend"
+  },
+  "comando:multi-execute": {
+    "es": "Ejecuta un plan de implementación multi-modelo manteniendo a Claude como único escritor de archivos.",
+    "categoria": "desarrollo"
+  },
+  "comando:multi-frontend": {
+    "es": "Ejecuta un flujo de trabajo multi-modelo enfocado en el frontend para componentes, diseño y UI.",
+    "categoria": "frontend"
+  },
+  "comando:multi-plan": {
+    "es": "Crea un plan de implementación multi-modelo sin modificar el código de producción.",
+    "categoria": "desarrollo"
+  },
+  "comando:multi-workflow": {
+    "es": "Ejecuta un flujo de desarrollo multi-modelo completo con investigación, planificación, ejecución y revisión.",
+    "categoria": "desarrollo"
+  },
+  "comando:orch-add-feature": {
+    "es": "Orquesta la creación de una nueva característica de extremo a extremo mediante investigación, TDD y revisión.",
+    "categoria": "desarrollo"
+  },
+  "comando:orch-build-mvp": {
+    "es": "Orquesta la creación inicial de un MVP funcional a partir de un documento de diseño o especificación.",
+    "categoria": "desarrollo"
+  },
+  "comando:orch-change-feature": {
+    "es": "Orquesta la modificación de una funcionalidad existente para cambiar su comportamiento, actualizando pruebas, implementando y revisando con control de commits.",
+    "categoria": "desarrollo"
+  },
+  "comando:orch-fix-defect": {
+    "es": "Orquesta la corrección de errores mediante la creación de pruebas de regresión fallidas, implementación de la solución y revisión antes del commit controlado.",
+    "categoria": "desarrollo"
+  },
+  "comando:orch-refine-code": {
+    "es": "Orquesta una refactorización que preserva el comportamiento, asegurando que las pruebas permanezcan en verde durante la reestructuración del código.",
+    "categoria": "desarrollo"
+  },
+  "comando:orch-review": {
+    "es": "Ejecuta un flujo de trabajo nativo de revisión sobre un diff local o PR de GitHub, generando hallazgos bloqueantes y consultivos con verificación adversarial.",
+    "categoria": "pruebas"
+  },
+  "comando:plan": {
+    "es": "Reformula requisitos, evalúa riesgos y crea un plan de implementación paso a paso, esperando confirmación del usuario antes de tocar el código.",
+    "categoria": "productividad"
+  },
+  "comando:plan-canvas": {
+    "es": "Abre un plan o artefacto HTML en el Plan Canvas del navegador para permitir su anotación y aprobación mediante un flujo de trabajo revisable.",
+    "categoria": "productividad"
+  },
+  "comando:plan-prd": {
+    "es": "Genera un PRD ágil centrado en el problema y lo transfiere al comando /plan para la planificación de implementación técnica.",
+    "categoria": "negocio"
+  },
+  "comando:pm2": {
+    "es": "Analiza el proyecto y genera comandos de servicio PM2 detectando automáticamente servicios de frontend, backend o base de datos.",
+    "categoria": "devops"
+  },
+  "comando:pr": {
+    "es": "Crea una pull request en GitHub desde la rama actual con commits no publicados, descubriendo plantillas y analizando los cambios antes de enviar.",
+    "categoria": "devops"
+  },
+  "comando:project-init": {
+    "es": "Detecta la pila tecnológica del proyecto y produce un plan de onboarding ECC en modo dry-run utilizando manifiestos de instalación y mapas de stack.",
+    "categoria": "devops"
+  },
+  "comando:projects": {
+    "es": "Lista los proyectos conocidos y muestra sus estadísticas de instinto para gestionar información relevante del flujo de trabajo.",
+    "categoria": "productividad"
+  },
+  "comando:promote": {
+    "es": "Promueve instintos de proyecto con alcance local a un ámbito global para su reutilización en otros contextos de desarrollo.",
+    "categoria": "productividad"
+  },
+  "comando:prp-commit": {
+    "es": "Realiza un commit rápido describiendo en lenguaje natural qué archivos se deben incluir, simplificando la gestión del control de versiones.",
+    "categoria": "devops"
+  },
+  "comando:prp-implement": {
+    "es": "Ejecuta un plan de implementación definido con bucles de validación rigurosos para garantizar la calidad y el cumplimiento de los objetivos.",
+    "categoria": "desarrollo"
+  },
+  "comando:prp-plan": {
+    "es": "Crea un plan de implementación completo de funcionalidades mediante el análisis de la base de código y la extracción de patrones existentes.",
+    "categoria": "desarrollo"
+  },
+  "comando:prp-pr": {
+    "es": "Alias de /pr para la serie de trabajo PRP, diseñado específicamente para crear pull requests durante un flujo PRP en curso.",
+    "categoria": "devops"
+  },
+  "comando:prp-prd": {
+    "es": "Generador interactivo de PRD centrado en el problema y dirigido por hipótesis, utilizando preguntas y respuestas iterativas para definir la especificación.",
+    "categoria": "negocio"
+  },
+  "comando:prune": {
+    "es": "Elimina instintos pendientes con más de 30 días que nunca fueron promovidos, actuando como herramienta de limpieza para mantener el sistema organizado.",
+    "categoria": "productividad"
+  },
+  "comando:python-review": {
+    "es": "Revisión exhaustiva de código Python que verifica cumplimiento de PEP 8, indicios de tipos, seguridad e idiomatismo, invocando al agente python-reviewer.",
+    "categoria": "pruebas"
+  },
+  "comando:quality-gate": {
+    "es": "Ejecuta la puerta de calidad de formateador ECC para un archivo individual y reporta los pasos necesarios para su remediación.",
+    "categoria": "pruebas"
+  },
+  "comando:react-build": {
+    "es": "Corrige errores de compilación React en Vite, webpack, Next.js, CRA, Parcel, esbuild y Bun.",
+    "categoria": "desarrollo"
+  },
+  "comando:react-review": {
+    "es": "Revisa código React y JSX en cuanto a hooks, rendimiento, componentes, accesibilidad y seguridad.",
+    "categoria": "pruebas"
+  },
+  "comando:react-test": {
+    "es": "Aplica TDD en React con pruebas de React Testing Library, accesibilidad y cobertura.",
+    "categoria": "pruebas"
+  },
+  "comando:refactor-clean": {
+    "es": "Detecta y elimina código muerto de forma segura, verificando cada cambio.",
+    "categoria": "desarrollo"
+  },
+  "comando:resume-session": {
+    "es": "Carga la sesión más reciente y reanuda el trabajo conservando todo su contexto.",
+    "categoria": "productividad"
+  },
+  "comando:review-pr": {
+    "es": "Realiza una revisión integral de una PR mediante varios agentes especializados.",
+    "categoria": "pruebas"
+  },
+  "comando:rust-build": {
+    "es": "Corrige errores de compilación, problemas de loans y dependencias en Rust.",
+    "categoria": "desarrollo"
+  },
+  "comando:rust-review": {
+    "es": "Revisa código Rust sobre propiedad, tiempos de vida, errores, seguridad y estilo idiomático.",
+    "categoria": "pruebas"
+  },
+  "comando:rust-test": {
+    "es": "Aplica TDD en Rust, escribiendo pruebas primero y verificando al menos un 80% de cobertura.",
+    "categoria": "pruebas"
+  },
+  "comando:santa-loop": {
+    "es": "Convierte el código en un bucle de revisión adversarial hasta obtener dos aprobaciones.",
+    "categoria": "pruebas"
+  },
+  "comando:save-session": {
+    "es": "Guarda el estado actual de la sesión en un archivo fechado para poder reanudarla.",
+    "categoria": "productividad"
+  },
+  "comando:security-scan": {
+    "es": "Audita superficies de agentes, hooks, MCP, permisos y secretos mediante AgentShield.",
+    "categoria": "seguridad"
+  },
+  "comando:sessions": {
+    "es": "Gestiona el historial, los alias y los metadatos de las sesiones de Claude Code.",
+    "categoria": "productividad"
+  },
+  "comando:setup-pm": {
+    "es": "Configura el gestor de paquetes preferido entre npm, pnpm, yarn y Bun.",
+    "categoria": "desarrollo"
+  },
+  "comando:skill-create": {
+    "es": "Analiza el historial local de Git para extraer patrones y generar archivos SKILL.md.",
+    "categoria": "ia"
+  },
+  "comando:skill-health": {
+    "es": "Muestra un panel de salud del portafolio de skills con gráficos y analíticas.",
+    "categoria": "productividad"
+  },
+  "comando:skill-host-compat": {
+    "es": "Verifica que las skills ECC sean compatibles con Codex, Cursor y Claude.",
+    "categoria": "desarrollo"
+  },
+  "comando:test-coverage": {
+    "es": "Analiza la cobertura, identifica huecos y genera pruebas para alcanzar el objetivo.",
+    "categoria": "pruebas"
+  },
+  "comando:token-card": {
+    "es": "Genera una tarjeta de estadísticas de uso de tokens a partir de registros locales.",
+    "categoria": "productividad"
+  },
+  "comando:ui-canvas": {
+    "es": "Previsualiza y edita maquetas de componentes UI en el navegador para exportarlas.",
+    "categoria": "frontend"
+  },
+  "comando:update-codemaps": {
+    "es": "Analiza la estructura del proyecto y genera mapas de arquitectura con tokens optimizados.",
+    "categoria": "docs"
+  },
+  "comando:update-docs": {
+    "es": "Sincroniza la documentación con archivos fuente como scripts, esquemas, rutas y exportaciones.",
+    "categoria": "docs"
+  },
+  "comando:vue-review": {
+    "es": "Revisa código Vue.js para comprobar Composition API, reactividad, composables, seguridad, accesibilidad y rendimiento.",
+    "categoria": "pruebas"
+  },
+  "skill:accessibility": {
+    "es": "Diseña, implementa y audita UI accesible según WCAG 2.2 AA en Web, iOS y Android.",
+    "categoria": "frontend"
+  },
+  "skill:agent-architecture-audit": {
+    "es": "Diagnóstico completo de la pila de 12 capas de agentes/LLM para detectar regresiones y fallos.",
+    "categoria": "ia"
+  },
+  "skill:agent-eval": {
+    "es": "Compara agentes de código (Claude Code, Aider, Codex…) midiendo tasa de éxito, coste y tiempo.",
+    "categoria": "ia"
+  },
+  "skill:agent-harness-construction": {
+    "es": "Diseña y optimiza espacios de acción, herramientas y formatos de observación de agentes.",
+    "categoria": "ia"
+  },
+  "skill:agent-introspection-debugging": {
+    "es": "Flujo estructurado de autodepuración de agentes: captura, diagnóstico y recuperación contenida.",
+    "categoria": "ia"
+  },
+  "skill:agent-payment-x402": {
+    "es": "Añade pagos x402 a agentes con presupuestos por tarea, controles de gasto y wallets no custodiales.",
+    "categoria": "ia"
+  },
+  "skill:agent-runtime-gateway-smoke-test": {
+    "es": "Verifica API local de agente, túnel de gateway y callback remoto con tarea sin herramientas.",
+    "categoria": "ia"
+  },
+  "skill:agent-security-hardening": {
+    "es": "Guía de endurecimiento de seguridad para runtimes de agentes que procesan contenido no confiable.",
+    "categoria": "seguridad"
+  },
+  "skill:agent-self-evaluation": {
+    "es": "Autoevaluación del agente en 5 ejes (precisión, completitud, claridad, accionabilidad, concisión).",
+    "categoria": "ia"
+  },
+  "skill:agent-sort": {
+    "es": "Clasifica skills, comandos y hooks en DAILY vs LIBRARY para un plan ECC ajustado al repo.",
+    "categoria": "ia"
+  },
+  "skill:agentic-engineering": {
+    "es": "Modelo de ingeniería agente: eval‑first, descomposición y enrutamiento de modelos coste‑consciente.",
+    "categoria": "ia"
+  },
+  "skill:agentic-os": {
+    "es": "Construye SO multi‑agente persistentes en Claude Code: kernel, agentes especialistas, memoria y scheduling.",
+    "categoria": "ia"
+  },
+  "skill:ai-first-engineering": {
+    "es": "Modelo operativo para equipos donde agentes generan gran parte del código: procesos, gates y ownership.",
+    "categoria": "ia"
+  },
+  "skill:ai-regression-testing": {
+    "es": "Estrategias de regresión para desarrollo asistido por IA: sandbox API, flujos automáticos y detección de ciegos.",
+    "categoria": "pruebas"
+  },
+  "skill:android-clean-architecture": {
+    "es": "Patrones Clean Architecture para Android/KMP: módulos, reglas de dependencia, UseCases, Repositorios.",
+    "categoria": "desarrollo"
+  },
+  "skill:angular-developer": {
+    "es": "Genera código Angular y guía arquitectónica: signals, forms, DI, routing, SSR, accesibilidad, testing.",
+    "categoria": "frontend"
+  },
+  "skill:api-connector-builder": {
+    "es": "Crea conectores API replicando exactamente el patrón de integración existente del repo.",
+    "categoria": "backend"
+  },
+  "skill:api-design": {
+    "es": "Patrones de diseño de API REST que incluyen nombres de recursos, códigos de estado, paginación, filtrado, errores, versionado y limitación de tasa.",
+    "categoria": "backend"
+  },
+  "skill:architecture-decision-records": {
+    "es": "Registra decisiones de arquitectura como ADR numerados en docs/adr/ con contexto y consecuencias.",
+    "categoria": "docs"
+  },
+  "skill:article-writing": {
+    "es": "Redacta artículos, guías, posts y newsletters con voz coherente y estructura profesional.",
+    "categoria": "negocio"
+  },
+  "skill:automation-audit-ops": {
+    "es": "Inventario y auditoría basada en evidencia de automatizaciones ECC para detectar jobs, hooks, conectores, servidores MCP o wrappers activos, rotos, redundantes o faltantes antes de arreglar.",
+    "categoria": "devops"
+  },
+  "skill:autonomous-agent-harness": {
+    "es": "Convierte Claude Code en un agente autónomo con memoria persistente, tareas programadas, uso de ordenador y cola de tareas para operación continua.",
+    "categoria": "ia"
+  },
+  "skill:autonomous-loops": {
+    "es": "Patrones y arquitecturas para bucles autónomos en Claude Code, desde pipelines secuenciales hasta DAGs multiagente; conservado por compatibilidad.",
+    "categoria": "ia"
+  },
+  "skill:backend-patterns": {
+    "es": "Patrones de arquitectura backend, diseño de APIs, optimización de bases de datos y buenas prácticas para Node.js, Express y rutas API de Next.js.",
+    "categoria": "backend"
+  },
+  "skill:benchmark": {
+    "es": "Medición de líneas base y regresiones en Core Web Vitals, latencias de endpoints y tiempos de build/test, con comparaciones antes/después almacenadas en .ecc/benchmarks.",
+    "categoria": "pruebas"
+  },
+  "skill:benchmark-methodology": {
+    "es": "Metodología para puntuar competidores en nueve dimensiones con rúbricas basadas en evidencia y mapas de tensión, útil para análisis competitivo y matrices comparativas.",
+    "categoria": "negocio"
+  },
+  "skill:benchmark-optimization-loop": {
+    "es": "Convierte un objetivo de mejora en un bucle guiado por benchmarks: definir éxito, establecer línea base, probar variantes y promover el mejor resultado medido.",
+    "categoria": "productividad"
+  },
+  "skill:bengali-nlp": {
+    "es": "Patrones de procesamiento de texto en bengalí: normalización Unicode, detección de script, tokenización, manejo de conjuntivas y buenas prácticas NLP específicas.",
+    "categoria": "ia"
+  },
+  "skill:blender-motion-state-inspection": {
+    "es": "Inspección de personajes y animaciones en Blender para revisar rigs, poses, retargeting, contacto con suelo y alineación modelo-moción cuando las capturas no bastan.",
+    "categoria": "otros"
+  },
+  "skill:blueprint": {
+    "es": "Transforma un objetivo en un plan paso a paso para proyectos multi-sesión/agente: tareas de tamaño PR, dependencias, revisión adversarial y protocolo de mutación del plan.",
+    "categoria": "productividad"
+  },
+  "skill:brand-discovery": {
+    "es": "Entrevista estructurada multi-sesión de identidad de marca en ocho módulos que persiste respuestas y genera un manual maestro de marca.",
+    "categoria": "negocio"
+  },
+  "skill:brand-voice": {
+    "es": "Genera un perfil de estilo de escritura a partir de contenidos reales y reutilízalo para mantener coherencia en contenido, outreach y social.",
+    "categoria": "negocio"
+  },
+  "skill:brownfield-retrospective": {
+    "es": "Aplica el proceso ECC retrospectivamente para auditar un proyecto existente, reconstruir decisiones y producir un registro de brechas y plan de corrección.",
+    "categoria": "desarrollo"
+  },
+  "skill:browser-qa": {
+    "es": "Verificación UI post-despliegue automatizada con Playwright/Puppeteer: errores en consola, Core Web Vitals, interacción de flujos, regresión visual y auditoría de accesibilidad.",
+    "categoria": "pruebas"
+  },
+  "skill:bun-runtime": {
+    "es": "Uso de Bun como runtime, gestor de paquetes, bundler y corredor de tests, con notas de migración y comparación frente a Node y soporte en Vercel.",
+    "categoria": "desarrollo"
+  },
+  "skill:canary-watch": {
+    "es": "Monitoreo y verificación de URLs desplegadas comprobando endpoints HTTP, SSE, assets, errores de consola y regresiones de rendimiento tras despliegues.",
+    "categoria": "devops"
+  },
+  "skill:carrier-relationship-management": {
+    "es": "Gestión de portafolio de transportistas: sourcing, vetado FMCSA, negociación de tarifas, RFPs, guías de routing, scorecards y renovaciones.",
+    "categoria": "negocio"
+  },
+  "skill:change-impact": {
+    "es": "Análisis de impacto basado en evidencia antes de cambiar código, datos o APIs, cubriendo rutas de llamada, esquemas, tests, docs y planes de rollback.",
+    "categoria": "desarrollo"
+  },
+  "skill:cisco-ios-patterns": {
+    "es": "Patrones de revisión para Cisco IOS/IOS‑XE: comandos show, jerarquía de config, máscaras, colocación de ACLs, higiene de interfaces y verificación en ventana de cambio.",
+    "categoria": "devops"
+  },
+  "skill:ck": {
+    "es": "Memoria por proyecto persistente para Claude Code con comandos Node.js (/ck) para init, save, resume, info, list, forget y migración, e inyección de breve de proyecto.",
+    "categoria": "productividad"
+  },
+  "skill:click-path-audit": {
+    "es": "Rastrea la secuencia completa de cambios de estado en botones y elementos de interfaz para detectar errores de lógica, estados finales incorrectos o inconsistencias.",
+    "categoria": "pruebas"
+  },
+  "skill:clickhouse-io": {
+    "es": "Patrones, optimización de consultas y mejores prácticas de ingeniería de datos en ClickHouse para cargas analíticas de alto rendimiento.",
+    "categoria": "backend"
+  },
+  "skill:code-tour": {
+    "es": "Crea archivos CodeTour (`.tour`) con recorridos guiados paso a paso y anclajes reales para incorporación, arquitectura y explicaciones de código.",
+    "categoria": "docs"
+  },
+  "skill:codebase-onboarding": {
+    "es": "Analiza bases de código desconocidas y genera una guía de incorporación estructurada con mapa de arquitectura, puntos de entrada y un archivo CLAUDE.md.",
+    "categoria": "desarrollo"
+  },
+  "skill:codehealth-mcp": {
+    "es": "Salud estructural de código en tiempo real mediante CodeScene MCP para revisar calidad, verificar deltas y validar commits o PRs.",
+    "categoria": "pruebas"
+  },
+  "skill:coding-standards": {
+    "es": "Convenciones básicas de codificación para nombres, legibilidad, inmutabilidad y revisión de calidad sin un marco específico aplicable.",
+    "categoria": "desarrollo"
+  },
+  "skill:competitive-platform-analysis": {
+    "es": "Define y filtra un conjunto de competidores antes de iniciar un análisis comparativo, estableciendo niveles y fuentes de información.",
+    "categoria": "negocio"
+  },
+  "skill:competitive-report-structure": {
+    "es": "Ensambla perfiles de competidores en un informe estratégico con mapa de paisaje, matriz de evaluación y recomendaciones para liderazgo.",
+    "categoria": "negocio"
+  },
+  "skill:compose-multiplatform-patterns": {
+    "es": "Patrones de Compose Multiplatform y Jetpack Compose para gestión de estado, navegación, temas y rendimiento en proyectos KMP.",
+    "categoria": "frontend"
+  },
+  "skill:config-gc": {
+    "es": "Recolección de basura para la configuración de Claude Code. Escanea y limpia elementos redundantes, obsoletos o huérfanos con confirmación.",
+    "categoria": "productividad"
+  },
+  "skill:config-health": {
+    "es": "Monitoreo de integridad en tiempo de ejecución para configuraciones de Claude Code, detectando desviaciones y problemas de ganchos al iniciar.",
+    "categoria": "devops"
+  },
+  "skill:configure-ecc": {
+    "es": "Ejecuta el asistente de configuración interactiva de ECC para inventariar instalaciones, recopilar alcances y aplicar perfiles de ganchos.",
+    "categoria": "devops"
+  },
+  "skill:connections-optimizer": {
+    "es": "Reorganiza la red de X y LinkedIn del usuario con depuración previa a la revisión, recomendaciones de seguimiento y mensajes personalizados.",
+    "categoria": "otros"
+  },
+  "skill:content-engine": {
+    "es": "Crea sistemas de contenido nativos para X, LinkedIn, TikTok, YouTube, boletines y campañas multiplataforma a partir de un recurso base.",
+    "categoria": "otros"
+  },
+  "skill:content-hash-cache-pattern": {
+    "es": "Almacena en caché resultados costosos de procesamiento de archivos usando hashes SHA-256 independientes de la ruta y auto-invalidables.",
+    "categoria": "backend"
+  },
+  "skill:context-and-decisions": {
+    "es": "Gestiona el contexto de dominio estable con un archivo CONTEXT.md delimitado y deriva decisiones complejas al sistema de registros de arquitectura.",
+    "categoria": "docs"
+  },
+  "skill:context-budget": {
+    "es": "Consulta el uso de contexto nativo sin escanear archivos y realiza auditorías estáticas de componentes solo cuando se solicita explícitamente.",
+    "categoria": "productividad"
+  },
+  "skill:continuous-agent-loop": {
+    "es": "Patrones para bucles de agentes autónomos continuos con controles de calidad, evaluaciones y mecanismos de recuperación ante fallos.",
+    "categoria": "ia"
+  },
+  "skill:continuous-learning": {
+    "es": "[OBSOLETO - usar continuous-learning-v2] Extractor heredado de ganchos de parada. Redirige siempre a la versión v2.",
+    "categoria": "otros"
+  },
+  "skill:continuous-learning-v2": {
+    "es": "Sistema de aprendizaje basado en instintos que observa sesiones mediante ganchos, crea instintos atómicos y los evoluciona en habilidades o agentes.",
+    "categoria": "ia"
+  },
+  "skill:contract-first": {
+    "es": "Coordina el trabajo de frontend/backend mediante un contrato verificable (OpenAPI, etc.) con tipos generados e integración validada.",
+    "categoria": "desarrollo"
+  },
+  "skill:conventional-commit-review": {
+    "es": "Revisa cambios preparados y redacta un mensaje de confirmación que cumple con Conventional Commits.",
+    "categoria": "productividad"
+  },
+  "skill:cost-aware-llm-pipeline": {
+    "es": "Patrones de optimización de costos para el uso de APIs de LLM mediante enrutamiento, seguimiento de presupuestos y caché.",
+    "categoria": "ia"
+  },
+  "skill:cost-tracking": {
+    "es": "Rastrea e informa sobre el uso de tokens, gastos y presupuestos de Claude Code desde el registro de métricas.",
+    "categoria": "productividad"
+  },
+  "skill:council": {
+    "es": "Convoca un consejo de cuatro voces para decisiones ambiguas, compensaciones y llamadas de aprobación.",
+    "categoria": "negocio"
+  },
+  "skill:council-multi-model": {
+    "es": "Añade una crítica externa opcional de Codex tras la decisión de un consejo existente.",
+    "categoria": "ia"
+  },
+  "skill:counterparty-channel-discipline": {
+    "es": "Prompts estrictos por canal y políticas de comunicación autónoma para agentes en canales compartidos con contrapartes externas.",
+    "categoria": "seguridad"
+  },
+  "skill:cpp-coding-standards": {
+    "es": "Estándares de codificación en C++ basados en las C++ Core Guidelines para garantizar prácticas modernas y seguras.",
+    "categoria": "desarrollo"
+  },
+  "skill:cpp-testing": {
+    "es": "Se usa para escribir, actualizar o corregir pruebas en C++, configurar GoogleTest/CTest y diagnosticar fallos.",
+    "categoria": "pruebas"
+  },
+  "skill:crear-noticias": {
+    "es": "Crea noticias recientes y verificadas del nicho del proyecto y las publica con SEO en la web y redes sociales.",
+    "categoria": "otros"
+  },
+  "skill:crosspost": {
+    "es": "Distribución de contenido multiplataforma adaptado para X, LinkedIn, Threads y Bluesky.",
+    "categoria": "otros"
+  },
+  "skill:csharp-testing": {
+    "es": "Patrones de prueba en C# y .NET con xUnit, FluentAssertions, mocks y pruebas de integración.",
+    "categoria": "pruebas"
+  },
+  "skill:customer-billing-ops": {
+    "es": "Opera flujos de facturación de clientes como suscripciones, reembolsos y análisis de planes usando Stripe.",
+    "categoria": "negocio"
+  },
+  "skill:customs-trade-compliance": {
+    "es": "Experiencia en cumplimiento aduanero y comercial, clasificación arancelaria y optimización de aranceles.",
+    "categoria": "negocio"
+  },
+  "skill:dart-flutter-patterns": {
+    "es": "Patrones de producción para Dart y Flutter que cubren inmutabilidad, arquitectura de widgets y gestión de estado.",
+    "categoria": "frontend"
+  },
+  "skill:dashboard-builder": {
+    "es": "Construye paneles de monitoreo que responden a preguntas reales de los operadores en Grafana y similares.",
+    "categoria": "devops"
+  },
+  "skill:data-scraper-agent": {
+    "es": "Construye un agente de recolección de datos automatizado con IA para cualquier fuente pública ejecutado en GitHub Actions.",
+    "categoria": "desarrollo"
+  },
+  "skill:data-throughput-accelerator": {
+    "es": "Diagnostica y acelera el movimiento de grandes volúmenes de datos aislando cuellos de botella y optimizando ETL.",
+    "categoria": "backend"
+  },
+  "skill:database-migrations": {
+    "es": "Patrones de migración de bases de datos seguros y reversibles para cero tiempo de inactividad.",
+    "categoria": "backend"
+  },
+  "skill:deep-research": {
+    "es": "Produce informes de investigación citados a partir de múltiples fuentes web utilizando herramientas de búsqueda MCP.",
+    "categoria": "docs"
+  },
+  "skill:deepseek-harness-setup": {
+    "es": "Instala y configura Everything Claude Code en DeepSeek Harness, conectando hooks y skills nativos.",
+    "categoria": "devops"
+  },
+  "skill:defi-amm-security": {
+    "es": "Lista de seguridad para contratos AMM en Solidity: reentrancia, manipulación de oráculos, control de admin y matemáticas seguras.",
+    "categoria": "seguridad"
+  },
+  "skill:delivery-gate": {
+    "es": "Hook que bloquea la finalización hasta pasar comprobaciones de calidad, detectando excusas, logs obsoletos y espacio en disco.",
+    "categoria": "pruebas"
+  },
+  "skill:deployment-patterns": {
+    "es": "Patrones de despliegue: CI/CD, contenedores Docker, health checks, rollbacks y checklist de producción.",
+    "categoria": "devops"
+  },
+  "skill:design-system": {
+    "es": "Genera o audita un sistema de diseño: extrae tokens, crea CSS variables, documentación y vista previa interactiva.",
+    "categoria": "frontend"
+  },
+  "skill:dev-team": {
+    "es": "Simula una sesión de equipo con roles (PM, Arquitecto, Dev, QA) para obtener perspectivas múltiples en una sola conversación.",
+    "categoria": "productividad"
+  },
+  "skill:devfleet": {
+    "es": "Orquesta tareas de codificación multi‑agente con DevFleet: planifica, lanza agentes en worktrees aislados y revisa informes.",
+    "categoria": "ia"
+  },
+  "skill:disenar-posts": {
+    "es": "Crea posts, stories y anuncios para Meta a partir de un pin de Pinterest, usando componentes Figma y exportando PNG con caption y UTM.",
+    "categoria": "negocio"
+  },
+  "skill:disenar-videos": {
+    "es": "Diseña videos verticales (TikTok, Reels) con guion, animaciones en Figma Motion y montaje ffmpeg siguiendo la identidad visual.",
+    "categoria": "negocio"
+  },
+  "skill:django-celery": {
+    "es": "Patrones de tareas asíncronas en Django con Celery: configuración, diseño de tasks, beat, reintentos y monitoreo.",
+    "categoria": "backend"
+  },
+  "skill:django-patterns": {
+    "es": "Arquitectura Django y DRF: patrones de API REST, ORM, caché, signals, middleware y mejores prácticas de producción.",
+    "categoria": "backend"
+  },
+  "skill:django-security": {
+    "es": "Buenas prácticas de seguridad en Django: autenticación, autorización, CSRF, prevención de SQLi/XSS y despliegue seguro.",
+    "categoria": "seguridad"
+  },
+  "skill:django-tdd": {
+    "es": "Estrategias de testing en Django con pytest‑django, TDD, factory_boy, mocking y cobertura de APIs DRF.",
+    "categoria": "pruebas"
+  },
+  "skill:django-verification": {
+    "es": "Bucle completo de verificación Django: lint, migraciones, tests con cobertura, auditoría de dependencias y revisión de settings.",
+    "categoria": "pruebas"
+  },
+  "skill:dmux-workflows": {
+    "es": "Orquestación multi‑agente con dmux (gestor de panes tmux) para flujos paralelos en Claude Code, Codex, OpenCode, etc.",
+    "categoria": "ia"
+  },
+  "skill:docker-patterns": {
+    "es": "Patrones Docker y Compose para desarrollo local, seguridad, redes, volúmenes y orquestación multi‑servicio.",
+    "categoria": "devops"
+  },
+  "skill:docs-governance": {
+    "es": "Gobierna la documentación: enruta peticiones a skills ECC y audita roles, enlaces, índices ADR y referencias de evidencia.",
+    "categoria": "docs"
+  },
+  "skill:documentation-lookup": {
+    "es": "Consulta documentación actualizada de librerías y frameworks vía Context7 MCP en lugar de datos de entrenamiento.",
+    "categoria": "docs"
+  },
+  "skill:dotnet-patterns": {
+    "es": "Patrones idiomáticos de C# y .NET: inyección de dependencias, async/await y convenciones para apps robustas.",
+    "categoria": "backend"
+  },
+  "skill:dynamic-workflow-mode": {
+    "es": "Diseña harnesses locales, puertas de evaluación y extracción de skills reutilizables para el modo de flujo dinámico de Claude.",
+    "categoria": "ia"
+  },
+  "skill:e2e-testing": {
+    "es": "Patrones de pruebas E2E con Playwright: Page Object Model, configuración, integración CI/CD, gestión de artefactos y estrategias para tests inestables.",
+    "categoria": "pruebas"
+  },
+  "skill:ecc-contribution-review": {
+    "es": "Preparar una contribución de skill ECC para revisión: organizar repositorio, superficie de instalación, validación, seguridad y observaciones de commit.",
+    "categoria": "desarrollo"
+  },
+  "skill:ecc-guide": {
+    "es": "Responder dudas sobre ECC consultando el repositorio en vivo: agents, skills, comandos, hooks, reglas, perfiles de instalación y docs.",
+    "categoria": "docs"
+  },
+  "skill:ecc-recipes": {
+    "es": "Mapear flujos de trabajo a grupos de comandos ECC con orden de ejecución y condiciones de parada, o explorar recetas de comandos.",
+    "categoria": "productividad"
+  },
+  "skill:ecc-tools-cost-audit": {
+    "es": "Auditoría de costos y facturación de ECC Tools basada en evidencias: detectar PRs excesivos, fugas de modelo premium, trabajos duplicados o picos de coste en GitHub App.",
+    "categoria": "negocio"
+  },
+  "skill:email-ops": {
+    "es": "Gestión de bandeja de entrada basada en evidencias: triaje, redacción, verificación de envío y seguimiento seguro de correos enviados.",
+    "categoria": "productividad"
+  },
+  "skill:energy-procurement": {
+    "es": "Adquisición de electricidad y gas para instalaciones industriales: optimización de tarifas, mitigación de cargos de demanda, RFP a proveedores, coberturas fijas/índice, evaluación de PPA renovables y reporting de sostenibilidad.",
+    "categoria": "negocio"
+  },
+  "skill:enterprise-agent-ops": {
+    "es": "Controles operativos para flotas de agentes en producción: ciclo de vida, observabilidad, ámbitos de menor privilegio, kill switches y gestión de despliegues con auditoría.",
+    "categoria": "devops"
+  },
+  "skill:error-handling": {
+    "es": "Patrones de manejo de errores robustos en TypeScript, Python y Go: errores tipados, boundaries, reintentos, circuit breakers y mensajes al usuario.",
+    "categoria": "desarrollo"
+  },
+  "skill:esign-field-placement": {
+    "es": "Método determinista para colocar campos de firma, fecha y texto en un compositor web de firma electrónica mediante automatización de navegador, usando coordenadas numéricas y guardado como borrador.",
+    "categoria": "frontend"
+  },
+  "skill:eval-harness": {
+    "es": "Framework de desarrollo guiado por evaluaciones (EDD) para sesiones de codificación con IA: definir capacidades y regresiones, calificar con graders y medir pass@k y pass^k.",
+    "categoria": "ia"
+  },
+  "skill:evm-token-decimals": {
+    "es": "Evitar errores silenciosos de decimales en tokens EVM: búsqueda de decimales en runtime, caché consciente de cadena, deriva de precisión en tokens puente y normalización segura para bots, dashboards y DeFi.",
+    "categoria": "backend"
+  },
+  "skill:exa-search": {
+    "es": "Búsqueda neuronal con Exa MCP para web, código e investigación de empresas: búsqueda web, ejemplos de código, inteligencia de empresas, lookup de personas y deep research.",
+    "categoria": "ia"
+  },
+  "skill:fal-ai-media": {
+    "es": "Generación unificada de medios con fal.ai MCP: texto-a-imagen (Nano Banana), texto/imagen-a-video (Seedance, Kling, Veo 3), texto-a-voz (CSM-1B) y video-a-audio (ThinkSound).",
+    "categoria": "ia"
+  },
+  "skill:fastapi-patterns": {
+    "es": "Buenas prácticas de FastAPI: estructura de proyecto, esquemas Pydantic v2, inyección de dependencias, handlers asíncronos, autenticación, autorización, capas de servicio transaccionales y testing con httpx y pytest.",
+    "categoria": "backend"
+  },
+  "skill:finance-billing-ops": {
+    "es": "Operaciones de facturación basadas en evidencias: snapshot de ventas, comparación de precios, diagnóstico de cargos duplicados y realidad del modelo de facturación respaldada por código.",
+    "categoria": "negocio"
+  },
+  "skill:flox-environments": {
+    "es": "Crear entornos de desarrollo reproducibles y multiplataforma (macOS/Linux) con Flox, gestor declarativo basado en Nix: toolchains, dependencias de sistema, versiones exactas, onboarding, servicios locales (PostgreSQL, Redis, Kafka) y solución de 'funciona en mi máquina'.",
+    "categoria": "devops"
+  },
+  "skill:flutter-dart-code-review": {
+    "es": "Checklist de revisión de código Flutter/Dart agnóstico a librerías: mejores prácticas de widgets, patrones de gestión de estado (BLoC, Riverpod, Provider, GetX, MobX, Signals), idiomas Dart, rendimiento, accesibilidad, seguridad y arquitectura limpia.",
+    "categoria": "pruebas"
+  },
+  "skill:foundation-models-on-device": {
+    "es": "Framework FoundationModels de Apple para LLM en dispositivo: generación de texto, generación guiada con @Generable, llamada a herramientas y streaming de snapshots en iOS 26+.",
+    "categoria": "ia"
+  },
+  "skill:frontend-a11y": {
+    "es": "Patrones de accesibilidad para React y Next.js: HTML semántico, atributos ARIA, etiquetado de formularios, navegación por teclado, gestión de foco y soporte de lectores de pantalla.",
+    "categoria": "frontend"
+  },
+  "skill:frontend-design-direction": {
+    "es": "Define una dirección de diseño frontend orientada a interfaces de producción y sitios, paneles, aplicaciones, componentes y páginas de aterrizaje.",
+    "categoria": "frontend"
+  },
+  "skill:frontend-patterns": {
+    "es": "Patrones de desarrollo frontend para React, Next.js, gestión de estado, optimización del rendimiento y mejores prácticas de UI.",
+    "categoria": "frontend"
+  },
+  "skill:frontend-slides": {
+    "es": "Crea presentaciones HTML animadas desde cero o convirtiendo archivos PowerPoint, con exploración visual para definir su estética.",
+    "categoria": "frontend"
+  },
+  "skill:fsharp-testing": {
+    "es": "Patrones de pruebas en F# con xUnit, FsUnit, Unquote, FsCheck, pruebas de integración y organización de suites.",
+    "categoria": "pruebas"
+  },
+  "skill:gan-style-harness": {
+    "es": "Arnés de agente generador-evaluador para construir aplicaciones de forma autónoma mediante iteración hasta alcanzar un nivel de calidad.",
+    "categoria": "ia"
+  },
+  "skill:gateguard": {
+    "es": "Control previo de herramientas que exige presentar datos concretos antes de permitir la primera edición, escritura o ejecución.",
+    "categoria": "otros"
+  },
+  "skill:generating-python-installer": {
+    "es": "Genera instaladores comerciales de Python para Windows con Nuitka, reducción de tamaño, análisis de DLL y empaquetado Inno Setup.",
+    "categoria": "devops"
+  },
+  "skill:git-workflow": {
+    "es": "Flujos de trabajo Git con estrategias de ramas, convenciones de commits, historial limpio, fusiones, rebase y resolución de conflictos.",
+    "categoria": "devops"
+  },
+  "skill:github-ops": {
+    "es": "Operaciones y automatización de repositorios GitHub: incidencias, PR, CI/CD, versiones, colaboradores, seguridad y tareas de gestión.",
+    "categoria": "devops"
+  },
+  "skill:godot-patterns": {
+    "es": "Patrones idiomáticos de Godot 4 y GDScript sobre tipado, escenas, nodos, señales, recursos, autoload, entrada y ciclo de vida.",
+    "categoria": "desarrollo"
+  },
+  "skill:godot-testing": {
+    "es": "Pruebas para proyectos Godot 4 con GDScript mediante comprobaciones headless, gdUnit4, GUT, ejecución de escenas y aserciones de señales.",
+    "categoria": "pruebas"
+  },
+  "skill:golang-patterns": {
+    "es": "Patrones, convenciones y buenas prácticas idiomáticas para escribir y revisar aplicaciones Go robustas, eficientes y mantenibles.",
+    "categoria": "desarrollo"
+  },
+  "skill:golang-testing": {
+    "es": "Patrones de pruebas en Go con casos tabulares, subpruebas, benchmarks, fuzzing, cobertura y metodología TDD.",
+    "categoria": "pruebas"
+  },
+  "skill:google-workspace-ops": {
+    "es": "Opera de forma unificada Google Drive, Docs, Sheets y Slides para buscar, resumir, editar, migrar y limpiar recursos.",
+    "categoria": "productividad"
+  },
+  "skill:growth-log": {
+    "es": "Redacta entradas de crecimiento que extraen patrones reutilizables, causa raíz, reglas transferibles y señales reconocibles del trabajo completado.",
+    "categoria": "productividad"
+  },
+  "skill:healthcare-cdss-patterns": {
+    "es": "Patrones para sistemas de apoyo a decisiones clínicas, como interacciones entre fármacos, validación de dosis, puntuaciones clínicas y alertas.",
+    "categoria": "desarrollo"
+  },
+  "skill:healthcare-emr-patterns": {
+    "es": "Patrones de desarrollo EMR/EHR para flujos clínicos, prescripciones, integración de apoyo decisorio, seguridad y accesibilidad en la entrada de datos.",
+    "categoria": "desarrollo"
+  },
+  "skill:healthcare-eval-harness": {
+    "es": "Arnés de evaluación de seguridad del paciente para despliegues sanitarios, con pruebas de CDSS, PHI, flujos clínicos e integración.",
+    "categoria": "pruebas"
+  },
+  "skill:healthcare-phi-compliance": {
+    "es": "Patrones de cumplimiento de PHI y PII en healthcare, con clasificación, control de acceso, auditoría, etiquetado y prevención de fugas.",
+    "categoria": "seguridad"
+  },
+  "skill:hermes-imports": {
+    "es": "Convierte flujos de operadores Hermes locales en habilidades ECC y artefactos de publicación saneados, sin exponer datos privados.",
+    "categoria": "productividad"
+  },
+  "skill:hexagonal-architecture": {
+    "es": "Diseño e implementación de arquitecturas hexagonales (Ports & Adapters) con límites de dominio claros e inversión de dependencias en TypeScript, Java, Kotlin y Go.",
+    "categoria": "backend"
+  },
+  "skill:hipaa-compliance": {
+    "es": "Cumplimiento específico de HIPAA para privacidad y seguridad en salud, incluyendo manejo de PHI, entidades cubiertas, BAAs y requisitos de cumplimiento en EE. UU.",
+    "categoria": "seguridad"
+  },
+  "skill:homelab-network-readiness": {
+    "es": "Lista de verificación para la preparación de redes homelab: segmentación VLAN, filtrado DNS local (Pi-hole, AdGuard) y acceso remoto con WireGuard.",
+    "categoria": "devops"
+  },
+  "skill:homelab-network-setup": {
+    "es": "Planificación práctica de redes domésticas y homelab: gateways, switches, puntos de acceso, rangos IP, DHCP, DNS, cableado y errores comunes.",
+    "categoria": "devops"
+  },
+  "skill:homelab-pihole-dns": {
+    "es": "Instalación y gestión de Pi-hole: listas de bloqueo, configuración de DNS-over-HTTPS, integración DHCP, registros DNS locales y solución de problemas.",
+    "categoria": "devops"
+  },
+  "skill:homelab-vlan-segmentation": {
+    "es": "Segmentación de redes domésticas en VLANs (IoT, invitados, confiables, servidores) usando UniFi, pfSense/OPNsense y MikroTik, incluyendo reglas de firewall.",
+    "categoria": "devops"
+  },
+  "skill:homelab-wireguard-vpn": {
+    "es": "Configuración de servidor VPN WireGuard para acceso remoto a la red doméstica, incluyendo generación de claves, túneles divididos y enrutamiento completo.",
+    "categoria": "devops"
+  },
+  "skill:hookify-rules": {
+    "es": "Creación y configuración de reglas hookify en Markdown con frontmatter YAML para filtrar eventos de bash, archivos o prompts mediante regex y condiciones.",
+    "categoria": "devops"
+  },
+  "skill:i18n-sync": {
+    "es": "Traducción y sincronización de archivos JSON de localización de aplicaciones usando claves de origen, terminología del proyecto y validación enfocada.",
+    "categoria": "frontend"
+  },
+  "skill:inherit-legacy-style": {
+    "es": "Prevención de deriva de estilo en proyectos legacy mediante escaneo de convenciones implícitas y creación de reglas de estilo ejecutables para agentes de IA.",
+    "categoria": "desarrollo"
+  },
+  "skill:intent-driven-development": {
+    "es": "Conversión de cambios ambiguos o de alto impacto en criterios de aceptación verificables y acotados antes o durante la implementación de funcionalidades.",
+    "categoria": "desarrollo"
+  },
+  "skill:inventory-demand-planning": {
+    "es": "Planificación de demanda para minoristas: selección de métodos de pronóstico, segmentación ABC/XYZ, optimización de stock de seguridad y gestión de promociones.",
+    "categoria": "negocio"
+  },
+  "skill:investor-materials": {
+    "es": "Creación y actualización de materiales para inversores: presentaciones, memorandos, modelos financieros y planes de hitos manteniendo consistencia interna.",
+    "categoria": "negocio"
+  },
+  "skill:investor-outreach": {
+    "es": "Redacción de correos en frío, presentaciones cálidas, seguimientos y comunicaciones con inversores para rondas de financiación, con mensajes personalizados.",
+    "categoria": "negocio"
+  },
+  "skill:ios-icon-gen": {
+    "es": "Generación de iconos de aplicaciones iOS como conjuntos de imágenes PNG para catálogos de activos de Xcode desde SF Symbols o la API de Iconify.",
+    "categoria": "frontend"
+  },
+  "skill:issue-review": {
+    "es": "Revisión de issues de GitHub similar a una revisión de código: verificación contra la base de código, búsqueda de duplicados, puntuación de completitud y triaje.",
+    "categoria": "desarrollo"
+  },
+  "skill:iterative-retrieval": {
+    "es": "Patrón para refinar progresivamente la recuperación de contexto para resolver problemas de contexto en subagentes mediante múltiples pasadas.",
+    "categoria": "ia"
+  },
+  "skill:ito-baskets": {
+    "es": "Herramienta de solo lectura para datos de cestas Itô y mercados de predicción: indexación de catálogos, comparación con investigación y creación de resúmenes de mercado.",
+    "categoria": "negocio"
+  },
+  "skill:ito-compute": {
+    "es": "Consulta de inventario de GPU en vivo, solicitud de RFQ de tasa fija Itô, inspección de estado de compra y calificación de nodos mediante CLI canónico.",
+    "categoria": "devops"
+  },
+  "skill:ito-inference": {
+    "es": "Inspección de la disponibilidad de servicio de modelos en reservas de cómputo Itô y entrega de manifiestos de servicio confirmados para inferencia autoalojada.",
+    "categoria": "ia"
+  },
+  "skill:ito-training": {
+    "es": "Inspecciona la disponibilidad de entrenamiento ML en una reserva de cómputo Itô completada y transfiere un manifiesto de entrenamiento confirmado cuando el backend canónico esté listo.",
+    "categoria": "ia"
+  },
+  "skill:java-coding-standards": {
+    "es": "Estándares de código Java para servicios Spring Boot y Quarkus, abarcando nomenclatura, inmutabilidad, streams, excepciones y convenciones.",
+    "categoria": "desarrollo"
+  },
+  "skill:jira-integration": {
+    "es": "Recupera, analiza y actualiza tickets de Jira, cambia estados, añade comentarios o transiciona issues mediante MCP o API REST.",
+    "categoria": "productividad"
+  },
+  "skill:jpa-patterns": {
+    "es": "Patrones JPA/Hibernate para diseño de entidades, relaciones, optimización de consultas, transacciones, auditoría, índices, paginación y pooling en Spring Boot.",
+    "categoria": "backend"
+  },
+  "skill:knowledge-ops": {
+    "es": "Gestión, ingesta, sincronización y recuperación de bases de conocimiento en múltiples capas: archivos locales, memoria MCP, stores vectoriales y repos Git.",
+    "categoria": "docs"
+  },
+  "skill:kotlin-coroutines-flows": {
+    "es": "Patrones de corrutinas y Flow en Kotlin para Android y KMP: concurrencia estructurada, operadores Flow, StateFlow, manejo de errores y testing.",
+    "categoria": "desarrollo"
+  },
+  "skill:kotlin-exposed-patterns": {
+    "es": "Patrones del ORM Exposed de JetBrains: consultas DSL, DAO, transacciones, pooling HikariCP, migraciones Flyway y patrón repositorio.",
+    "categoria": "backend"
+  },
+  "skill:kotlin-ktor-patterns": {
+    "es": "Patrones de servidor Ktor: DSL de routing, plugins, autenticación, DI con Koin, serialización kotlinx, WebSockets y testing con testApplication.",
+    "categoria": "backend"
+  },
+  "skill:kotlin-patterns": {
+    "es": "Patrones idiomáticos de Kotlin, mejores prácticas y convenciones para aplicaciones robustas, eficientes y mantenibles con corrutinas, null safety y DSL builders.",
+    "categoria": "desarrollo"
+  },
+  "skill:kotlin-testing": {
+    "es": "Patrones de testing en Kotlin con Kotest, MockK, testing de corrutinas, property-based testing y cobertura Kover siguiendo TDD.",
+    "categoria": "pruebas"
+  },
+  "skill:kubernetes-patterns": {
+    "es": "Patrones de cargas de trabajo Kubernetes: gestión de recursos, RBAC, probes, autoscaling, ConfigMap/Secret y debugging con kubectl para despliegues productivos.",
+    "categoria": "devops"
+  },
+  "skill:laravel-patterns": {
+    "es": "Arquitectura Laravel: routing/controllers, Eloquent ORM, capas de servicio, colas, eventos, caché y API resources para apps en producción.",
+    "categoria": "backend"
+  },
+  "skill:laravel-plugin-discovery": {
+    "es": "Descubrimiento y evaluación de paquetes Laravel mediante LaraPlugins.io MCP: búsqueda de plugins, salud del paquete y compatibilidad Laravel/PHP.",
+    "categoria": "desarrollo"
+  },
+  "skill:laravel-security": {
+    "es": "Buenas prácticas de seguridad en Laravel: autenticación, autorización, seguridad de Eloquent, CSRF, prevención XSS, seguridad de API y configuración de despliegue seguro.",
+    "categoria": "seguridad"
+  },
+  "skill:laravel-tdd": {
+    "es": "Estrategias de testing en Laravel con PHPUnit, Pest, factories de modelos, tests HTTP, testing de autenticación Sanctum, mocking y cobertura.",
+    "categoria": "pruebas"
+  },
+  "skill:laravel-verification": {
+    "es": "Bucle de verificación para proyectos Laravel: comprobaciones de entorno, linting, análisis estático, tests con cobertura, escaneos de seguridad y preparación para despliegue.",
+    "categoria": "pruebas"
+  },
+  "skill:latency-critical-systems": {
+    "es": "Optimiza y verifica sistemas sensibles a latencia: dashboards en tiempo real, feeds de mercado, agentes de streaming, gateways de ejecución, colas y cachés, midiendo p50/p95/p99, frescura y profundidad de cola.",
+    "categoria": "backend"
+  },
+  "skill:lead-intelligence": {
+    "es": "Pipeline de inteligencia y outreach de leads nativo en IA: scoring de señales, ranking mutuo, descubrimiento de rutas cálidas, modelado de voz y outreach multicanal (email, LinkedIn, X).",
+    "categoria": "negocio"
+  },
+  "skill:leanrea": {
+    "es": "Ingeniería inversa de software distribuido con inspección CLI local acotada: headers PE, archivos Electron, formatos binarios custom, bases SQLite y bundles JS, separando evidencia observada de inferencia.",
+    "categoria": "otros"
+  },
+  "skill:liquid-glass-design": {
+    "es": "Sistema de diseño iOS 26 Liquid Glass: material de vidrio dinámico con blur, reflexión y morphing interactivo para SwiftUI, UIKit y WidgetKit.",
+    "categoria": "frontend"
+  },
+  "skill:living-docs-governance": {
+    "es": "Gestiona la documentación de proyectos a largo plazo asignando roles claros para prevenir su deterioro y desincronización con el código.",
+    "categoria": "docs"
+  },
+  "skill:llm-trading-agent-security": {
+    "es": "Define patrones de seguridad para agentes de trading autónomos, cubriendo inyección de prompts, límites de gasto y manejo de claves.",
+    "categoria": "seguridad"
+  },
+  "skill:logistics-exception-management": {
+    "es": "Experto en gestión de excepciones logísticas: retrasos, daños, disputas con transportistas y procedimientos de reclamación.",
+    "categoria": "negocio"
+  },
+  "skill:loop-design-check": {
+    "es": "Diseña y verifica bucles de agentes orientados a objetivos, previniendo modos de fallo como el descontrol o el engaño del verificador.",
+    "categoria": "ia"
+  },
+  "skill:mailtrap-email-integration": {
+    "es": "Guía para integrar el envío de correos transaccionales vía API de Mailtrap, incluyendo pruebas en sandbox y verificación de dominios.",
+    "categoria": "backend"
+  },
+  "skill:make-interfaces-feel-better": {
+    "es": "Aplica detalles de diseño y ingeniería para pulir interfaces, mejorando espaciado, tipografía, sombras y estados de interacción.",
+    "categoria": "frontend"
+  },
+  "skill:manim-video": {
+    "es": "Crea explicadores animados reutilizables con Manim para conceptos técnicos y diagramas de sistemas, integrados con la pila de video ECC.",
+    "categoria": "docs"
+  },
+  "skill:market-research": {
+    "es": "Realiza investigación de mercado, análisis competitivo y due diligence de inversores con atribución de fuentes y resúmenes orientados a decisiones.",
+    "categoria": "negocio"
+  },
+  "skill:marketing-campaign": {
+    "es": "Planificación y ejecución integral de campañas de marketing multi-canal, incluyendo posicionamiento, copys y calendarios de contenido.",
+    "categoria": "otros"
+  },
+  "skill:master-agreement-generator": {
+    "es": "Genera borradores de revisión de acuerdos maestros a partir de una plantilla y especificación JSON, con cláusulas seleccionadas por rol.",
+    "categoria": "negocio"
+  },
+  "skill:mcp-dependency-review": {
+    "es": "Revisión estática de la configuración MCP para detectar referencias de paquetes mutables antes de su aprobación o ejecución en CI.",
+    "categoria": "devops"
+  },
+  "skill:mcp-server-patterns": {
+    "es": "Construcción de servidores MCP en Node/TypeScript usando SDK, cubriendo herramientas, recursos, validación con Zod y transporte.",
+    "categoria": "devops"
+  },
+  "skill:messages-ops": {
+    "es": "Flujo de trabajo para mensajería en vivo basado en evidencia, permitiendo leer mensajes, recuperar códigos e inspeccionar hilos.",
+    "categoria": "productividad"
+  },
+  "skill:ml-adoption-playbook": {
+    "es": "Metodología para integrar algoritmos de aprendizaje automático en bases de código existentes, desde el planteamiento hasta el modelo base.",
+    "categoria": "ia"
+  },
+  "skill:mle-workflow": {
+    "es": "Flujo de trabajo de ingeniería de ML para producción: contratos de datos, entrenamiento reproducible, despliegue y monitoreo.",
+    "categoria": "ia"
+  },
+  "skill:module-governance": {
+    "es": "Establece instrucciones de agentes y contexto de dominio para módulos de negocio, reutilizando reglas de proyecto y flujos ECC existentes.",
+    "categoria": "desarrollo"
+  },
+  "skill:module-regression": {
+    "es": "Gestiona regresiones entre módulos mediante un registro REGRESSION.md que documenta consumidores y comandos de aceptación verificables.",
+    "categoria": "pruebas"
+  },
+  "skill:motion-advanced": {
+    "es": "Patrones avanzados de animación en React/Next.js: arrastrar y soltar, gestos, texto, SVG y secuencias imperativas.",
+    "categoria": "frontend"
+  },
+  "skill:motion-foundations": {
+    "es": "Capa base de movimiento en React/Next.js: tokens, presets de resorte, rendimiento, accesibilidad y seguridad SSR.",
+    "categoria": "frontend"
+  },
+  "skill:motion-patterns": {
+    "es": "Patrones de animación listos para producción en React/Next.js: botones, modales, transiciones de página y efectos de scroll.",
+    "categoria": "frontend"
+  },
+  "skill:mybatis-patterns": {
+    "es": "Patrones de MyBatis y MyBatis-Spring para diseño de mappers, SQL, transacciones, paginación y rendimiento de consultas en Java.",
+    "categoria": "backend"
+  },
+  "skill:mysql-patterns": {
+    "es": "Patrones de esquemas, consultas, índices, transacciones y conexiones para MySQL y MariaDB en entornos de producción.",
+    "categoria": "backend"
+  },
+  "skill:nanoclaw-repl": {
+    "es": "Opera y amplía NanoClaw, un REPL de sesión con comandos de barra diagonal para conmutación de modelos, carga de skills y exportación.",
+    "categoria": "productividad"
+  },
+  "skill:nasiko-control-plane": {
+    "es": "Gestiona el ciclo de vida del CLI experimental Nasiko en ECC, incluyendo comprobaciones de estado e instalaciones y desinstalaciones seguras.",
+    "categoria": "devops"
+  },
+  "skill:nestjs-patterns": {
+    "es": "Patrones de arquitectura NestJS para módulos, controladores, DTOs, guards, interceptores y backends robustos en TypeScript.",
+    "categoria": "backend"
+  },
+  "skill:netmiko-ssh-automation": {
+    "es": "Patrones seguros de Python Netmiko para recolección de datos por lotes mediante SSH, análisis TextFSM y automatización de redes.",
+    "categoria": "desarrollo"
+  },
+  "skill:network-bgp-diagnostics": {
+    "es": "Patrones de diagnóstico BGP para verificar el estado de vecinos, intercambio de rutas, políticas de prefijos y rutas AS.",
+    "categoria": "devops"
+  },
+  "skill:network-config-validation": {
+    "es": "Comprobaciones previas a la implementación para configuraciones de enrutadores y switches, detectando riesgos y errores.",
+    "categoria": "seguridad"
+  },
+  "skill:network-interface-health": {
+    "es": "Diagnostica errores de interfaz, pérdidas, CRCs, problemas de dúplex y tendencias de contadores en dispositivos de red y hosts Linux.",
+    "categoria": "devops"
+  },
+  "skill:nextjs-turbopack": {
+    "es": "Guía para Next.js 16+ y Turbopack sobre empaquetado incremental, caché, inicio rápido de desarrollo y el cambio de middleware a proxy.",
+    "categoria": "frontend"
+  },
+  "skill:nodejs-keccak256": {
+    "es": "Evita errores de hash en Ethereum en JavaScript y TypeScript diferenciando el SHA3 de Node de Keccak-256.",
+    "categoria": "desarrollo"
+  },
+  "skill:nutrient-document-processing": {
+    "es": "Procesa, convierte, extrae, firma y rellena documentos (PDF, DOCX, XLSX, imágenes) mediante la API de Nutrient DWS.",
+    "categoria": "desarrollo"
+  },
+  "skill:nuxt4-patterns": {
+    "es": "Patrones de aplicaciones Nuxt 4 para seguridad de hidratación, rendimiento, reglas de ruta y recuperación de datos segura por SSR.",
+    "categoria": "frontend"
+  },
+  "skill:openclaw-persona-forge": {
+    "es": "Crea identidades, descripciones de alma y reglas para agentes OpenClaw AI, generando perfiles y avatares personalizados.",
+    "categoria": "ia"
+  },
+  "skill:opensource-pipeline": {
+    "es": "Canal de código abierto: bifurca, sanitiza y empaqueta proyectos privados para su publicación pública segura mediante agentes.",
+    "categoria": "devops"
+  },
+  "skill:operator-approval-loop": {
+    "es": "Contrato de aprobación de operadores con avisos de archivo interno y registros para mensajes salientes redactados por agentes.",
+    "categoria": "productividad"
+  },
+  "skill:orch-add-feature": {
+    "es": "Orquesta la creación de una nueva característica de extremo a extremo delegando cada fase al agente ECC correspondiente.",
+    "categoria": "desarrollo"
+  },
+  "skill:orch-build-mvp": {
+    "es": "Orquesta la creación de un MVP funcional a partir de un documento de diseño o especificación mediante iteraciones planificadas.",
+    "categoria": "desarrollo"
+  },
+  "skill:orch-change-feature": {
+    "es": "Orquesta la modificación de una característica existente hacia un nuevo comportamiento deseado actualizando pruebas e implementación.",
+    "categoria": "desarrollo"
+  },
+  "skill:orch-fix-defect": {
+    "es": "Orquesta la corrección de errores reproduciéndolos con pruebas de regresión fallidas y aplicando soluciones hasta superarlas.",
+    "categoria": "pruebas"
+  },
+  "skill:orch-pipeline": {
+    "es": "Motor de orquestación compartido para el pipeline Research-Plan-TDD-Review-Commit, con clasificación de tamaño y puertas humanas de aprobación.",
+    "categoria": "devops"
+  },
+  "skill:orch-refine-code": {
+    "es": "Orquesta refactorizaciones que preservan el comportamiento: verifica pruebas, reestructura código, revisa y confirma el commit.",
+    "categoria": "desarrollo"
+  },
+  "skill:orquestar-agentes": {
+    "es": "Orquesta y delega tareas en agentes de CLI para ahorrar tokens, dividiendo el trabajo en tareas paralelas y validando resultados.",
+    "categoria": "productividad"
+  },
+  "skill:osint-investigation": {
+    "es": "Metodología de investigación OSINT para extraer pistas, conectar evidencia fragmentada y verificar entidades en investigaciones complejas.",
+    "categoria": "seguridad"
+  },
+  "skill:parallel-execution-optimizer": {
+    "es": "Optimiza tareas convirtiéndolas en grafos de dependencias con carriles paralelos, lecturas por lotes y verificación final para mayor velocidad.",
+    "categoria": "productividad"
+  },
+  "skill:perl-patterns": {
+    "es": "Idiomas y mejores prácticas modernas de Perl 5.36+ para construir aplicaciones robustas y mantenibles.",
+    "categoria": "desarrollo"
+  },
+  "skill:perl-security": {
+    "es": "Seguridad en Perl: modo taint, validación de entrada, ejecución segura de procesos, consultas parametrizadas y políticas de seguridad web.",
+    "categoria": "seguridad"
+  },
+  "skill:perl-testing": {
+    "es": "Patrones de pruebas en Perl usando Test2::V0, Test::More, mocking, cobertura con Devel::Cover y metodología TDD.",
+    "categoria": "pruebas"
+  },
+  "skill:plan-canvas": {
+    "es": "Abre planes y artefactos HTML en un lienzo de navegador local para que el usuario anote, chatee y apruebe cambios sin salir de la página.",
+    "categoria": "productividad"
+  },
+  "skill:plan-orchestrate": {
+    "es": "Lee un documento de plan, lo descompone en pasos y emite el comando ECC listo para pegar para cada paso, sin ejecutarlos directamente.",
+    "categoria": "productividad"
+  },
+  "skill:plankton-code-quality": {
+    "es": "Aplicación de calidad de código en tiempo de escritura usando Plankton: formateo automático, linting y correcciones con Claude en cada edición.",
+    "categoria": "pruebas"
+  },
+  "skill:platform-factory": {
+    "es": "Construye imágenes OCI deterministas, evidencia SBOM y ejecuciones endurecidas de contenedores o microVMs desde ejecutables compilados.",
+    "categoria": "devops"
+  },
+  "skill:postgres-patterns": {
+    "es": "Patrones de PostgreSQL para optimización de consultas, diseño de esquemas, indexación y seguridad, basados en mejores prácticas de Supabase.",
+    "categoria": "backend"
+  },
+  "skill:prediction-market-oracle-research": {
+    "es": "Investiga mercados de predicción como fuentes de datos o señales de oráculo para productos, agentes y paneles de decisión empresarial.",
+    "categoria": "negocio"
+  },
+  "skill:prediction-market-risk-review": {
+    "es": "Revisa flujos de trabajo de mercados de predicción y agentes de trading para evaluar riesgos de cumplimiento, seguridad, privacidad y ejecución.",
+    "categoria": "seguridad"
+  },
+  "skill:prisma-patterns": {
+    "es": "Patrones de Prisma ORM para backends en TypeScript: diseño de esquemas, optimización de consultas, transacciones y solución de problemas comunes.",
+    "categoria": "backend"
+  },
+  "skill:product-capability": {
+    "es": "Traduce la intención del PRD o discusiones de producto en un plan de capacidad listo para implementar, exponiendo restricciones e interfaces.",
+    "categoria": "negocio"
+  },
+  "skill:product-lens": {
+    "es": "Valida la dirección del producto mediante diagnósticos de product-market-fit, auditoría de viaje del usuario y priorización de funciones ICE.",
+    "categoria": "negocio"
+  },
+  "skill:production-audit": {
+    "es": "Auditoría local de preparación para producción de aplicaciones desplegadas, revisiones pre-lanzamiento y verificaciones post-merge.",
+    "categoria": "devops"
+  },
+  "skill:production-scheduling": {
+    "es": "Experiencia codificada para programación de producción, secuenciación de trabajos, balanceo de líneas y optimización de cambios en manufactura.",
+    "categoria": "negocio"
+  },
+  "skill:project-flow-ops": {
+    "es": "Gestiona el flujo de ejecución entre GitHub y Linear mediante clasificación de incidencias, solicitudes de extracción y coordinación.",
+    "categoria": "productividad"
+  },
+  "skill:prompt-caching-strategy": {
+    "es": "Optimiza la tasa de aciertos de caché en los mensajes para reducir costes de API y mejorar la latencia en modelos de lenguaje.",
+    "categoria": "ia"
+  },
+  "skill:prompt-optimizer": {
+    "es": "Analiza borradores de instrucciones, detecta la intención y genera un mensaje optimizado con diagnóstico y justificación.",
+    "categoria": "ia"
+  },
+  "skill:python-patterns": {
+    "es": "Patrones idiomáticos de Python, estándares PEP 8, anotaciones de tipos y mejores prácticas para aplicaciones robustas.",
+    "categoria": "desarrollo"
+  },
+  "skill:python-testing": {
+    "es": "Estrategias de prueba en Python mediante pytest, metodología TDD, accesorios, simulación y requisitos de cobertura.",
+    "categoria": "pruebas"
+  },
+  "skill:pytorch-patterns": {
+    "es": "Patrones de aprendizaje profundo en PyTorch para canalizaciones de entrenamiento robustas y reproducibles.",
+    "categoria": "ia"
+  },
+  "skill:quality-nonconformance": {
+    "es": "Control de calidad y gestión de no conformidades para la fabricación regulada, análisis de causa raíz y sistemas CAPA.",
+    "categoria": "otros"
+  },
+  "skill:quarkus-patterns": {
+    "es": "Patrones de arquitectura Quarkus 3.x con Camel para mensajería, diseño de API REST y acceso a datos con Panache.",
+    "categoria": "backend"
+  },
+  "skill:quarkus-security": {
+    "es": "Patrones de implementación de seguridad en Quarkus, autenticación JWT/OIDC, control de acceso y validación.",
+    "categoria": "seguridad"
+  },
+  "skill:quarkus-tdd": {
+    "es": "Desarrollo guiado por pruebas para Quarkus 3.x usando JUnit 5, Mockito, REST Assured y JaCoCo.",
+    "categoria": "pruebas"
+  },
+  "skill:quarkus-verification": {
+    "es": "Bucle de verificación para proyectos Quarkus que incluye compilación, análisis estático, pruebas y análisis de seguridad.",
+    "categoria": "pruebas"
+  },
+  "skill:rails-patterns": {
+    "es": "Patrones del framework Ruby on Rails para aplicaciones 7.1+ y 8.x, controladores delgados y objetos de servicio.",
+    "categoria": "backend"
+  },
+  "skill:rails-security": {
+    "es": "Prácticas de seguridad de Ruby on Rails para aplicaciones 7.1+ y 8.x, autenticación, parámetros fuertes y prevención de inyecciones.",
+    "categoria": "seguridad"
+  },
+  "skill:ralphinho-rfc-pipeline": {
+    "es": "Divide un RFC en un grafo de ejecución multiagente con unidades de trabajo, pruebas de aceptación y verificación final.",
+    "categoria": "ia"
+  },
+  "skill:react-native-patterns": {
+    "es": "Patrones para aplicaciones React Native y Expo con navegación, separación de estado y recuperación de datos con TanStack Query.",
+    "categoria": "frontend"
+  },
+  "skill:react-patterns": {
+    "es": "Patrones de React 18/19 que incluyen disciplina de ganchos, límites de componentes y gestión de estado accesible.",
+    "categoria": "frontend"
+  },
+  "skill:react-performance": {
+    "es": "Patrones de optimización de rendimiento en React y Next.js basados en las mejores prácticas de ingeniería de Vercel.",
+    "categoria": "frontend"
+  },
+  "skill:react-testing": {
+    "es": "Pruebas de componentes React con Testing Library, Vitest/Jest, MSW para simulación de red y aseveraciones de accesibilidad.",
+    "categoria": "pruebas"
+  },
+  "skill:recsys-pipeline-architect": {
+    "es": "Diseña canalizaciones de recomendación y clasificación componibles utilizando el marco de seis etapas de origen a efecto secundario.",
+    "categoria": "ia"
+  },
+  "skill:recursive-decision-ledger": {
+    "es": "Ejecuta despliegues repetidos manteniendo un registro de decisiones de solo lectura para la optimización estocástica y el razonamiento.",
+    "categoria": "ia"
+  },
+  "skill:redis-patterns": {
+    "es": "Patrones de estructuras de datos, caché, bloqueos distribuidos y rate limiting en Redis para aplicaciones en producción.",
+    "categoria": "backend"
+  },
+  "skill:regex-vs-llm-structured-text": {
+    "es": "Marco de decisión para parsear texto estructurado usando un flujo híbrido: extracción regex con validación LLM para casos límite.",
+    "categoria": "backend"
+  },
+  "skill:remotion-video-creation": {
+    "es": "Prácticas recomendadas para crear videos en React con Remotion, cubriendo animaciones, audio, subtítulos y transiciones.",
+    "categoria": "frontend"
+  },
+  "skill:repo-scan": {
+    "es": "Puntero de arranque que instala la skill externa repo-scan desde un commit fijado para realizar auditorías de código.",
+    "categoria": "desarrollo"
+  },
+  "skill:research-ops": {
+    "es": "Flujo de investigación basado en evidencia actual para obtener hechos frescos, comparaciones y recomendaciones.",
+    "categoria": "productividad"
+  },
+  "skill:returns-reverse-logistics": {
+    "es": "Gestión de devoluciones, inspección, decisión de disposición, reembolsos y detección de fraude en logística inversa.",
+    "categoria": "negocio"
+  },
+  "skill:roundhouse-x402": {
+    "es": "Descubrimiento de servicios pagos x402 e identidad de agentes ERC-8004 a través de Roundhouse y su facilitador en Base.",
+    "categoria": "backend"
+  },
+  "skill:rules-distill": {
+    "es": "Extracción de principios transversales de skills para distilarlos en archivos de reglas reutilizables.",
+    "categoria": "productividad"
+  },
+  "skill:rust-patterns": {
+    "es": "Patrones idiomáticos de Rust, gestión de propiedad, manejo de errores y concurrencia para aplicaciones seguras y rápidas.",
+    "categoria": "desarrollo"
+  },
+  "skill:rust-testing": {
+    "es": "Patrones de prueba en Rust incluyendo unitarias, de integración, asíncronas y basadas en propiedades siguiendo metodología TDD.",
+    "categoria": "pruebas"
+  },
+  "skill:safety-guard": {
+    "es": "Protección contra operaciones destructivas en sistemas de producción mediante intercepción, congelación y restricciones de edición.",
+    "categoria": "seguridad"
+  },
+  "skill:santa-method": {
+    "es": "Verificación adversarial multi-agente donde dos revisores independientes deben aprobar la salida antes de publicar o desplegar.",
+    "categoria": "pruebas"
+  },
+  "skill:scientific-db-openalex-database": {
+    "es": "Flujos de API de OpenAlex para búsqueda interdisciplinaria de literatura, resolución de DOIs y gestión de citas.",
+    "categoria": "backend"
+  },
+  "skill:scientific-db-pubmed-database": {
+    "es": "Búsqueda y monitoreo de literatura biomédica en PubMed y NCBI E-utilities mediante consultas MeSH y recuperación de citas.",
+    "categoria": "backend"
+  },
+  "skill:scientific-db-uspto-database": {
+    "es": "Gestión de datos de patentes y marcas de la USPTO para búsqueda de registros oficiales y auditoría de propiedad intelectual.",
+    "categoria": "backend"
+  },
+  "skill:scientific-pkg-gget": {
+    "es": "Consultas rápidas a bases de datos genómicas y búsquedas bioinformáticas utilizando la CLI y paquete Python gget.",
+    "categoria": "backend"
+  },
+  "skill:scientific-thinking-literature-review": {
+    "es": "Flujo sistemático para revisión bibliográfica académica: planificación de búsqueda, cribado de fuentes y síntesis de evidencia.",
+    "categoria": "docs"
+  },
+  "skill:scientific-thinking-scholar-evaluation": {
+    "es": "Evaluación estructurada de trabajos académicos y científicos usando rúbricas repetibles para calidad y apoyo de citas.",
+    "categoria": "docs"
+  },
+  "skill:search-first": {
+    "es": "Flujo de investigación antes de codificar: buscar herramientas existentes en npm, PyPI o GitHub antes de escribir código personalizado.",
+    "categoria": "productividad"
+  },
+  "skill:security-bounty-hunter": {
+    "es": "Búsqueda de vulnerabilidades remotamente explotables y dignas de recompensa en repositorios, evitando hallazgos locales triviales.",
+    "categoria": "seguridad"
+  },
+  "skill:security-review": {
+    "es": "Lista de verificación y patrones para revisar seguridad en autenticación, entrada de usuario, secretos y funciones sensibles.",
+    "categoria": "seguridad"
+  },
+  "skill:security-scan": {
+    "es": "Escanea la configuración de Claude Code en busca de vulnerabilidades, errores de configuración y riesgos de inyección.",
+    "categoria": "seguridad"
+  },
+  "skill:seo": {
+    "es": "Audita e implementa mejoras de SEO técnico, optimización on-page, datos estructurados y estrategia de contenido.",
+    "categoria": "negocio"
+  },
+  "skill:short-video-distribution": {
+    "es": "Publica videos verticales en TikTok, YouTube Shorts e Instagram Reels, gestionando límites, subtítulos y permisos.",
+    "categoria": "negocio"
+  },
+  "skill:skill-comply": {
+    "es": "Visualiza el cumplimiento de skills y reglas por agentes mediante escenarios y análisis de secuencias de comportamiento.",
+    "categoria": "ia"
+  },
+  "skill:skill-host-compat": {
+    "es": "Valida la compatibilidad de frontmatter y sustituciones de skills para Codex y Cursor antes de enviar cambios.",
+    "categoria": "desarrollo"
+  },
+  "skill:skill-scout": {
+    "es": "Busca skills existentes en fuentes locales, de mercado y web antes de crear una nueva para un flujo de trabajo.",
+    "categoria": "productividad"
+  },
+  "skill:skill-stocktake": {
+    "es": "Audita la calidad de skills y comandos de Claude mediante escaneos rápidos o evaluaciones completas por lotes.",
+    "categoria": "productividad"
+  },
+  "skill:social-graph-ranker": {
+    "es": "Motor de clasificación ponderada de grafos sociales para descubrir introducciones cálidas y analizar brechas de red.",
+    "categoria": "negocio"
+  },
+  "skill:social-publisher": {
+    "es": "Programa y publica contenido en 13 plataformas de redes sociales, gestionando campañas, medios y estado de entrega.",
+    "categoria": "negocio"
+  },
+  "skill:springboot-patterns": {
+    "es": "Patrones de arquitectura Spring Boot para diseño de APIs REST, servicios, acceso a datos, caché y procesamiento asíncrono.",
+    "categoria": "backend"
+  },
+  "skill:springboot-security": {
+    "es": "Mejores prácticas de Spring Security para autenticación, autorización, validación, CSRF y seguridad de dependencias.",
+    "categoria": "seguridad"
+  },
+  "skill:springboot-tdd": {
+    "es": "Desarrollo guiado por pruebas para Spring Boot usando JUnit 5, Mockito, MockMvc, Testcontainers y JaCoCo.",
+    "categoria": "pruebas"
+  },
+  "skill:springboot-verification": {
+    "es": "Ejecuta el ciclo completo de verificación de Spring Boot: build, análisis estático, pruebas, cobertura y escaneos de seguridad.",
+    "categoria": "pruebas"
+  },
+  "skill:story-lifecycle": {
+    "es": "Gestiona el ciclo de desarrollo de epics, historias y sprints basado en archivos, sin necesidad de herramientas externas.",
+    "categoria": "productividad"
+  },
+  "skill:strategic-compact": {
+    "es": "Sugiere compactación manual del contexto en intervalos lógicos para preservar la información durante las fases de la tarea.",
+    "categoria": "productividad"
+  },
+  "skill:swift-actor-persistence": {
+    "es": "Persistencia de datos segura en hilos en Swift usando actores, con caché en memoria y almacenamiento en archivo.",
+    "categoria": "desarrollo"
+  },
+  "skill:swift-concurrency-6-2": {
+    "es": "Adopción de la concurrencia de Swift 6.2, incluyendo @concurrent para offloading y aislamiento de main actor.",
+    "categoria": "desarrollo"
+  },
+  "skill:swift-protocol-di-testing": {
+    "es": "Inyección de dependencias basada en protocolos para probar código Swift, simulando sistema de archivos, red y APIs externas.",
+    "categoria": "pruebas"
+  },
+  "skill:swiftui-patterns": {
+    "es": "Patrones de arquitectura SwiftUI, gestión de estado con @Observable, composición de vistas y optimización de rendimiento.",
+    "categoria": "frontend"
+  },
+  "skill:taste": {
+    "es": "Capa de dirección creativa para vídeos musicales y ediciones breves en la estética angelcore/cloud-trance/hyperpop, con vocabulario de géneros, sistemas de color y luz, edición sincronizada con el ritmo y canalización de habilidades de vídeo.",
+    "categoria": "frontend"
+  },
+  "skill:taste-application": {
+    "es": "Genera nuevo vídeo a partir de un paquete de estilo destilado y lo edita en una pieza finalizada, planificando tomas, generando en fal, aplicando LUTs y verificando el resultado numéricamente.",
+    "categoria": "frontend"
+  },
+  "skill:taste-distillation": {
+    "es": "Mide vídeos de referencia en un paquete de estilo reutilizable con gradación de color LUT 3D, ritmo de corte y especificaciones de texto para modelos generativos.",
+    "categoria": "frontend"
+  },
+  "skill:tasteforge-video": {
+    "es": "Utilizado para descubrimiento multimodal de imágenes, vídeo y recursos 3D mediante archivos, entrevistas de estilo, flujos de trabajo de aplicación o destilación y auditorías de procedencia.",
+    "categoria": "frontend"
+  },
+  "skill:tdd-workflow": {
+    "es": "Flujo de desarrollo guiado por pruebas: escribe una prueba que falle primero, observa cómo falla, implementa el cambio mínimo para que pase y refactoriza con alta cobertura.",
+    "categoria": "pruebas"
+  },
+  "skill:team-agent-orchestration": {
+    "es": "Ejecuta orquestación basada en equipos para escuadrones de agentes: elementos de trabajo con propietarios, estado Kanban de agentes, aislamiento de ramas y puertas de fusión.",
+    "categoria": "productividad"
+  },
+  "skill:team-builder": {
+    "es": "Selector interactivo que descubre personas de agentes disponibles, las agrupa por dominios, permite seleccionar hasta cinco y los despliega en paralelo para sintetizar un informe unificado.",
+    "categoria": "productividad"
+  },
+  "skill:terminal-opener": {
+    "es": "Abre un ejecutable y sus argumentos en una ventana de terminal visible mediante un plan de lanzamiento reutilizable con modos de simulación, JSON y recuperación independiente.",
+    "categoria": "desarrollo"
+  },
+  "skill:terminal-ops": {
+    "es": "Flujo de ejecución de repositorios basado en evidencias para ECC, utilizado para ejecutar comandos, comprobar repositorios o depurar fallos de CI con pruebas exactas.",
+    "categoria": "devops"
+  },
+  "skill:terraform-patterns": {
+    "es": "Patrones de infraestructura como código con Terraform y OpenTofu para diseño de proyectos, estado remoto, módulos, variables, secretos y flujos seguros de planificación y aplicación.",
+    "categoria": "devops"
+  },
+  "skill:test-collaboration": {
+    "es": "Inventaría y gobierna los activos de prueba de un proyecto conectando requisitos, reglas de negocio, riesgos y contratos a ID de prueba estables y evidencias ejecutables.",
+    "categoria": "pruebas"
+  },
+  "skill:tinystruct-patterns": {
+    "es": "Guía experta para desarrollar con el framework de Java tinystruct, incluyendo clases de aplicación, rutas mapeadas con @Action, pruebas unitarias, manejo dual HTTP/CLI y eventos.",
+    "categoria": "backend"
+  },
+  "skill:token-budget-advisor": {
+    "es": "Ofrece opciones de profundidad de respuesta (25%/50%/75%/100%) con estimaciones de tokens antes de responder, ayudando a controlar la longitud de la respuesta o el presupuesto de tokens.",
+    "categoria": "productividad"
+  },
+  "skill:token-card": {
+    "es": "Renderiza una tarjeta de estadísticas de uso de tokens a partir de registros de sesiones locales de Claude Code, Codex, Gemini CLI y OpenCode, y la confirma como archivo en el repositorio.",
+    "categoria": "productividad"
+  },
+  "skill:typescript-patterns": {
+    "es": "Patrones de TypeScript para código estricto, seguro y mantenible en aplicaciones modernas de TypeScript y JavaScript, abarcando configuración del compilador, tipos y manejo de errores.",
+    "categoria": "desarrollo"
+  },
+  "skill:ui-canvas": {
+    "es": "Permite previsualizar una maqueta de componentes de interfaz en un lienzo de navegador local donde el usuario puede editarla directamente antes de convertirla en un componente de producción.",
+    "categoria": "frontend"
+  },
+  "skill:ui-demo": {
+    "es": "Graba vídeos de demostración de interfaz pulidos utilizando Playwright para crear recorridos, grabaciones de pantalla o vídeos tutoriales de aplicaciones web con un acabado profesional.",
+    "categoria": "frontend"
+  },
+  "skill:ui-to-vue": {
+    "es": "Se utiliza cuando el usuario tiene capturas de pantalla de interfaz o exportaciones de diseño que necesitan conversión por lotes a componentes de Vue 3 con Vant, Element Plus o Ant Design.",
+    "categoria": "frontend"
+  },
+  "skill:uncloud": {
+    "es": "Se utiliza para gestionar un clúster de Uncloud, desplegar servicios, configurar el ingreso de Caddy, añadir rutas de proxy estático, escalar, inspeccionar registros y gestionar volúmenes.",
+    "categoria": "devops"
+  },
+  "skill:unified-memory": {
+    "es": "Comparte contexto duradero y transferible entre Claude, Codex, Hermes, Cursor y otros agentes a través de la Bóveda de Memoria local de ECC para guardar estados de trabajo o reanudar tareas.",
+    "categoria": "productividad"
+  },
+  "skill:unified-notifications-ops": {
+    "es": "Gestiona notificaciones unificadas en GitHub, Linear y alertas locales para enrutar, deduplicar y escalar avisos.",
+    "categoria": "devops"
+  },
+  "skill:verification-loop": {
+    "es": "Ejecuta verificación de seis fases: compilación, tipos, lint, tests, seguridad y revisión de diffs para emitir un informe.",
+    "categoria": "pruebas"
+  },
+  "skill:video-editing": {
+    "es": "Flujos de edición de video asistidos por IA para cortar, estructurar y potenciar material usando FFmpeg, Remotion y más.",
+    "categoria": "otros"
+  },
+  "skill:videodb": {
+    "es": "Ingesta, indexa, busca y edita video y audio con VideoDB, incluyendo transcripción, clips, transcodificación y alertas en vivo.",
+    "categoria": "backend"
+  },
+  "skill:visa-doc-translate": {
+    "es": "Traduce imágenes de documentos de visa a inglés mediante OCR y genera PDFs bilingües para trámites migratorios.",
+    "categoria": "docs"
+  },
+  "skill:vite-patterns": {
+    "es": "Patrones de configuración y optimización para Vite, incluyendo plugins, HMR, SSR y prebundling de dependencias.",
+    "categoria": "frontend"
+  },
+  "skill:vue-patterns": {
+    "es": "Mejores prácticas de Vue 3 y Nuxt: Composition API, reactividad, Pinia, enrutado y patrones de arquitectura.",
+    "categoria": "frontend"
+  },
+  "skill:web-perimeter-owasp-2025-audit": {
+    "es": "Auditoría pasiva de seguridad perimetral web basada en OWASP Top 10:2025, cabeceras, cadena de suministro y IA.",
+    "categoria": "seguridad"
+  },
+  "skill:windows-desktop-e2e": {
+    "es": "Pruebas E2E para aplicaciones de escritorio nativas de Windows (WPF, WinForms) utilizando pywinauto y UI Automation.",
+    "categoria": "pruebas"
+  },
+  "skill:workspace-surface-audit": {
+    "es": "Audita el entorno activo (MCP, plugins, conectores) y recomienda skills y workflows nativos de alto valor.",
+    "categoria": "productividad"
+  },
+  "skill:x-api": {
+    "es": "Integración con la API de X/Twitter para publicar, leer líneas de tiempo, buscar y analizar contenido.",
+    "categoria": "backend"
+  },
+  "skill:yoruba-localization-testing": {
+    "es": "Prueba interfaces bilingües en yoruba e inglés, verificando tonos, Unicode, normalización y accesibilidad.",
+    "categoria": "pruebas"
+  }
+}

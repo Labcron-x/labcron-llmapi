@@ -22,6 +22,12 @@ async function writeAgent(dir: string, name: string, description: string) {
   await writeMarkdown(dir, name, `---\ndescription: ${description}\n---\n\nBody\n`);
 }
 
+async function writeCatalogo(catalogo: Record<string, unknown>) {
+  const archivo = path.join(tmp, 'skills-catalogo.json');
+  await fs.writeFile(archivo, JSON.stringify(catalogo), 'utf8');
+  process.env.LABCRON_SKILLS_CATALOGO = archivo;
+}
+
 beforeEach(async () => {
   tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'labcron-skills-'));
   claudeDir = path.join(tmp, 'claude');
@@ -36,6 +42,7 @@ beforeEach(async () => {
 afterEach(async () => {
   delete process.env.LABCRON_CLAUDE_DIR;
   delete process.env.LABCRON_ECC_DIR;
+  delete process.env.LABCRON_SKILLS_CATALOGO;
   vi.resetModules();
   await fs.rm(tmp, { recursive: true, force: true });
 });
@@ -144,5 +151,47 @@ describe('skills service', () => {
 
     const item = await toggleSkill('comando', 'orquestar-agentes', false);
     expect(item).toMatchObject({ tipo: 'comando', nombre: 'orquestar-agentes', activa: false, protegida: false });
+  });
+
+  it('aplica descripción en español y categoría desde el catálogo', async () => {
+    await writeSkill(path.join(claudeDir, 'skills'), 'mi-skill', 'Propia');
+    await writeAgent(path.join(eccDir, 'agents'), 'ecc-agent', 'Agente ECC');
+    await writeCatalogo({
+      'skill:mi-skill': { es: 'Hace cosas útiles', categoria: 'desarrollo' },
+      'agente:ecc-agent': { es: 'Agente de ECC', categoria: 'ia' },
+    });
+    const { listSkills } = await import('../../services/skills.js');
+
+    const res = await listSkills();
+    expect(res.items.find(i => i.nombre === 'mi-skill')).toMatchObject({
+      descripcionEs: 'Hace cosas útiles', categoria: 'desarrollo', descripcion: 'Propia', fuente: 'propia',
+    });
+    expect(res.items.find(i => i.nombre === 'ecc-agent')).toMatchObject({
+      descripcionEs: 'Agente de ECC', categoria: 'ia', fuente: 'ecc',
+    });
+  });
+
+  it('usa undefined y otros para items sin entrada en el catálogo', async () => {
+    await writeSkill(path.join(claudeDir, 'skills'), 'sin-entrada', 'Propia');
+    await writeCatalogo({});
+    const { listSkills } = await import('../../services/skills.js');
+
+    const res = await listSkills();
+    const item = res.items.find(i => i.nombre === 'sin-entrada');
+    expect(item?.descripcionEs).toBeUndefined();
+    expect(item).toMatchObject({ categoria: 'otros' });
+  });
+
+  it('cae a otros cuando la categoría del catálogo no es válida', async () => {
+    await writeSkill(path.join(claudeDir, 'skills'), 'cat-invalida', 'Propia');
+    await writeCatalogo({
+      'skill:cat-invalida': { es: 'Texto en español', categoria: 'no-existe' },
+    });
+    const { listSkills } = await import('../../services/skills.js');
+
+    const res = await listSkills();
+    const item = res.items.find(i => i.nombre === 'cat-invalida');
+    expect(item?.descripcionEs).toBe('Texto en español');
+    expect(item?.categoria).toBe('otros');
   });
 });

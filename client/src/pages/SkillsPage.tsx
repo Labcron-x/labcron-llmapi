@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Loader2, Search } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
@@ -17,6 +17,8 @@ interface SkillItem {
   tipo: SkillType
   nombre: string
   descripcion: string
+  descripcionEs?: string
+  categoria: string
   fuente: SkillSource
   activa: boolean
   tokens: number
@@ -31,9 +33,41 @@ interface SkillsResponse {
 }
 
 const FUENTE_LABEL: Record<SkillSource, string> = {
-  ecc: 'ECC',
+  ecc: 'Lab',
   orquestador: 'Orquestador',
   propia: 'Propia',
+}
+
+const FUENTE_FILTRO_LABEL: Record<'todas' | SkillSource, string> = {
+  todas: 'Todas las fuentes',
+  ecc: FUENTE_LABEL.ecc,
+  orquestador: FUENTE_LABEL.orquestador,
+  propia: 'Propias',
+}
+
+const CATEGORIAS = [
+  { id: 'desarrollo', label: 'Desarrollo y código' },
+  { id: 'pruebas', label: 'Pruebas y calidad' },
+  { id: 'seguridad', label: 'Seguridad' },
+  { id: 'frontend', label: 'Frontend y diseño' },
+  { id: 'backend', label: 'Backend, APIs y datos' },
+  { id: 'devops', label: 'DevOps, despliegue e infraestructura' },
+  { id: 'ia', label: 'IA, agentes y LLM' },
+  { id: 'docs', label: 'Documentación y escritura' },
+  { id: 'negocio', label: 'Negocio, marketing y contenido' },
+  { id: 'productividad', label: 'Productividad y flujo de trabajo' },
+  { id: 'otros', label: 'Otros' },
+] as const
+
+type CategoriaId = typeof CATEGORIAS[number]['id']
+type Categoria = 'todas' | CategoriaId
+
+const CATEGORIA_LABEL: Record<CategoriaId, string> = Object.fromEntries(
+  CATEGORIAS.map(({ id, label }) => [id, label]),
+) as Record<CategoriaId, string>
+
+function categoriaDe(item: SkillItem): CategoriaId {
+  return CATEGORIAS.some((c) => c.id === item.categoria) ? item.categoria as CategoriaId : 'otros'
 }
 
 const TIPO_LABEL: Record<'todos' | SkillType, string> = {
@@ -59,6 +93,7 @@ export default function SkillsPage() {
   const queryClient = useQueryClient()
   const [q, setQ] = useState('')
   const [fuente, setFuente] = useState<'todas' | SkillSource>('todas')
+  const [categoria, setCategoria] = useState<Categoria>('todas')
   const [tipo, setTipo] = useState<'todos' | SkillType>('todos')
   const [estado, setEstado] = useState<'todas' | 'activas' | 'inactivas'>('todas')
 
@@ -78,7 +113,7 @@ export default function SkillsPage() {
     mutationFn: () => apiFetch<{ ecc: { instalado: boolean; commit?: string } }>('/api/skills/ecc/sync', { method: 'POST' }),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ['skills'] })
-      toast.success(res.ecc.commit ? `ECC actualizado (${res.ecc.commit})` : 'ECC actualizado')
+      toast.success(res.ecc.commit ? `Lab actualizado (${res.ecc.commit})` : 'Lab actualizado')
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : String(e)),
   })
@@ -88,16 +123,27 @@ export default function SkillsPage() {
     const query = q.trim().toLowerCase()
     return all.filter((item) => {
       if (fuente !== 'todas' && item.fuente !== fuente) return false
+      if (categoria !== 'todas' && categoriaDe(item) !== categoria) return false
       if (tipo !== 'todos' && item.tipo !== tipo) return false
       if (estado === 'activas' && !item.activa) return false
       if (estado === 'inactivas' && item.activa) return false
       if (query) {
-        const hay = `${item.nombre} ${item.descripcion}`.toLowerCase()
+        const hay = `${item.nombre} ${item.descripcion} ${item.descripcionEs ?? ''}`.toLowerCase()
         if (!hay.includes(query)) return false
       }
       return true
     })
-  }, [data?.items, q, fuente, tipo, estado])
+  }, [data?.items, q, fuente, categoria, tipo, estado])
+
+  const grupos = useMemo(() => CATEGORIAS.map(({ id, label }) => {
+    const groupItems = items.filter((item) => categoriaDe(item) === id)
+    return {
+      id,
+      label,
+      items: groupItems,
+      tokens: groupItems.filter((item) => item.activa).reduce((total, item) => total + item.tokens, 0),
+    }
+  }).filter((grupo) => grupo.items.length > 0), [items])
 
   const activas = data?.items.filter(i => i.activa).length ?? 0
   const totalTokens = data?.totalActivosTokens ?? 0
@@ -111,7 +157,7 @@ export default function SkillsPage() {
         actions={(
           <Button variant="outline" onClick={() => syncEcc.mutate()} disabled={syncEcc.isPending}>
             {syncEcc.isPending ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-            Traer/actualizar ECC
+            Traer/actualizar Lab
           </Button>
         )}
       />
@@ -120,23 +166,32 @@ export default function SkillsPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">
             Activas: <span className="font-medium text-foreground">{activas}</span> · ~{totalTokens} tokens por sesión
-            {data?.ecc.commit ? <span className="ml-2 text-xs">ECC {data.ecc.commit}</span> : null}
+            {data?.ecc.commit ? <span className="ml-2 text-xs">Lab {data.ecc.commit}</span> : null}
           </p>
           <p className="text-xs text-muted-foreground">Los cambios se aplican al abrir una nueva sesión de Claude Code.</p>
         </div>
 
-        <div className="grid gap-2 md:grid-cols-[1fr_180px_160px_160px]">
+        <div className="grid gap-2 md:grid-cols-[1fr_160px_160px_160px_170px]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar skill, agente o comando" className="pl-8" />
           </div>
-          <Select value={fuente} onValueChange={(v) => setFuente((v ?? 'todas') as any)}>
-            <SelectTrigger><SelectValue>{(v: string) => ({ todas: 'Todas las fuentes', ecc: 'ECC', orquestador: 'Orquestador', propia: 'Propias' } as any)[v] ?? 'Fuente'}</SelectValue></SelectTrigger>
+          <Select value={fuente} onValueChange={(v) => setFuente((v ?? 'todas') as 'todas' | SkillSource)}>
+            <SelectTrigger><SelectValue>{(v: string) => FUENTE_FILTRO_LABEL[v as 'todas' | SkillSource] ?? 'Fuente'}</SelectValue></SelectTrigger>
             <SelectContent>
-              <SelectItem value="todas">Todas las fuentes</SelectItem>
-              <SelectItem value="ecc">ECC</SelectItem>
-              <SelectItem value="orquestador">Orquestador</SelectItem>
-              <SelectItem value="propia">Propias</SelectItem>
+              <SelectItem value="todas">{FUENTE_FILTRO_LABEL.todas}</SelectItem>
+              <SelectItem value="ecc">{FUENTE_FILTRO_LABEL.ecc}</SelectItem>
+              <SelectItem value="orquestador">{FUENTE_FILTRO_LABEL.orquestador}</SelectItem>
+              <SelectItem value="propia">{FUENTE_FILTRO_LABEL.propia}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={categoria} onValueChange={(v) => setCategoria((v ?? 'todas') as Categoria)}>
+            <SelectTrigger><SelectValue>{(v: string) => (v === 'todas' ? 'Todas las categorías' : CATEGORIA_LABEL[v as CategoriaId] ?? 'Categoría')}</SelectValue></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">Todas las categorías</SelectItem>
+              {CATEGORIAS.map(({ id, label }) => (
+                <SelectItem key={id} value={id}>{label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={tipo} onValueChange={(v) => setTipo((v ?? 'todos') as 'todos' | SkillType)}>
@@ -148,7 +203,7 @@ export default function SkillsPage() {
               <SelectItem value="comando">Comandos</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={estado} onValueChange={(v) => setEstado((v ?? 'todas') as any)}>
+          <Select value={estado} onValueChange={(v) => setEstado((v ?? 'todas') as 'todas' | 'activas' | 'inactivas')}>
             <SelectTrigger><SelectValue>{(v: string) => ({ todas: 'Todas', activas: 'Activas', inactivas: 'Inactivas' } as any)[v] ?? 'Estado'}</SelectValue></SelectTrigger>
             <SelectContent>
               <SelectItem value="todas">Todas</SelectItem>
@@ -164,35 +219,41 @@ export default function SkillsPage() {
           <div className="rounded-xl border divide-y">
             {items.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">No hay elementos que coincidan con los filtros.</p>
-            ) : items.map((item) => {
-              const busy = toggle.isPending && toggle.variables?.nombre === item.nombre && toggle.variables?.tipo === item.tipo
-              return (
-                <div key={`${item.tipo}:${item.nombre}`} className="flex items-start gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-sm">{item.nombre}</span>
-                      {item.tipo === 'comando' ? (
-                        <code className="font-mono text-xs text-muted-foreground">{item.uso ?? `/${item.nombre}`}</code>
-                      ) : null}
-                      <Badge variant={fuenteVariant(item.fuente)}>{FUENTE_LABEL[item.fuente]}</Badge>
-                      <Badge variant="outline">{TIPO_BADGE[item.tipo]}</Badge>
-                      <span className="text-xs text-muted-foreground">~{item.tokens} tokens</span>
-                    </div>
-                    <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{item.descripcion || 'Sin descripción'}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2 pt-1" title={item.protegida ? 'Necesaria para el orquestador' : undefined}>
-                    {busy ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : null}
-                    <Switch
-                      checked={item.activa}
-                      disabled={item.protegida || busy}
-       
-                      onCheckedChange={(checked) => toggle.mutate({ tipo: item.tipo, nombre: item.nombre, activa: checked })}
-                      aria-label={`Activar ${item.nombre}`}
-                    />
-                  </div>
+            ) : grupos.map((grupo) => (
+              <Fragment key={grupo.id}>
+                <div className="bg-muted/40 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {`${grupo.label} (${grupo.items.length} · ~${grupo.tokens} tokens activos)`}
                 </div>
-              )
-            })}
+                {grupo.items.map((item) => {
+                  const busy = toggle.isPending && toggle.variables?.nombre === item.nombre && toggle.variables?.tipo === item.tipo
+                  return (
+                    <div key={`${item.tipo}:${item.nombre}`} className="flex items-start gap-3 px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-sm">{item.nombre}</span>
+                          {item.tipo === 'comando' ? (
+                            <code className="font-mono text-xs text-muted-foreground">{item.uso ?? `/${item.nombre}`}</code>
+                          ) : null}
+                          <Badge variant={fuenteVariant(item.fuente)}>{FUENTE_LABEL[item.fuente]}</Badge>
+                          <Badge variant="outline">{TIPO_BADGE[item.tipo]}</Badge>
+                          <span className="text-xs text-muted-foreground">~{item.tokens} tokens</span>
+                        </div>
+                        <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{item.descripcionEs || item.descripcion || 'Sin descripción'}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 pt-1" title={item.protegida ? 'Necesaria para el orquestador' : undefined}>
+                        {busy ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : null}
+                        <Switch
+                          checked={item.activa}
+                          disabled={item.protegida || busy}
+                          onCheckedChange={(checked) => toggle.mutate({ tipo: item.tipo, nombre: item.nombre, activa: checked })}
+                          aria-label={`Activar ${item.nombre}`}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </Fragment>
+            ))}
           </div>
         )}
       </div>
