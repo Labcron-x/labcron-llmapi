@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
+import { leerLimitesClaude, leerLimitesCodex } from '../lib/orquestador-limites.js';
+import { abrirTerminal, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
 
 export const labcronRouter = Router();
 
@@ -210,18 +212,23 @@ function readCodexSession(file: string): CodexSession | null {
   };
 }
 
-export function listCodexSessions(limit = 15): CodexSession[] {
+function rolloutsPorFecha() {
   const dir = path.join(codexHome(), 'sessions');
-  if (!fs.existsSync(dir)) return [];
   const files: { file: string; mtime: number }[] = [];
   for (const file of archivosRollout(dir)) {
     try { files.push({ file, mtime: fs.statSync(file).mtimeMs }); } catch { /* ignore */ }
   }
-  files.sort((a, b) => b.mtime - a.mtime);
+  return files.sort((a, b) => b.mtime - a.mtime);
+}
+
+export function listCodexSessions(limit = 15, cwd?: string): CodexSession[] {
   const out: CodexSession[] = [];
-  for (const { file } of files) {
+  for (const { file } of rolloutsPorFecha()) {
     if (out.length >= limit) break;
-    try { const s = readCodexSession(file); if (s) out.push(s); } catch { /* ignore */ }
+    try {
+      const s = readCodexSession(file);
+      if (s && (cwd === undefined || path.relative(cwd, s.cwd) === '')) out.push(s);
+    } catch { /* ignore */ }
   }
   return out;
 }
@@ -243,6 +250,60 @@ function cadenaExiste(nombre: string): boolean {
 export function codexCommand(sessionId: string, conCadena: boolean): string {
   return `codex resume ${sessionId} --profile labcron --sandbox workspace-write --ask-for-approval on-request${conCadena ? ' -m auto:codex-primero' : ''}`;
 }
+
+function proyectosOrquestador(home: string): string[] {
+  return carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]);
+}
+
+labcronRouter.get('/limites', async (_req: Request, res: Response) => {
+  const claude = leerLimitesClaude(os.homedir());
+  const codex = await leerLimitesCodex(rolloutsPorFecha()[0]?.file);
+  res.json({ claude, codex });
+});
+
+labcronRouter.get('/proyectos', (req: Request, res: Response) => {
+  const home = os.homedir();
+  const puedeAbrir = isLoopback(req);
+  // El indicador va en la cabecera para mantener el contrato JSON de /proyectos.
+  res.set('X-Orquestador-Codex-Api', puedeAbrir && leerKeyCodex(home) ? 'true' : 'false');
+  res.json({ carpetas: proyectosOrquestador(home), puedeAbrir });
+});
+
+labcronRouter.post('/iniciar-orquestador', async (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede abrir desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  const { modo, cwd, continuar } = req.body ?? {};
+  if (!modoOrquestador(modo)) {
+    res.status(400).json({ error: { message: 'Modo de orquestador inválido.' } });
+    return;
+  }
+  const home = os.homedir();
+  if (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd)) {
+    res.status(400).json({ error: { message: 'Selecciona una carpeta de proyecto de la lista.' } });
+    return;
+  }
+  if (continuar !== undefined && typeof continuar !== 'boolean') {
+    res.status(400).json({ error: { message: 'La opción de continuar debe ser un booleano.' } });
+    return;
+  }
+  const key = modo === 'codex-api' ? leerKeyCodex(home) : undefined;
+  if (modo === 'codex-api' && !key) {
+    res.status(400).json({ error: { message: 'Configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config.' } });
+    return;
+  }
+  try {
+    // Codex filtra --last por proveedor. El ID permite retomar también una
+    // conversación creada con ChatGPT al cambiar al proveedor de API.
+    const sesion = modo === 'codex-api' && continuar ? listCodexSessions(1, cwd)[0]?.sessionId : undefined;
+    await abrirTerminal(modo, continuar === true, cwd, home, key, sesion);
+  } catch {
+    res.status(500).json({ error: { message: 'No pude abrir la terminal del orquestador.' } });
+    return;
+  }
+  res.json({ ok: true });
+});
 
 labcronRouter.get('/codex-sessions', (req: Request, res: Response) => {
   const conCadena = cadenaExiste('codex-primero');
