@@ -99,6 +99,7 @@ function runBaselineAndReadKey(): string {
   try {
     runLegacyBaseline(db);
     const row = db.prepare("SELECT value FROM settings WHERE key = 'unified_api_key'").get() as { value: string };
+    expect(row.value).toMatch(/^labcron-[a-f0-9]{48}$/);
     return row.value;
   } finally {
     db.close();

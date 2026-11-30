@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import type { ChatMessage } from '@freellmapi/shared/types.js';
-import { initDb, getDb, getUnifiedApiKey } from '../../db/index.js';
+import { initDb, getDb, getUnifiedApiKey, regenerateUnifiedKey } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import {
   resolveAuth,
@@ -8,6 +8,7 @@ import {
   mintClientProfileKey,
   hashClientProfileKey,
   CLIENT_PROFILE_KEY_PREFIX,
+  invalidApiKeyMessage,
 } from '../../lib/system-prompt.js';
 
 // resolveAuth precedence (#411): unified key → default behavior (no enforced
@@ -31,8 +32,42 @@ describe('resolveAuth (#411)', () => {
   });
 
   it('resolves the unified key to the default behavior (no enforced prompt)', () => {
+    expect(getUnifiedApiKey()).toMatch(/^labcron-[a-f0-9]{48}$/);
     const auth = resolveAuth(getUnifiedApiKey());
     expect(auth).toEqual({ kind: 'unified', systemPrompt: null });
+  });
+
+  it('still authenticates a stored legacy unified key', () => {
+    const original = getUnifiedApiKey();
+    const legacyKey = `freellmapi-${'0123456789abcdef'.repeat(3)}`;
+    const update = getDb().prepare("UPDATE settings SET value = ? WHERE key = 'unified_api_key'");
+    try {
+      update.run(legacyKey);
+      expect(resolveAuth(legacyKey)).toEqual({ kind: 'unified', systemPrompt: null });
+      expect(resolveAuth(`${legacyKey}x`)).toBeNull();
+    } finally {
+      update.run(original);
+    }
+  });
+
+  it('regenerates and stores a Labcron key and rejects the previous key', () => {
+    const original = getUnifiedApiKey();
+    try {
+      const key = regenerateUnifiedKey();
+      expect(key).toMatch(/^labcron-[a-f0-9]{48}$/);
+      expect(key).not.toBe(original);
+      expect(getUnifiedApiKey()).toBe(key);
+      expect(resolveAuth(key)).toEqual({ kind: 'unified', systemPrompt: null });
+      expect(resolveAuth(original)).toBeNull();
+    } finally {
+      getDb().prepare("UPDATE settings SET value = ? WHERE key = 'unified_api_key'").run(original);
+    }
+  });
+
+  it('identifies both unified key prefixes when a licence key is provided', () => {
+    const message = invalidApiKeyMessage('fla_example');
+    expect(message).toContain('"labcron-"');
+    expect(message).toContain('"freellmapi-" for older keys');
   });
 
   it('resolves a profile key to its own prompt', () => {
