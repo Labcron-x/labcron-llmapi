@@ -113,6 +113,13 @@ function CopyBox({ value, label, display }: { value: string; label: string; disp
 
 // Luz de estado por proveedor: verde funciona, naranja falta o se está comprobando, rojo error o límite.
 type Estado = { color: 'verde' | 'naranja' | 'rojo'; texto: string }
+// Proveedores del asistente que aún no tienen ninguna key (para el contador del botón).
+export function proveedoresSinKey(keys: Key[] | undefined): number {
+  const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
+  const tiene = (pl: string) => reales.some(k => pl === 'openai' ? (k.platform === 'custom' && k.label === 'ChatGPT') : k.platform === pl)
+  return GRUPOS.flatMap(g => g.items).filter(p => !tiene(p.platform)).length
+}
+
 export function estadoProveedor(keys: Key[]): Estado {
   if (!keys.length) return { color: 'naranja', texto: 'Falta' }
   const st = keys.map(k => k.status ?? 'unknown')
