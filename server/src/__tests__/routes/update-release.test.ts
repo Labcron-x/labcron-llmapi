@@ -77,17 +77,21 @@ describe('GET /api/update/release', () => {
     initDb(':memory:');
   });
 
-  it('is off until an operator opts in, and makes no outbound request', async () => {
+  it('is on by default in Labcron, and off with no outbound request once the operator turns it off', async () => {
     // No autoCheckEnabled override: this is the real settings-table default.
     expect(getSetting(UPDATE_CHECK_SETTING)).toBeUndefined();
-    const fetchMock = vi.fn();
-    const { app, logger } = createTestApp({ fetch: fetchMock });
+    const onFetch = vi.fn(async () => response(releaseBody()));
+    const on = await httpGet(createTestApp({ fetch: onFetch }).app, '/api/update/release');
+    expect(on.status).toBe(200);
+    expect(onFetch).toHaveBeenCalled();
 
-    const result = await httpGet(app, '/api/update/release');
-
-    expect(result.status).toBe(200);
-    expect(result.body).toEqual({ disabled: true });
-    expect(fetchMock).not.toHaveBeenCalled();
+    setSetting(UPDATE_CHECK_SETTING, '0');
+    const offFetch = vi.fn();
+    const { app, logger } = createTestApp({ fetch: offFetch });
+    const off = await httpGet(app, '/api/update/release');
+    expect(off.status).toBe(200);
+    expect(off.body).toEqual({ disabled: true });
+    expect(offFetch).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
   });
 
@@ -225,10 +229,17 @@ describe('/api/settings/update-check', () => {
     return { status: res.status, body: json };
   }
 
-  it('reports the check as off before anything is configured', async () => {
+  it('reports the check as on before anything is configured (Labcron default)', async () => {
     const result = await request('GET');
     expect(result.status).toBe(200);
-    expect(result.body).toEqual({ enabled: false });
+    expect(result.body).toEqual({ enabled: true });
+  });
+
+  it('stores the opt-out and reads it back', async () => {
+    const put = await request('PUT', { enabled: false });
+    expect(put.status).toBe(200);
+    expect(put.body).toEqual({ enabled: false });
+    expect(getSetting(UPDATE_CHECK_SETTING)).toBe('0');
   });
 
   it('stores the opt-in and reads it back', async () => {

@@ -18,7 +18,7 @@ const LABCRON_SCRIPTS = [
 const WSL_BASH = 'c:\\windows\\system32\\bash.exe';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 /**
- * The automatic release check is opt-in (see UPDATE_CHECK_SETTING), and even
+ * The automatic release check is on by default in Labcron (see UPDATE_CHECK_SETTING), and even
  * once enabled a dashboard reload must not become an outbound request. Six
  * hours means at most four calls a day regardless of how often the operator
  * reloads, or how many browsers point at the same install.
@@ -83,7 +83,8 @@ interface CachedResult {
 export const UPDATE_CHECK_SETTING = 'update_check_enabled';
 
 export function isAutoUpdateCheckEnabled(): boolean {
-  return getSetting(UPDATE_CHECK_SETTING) === '1';
+  // Labcron: activa por defecto; solo se apaga si el usuario la desactivó ('0').
+  return getSetting(UPDATE_CHECK_SETTING) !== '0';
 }
 
 /** The GitHub latest release, reduced to what the dashboard reminder renders. */
