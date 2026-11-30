@@ -98,7 +98,7 @@ function claude(ctx: GenerateContext): Generation {
           ? ` Your largest tool-capable model takes ${larger}; add --context-window max to use it`
             + ` (prompts above ${window} then go only to those larger models).`
           : ''),
-      'For zero-persistence credentials, prefer: freellmapi launch',
+      'For zero-persistence credentials, prefer: labcron launch',
     ],
   };
 }

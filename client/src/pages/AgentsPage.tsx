@@ -71,7 +71,7 @@ function WebAgentsPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {toolCatalog.map(tool => {
           const traffic = seen(tool.id)
-          const command = `npx freellmapi ${tool.command} --url ${origin}`
+          const command = `npx labcron ${tool.command} --url ${origin}`
           const endpoint = tool.baseUrlSupport === 'root' ? origin : `${origin}/v1`
           // The copied snippet is pasted into config files — keep it
           // locale-independent.
