@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { getUnifiedApiKey } from '../db/index.js';
+import { getDb, getUnifiedApiKey } from '../db/index.js';
 
 export const labcronRouter = Router();
 
@@ -122,6 +122,170 @@ labcronRouter.post('/claude-continue', (req: Request, res: Response) => {
       spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(script)}`], { detached: true, stdio: 'ignore' }).unref();
     } else {
       spawn('x-terminal-emulator', ['-e', 'claude', '--resume', sessionId], { cwd: s.cwd, env, detached: true, stdio: 'ignore' }).unref();
+    }
+  } catch (err: any) {
+    res.status(500).json({ error: { message: `No pude abrir la terminal: ${err?.message ?? err}. Usa el comando para copiar.` } });
+    return;
+  }
+  res.json({ ok: true, sessionId, cwd: s.cwd });
+});
+
+// Igual que Claude Code, pero con las sesiones locales de Codex (~/.codex/sessions).
+const codexHome = () => process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+
+export type CodexSession = { sessionId: string; cwd: string; updatedAt: string; title: string; mensajes: number };
+
+function archivosRollout(dir: string): string[] {
+  const out: string[] = [];
+  let entries: fs.Dirent[] = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...archivosRollout(full));
+    else if (entry.isFile() && /^rollout-.*\.jsonl$/.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+function textoInput(value: any): string {
+  if (typeof value === 'string') return value;
+  if (!Array.isArray(value)) return '';
+  return value
+    .map((item: any) => (item?.type === 'input_text' && typeof item.text === 'string' ? item.text : ''))
+    .filter(Boolean)
+    .join(' ');
+}
+
+function textoMensajeCodex(mensaje: any): string {
+  if (typeof mensaje === 'string') return mensaje;
+  if (Array.isArray(mensaje)) return textoInput(mensaje);
+  if (!mensaje || typeof mensaje !== 'object') return '';
+  return textoInput(mensaje.content) || (typeof mensaje.text === 'string' ? mensaje.text : '');
+}
+
+function limpiarTituloCodex(texto: string): string {
+  const limpio = String(texto).replace(/<[^>]+>[\s\S]*?<\/[^>]+>/g, '').replace(/\[Image[^\]]*\]/g, '').trim();
+  return limpio ? limpio.slice(0, 140) : '(sin texto)';
+}
+
+function esTextoUsuario(texto: string): boolean {
+  const limpio = texto.trim();
+  return !!limpio && !/^(# AGENTS\.md|<)/.test(limpio);
+}
+
+function readCodexSession(file: string): CodexSession | null {
+  let sessionId = '', cwd = '', source = '', tituloEvento = '', tituloItem = '';
+  let eventosUsuario = 0, itemsUsuario = 0;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    let e: any;
+    try { e = JSON.parse(line); } catch { continue; }
+    const payload = e?.payload;
+    if (!payload || typeof payload !== 'object') continue;
+    if (e.type === 'session_meta') {
+      if (typeof payload.id === 'string' && UUID.test(payload.id)) sessionId = payload.id;
+      if (typeof payload.cwd === 'string') cwd = payload.cwd;
+      if (typeof payload.source === 'string') source = payload.source;
+      continue;
+    }
+    if (e.type === 'event_msg' && payload.type === 'user_message') {
+      eventosUsuario++;
+      if (!tituloEvento) tituloEvento = limpiarTituloCodex(textoMensajeCodex(payload.message));
+      continue;
+    }
+    if (e.type === 'response_item' && payload.type === 'message' && payload.role === 'user') {
+      const texto = textoInput(payload.content);
+      if (esTextoUsuario(texto)) {
+        itemsUsuario++;
+        if (!tituloItem) tituloItem = limpiarTituloCodex(texto);
+      }
+    }
+  }
+  if (source === 'exec' || !sessionId || !cwd) return null;
+  const mensajes = eventosUsuario || itemsUsuario;
+  if (!mensajes) return null;
+  return {
+    sessionId, cwd, updatedAt: fs.statSync(file).mtime.toISOString(),
+    title: tituloEvento || tituloItem || '(sin texto)', mensajes,
+  };
+}
+
+export function listCodexSessions(limit = 15): CodexSession[] {
+  const dir = path.join(codexHome(), 'sessions');
+  if (!fs.existsSync(dir)) return [];
+  const files: { file: string; mtime: number }[] = [];
+  for (const file of archivosRollout(dir)) {
+    try { files.push({ file, mtime: fs.statSync(file).mtimeMs }); } catch { /* ignore */ }
+  }
+  files.sort((a, b) => b.mtime - a.mtime);
+  const out: CodexSession[] = [];
+  for (const { file } of files) {
+    if (out.length >= limit) break;
+    try { const s = readCodexSession(file); if (s) out.push(s); } catch { /* ignore */ }
+  }
+  return out;
+}
+
+export function codexTieneperfil(): boolean {
+  try {
+    return fs.readFileSync(path.join(codexHome(), 'config.toml'), 'utf8')
+      .split(/\r?\n/)
+      .some(linea => linea.trim() === '[profiles.labcron]');
+  } catch { return false; }
+}
+
+function cadenaExiste(nombre: string): boolean {
+  try {
+    return !!getDb().prepare('SELECT id FROM profiles WHERE name = ? LIMIT 1').get(nombre);
+  } catch { return false; }
+}
+
+export function codexCommand(sessionId: string, conCadena: boolean): string {
+  return `codex resume ${sessionId} --profile labcron --sandbox workspace-write --ask-for-approval on-request${conCadena ? ' -m auto:codex-primero' : ''}`;
+}
+
+labcronRouter.get('/codex-sessions', (req: Request, res: Response) => {
+  const conCadena = cadenaExiste('codex-primero');
+  const sessions = listCodexSessions(15).map(s => ({
+    ...s, comandos: { orquestador: `cd "${s.cwd}" && ${codexCommand(s.sessionId, conCadena)}` },
+  }));
+  res.json({ sessions, puedeAbrir: isLoopback(req), perfilLabcron: codexTieneperfil() });
+});
+
+// Solo desde esta PC y solo para sesiones leídas del disco: el cliente nunca elige carpeta ni comando.
+labcronRouter.post('/codex-continue', (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede abrir desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  const sessionId = String(req.body?.sessionId ?? '');
+  if (!UUID.test(sessionId)) {
+    res.status(400).json({ error: { message: 'Conversación inválida.' } });
+    return;
+  }
+  const s = listCodexSessions(200).find(x => x.sessionId === sessionId);
+  if (!s || !fs.existsSync(s.cwd)) {
+    res.status(404).json({ error: { message: 'No encontré esa conversación o su carpeta ya no existe.' } });
+    return;
+  }
+  if (!codexTieneperfil()) {
+    res.status(409).json({ error: { message: 'Falta el perfil labcron de Codex. Corre: bash ~/.codex/skills/orquestar-codex/instalar.sh' } });
+    return;
+  }
+  const conCadena = cadenaExiste('codex-primero') || req.body?.cadena === true;
+  const cmd = codexCommand(sessionId, conCadena);
+  const env = { ...process.env, LABCRON_KEY: getUnifiedApiKey() };
+  try {
+    if (process.platform === 'win32') {
+      const child = spawn('cmd.exe', ['/c', 'start', '"Labcron Codex"', 'cmd', '/k', cmd],
+        { cwd: s.cwd, env, detached: true, stdio: 'ignore', windowsVerbatimArguments: true });
+      child.unref();
+    } else if (process.platform === 'darwin') {
+      const script = `cd ${JSON.stringify(s.cwd)} && LABCRON_KEY=${env.LABCRON_KEY} ${cmd}`;
+      spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(script)}`], { detached: true, stdio: 'ignore' }).unref();
+    } else {
+      spawn('x-terminal-emulator', ['-e', 'codex', 'resume', sessionId, '--profile', 'labcron', '--sandbox', 'workspace-write', '--ask-for-approval', 'on-request',
+        ...(conCadena ? ['-m', 'auto:codex-primero'] : [])], { cwd: s.cwd, env, detached: true, stdio: 'ignore' }).unref();
     }
   } catch (err: any) {
     res.status(500).json({ error: { message: `No pude abrir la terminal: ${err?.message ?? err}. Usa el comando para copiar.` } });
