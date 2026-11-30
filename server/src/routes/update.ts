@@ -1,7 +1,7 @@
 import { execFile as nodeExecFile, execFileSync as nodeExecFileSync, spawn as nodeSpawn } from 'node:child_process';
 import { closeSync as nodeCloseSync, existsSync as nodeExistsSync, openSync as nodeOpenSync } from 'node:fs';
 import { homedir as nodeHomedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, win32 } from 'node:path';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
@@ -411,16 +411,16 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
   function defaultFindBash(): string | null {
     if ((options.platform ?? process.platform) !== 'win32') return 'bash';
     const candidates = [
-      env.ProgramFiles && join(env.ProgramFiles, 'Git', 'bin', 'bash.exe'),
-      env['ProgramFiles(x86)'] && join(env['ProgramFiles(x86)'], 'Git', 'bin', 'bash.exe'),
-      env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'Programs', 'Git', 'bin', 'bash.exe'),
+      env.ProgramFiles && win32.join(env.ProgramFiles, 'Git', 'bin', 'bash.exe'),
+      env['ProgramFiles(x86)'] && win32.join(env['ProgramFiles(x86)'], 'Git', 'bin', 'bash.exe'),
+      env.LOCALAPPDATA && win32.join(env.LOCALAPPDATA, 'Programs', 'Git', 'bin', 'bash.exe'),
     ].filter((file): file is string => Boolean(file));
     const isGitBash = (file: string) => file.replace(/\//g, '\\').toLowerCase() !== WSL_BASH && exists(file);
     const known = candidates.find(isGitBash);
     if (known) return known;
     const git = (options.whichGit ?? defaultWhichGit)();
     if (git) {
-      const fromGit = resolve(dirname(git), '..', 'bin', 'bash.exe');
+      const fromGit = win32.resolve(win32.dirname(git), '..', 'bin', 'bash.exe');
       if (isGitBash(fromGit)) return fromGit;
     }
     return null;
