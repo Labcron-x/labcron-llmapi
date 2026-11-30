@@ -27,6 +27,7 @@
 | T06 | Docker: nombre de imagen en minúsculas | opencode | opencode/big-pickle | Hecha |
 | T07 | Clave unificada con prefijo `labcron-` (servidor + redacción) | codex | @high | Hecha |
 | T08 | Documentación: ejemplos de clave `labcron-` | opencode → gemini-cli → codex | opencode/big-pickle | Hecha |
+| T09 | Volver a mostrar "Inicio rápido" en /agents con `npx labcron` (revierte T01) | Claude (git revert) | - | Hecha |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
