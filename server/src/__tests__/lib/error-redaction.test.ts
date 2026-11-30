@@ -2,6 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { sanitizeProviderErrorMessage, summarizeAttemptError } from '../../lib/error-redaction.js';
 
 describe('sanitizeProviderErrorMessage', () => {
+  it.each(['labcron-', 'freellmapi-'])('redacts a %s unified key completely', (prefix) => {
+    const key = `${prefix}${'0123456789abcdef'.repeat(3)}`;
+    expect(sanitizeProviderErrorMessage(`rejected ${key}`)).toBe('rejected [redacted-key]');
+  });
+
+  it.each(['labcron-llmapi', 'labcron-x', '~/labcron-llmapi/server'])('preserves ordinary text %s', (text) => {
+    expect(sanitizeProviderErrorMessage(text)).toBe(text);
+  });
+
   it('redacts Bearer tokens', () => {
     expect(sanitizeProviderErrorMessage('auth failed: Bearer abc.def-123')).toBe(
       'auth failed: Bearer [redacted]',

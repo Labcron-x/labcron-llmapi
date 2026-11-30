@@ -38,6 +38,7 @@ const SPECS: Array<[string, string, number, string]> = [
   ['Pollinations', 'sk_', 32, ALNUM],
   ['Mistral (bare)', '', 32, ALNUM],
   ['Own gateway key', 'freellmapi-', 48, HEX],
+  ['Labcron gateway key', 'labcron-', 48, HEX],
 ];
 
 const SAMPLES: Array<[string, string]> = SPECS.map(
@@ -52,6 +53,14 @@ const GROQ_LIKE = `gsk_${filler(52)}`;
 const UNIFIED_LIKE = `freellmapi-${filler(48, HEX)}`;
 
 describe('redactSecrets', () => {
+  it.each(['labcron-', 'freellmapi-'])('redacts a %s unified key completely', (prefix) => {
+    expect(redactSecrets(`rejected ${prefix}${filler(48, HEX)}`)).toBe('rejected [redacted-key]');
+  });
+
+  it.each(['labcron-llmapi', 'labcron-x', '~/labcron-llmapi/server'])('preserves ordinary text %s', (text) => {
+    expect(redactSecrets(text)).toBe(text);
+  });
+
   for (const [label, secret] of SAMPLES) {
     it(`redacts a ${label} key`, () => {
       const out = redactSecrets(`request failed with key ${secret} on attempt 2`);

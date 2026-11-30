@@ -63,7 +63,7 @@ interface ProfileRow {
 export function invalidApiKeyMessage(token: string | undefined): string {
   if (token?.trim().toLowerCase().startsWith('fla_')) {
     return 'Invalid API key: this is your Labcron licence key (fla_...). It unlocks Premium and is not an API key. '
-      + 'Use the Unified API key from the Keys page (it starts with "freellmapi-"), or click "Connect to Labcron" on the Agents page.';
+      + 'Use the Unified API key from the Keys page (it starts with "labcron-", or "freellmapi-" for older keys), or click "Connect to Labcron" on the Agents page.';
   }
   return 'Invalid API key';
 }
