@@ -25,8 +25,8 @@
 | T04 | CLI: arreglar 2 pruebas + cli-release.yml a `labcron` | codex | @high | Hecha |
 | T05 | Servidor: prueba Git Bash de update.test.ts en CI (Linux) | codex | @high | Hecha |
 | T06 | Docker: nombre de imagen en minúsculas | opencode | opencode/big-pickle | Hecha |
-| T07 | Clave unificada con prefijo `labcron-` (servidor + redacción) | codex | @high | En curso |
-| T08 | Documentación: ejemplos de clave `labcron-` | opencode | opencode/big-pickle | En curso |
+| T07 | Clave unificada con prefijo `labcron-` (servidor + redacción) | codex | @high | Hecha |
+| T08 | Documentación: ejemplos de clave `labcron-` | opencode → gemini-cli → codex | opencode/big-pickle | Hecha |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -35,6 +35,6 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-1. Validar e integrar T07-T08; recompilar servidor y reiniciar el router; el usuario regenera su clave en Keys. Esperando también `npm login` del usuario. Orden: publicar `labcron@0.8.4` a mano (`npm publish -w cli --access public` en ~/labcron-llmapi) y DESPUÉS push de `main` (pedido por el usuario): así cli-release ve la versión publicada y no intenta publicar sin Trusted Publisher. Vigilar CI, Docker y cli-release con esperar-gh.sh.
+1. Router con código viejo: el proceso node PID 47600 (puerto 3001) se arrancó como admin y no se puede detener desde aquí; el usuario lo detiene, luego `labcron-llm.sh iniciar` (servidor ya compilado con T07) y el usuario regenera su clave en Keys (saldrá `labcron-`). Esperando también `npm login`. Orden: publicar `labcron@0.8.4` a mano (`npm publish -w cli --access public` en ~/labcron-llmapi) y DESPUÉS push de `main` (pedido por el usuario): así cli-release ve la versión publicada y no intenta publicar sin Trusted Publisher. Vigilar CI, Docker y cli-release con esperar-gh.sh.
 2. Después: el usuario configura Trusted Publisher en npmjs.com para `labcron` (Labcron-x / labcron-llmapi / cli-release.yml).
 3. El botón `setup-claude` de la tarjeta de Claude Code se queda (decisión del usuario).
