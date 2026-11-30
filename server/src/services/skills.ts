@@ -366,7 +366,7 @@ export async function listSkills(): Promise<SkillsListResult> {
     collectMarkdownItems('comando', eccComandos, orch),
   ]);
   const ordenados = [...skills, ...agents, ...comandos].sort((a, b) =>
-    TYPE_ORDER[a.tipo] - TYPE_ORDER[b.tipo] || a.nombre.localeCompare(b.nombre),
+    Number(b.activa) - Number(a.activa) || TYPE_ORDER[a.tipo] - TYPE_ORDER[b.tipo] || a.nombre.localeCompare(b.nombre),
   );
   const items: SkillItem[] = ordenados.map(item => {
     const entrada = CATALOGO[`${item.tipo}:${item.nombre}`];
