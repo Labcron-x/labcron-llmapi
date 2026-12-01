@@ -1287,6 +1287,14 @@
     "passwordMin": "Sekurang-kurangnya {min} watak"
   },
   "agents": {
+    "setup": {
+      "button": "Konfigurasi",
+      "localOnly": "Buka papan pemuka pada komputer yang menjalankan Labcron untuk mengkonfigurasi ejen ini.",
+      "willChange": "Akan berubah",
+      "unchanged": "Tiada perubahan",
+      "cliMissing": "CLI Labcron tidak tersedia. Salin perintah di atas.",
+      "error": "Ejen tidak dapat dikonfigurasi."
+    },
     "openCodex": {
       "button": "Buka Codex dengan Labcron",
       "home": "Folder rumah",

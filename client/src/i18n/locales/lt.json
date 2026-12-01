@@ -1287,6 +1287,14 @@
     "passwordMin": "Bent jau {min} veikėjų"
   },
   "agents": {
+    "setup": {
+      "button": "Konfigūruoti",
+      "localOnly": "Norėdami konfigūruoti šį agentą, atidarykite skydelį kompiuteryje, kuriame veikia „Labcron“.",
+      "willChange": "Bus pakeista",
+      "unchanged": "Pakeitimų nėra",
+      "cliMissing": "„Labcron“ CLI nepasiekiama. Nukopijuokite aukščiau pateiktą komandą.",
+      "error": "Nepavyko konfigūruoti agento."
+    },
     "openCodex": {
       "button": "Atidaryti „Codex“ su „Labcron“",
       "home": "Asmeninis aplankas",

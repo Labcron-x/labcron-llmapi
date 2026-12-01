@@ -896,6 +896,14 @@
     "unchecked": "unchecked"
   },
   "agents": {
+    "setup": {
+      "button": "Configure",
+      "localOnly": "Open the dashboard on the computer running Labcron to configure this agent.",
+      "willChange": "Will change",
+      "unchanged": "No changes",
+      "cliMissing": "The Labcron CLI is unavailable. Copy the command above.",
+      "error": "Could not configure the agent."
+    },
     "openCodex": {
       "button": "Open Codex with Labcron",
       "home": "Home folder",

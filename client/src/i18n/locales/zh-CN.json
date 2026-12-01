@@ -1287,6 +1287,14 @@
     "passwordMin": "至少 {min} 个字符"
   },
   "agents": {
+    "setup": {
+      "button": "配置",
+      "localOnly": "请在运行 Labcron 的电脑上打开控制面板，以配置此智能体。",
+      "willChange": "将更改",
+      "unchanged": "无更改",
+      "cliMissing": "Labcron CLI 不可用。请复制上方的命令。",
+      "error": "无法配置此智能体。"
+    },
     "openCodex": {
       "button": "使用 Labcron 打开 Codex",
       "home": "主文件夹",

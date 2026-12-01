@@ -1287,6 +1287,14 @@
     "passwordMin": "Kamida {min} belgilar"
   },
   "agents": {
+    "setup": {
+      "button": "Sozlash",
+      "localOnly": "Bu agentni sozlash uchun boshqaruv panelini Labcron ishlayotgan kompyuterda oching.",
+      "willChange": "O‘zgaradi",
+      "unchanged": "O‘zgarish yo‘q",
+      "cliMissing": "Labcron CLI mavjud emas. Yuqoridagi buyruqdan nusxa oling.",
+      "error": "Agentni sozlab bo‘lmadi."
+    },
     "openCodex": {
       "button": "Codex’ni Labcron bilan ochish",
       "home": "Uy jildi",

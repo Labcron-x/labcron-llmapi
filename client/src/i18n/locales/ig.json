@@ -1287,6 +1287,14 @@
     "passwordMin": "Opekempe mkpụrụedemede {min}"
   },
   "agents": {
+    "setup": {
+      "button": "Hazie",
+      "localOnly": "Mepee dashboard na kọmputa ebe Labcron na-arụ ọrụ iji hazie onye nnọchi anya a.",
+      "willChange": "A ga-agbanwe ya",
+      "unchanged": "Enweghị mgbanwe",
+      "cliMissing": "Labcron CLI adịghị. Detuo iwu dị n’elu.",
+      "error": "Enweghị ike ịhazi onye nnọchi anya ahụ."
+    },
     "openCodex": {
       "button": "Mepee Codex site na Labcron",
       "home": "Folda ụlọ",

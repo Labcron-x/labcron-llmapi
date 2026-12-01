@@ -1287,6 +1287,14 @@
     "passwordMin": "Angalau vibambo {min}"
   },
   "agents": {
+    "setup": {
+      "button": "Sanidi",
+      "localOnly": "Fungua dashibodi kwenye kompyuta inayoendesha Labcron ili kusanidi wakala huyu.",
+      "willChange": "Itabadilika",
+      "unchanged": "Hakuna mabadiliko",
+      "cliMissing": "Labcron CLI haipatikani. Nakili amri iliyo hapo juu.",
+      "error": "Imeshindikana kusanidi wakala."
+    },
     "openCodex": {
       "button": "Fungua Codex kwa kutumia Labcron",
       "home": "Folda ya nyumbani",

@@ -1287,6 +1287,14 @@
     "passwordMin": "ቢያንስ {min} ቁምፊዎች"
   },
   "agents": {
+    "setup": {
+      "button": "አዋቅር",
+      "localOnly": "ይህን ወኪል ለማዋቀር Labcron በሚሠራበት ኮምፒውተር ላይ ዳሽቦርዱን ይክፈቱ።",
+      "willChange": "ይቀየራል",
+      "unchanged": "ለውጥ የለም",
+      "cliMissing": "የ Labcron CLI አይገኝም። ከላይ ያለውን ትዕዛዝ ይቅዱ።",
+      "error": "ወኪሉን ማዋቀር አልተቻለም።"
+    },
     "openCodex": {
       "button": "ኮዴክስን በLabcron ክፈት",
       "home": "የግል አቃፊ",

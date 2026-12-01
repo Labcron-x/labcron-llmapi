@@ -329,6 +329,7 @@ export function createApp(config?: Config) {
   app.use('/api/health', requireAuth, healthRouter);
   app.use('/api/free-tier', requireAuth, freeTierRouter);
   app.use('/api/settings', requireAuth, settingsRouter);
+  app.use('/api/agents/setup', requireAuth, async (req, res, next) => (await import('./routes/agent-setup.js')).agentSetupRouter(req, res, next));
   app.use('/api/labcron', requireAuth, labcronRouter);
   app.use('/api/skills', requireAuth, skillsRouter);
   app.use('/api/premium', requireAuth, premiumRouter);

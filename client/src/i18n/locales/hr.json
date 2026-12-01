@@ -1287,6 +1287,14 @@
     "passwordMin": "Barem {min} likova"
   },
   "agents": {
+    "setup": {
+      "button": "Konfiguriraj",
+      "localOnly": "Za konfiguriranje ovog agenta otvorite nadzornu ploču na računalu na kojem je pokrenut Labcron.",
+      "willChange": "Promijenit će se",
+      "unchanged": "Bez promjena",
+      "cliMissing": "Labcron CLI nije dostupan. Kopirajte gornju naredbu.",
+      "error": "Agenta nije bilo moguće konfigurirati."
+    },
     "openCodex": {
       "button": "Otvori Codex uz Labcron",
       "home": "Osobna mapa",

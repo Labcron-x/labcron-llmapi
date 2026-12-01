@@ -1287,6 +1287,14 @@
     "passwordMin": "ਘੱਟੋ-ਘੱਟ {min} ਅੱਖਰ"
   },
   "agents": {
+    "setup": {
+      "button": "ਸੰਰਚਿਤ ਕਰੋ",
+      "localOnly": "ਇਸ ਏਜੰਟ ਨੂੰ ਸੰਰਚਿਤ ਕਰਨ ਲਈ ਉਸ ਕੰਪਿਊਟਰ ’ਤੇ ਡੈਸ਼ਬੋਰਡ ਖੋਲ੍ਹੋ ਜਿਸ ’ਤੇ Labcron ਚੱਲ ਰਿਹਾ ਹੈ।",
+      "willChange": "ਬਦਲੇਗਾ",
+      "unchanged": "ਕੋਈ ਬਦਲਾਅ ਨਹੀਂ",
+      "cliMissing": "Labcron CLI ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਉੱਪਰ ਦਿੱਤੀ ਕਮਾਂਡ ਕਾਪੀ ਕਰੋ।",
+      "error": "ਏਜੰਟ ਨੂੰ ਸੰਰਚਿਤ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।"
+    },
     "openCodex": {
       "button": "Labcron ਨਾਲ Codex ਖੋਲ੍ਹੋ",
       "home": "ਹੋਮ ਫੋਲਡਰ",

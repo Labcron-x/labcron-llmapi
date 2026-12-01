@@ -1287,6 +1287,14 @@
     "passwordMin": "{min}자 이상"
   },
   "agents": {
+    "setup": {
+      "button": "구성",
+      "localOnly": "이 에이전트를 구성하려면 Labcron이 실행 중인 컴퓨터에서 대시보드를 여세요.",
+      "willChange": "변경 예정",
+      "unchanged": "변경 사항 없음",
+      "cliMissing": "Labcron CLI를 사용할 수 없습니다. 위의 명령을 복사하세요.",
+      "error": "에이전트를 구성하지 못했습니다."
+    },
     "openCodex": {
       "button": "Labcron으로 Codex 열기",
       "home": "홈 폴더",

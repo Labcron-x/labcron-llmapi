@@ -1287,6 +1287,14 @@
     "passwordMin": "Hindi bababa sa {min} mga karakter"
   },
   "agents": {
+    "setup": {
+      "button": "I-configure",
+      "localOnly": "Buksan ang dashboard sa computer na nagpapatakbo ng Labcron upang i-configure ang agent na ito.",
+      "willChange": "Magbabago",
+      "unchanged": "Walang pagbabago",
+      "cliMissing": "Hindi available ang Labcron CLI. Kopyahin ang command sa itaas.",
+      "error": "Hindi na-configure ang agent."
+    },
     "openCodex": {
       "button": "Buksan ang Codex gamit ang Labcron",
       "home": "Home folder",

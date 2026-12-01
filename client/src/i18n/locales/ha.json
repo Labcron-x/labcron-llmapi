@@ -1287,6 +1287,14 @@
     "passwordMin": "Akalla haruffa {min}"
   },
   "agents": {
+    "setup": {
+      "button": "Saita",
+      "localOnly": "Buɗe allon sarrafawa a kwamfutar da ke gudanar da Labcron don saita wannan wakili.",
+      "willChange": "Za a canza",
+      "unchanged": "Babu canji",
+      "cliMissing": "Babu Labcron CLI. Kwafi umarnin da ke sama.",
+      "error": "An kasa saita wakilin."
+    },
     "openCodex": {
       "button": "Buɗe Codex da Labcron",
       "home": "Babban fayil na gida",

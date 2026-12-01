@@ -1287,6 +1287,14 @@
     "passwordMin": "I det mindste {min} karakterer"
   },
   "agents": {
+    "setup": {
+      "button": "Konfigurer",
+      "localOnly": "Åbn kontrolpanelet på den computer, hvor Labcron kører, for at konfigurere denne agent.",
+      "willChange": "Ændres",
+      "unchanged": "Ingen ændringer",
+      "cliMissing": "Labcron CLI er ikke tilgængelig. Kopiér kommandoen ovenfor.",
+      "error": "Agenten kunne ikke konfigureres."
+    },
     "openCodex": {
       "button": "Åbn Codex med Labcron",
       "home": "Hjemmemappe",

@@ -1287,6 +1287,14 @@
     "passwordMin": "En az {min} karakter"
   },
   "agents": {
+    "setup": {
+      "button": "Yapılandır",
+      "localOnly": "Bu aracıyı yapılandırmak için kontrol panelini Labcron’un çalıştığı bilgisayarda açın.",
+      "willChange": "Değişecek",
+      "unchanged": "Değişiklik yok",
+      "cliMissing": "Labcron CLI kullanılamıyor. Yukarıdaki komutu kopyalayın.",
+      "error": "Aracı yapılandırılamadı."
+    },
     "openCodex": {
       "button": "Codex’i Labcron ile aç",
       "home": "Ana klasör",

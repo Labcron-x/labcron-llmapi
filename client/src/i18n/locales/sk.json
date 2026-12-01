@@ -1287,6 +1287,14 @@
     "passwordMin": "Aspoň {min} postavy"
   },
   "agents": {
+    "setup": {
+      "button": "Nastaviť",
+      "localOnly": "Ak chcete nastaviť tohto agenta, otvorte panel na počítači, na ktorom beží Labcron.",
+      "willChange": "Zmení sa",
+      "unchanged": "Bez zmien",
+      "cliMissing": "Labcron CLI nie je k dispozícii. Skopírujte príkaz vyššie.",
+      "error": "Agenta sa nepodarilo nastaviť."
+    },
     "openCodex": {
       "button": "Otvoriť Codex s Labcronom",
       "home": "Domovský priečinok",

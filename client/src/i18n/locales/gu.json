@@ -1287,6 +1287,14 @@
     "passwordMin": "ઓછામાં ઓછા {min} અક્ષરો"
   },
   "agents": {
+    "setup": {
+      "button": "ગોઠવો",
+      "localOnly": "આ એજન્ટને ગોઠવવા માટે જે કમ્પ્યુટર પર Labcron ચાલી રહ્યું છે તેના પર ડૅશબોર્ડ ખોલો.",
+      "willChange": "બદલાશે",
+      "unchanged": "કોઈ ફેરફાર નહીં",
+      "cliMissing": "Labcron CLI ઉપલબ્ધ નથી. ઉપરનો આદેશ કૉપી કરો.",
+      "error": "એજન્ટને ગોઠવી શકાયો નથી."
+    },
     "openCodex": {
       "button": "Labcron સાથે Codex ખોલો",
       "home": "વ્યક્તિગત ફોલ્ડર",

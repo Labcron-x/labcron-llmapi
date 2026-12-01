@@ -1287,6 +1287,14 @@
     "passwordMin": "किमान {min} वर्ण"
   },
   "agents": {
+    "setup": {
+      "button": "कॉन्फिगर करा",
+      "localOnly": "हा एजंट कॉन्फिगर करण्यासाठी ज्या संगणकावर Labcron चालू आहे तिथे डॅशबोर्ड उघडा.",
+      "willChange": "बदल होईल",
+      "unchanged": "कोणताही बदल नाही",
+      "cliMissing": "Labcron CLI उपलब्ध नाही. वरील कमांड कॉपी करा.",
+      "error": "एजंट कॉन्फिगर करता आला नाही."
+    },
     "openCodex": {
       "button": "Labcron सह Codex उघडा",
       "home": "होम फोल्डर",
