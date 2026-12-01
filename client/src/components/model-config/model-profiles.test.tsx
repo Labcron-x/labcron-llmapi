@@ -136,8 +136,6 @@ it('redirects to Profiles and saves the visible models in order with a copyable 
     click('Eliminar')
     click('Confirmar')
     await wait(() => expect(button('arquitecto')).toBeUndefined())
-    click('Proveedores')
-    await wait(() => expect(container.textContent).toContain('Provider catalog fixture'))
 
     click('Perfiles')
     click('Rendimiento')

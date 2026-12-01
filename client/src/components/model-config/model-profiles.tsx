@@ -26,11 +26,11 @@ export function ModelProfiles({ keys }: { keys: ApiKey[] | undefined }) {
         value={tab} onValueChange={setTab}
         ariaLabel={t('modelConfig.profiles')} className="mb-4"
         options={[
-          { value: 'settings', label: t('settings.title') },
+          { value: 'settings', label: t('modelConfig.profiles') },
           { value: 'performance', label: performanceLabel },
         ]}
       />
-      <div role="tabpanel" aria-label={t('settings.title')} hidden={tab !== 'settings'}>
+      <div role="tabpanel" aria-label={t('modelConfig.profiles')} hidden={tab !== 'settings'}>
         <ProfileSettings keys={keys} />
       </div>
       {tab === 'performance' && (
