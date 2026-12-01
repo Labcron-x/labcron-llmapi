@@ -37,6 +37,9 @@
 | T16 | Perfiles de modelos: arrastrar para ordenar los modelos (principal arriba) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados). Pendiente: prueba visual con ratón |
 | T17 | Perfiles de modelos: tarjeta Estado (bolitas verde/gris: perfil activo, orquestador Claude/Codex, último modelo) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados). Pendiente: prueba visual |
 | T18 | Orquestador: lista global de prioridad de agentes (arrastrar + activar/desactivar; escribe ORQ_PRIORIDAD y ORQ_DESACTIVADOS en ~/.config/orquestar-agentes/config) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados). Regla añadida a ~/.claude/CLAUDE.md |
+| T19 | Perfiles de modelos: activar/desactivar el perfil en el orquestador desde el editor del perfil | labcron + Claude (reescrita) | labcron/auto:balanced | Hecha (publicada en v0.17.1) |
+| T20 | /agents: botón Abrir Codex con Labcron (terminal con -c, sin --profile ni archivos) | codex | @high | Hecha (integrada en main, sin push; router reiniciado). Pendiente: publicar en próxima versión y probar con Codex real |
+| T21 | /agents: botón Configurar en las demás cajas (escribe su config con copia de seguridad, como setup-<agente>) | - | - | Pendiente |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
