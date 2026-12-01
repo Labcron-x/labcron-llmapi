@@ -35,7 +35,12 @@
     "primary": "Principal",
     "pasteClientKey": "Pega tu clave de cliente guardada",
     "free": "Gratis",
-    "paid": "De pago"
+    "paid": "De pago",
+    "helpTitle": "¿Cómo funciona un perfil de modelos?",
+    "helpIntro": "Un perfil es una lista de modelos que tú eliges para un tipo de trabajo, por ejemplo «programador» o «redactor». Quien use ese perfil solo usará esos modelos.",
+    "helpStep1": "1. Crea un perfil con un nombre y marca los modelos que quieres usar. Solo aparecen los de proveedores donde ya cargaste una key (en Keys).",
+    "helpStep2": "2. Ordénalos: el primero es el principal y los demás son de respaldo, en ese orden. Si el principal falla o se queda sin cuota, el router pasa al siguiente solo.",
+    "helpStep3": "3. Para usarlo, en tu app o agente pon la URL base y la clave que ves abajo, y como modelo «auto:nombre-del-perfil». Cada persona puede tener su perfil y su clave."
   },
   "nav": {
     "modelConfig": "Perfiles de modelos",

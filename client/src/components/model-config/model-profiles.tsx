@@ -69,6 +69,16 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
   const profile = profiles.data?.find(item => item.id === selectedId) ?? profiles.data?.[0]
 
   return (
+    <>
+    <details open className="mb-4 rounded-lg border bg-muted/30 p-4 text-sm">
+      <summary className="cursor-pointer font-medium">{t('modelConfig.helpTitle')}</summary>
+      <div className="mt-2 space-y-1.5 text-muted-foreground">
+        <p>{t('modelConfig.helpIntro')}</p>
+        <p>{t('modelConfig.helpStep1')}</p>
+        <p>{t('modelConfig.helpStep2')}</p>
+        <p>{t('modelConfig.helpStep3')}</p>
+      </div>
+    </details>
     <div className="grid items-start gap-4 md:grid-cols-[16rem_minmax(0,1fr)]">
       <Card>
         <CardContent className="space-y-4">
@@ -101,6 +111,7 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
       </Card>
       {profile && <ProfileEditor key={profile.id} profile={profile} keys={keys} />}
     </div>
+    </>
   )
 }
 

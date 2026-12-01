@@ -35,7 +35,12 @@
     "primary": "Nke mbụ",
     "pasteClientKey": "Tapawa igodo onye ahịa echekwara",
     "free": "N’efu",
-    "paid": "A na-akwụ ụgwọ"
+    "paid": "A na-akwụ ụgwọ",
+    "helpTitle": "How do model profiles work?",
+    "helpIntro": "A profile is a list of models you choose for one kind of work, for example “programmer” or “writer”. Anyone using that profile only gets those models.",
+    "helpStep1": "1. Create a profile with a name and tick the models you want. Only models from providers where you already added a key (in Keys) are listed.",
+    "helpStep2": "2. Put them in order: the first is the main model and the rest are backups, in that order. If the main one fails or runs out of quota, the router moves to the next one on its own.",
+    "helpStep3": "3. To use it, set the base URL and key shown below in your app or agent, and use the model “auto:profile-name”. Each person can have their own profile and key."
   },
   "nav": {
     "modelConfig": "Profaịlụ ụdịdị",
