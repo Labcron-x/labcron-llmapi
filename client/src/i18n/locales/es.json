@@ -39,7 +39,11 @@
     "projectsError": "No se pudieron cargar las carpetas de proyecto.",
     "localOnly": "Abre el panel en la computadora donde corre Labcron para iniciar un orquestador.",
     "noProjects": "No se encontraron carpetas en ~/proyectos ni en las conversaciones recientes.",
-    "apiKeyMissing": "Para habilitar Codex (API key), configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config."
+    "apiKeyMissing": "Para habilitar Codex (API key), configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config.",
+    "profileTitle": "Orquestador del perfil",
+    "profileReplace": "Reemplazar con {profile}. Presiona para continuar.",
+    "profileInvalid": "Perfiles con nombre inválido no tienen permiso para activarse.",
+    "toggleProfile": "Activar {name} con este perfil"
   },
   "modelConfig": {
     "routerProfile": "Perfil del router",

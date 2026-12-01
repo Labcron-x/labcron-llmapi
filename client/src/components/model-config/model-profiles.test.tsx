@@ -66,6 +66,14 @@ it('redirects to Profiles and saves the visible models in order with a copyable 
         latencies: [[50, 7]], price: { input: 1.2, output: 1.2 } },
     ])
     if (path === '/api/model-config/performance?from=2026-10-04&to=2026-10-04') return Response.json([])
+    if (path === '/api/labcron/orchestrador-perfil/claude') return Response.json({ perfilId: null })
+    if (path === '/api/labcron/orchestrador-perfil/codex') return Response.json({ perfilId: null })
+    if (path === '/api/labcron/orchestrador-perfil/claude' && init?.method === 'PUT') {
+      return Response.json({ perfilId: body.perfilId })
+    }
+    if (path === '/api/labcron/orchestrador-perfil/codex' && init?.method === 'PUT') {
+      return Response.json({ perfilId: body.perfilId })
+    }
     return Response.json({})
   })
 

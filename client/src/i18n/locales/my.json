@@ -39,7 +39,11 @@
     "projectsError": "Could not load project folders.",
     "localOnly": "Open the dashboard on the computer running Labcron to start an orchestrator.",
     "noProjects": "No folders were found in ~/proyectos or in recent conversations.",
-    "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
+    "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config.",
+    "profileTitle": "Profile orchestrator",
+    "profileReplace": "Replace with {profile}. Press to continue.",
+    "profileInvalid": "Profiles with invalid names cannot be activated.",
+    "toggleProfile": "Activate {name} with this profile"
   },
   "modelConfig": {
     "routerProfile": "လမ်းကြောင်းသတ်မှတ်စနစ်၏ ပရိုဖိုင်",
