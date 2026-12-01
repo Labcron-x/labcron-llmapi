@@ -34,6 +34,7 @@
 | T13 | Perfiles de modelos: pestaña Rendimiento por empresa; se quita la pestaña Proveedores | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados) |
 | T14 | Tope de gasto por key y autoajuste con costo | codex | @high | Opcional: solo con aprobación explícita (toca el núcleo del router) |
 | T15 | Orquestador: interruptor y selector de perfil para Claude y Codex (solo sesiones lanzadas desde el panel) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados). Pendiente: probar abriendo una terminal real; avisar si el perfil tiene espacios en el nombre |
+| T16 | Perfiles de modelos: arrastrar para ordenar los modelos (principal arriba) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados). Pendiente: prueba visual con ratón |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
