@@ -18,6 +18,7 @@ import { memberProviderLabel, type FallbackEntry } from '@/lib/routing'
 import { cn } from '@/lib/utils'
 import type { ApiKey } from '../../../../shared/types'
 import { ModelPerformance } from './model-performance'
+import { ModelStatus } from './model-status'
 import { ProfileConnection } from './profile-connection'
 
 export function ModelProfiles({ keys }: { keys: ApiKey[] | undefined }) {
@@ -35,6 +36,7 @@ export function ModelProfiles({ keys }: { keys: ApiKey[] | undefined }) {
         ]}
       />
       <div role="tabpanel" aria-label={t('modelConfig.profiles')} hidden={tab !== 'settings'}>
+        {tab === 'settings' && <ModelStatus />}
         <ProfileSettings keys={keys} />
       </div>
       {tab === 'performance' && (

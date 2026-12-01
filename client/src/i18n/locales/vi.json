@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Hồ sơ bộ định tuyến",
+    "orchestrator": "Trình điều phối {name}",
+    "activeWith": "Đang hoạt động với {profile}",
+    "lastResponse": "Mô hình phản hồi gần nhất",
+    "noRequests": "Chưa có yêu cầu nào",
+    "automaticOrder": "Thứ tự danh sách không được áp dụng. Bộ định tuyến chọn trong số các mô hình của hồ sơ.",
     "profiles": "Hồ sơ",
     "profileName": "Tên hồ sơ",
     "primary": "Chính",

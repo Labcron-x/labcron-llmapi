@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Profaịlụ rawụta",
+    "orchestrator": "Onye nhazi {name}",
+    "activeWith": "Na-arụ ọrụ na {profile}",
+    "lastResponse": "Ụdị nyere nzaghachi ikpeazụ",
+    "noRequests": "Enweghị arịrịọ ugbu a",
+    "automaticOrder": "A naghị eso usoro ndepụta ahụ. Rawụta na-ahọrọ n’etiti ụdị ndị dị na profaịlụ ahụ.",
     "profiles": "Profaịlụ",
     "profileName": "Aha profaịlụ",
     "primary": "Nke mbụ",

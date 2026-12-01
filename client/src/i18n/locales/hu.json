@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Útválasztó profilja",
+    "orchestrator": "{name} vezérlő",
+    "activeWith": "Aktív ezzel a profillal: {profile}",
+    "lastResponse": "A legutóbb válaszoló modell",
+    "noRequests": "Még nincsenek kérések",
+    "automaticOrder": "A lista sorrendje nem érvényesül. Az útválasztó a profil modelljei közül választ.",
     "profiles": "Profilok",
     "profileName": "Profilnév",
     "primary": "Elsődleges",

@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "როუტერის პროფილი",
+    "orchestrator": "{name} ორკესტრატორი",
+    "activeWith": "აქტიურია პროფილით {profile}",
+    "lastResponse": "ბოლო მოდელი, რომელმაც უპასუხა",
+    "noRequests": "მოთხოვნები ჯერ არ არის",
+    "automaticOrder": "სიის რიგითობა არ არის დაცული. როუტერი პროფილში არსებული მოდელებიდან ირჩევს.",
     "profiles": "პროფილები",
     "profileName": "პროფილის სახელი",
     "primary": "ძირითადი",

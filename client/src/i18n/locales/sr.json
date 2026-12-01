@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Профил рутера",
+    "orchestrator": "Оркестратор {name}",
+    "activeWith": "Активан са профилом {profile}",
+    "lastResponse": "Последњи модел који је одговорио",
+    "noRequests": "Још нема захтева",
+    "automaticOrder": "Редослед листе се не поштује. Рутер бира међу моделима у профилу.",
     "profiles": "Профили",
     "profileName": "Назив профила",
     "primary": "Главни",

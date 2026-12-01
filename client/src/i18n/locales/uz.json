@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Marshrutizator profili",
+    "orchestrator": "{name} orkestratori",
+    "activeWith": "{profile} bilan faol",
+    "lastResponse": "Oxirgi javob bergan model",
+    "noRequests": "Hali so‘rovlar yo‘q",
+    "automaticOrder": "Ro‘yxat tartibiga amal qilinmaydi. Marshrutizator profildagi modellar orasidan tanlaydi.",
     "profiles": "Profillar",
     "profileName": "Profil nomi",
     "primary": "Asosiy",

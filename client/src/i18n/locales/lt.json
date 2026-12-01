@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Maršruto parinktuvo profilis",
+    "orchestrator": "{name} orkestratorius",
+    "activeWith": "Aktyvus su profiliu {profile}",
+    "lastResponse": "Paskutinis atsakęs modelis",
+    "noRequests": "Užklausų dar nėra",
+    "automaticOrder": "Sąrašo eiliškumo nesilaikoma. Maršruto parinktuvas renkasi iš profilyje esančių modelių.",
     "profiles": "Profiliai",
     "profileName": "Profilio pavadinimas",
     "primary": "Pagrindinis",

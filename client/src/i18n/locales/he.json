@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "פרופיל הנתב",
+    "orchestrator": "מתזמר {name}",
+    "activeWith": "פעיל עם {profile}",
+    "lastResponse": "המודל האחרון שהגיב",
+    "noRequests": "עדיין אין בקשות",
+    "automaticOrder": "סדר הרשימה אינו נשמר. הנתב בוחר מבין המודלים בפרופיל.",
     "profiles": "פרופילים",
     "profileName": "שם הפרופיל",
     "primary": "ראשי",
