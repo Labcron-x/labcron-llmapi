@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "လမ်းကြောင်းသတ်မှတ်စနစ်၏ ပရိုဖိုင်",
+    "orchestrator": "{name} ညှိနှိုင်းစနစ်",
+    "activeWith": "{profile} ဖြင့် အသုံးပြုနေသည်",
+    "lastResponse": "နောက်ဆုံး တုံ့ပြန်ခဲ့သည့် မော်ဒယ်",
+    "noRequests": "တောင်းဆိုမှု မရှိသေးပါ",
+    "automaticOrder": "စာရင်းအစီအစဉ်ကို မလိုက်နာပါ။ လမ်းကြောင်းသတ်မှတ်စနစ်က ပရိုဖိုင်ထဲရှိ မော်ဒယ်များမှ ရွေးချယ်သည်။",
     "profiles": "ပရိုဖိုင်များ",
     "profileName": "ပရိုဖိုင်အမည်",
     "primary": "အဓိက",

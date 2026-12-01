@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "نمایهٔ مسیریاب",
+    "orchestrator": "هماهنگ‌کنندهٔ {name}",
+    "activeWith": "فعال با {profile}",
+    "lastResponse": "آخرین مدل پاسخ‌دهنده",
+    "noRequests": "هنوز درخواستی وجود ندارد",
+    "automaticOrder": "ترتیب فهرست رعایت نمی‌شود. مسیریاب از میان مدل‌های نمایه انتخاب می‌کند.",
     "profiles": "نمایه‌ها",
     "profileName": "نام نمایه",
     "primary": "اصلی",

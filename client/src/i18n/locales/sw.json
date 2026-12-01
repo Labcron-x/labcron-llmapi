@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Wasifu wa kipanga njia",
+    "orchestrator": "Kiratibu cha {name}",
+    "activeWith": "Inatumika na {profile}",
+    "lastResponse": "Modeli ya mwisho iliyojibu",
+    "noRequests": "Hakuna maombi bado",
+    "automaticOrder": "Mpangilio wa orodha haufuatwi. Kipanga njia huchagua kati ya modeli zilizo kwenye wasifu.",
     "profiles": "Wasifu",
     "profileName": "Jina la wasifu",
     "primary": "Msingi",

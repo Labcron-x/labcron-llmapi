@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "ទម្រង់របស់រ៉ោតទ័រ",
+    "orchestrator": "កម្មវិធីសម្របសម្រួល {name}",
+    "activeWith": "សកម្មជាមួយ {profile}",
+    "lastResponse": "ម៉ូដែលចុងក្រោយដែលបានឆ្លើយតប",
+    "noRequests": "មិនទាន់មានសំណើទេ",
+    "automaticOrder": "លំដាប់ក្នុងបញ្ជីមិនត្រូវបានអនុវត្តទេ។ រ៉ោតទ័រជ្រើសរើសពីម៉ូដែលក្នុងទម្រង់។",
     "profiles": "ទម្រង់",
     "profileName": "ឈ្មោះទម្រង់",
     "primary": "ចម្បង",

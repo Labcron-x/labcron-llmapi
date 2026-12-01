@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "라우터 프로필",
+    "orchestrator": "{name} 오케스트레이터",
+    "activeWith": "{profile}로 활성화됨",
+    "lastResponse": "마지막으로 응답한 모델",
+    "noRequests": "아직 요청 없음",
+    "automaticOrder": "목록 순서는 적용되지 않습니다. 라우터는 프로필의 모델 중 하나를 선택합니다.",
     "profiles": "프로필",
     "profileName": "프로필 이름",
     "primary": "기본",

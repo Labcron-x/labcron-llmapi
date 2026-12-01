@@ -12,6 +12,20 @@ modelConfigRouter.get('/', (_req, res) => {
   res.json(catalog);
 });
 
+modelConfigRouter.get('/last-response', (_req, res) => {
+  const lastResponse = getDb().prepare(`
+    SELECT r.platform, COALESCE(NULLIF(r.served_model, ''), r.model_id) AS modelId,
+           strftime('%Y-%m-%dT%H:%M:%fZ', r.created_at) AS createdAt,
+           CASE WHEN r.platform = 'custom' THEN k.label END AS keyLabel
+    FROM requests r
+    LEFT JOIN api_keys k ON k.id = r.key_id
+    WHERE r.status = 'success'
+    ORDER BY r.created_at DESC, r.id DESC
+    LIMIT 1
+  `).get();
+  res.json({ lastResponse: lastResponse ?? null });
+});
+
 const modelPrices = new Map(MODEL_PRICING.flatMap(([platform, model, input, output]) =>
   input == null || output == null ? [] : [[`${platform}:${model}`, { input, output }] as const],
 ));

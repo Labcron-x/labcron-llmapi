@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Bayanan mai rarraba buƙatu",
+    "orchestrator": "Mai daidaita {name}",
+    "activeWith": "Yana aiki da {profile}",
+    "lastResponse": "Samfurin da ya amsa na ƙarshe",
+    "noRequests": "Babu buƙatu tukuna",
+    "automaticOrder": "Ba a bin jerin da aka tsara. Mai rarraba buƙatu yana zaɓar daga samfuran da ke cikin bayanan martaba.",
     "profiles": "Bayanan martaba",
     "profileName": "Sunan bayanin martaba",
     "primary": "Na farko",

@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "Profil směrovače",
+    "orchestrator": "Orchestrátor {name}",
+    "activeWith": "Aktivní s profilem {profile}",
+    "lastResponse": "Poslední model, který odpověděl",
+    "noRequests": "Zatím žádné požadavky",
+    "automaticOrder": "Pořadí seznamu se nedodržuje. Směrovač vybírá z modelů v profilu.",
     "profiles": "Profily",
     "profileName": "Název profilu",
     "primary": "Hlavní",

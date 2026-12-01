@@ -6,6 +6,42 @@ import { encrypt } from '../../lib/crypto.js';
 import { getProvider } from '../../providers/index.js';
 import { mintDashboardToken } from '../helpers/auth.js';
 
+it('returns the latest successful response and prefers the served model when present', async () => {
+  vi.stubEnv('ENCRYPTION_KEY', '0'.repeat(64));
+  initDb(':memory:');
+  const server = createApp().listen(0, '127.0.0.1');
+
+  try {
+    await once(server, 'listening');
+    const { port } = server.address() as { port: number };
+    const url = `http://127.0.0.1:${port}/api/model-config/last-response`;
+    const headers = { Authorization: `Bearer ${mintDashboardToken()}` };
+    const latest = async () => {
+      const response = await fetch(url, { headers });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const insert = getDb().prepare(`
+      INSERT INTO requests (platform, model_id, status, created_at, served_model)
+      VALUES (?, 'configured-model', ?, ?, ?)
+    `);
+
+    expect((await fetch(url)).status).toBe(401);
+    expect(await latest()).toEqual({ lastResponse: null });
+    insert.run('groq', 'error', '2026-10-04 00:00:02', null);
+    expect(await latest()).toEqual({ lastResponse: null });
+    const timestamp = '2026-10-04 00:00:01';
+    const createdAt = '2026-10-04T00:00:01.000Z';
+    insert.run('groq', 'success', timestamp, null);
+    expect(await latest()).toEqual({ lastResponse: { platform: 'groq', modelId: 'configured-model', createdAt, keyLabel: null } });
+    insert.run('cerebras', 'success', timestamp, 'served-model');
+    expect(await latest()).toEqual({ lastResponse: { platform: 'cerebras', modelId: 'served-model', createdAt, keyLabel: null } });
+  } finally {
+    server.close();
+    vi.unstubAllEnvs();
+  }
+});
+
 it('reads dated performance by provider, served model and key without counting traced retries twice', async () => {
   vi.stubEnv('ENCRYPTION_KEY', '0'.repeat(64));
   initDb(':memory:');

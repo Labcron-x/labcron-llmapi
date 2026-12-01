@@ -36,6 +36,12 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "routerProfile": "የራውተር መገለጫ",
+    "orchestrator": "የ{name} አስተባባሪ",
+    "activeWith": "በ{profile} ንቁ ነው",
+    "lastResponse": "ምላሽ የሰጠው የመጨረሻ ሞዴል",
+    "noRequests": "እስካሁን ጥያቄ የለም",
+    "automaticOrder": "የዝርዝሩ ቅደም ተከተል አይከተልም። ራውተሩ ከመገለጫው ሞዴሎች ይመርጣል።",
     "profiles": "መገለጫዎች",
     "profileName": "የመገለጫ ስም",
     "primary": "ዋና",
