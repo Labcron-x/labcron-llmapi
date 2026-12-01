@@ -30,7 +30,7 @@
 | T09 | Volver a mostrar "Inicio rápido" en /agents con `npx labcron` (revierte T01) | Claude (git revert) | - | Hecha |
 | T10 | Orquestador: medidores de límite (Claude y Codex) y botones para abrir orquestador en terminal nueva | codex | @high | Hecha (integrada; panel y servidor recompilados, router reiniciado) |
 | T11 | Panel /config-modelos: catálogo de proveedores (OpenAI, Claude, DeepSeek, Grok, Kimi, GLM, Gemini) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados; copia de data en ~/labcron-backup-20261201-0948). Pendiente: verificar precios/modelos del catálogo y probar una plantilla real |
-| T12 | Config. de modelos: nivel de calidad y perfiles principal/secundarios | codex | @high | Pendiente (depende de T11) |
+| T12 | Perfiles de modelos: renombrar módulo, editor de perfiles según mis providers y bloque por persona | codex | @high | Pendiente (depende de T11) |
 | T13 | Config. de modelos: análisis de rendimiento por empresa | codex | @high | Pendiente (depende de T11) |
 | T14 | Tope de gasto por key y autoajuste con costo | codex | @high | Opcional: solo con aprobación explícita (toca el núcleo del router) |
 
