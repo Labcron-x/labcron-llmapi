@@ -76,6 +76,52 @@ function routerUrl(req: Request): string {
   return `http://127.0.0.1:${port}`;
 }
 
+type Proveedor = 'claude' | 'codex';
+const clavePerfil = (proveedor: Proveedor) => `orquestador_${proveedor}_perfil`;
+
+function perfilElegido(proveedor: Proveedor): number | null {
+  const fila = getDb().prepare('SELECT value FROM settings WHERE key = ?').get(clavePerfil(proveedor)) as { value: string } | undefined;
+  return Number(fila?.value) || null;
+}
+
+function nombrePerfil(id: number): string | undefined {
+  const perfil = getDb().prepare('SELECT name FROM profiles WHERE id = ?').get(id) as { name: string } | undefined;
+  // El nombre acaba en una línea de cmd.exe. Aceptar el mismo alfabeto que /api/profiles.
+  return perfil && /^[a-zA-Z0-9_-]+$/.test(perfil.name) ? perfil.name : undefined;
+}
+
+function rutaPerfil(req: Request, proveedor: Proveedor) {
+  const id = perfilElegido(proveedor);
+  if (id === null) return undefined;
+  return { url: routerUrl(req), modelo: `auto:${nombrePerfil(id) ?? 'balanced'}`, clave: getUnifiedApiKey() };
+}
+
+labcronRouter.route('/orquestador-perfil/:proveedor')
+  .all((req, res, next) => {
+    if (req.params.proveedor !== 'claude' && req.params.proveedor !== 'codex') {
+      res.status(404).json({ error: { message: 'Orquestador inválido.' } });
+      return;
+    }
+    next();
+  })
+  .get((req, res) => {
+    res.json({ perfilId: perfilElegido(req.params.proveedor as Proveedor) });
+  })
+  .put((req, res) => {
+    const { perfilId } = req.body ?? {};
+    if (perfilId !== null && (typeof perfilId !== 'number' || !Number.isSafeInteger(perfilId) || perfilId < 1)) {
+      res.status(400).json({ error: { message: 'Perfil inválido.' } });
+      return;
+    }
+    if (perfilId !== null && !nombrePerfil(perfilId)) {
+      res.status(404).json({ error: { message: 'El perfil de modelos ya no existe.' } });
+      return;
+    }
+    getDb().prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run(clavePerfil(req.params.proveedor as Proveedor), perfilId === null ? '' : String(perfilId));
+    res.json({ perfilId });
+  });
+
 // Comando para pegar a mano (PowerShell y bash). La clave no se muestra: se lee de la variable de entorno.
 export function continueCommands(sessionId: string, cwd: string, url: string) {
   return {
@@ -92,7 +138,7 @@ labcronRouter.get('/claude-sessions', (req: Request, res: Response) => {
 
 // Abre la conversación en una terminal nueva usando este router. Solo desde esta misma PC y solo para
 // conversaciones que existen en ~/.claude/projects (nunca un comando ni una carpeta que venga del cliente).
-labcronRouter.post('/claude-continue', (req: Request, res: Response) => {
+labcronRouter.post('/claude-continue', async (req: Request, res: Response) => {
   if (!isLoopback(req)) {
     res.status(403).json({ error: { message: 'Solo se puede abrir desde la misma computadora donde corre Labcron.' } });
     return;
@@ -107,23 +153,12 @@ labcronRouter.post('/claude-continue', (req: Request, res: Response) => {
     res.status(404).json({ error: { message: 'No encontré esa conversación o su carpeta ya no existe.' } });
     return;
   }
-  const env = {
-    ...process.env,
-    ANTHROPIC_BASE_URL: routerUrl(req),
-    ANTHROPIC_AUTH_TOKEN: getUnifiedApiKey(),
-    ANTHROPIC_API_KEY: '',
-  };
   try {
-    if (process.platform === 'win32') {
-      // "start" abre una ventana de consola nueva que hereda env; cmd /k la deja abierta al salir de claude.
-      const child = spawn('cmd.exe', ['/c', 'start', '"Labcron Claude"', 'cmd', '/k', `claude --resume ${sessionId}`],
-        { cwd: s.cwd, env, detached: true, stdio: 'ignore', windowsVerbatimArguments: true });
-      child.unref();
-    } else if (process.platform === 'darwin') {
-      const script = `cd ${JSON.stringify(s.cwd)} && ANTHROPIC_BASE_URL=${env.ANTHROPIC_BASE_URL} ANTHROPIC_AUTH_TOKEN=${env.ANTHROPIC_AUTH_TOKEN} ANTHROPIC_API_KEY= claude --resume ${sessionId}`;
-      spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(script)}`], { detached: true, stdio: 'ignore' }).unref();
+    const ruta = rutaPerfil(req, 'claude');
+    if (ruta) {
+      await abrirTerminal('claude', true, s.cwd, os.homedir(), undefined, sessionId, ruta);
     } else {
-      spawn('x-terminal-emulator', ['-e', 'claude', '--resume', sessionId], { cwd: s.cwd, env, detached: true, stdio: 'ignore' }).unref();
+      abrirClaudeAnterior(sessionId, s.cwd, routerUrl(req));
     }
   } catch (err: any) {
     res.status(500).json({ error: { message: `No pude abrir la terminal: ${err?.message ?? err}. Usa el comando para copiar.` } });
@@ -131,6 +166,25 @@ labcronRouter.post('/claude-continue', (req: Request, res: Response) => {
   }
   res.json({ ok: true, sessionId, cwd: s.cwd });
 });
+
+function abrirClaudeAnterior(sessionId: string, cwd: string, url: string) {
+  const env = {
+    ...process.env,
+    ANTHROPIC_BASE_URL: url,
+    ANTHROPIC_AUTH_TOKEN: getUnifiedApiKey(),
+    ANTHROPIC_API_KEY: '',
+  };
+  if (process.platform === 'win32') {
+    // "start" abre una ventana de consola nueva que hereda env; cmd /k la deja abierta al salir de claude.
+    spawn('cmd.exe', ['/c', 'start', '"Labcron Claude"', 'cmd', '/k', `claude --resume ${sessionId}`],
+      { cwd, env, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
+  } else if (process.platform === 'darwin') {
+    const script = `cd ${JSON.stringify(cwd)} && ANTHROPIC_BASE_URL=${env.ANTHROPIC_BASE_URL} ANTHROPIC_AUTH_TOKEN=${env.ANTHROPIC_AUTH_TOKEN} ANTHROPIC_API_KEY= claude --resume ${sessionId}`;
+    spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(script)}`], { detached: true, stdio: 'ignore' }).unref();
+  } else {
+    spawn('x-terminal-emulator', ['-e', 'claude', '--resume', sessionId], { cwd, env, detached: true, stdio: 'ignore' }).unref();
+  }
+}
 
 // Igual que Claude Code, pero con las sesiones locales de Codex (~/.codex/sessions).
 const codexHome = () => process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
@@ -296,8 +350,10 @@ labcronRouter.post('/iniciar-orquestador', async (req: Request, res: Response) =
   try {
     // Codex filtra --last por proveedor. El ID permite retomar también una
     // conversación creada con ChatGPT al cambiar al proveedor de API.
-    const sesion = modo === 'codex-api' && continuar ? listCodexSessions(1, cwd)[0]?.sessionId : undefined;
-    await abrirTerminal(modo, continuar === true, cwd, home, key, sesion);
+    const codex = modo === 'codex' || modo === 'codex-api';
+    const ruta = rutaPerfil(req, codex ? 'codex' : 'claude');
+    const sesion = codex && continuar && (ruta || modo === 'codex-api') ? listCodexSessions(1, cwd)[0]?.sessionId : undefined;
+    await abrirTerminal(modo, continuar === true, cwd, home, ruta ? undefined : key, sesion, ruta);
   } catch {
     res.status(500).json({ error: { message: 'No pude abrir la terminal del orquestador.' } });
     return;
@@ -314,7 +370,7 @@ labcronRouter.get('/codex-sessions', (req: Request, res: Response) => {
 });
 
 // Solo desde esta PC y solo para sesiones leídas del disco: el cliente nunca elige carpeta ni comando.
-labcronRouter.post('/codex-continue', (req: Request, res: Response) => {
+labcronRouter.post('/codex-continue', async (req: Request, res: Response) => {
   if (!isLoopback(req)) {
     res.status(403).json({ error: { message: 'Solo se puede abrir desde la misma computadora donde corre Labcron.' } });
     return;
@@ -329,24 +385,15 @@ labcronRouter.post('/codex-continue', (req: Request, res: Response) => {
     res.status(404).json({ error: { message: 'No encontré esa conversación o su carpeta ya no existe.' } });
     return;
   }
-  if (!codexTieneperfil()) {
-    res.status(409).json({ error: { message: 'Falta el perfil labcron de Codex. Corre: bash ~/.codex/skills/orquestar-codex/instalar.sh' } });
-    return;
-  }
-  const conCadena = cadenaExiste('codex-primero') || req.body?.cadena === true;
-  const cmd = codexCommand(sessionId, conCadena);
-  const env = { ...process.env, LABCRON_KEY: getUnifiedApiKey() };
   try {
-    if (process.platform === 'win32') {
-      const child = spawn('cmd.exe', ['/c', 'start', '"Labcron Codex"', 'cmd', '/k', cmd],
-        { cwd: s.cwd, env, detached: true, stdio: 'ignore', windowsVerbatimArguments: true });
-      child.unref();
-    } else if (process.platform === 'darwin') {
-      const script = `cd ${JSON.stringify(s.cwd)} && LABCRON_KEY=${env.LABCRON_KEY} ${cmd}`;
-      spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(script)}`], { detached: true, stdio: 'ignore' }).unref();
+    const ruta = rutaPerfil(req, 'codex');
+    if (ruta) {
+      await abrirTerminal('codex', true, s.cwd, os.homedir(), undefined, sessionId, { ...ruta, seguir: true });
+    } else if (!codexTieneperfil()) {
+      res.status(409).json({ error: { message: 'Falta el perfil labcron de Codex. Corre: bash ~/.codex/skills/orquestar-codex/instalar.sh' } });
+      return;
     } else {
-      spawn('x-terminal-emulator', ['-e', 'codex', 'resume', sessionId, '--profile', 'labcron', '--sandbox', 'workspace-write', '--ask-for-approval', 'on-request',
-        ...(conCadena ? ['-m', 'auto:codex-primero'] : [])], { cwd: s.cwd, env, detached: true, stdio: 'ignore' }).unref();
+      abrirCodexAnterior(sessionId, s.cwd, cadenaExiste('codex-primero') || req.body?.cadena === true);
     }
   } catch (err: any) {
     res.status(500).json({ error: { message: `No pude abrir la terminal: ${err?.message ?? err}. Usa el comando para copiar.` } });
@@ -354,3 +401,18 @@ labcronRouter.post('/codex-continue', (req: Request, res: Response) => {
   }
   res.json({ ok: true, sessionId, cwd: s.cwd });
 });
+
+function abrirCodexAnterior(sessionId: string, cwd: string, conCadena: boolean) {
+  const cmd = codexCommand(sessionId, conCadena);
+  const env = { ...process.env, LABCRON_KEY: getUnifiedApiKey() };
+  if (process.platform === 'win32') {
+    spawn('cmd.exe', ['/c', 'start', '"Labcron Codex"', 'cmd', '/k', cmd],
+      { cwd, env, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
+  } else if (process.platform === 'darwin') {
+    const script = `cd ${JSON.stringify(cwd)} && LABCRON_KEY=${env.LABCRON_KEY} ${cmd}`;
+    spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(script)}`], { detached: true, stdio: 'ignore' }).unref();
+  } else {
+    spawn('x-terminal-emulator', ['-e', 'codex', 'resume', sessionId, '--profile', 'labcron', '--sandbox', 'workspace-write', '--ask-for-approval', 'on-request',
+      ...(conCadena ? ['-m', 'auto:codex-primero'] : [])], { cwd, env, detached: true, stdio: 'ignore' }).unref();
+  }
+}
