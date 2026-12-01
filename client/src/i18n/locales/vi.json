@@ -30,11 +30,15 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "profiles": "Hồ sơ",
+    "profileName": "Tên hồ sơ",
+    "primary": "Chính",
+    "pasteClientKey": "Dán khóa máy khách đã lưu",
     "free": "Miễn phí",
     "paid": "Trả phí"
   },
   "nav": {
-    "modelConfig": "Cài đặt mô hình",
+    "modelConfig": "Hồ sơ mô hình",
     "models": "Người mẫu",
     "playground": "Sân chơi",
     "keys": "Phím",
