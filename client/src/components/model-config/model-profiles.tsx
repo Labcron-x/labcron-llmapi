@@ -123,7 +123,7 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
   )
 }
 
-function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiKey[] | undefined; profiles: ReturnType<typeof useQuery<{ data: Chain[] | undefined; isPending: boolean; isError: boolean }>> }) {
+function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiKey[] | undefined; profiles: { data: Chain[] | undefined } }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [newName, setNewName] = useState<string | null>(null)

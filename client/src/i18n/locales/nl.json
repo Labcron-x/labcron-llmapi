@@ -66,7 +66,9 @@
     "helpStep4": "4. Easiest: in the Orchestrator page, switch on “Use my model profile” for Claude or Codex and pick this profile. By hand, run the commands below in Claude Code or Codex.",
     "howClaude": "In Claude Code",
     "howCodex": "In Codex",
-    "howCodexNote": "Codex needs its “labcron” profile installed once (bash ~/.codex/skills/orquestar-codex/instalar.sh)."
+    "howCodexNote": "Codex needs its “labcron” profile installed once (bash ~/.codex/skills/orquestar-codex/instalar.sh).",
+    "orchestratorHelp": "Terminals opened from the dashboard use this profile. It does not change the global Claude or Codex settings.",
+    "replacesOther": "Turning it on replaces {profile}."
   },
   "nav": {
     "modelConfig": "Modelprofielen",

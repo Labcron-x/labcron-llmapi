@@ -66,12 +66,12 @@ it('redirects to Profiles and saves the visible models in order with a copyable 
         latencies: [[50, 7]], price: { input: 1.2, output: 1.2 } },
     ])
     if (path === '/api/model-config/performance?from=2026-10-04&to=2026-10-04') return Response.json([])
-    if (path === '/api/labcron/orchestrador-perfil/claude') return Response.json({ perfilId: null })
-    if (path === '/api/labcron/orchestrador-perfil/codex') return Response.json({ perfilId: null })
-    if (path === '/api/labcron/orchestrador-perfil/claude' && init?.method === 'PUT') {
+    if (path === '/api/labcron/orquestador-perfil/claude') return Response.json({ perfilId: null })
+    if (path === '/api/labcron/orquestador-perfil/codex') return Response.json({ perfilId: null })
+    if (path === '/api/labcron/orquestador-perfil/claude' && init?.method === 'PUT') {
       return Response.json({ perfilId: body.perfilId })
     }
-    if (path === '/api/labcron/orchestrador-perfil/codex' && init?.method === 'PUT') {
+    if (path === '/api/labcron/orquestador-perfil/codex' && init?.method === 'PUT') {
       return Response.json({ perfilId: body.perfilId })
     }
     return Response.json({})
@@ -112,15 +112,15 @@ it('redirects to Profiles and saves the visible models in order with a copyable 
     })
     fill('form input', 'programador')
     click('Crear')
-    await wait(() => expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(2))
+    await wait(() => expect(container.querySelectorAll('li input[type="checkbox"]')).toHaveLength(2))
     expect(profile.routing_strategy).toBe('priority')
     expect(container.textContent).not.toMatch(/Other relay|Anonymous/)
-    const inputs = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    const inputs = [...container.querySelectorAll<HTMLInputElement>('li input[type="checkbox"]')]
     inputs.forEach((input, index) => {
       act(() => input.click())
       vi.spyOn(input.closest('li')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, index * 48, 320, 48))
     })
-    const firstModel = () => container.querySelector('input[type="checkbox"]')?.closest('li')?.textContent
+    const firstModel = () => container.querySelector('li input[type="checkbox"]')?.closest('li')?.textContent
     click('Subir Relay')
     expect(firstModel()).toMatch(/Relay.*Principal/)
     click('Bajar Relay')

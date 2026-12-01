@@ -1,150 +1,62 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Chain } from '@/components/chain-manager'
 import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
-import type { Chain } from '@/components/chain-manager'
 
-const PERFIL_ORQUESTADOR_KEY = ['labcron', 'orquestador-perfil']
+type Provider = 'claude' | 'codex'
 
-const nombreValido = (name: string): boolean => /^[a-zA-Z0-9_-]+$/.test(name)
+// Same rule the server applies before a profile name becomes a model id (`auto:<name>`).
+const validName = (name: string) => /^[a-zA-Z0-9_-]+$/.test(name)
 
-export function ProfileOrchestrator({ profile, profiles }: {
-  profile: Chain
-  profiles: { data: Chain[] | undefined; isPending: boolean; isError: boolean }
-}) {
+export function ProfileOrchestrator({ profile, profiles }: { profile: Chain; profiles: { data: Chain[] | undefined } }) {
   const { t } = useI18n()
-  const queryClient = useQueryClient()
-
-  const claudeConfig = useQuery({
-    queryKey: [...PERFIL_ORQUESTADOR_KEY, 'claude'],
-    queryFn: () => apiFetch<{ perfilId: number | null }>(`/api/labcron/orquestador-perfil/claude`),
-  })
-
-  const codexConfig = useQuery({
-    queryKey: [...PERFIL_ORQUESTADOR_KEY, 'codex'],
-    queryFn: () => apiFetch<{ perfilId: number | null }>(`/api/labcron/orquestador-perfil/codex`),
-  })
-
-  const claudePerfilId = claudeConfig.data?.perfilId ?? null
-  const codexPerfilId = codexConfig.data?.perfilId ?? null
-
-  const claudePerfilActivo = profiles.data?.find(p => p.id === claudePerfilId)
-  const codexPerfilActivo = profiles.data?.find(p => p.id === codexPerfilId)
-
-  const claudeOtherProfile = claudePerfilActivo && claudePerfilActivo.id !== profile.id ? claudePerfilActivo : null
-  const codexOtherProfile = codexPerfilActivo && codexPerfilActivo.id !== profile.id ? codexPerfilActivo : null
-
-  const claudeActivo = claudePerfilId === profile.id
-  const codexActivo = codexPerfilId === profile.id
-
-  const claudeValido = nombreValido(profile.name)
-  const codexValido = nombreValido(profile.name)
-
-  const updateClaude = useMutation({
-    mutationKey: [...PERFIL_ORQUESTADOR_KEY, 'claude', 'update'],
-    mutationFn: (perfilId: number | null) =>
-      apiFetch(`/api/labcron/orquestador-perfil/claude`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ perfilId }),
-      }),
-    onSuccess: (_, perfilId) => {
-      queryClient.invalidateQueries({ queryKey: PERFIL_ORQUESTADOR_KEY })
-      if (perfilId === null) {
-        queryClient.invalidateQueries({ queryKey: ['labcron', 'orquestador-perfil', 'claude'] })
-      }
-    },
-  })
-
-  const updateCodex = useMutation({
-    mutationKey: [...PERFIL_ORQUESTADOR_KEY, 'codex', 'update'],
-    mutationFn: (perfilId: number | null) =>
-      apiFetch(`/api/labcron/orquestador-perfil/codex`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ perfilId }),
-      }),
-    onSuccess: (_, perfilId) => {
-      queryClient.invalidateQueries({ queryKey: PERFIL_ORQUESTADOR_KEY })
-      if (perfilId === null) {
-        queryClient.invalidateQueries({ queryKey: ['labcron', 'orquestador-perfil', 'codex'] })
-      }
-    },
-  })
-
-  const busy = updateClaude.isPending || updateCodex.isPending
-
   return (
     <section className="space-y-3 rounded-lg border bg-muted/30 p-4 text-sm">
       <h3 className="font-medium">{t('orquestador.profileTitle')}</h3>
-      <div className="space-y-2">
-        <OrchestratorRow
-          provider="claude"
-          name="Claude"
-          active={claudeActivo}
-          valid={claudeValido}
-          otherProfile={claudeOtherProfile}
-          disabled={busy || claudeConfig.isPending || claudeConfig.isError}
-          onToggle={checked => {
-            if (checked && claudeValido) {
-              updateClaude.mutate(profile.id)
-            } else if (!checked) {
-              updateClaude.mutate(null)
-            }
-          }}
-        />
-        <OrchestratorRow
-          provider="codex"
-          name="Codex"
-          active={codexActivo}
-          valid={codexValido}
-          otherProfile={codexOtherProfile}
-          disabled={busy || codexConfig.isPending || codexConfig.isError}
-          onToggle={checked => {
-            if (checked && codexValido) {
-              updateCodex.mutate(profile.id)
-            } else if (!checked) {
-              updateCodex.mutate(null)
-            }
-          }}
-        />
-      </div>
+      <OrchestratorRow provider="claude" name="Claude" profile={profile} all={profiles.data} />
+      <OrchestratorRow provider="codex" name="Codex" profile={profile} all={profiles.data} />
+      <p className="text-xs text-muted-foreground">{t('modelConfig.orchestratorHelp')}</p>
     </section>
   )
 }
 
-function OrchestratorRow({
-  provider, name, active, valid, otherProfile, disabled, onToggle,
-}: {
-  provider: 'claude' | 'codex'
-  name: string
-  active: boolean
-  valid: boolean
-  otherProfile: Chain | null
-  disabled: boolean
-  onToggle: (checked: boolean) => void
-}) {
+function OrchestratorRow({ provider, name, profile, all }: { provider: Provider; name: string; profile: Chain; all: Chain[] | undefined }) {
   const { t } = useI18n()
+  const queryClient = useQueryClient()
+  // Same query key as the Status card and /orquestador, so all three stay in sync.
+  const queryKey = ['labcron', 'orquestador-perfil', provider]
+  const url = `/api/labcron/orquestador-perfil/${provider}`
+  const config = useQuery({ queryKey, queryFn: () => apiFetch<{ perfilId: number | null }>(url), refetchInterval: 10_000 })
+  const save = useMutation({
+    mutationFn: (perfilId: number | null) => apiFetch(url, { method: 'PUT', body: JSON.stringify({ perfilId }) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+  const activeId = config.data?.perfilId ?? null
+  const active = activeId === profile.id
+  const other = !active && activeId !== null ? all?.find(item => item.id === activeId) : undefined
+  const valid = validName(profile.name)
 
   return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="space-y-0.5">
-        <div className="font-medium">{t('orquestador.orchestrator', { name })}</div>
-        {otherProfile && (
-          <p className="text-xs text-muted-foreground">
-            {t('orquestador.profileReplace', { profile: otherProfile.name })}
-          </p>
-        )}
-        {!valid && active && (
-          <p className="text-xs text-muted-foreground">
-            {t('orquestador.profileInvalid')}
-          </p>
-        )}
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 space-y-0.5">
+        <div className="font-medium">{t('modelConfig.orchestrator', { name })}</div>
+        <div className="flex items-center gap-2 text-muted-foreground">
+          {!config.isPending && !config.isError && (
+            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${active ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+          )}
+          {config.isError ? t('errors.boundaryTitle')
+            : config.isPending ? t('common.loading')
+            : active ? t('modelConfig.activeWith', { profile: profile.name })
+            : other ? t('modelConfig.activeWith', { profile: other.name })
+            : t('orquestador.profileDisabled')}
+        </div>
+        {other && valid && <p className="text-xs text-muted-foreground">{t('modelConfig.replacesOther', { profile: other.name })}</p>}
+        {!valid && <p className="text-xs text-amber-800 dark:text-amber-300">{t('orquestador.profileInvalid')}</p>}
       </div>
-      <Switch
-        checked={active}
-        disabled={disabled || !valid}
-        onCheckedChange={onToggle}
-        aria-label={t('orquestador.toggleProfile', { name, provider })}
-      />
+      <Switch checked={active} disabled={save.isPending || config.isPending || config.isError || (!active && !valid)}
+        aria-label={t('orquestador.toggleProfile', { name })}
+        onCheckedChange={checked => save.mutate(checked ? profile.id : null)} />
     </div>
   )
 }
