@@ -33,6 +33,7 @@ import { ThemeProvider } from '@/theme'
 // Route pages are code-split: each loads on first navigation instead of
 // shipping in the entry chunk. Shell, navbar and auth gate stay eager.
 const KeysPage = lazy(() => import('@/pages/KeysPage'))
+const ModelConfigPage = lazy(() => import('@/pages/ModelConfigPage'))
 const PlaygroundPage = lazy(() => import('@/pages/PlaygroundPage'))
 const FallbackPage = lazy(() => import('@/pages/FallbackPage'))
 const ModelDetailPage = lazy(() => import('@/pages/ModelDetailPage'))
@@ -79,6 +80,7 @@ const navItems = [
   { to: '/models', labelKey: 'nav.models' },
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/keys', labelKey: 'nav.keys' },
+  { to: '/config-modelos', labelKey: 'nav.modelConfig' },
   { to: '/agents', labelKey: 'nav.agents' },
   // Labcron: sección propia (texto en español, sin clave de i18n).
   { to: '/orquestador', labelKey: 'nav.orquestador', label: 'Orquestador' },
@@ -532,6 +534,7 @@ function App() {
                       <Route path="/models/decision" element={<DecisionPage />} />
                       <Route path="/playground" element={<PlaygroundPage />} />
                       <Route path="/keys" element={<KeysPage />} />
+                      <Route path="/config-modelos" element={<ModelConfigPage />} />
                       <Route path="/agents" element={<AgentsPage />} />
                       <Route path="/orquestador" element={<OrquestadorPage />} />
                       <Route path="/skills" element={<SkillsPage />} />

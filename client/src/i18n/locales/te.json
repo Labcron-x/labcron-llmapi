@@ -29,7 +29,12 @@
     "noProjects": "No folders were found in ~/proyectos or in recent conversations.",
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
+  "modelConfig": {
+    "free": "ఉచితం",
+    "paid": "చెల్లింపు"
+  },
   "nav": {
+    "modelConfig": "మోడల్ సెట్టింగ్‌లు",
     "models": "మోడల్స్",
     "playground": "ప్లేగ్రౌండ్",
     "keys": "కీలు",
