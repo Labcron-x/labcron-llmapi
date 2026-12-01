@@ -59,6 +59,13 @@ it('redirects to Profiles and saves the visible models in order with a copyable 
     if (path === '/api/model-config') return Response.json([
       { id: 'fixture', name: 'Provider catalog fixture', baseUrl: 'https://catalog.example/v1', pricingUrl: 'https://catalog.example', models: [] },
     ])
+    if (path === '/api/model-config/performance') return Response.json([
+      { platform: 'groq', modelId: 'native', keyId: 1, successes: 9, failures: 1, inputTokens: 9000, outputTokens: 900,
+        latencies: [[300, 9]], price: { input: 1, output: 1 } },
+      { platform: 'cerebras', modelId: 'other', keyId: 9, successes: 7, failures: 3, inputTokens: 7000, outputTokens: 700,
+        latencies: [[50, 7]], price: { input: 1.2, output: 1.2 } },
+    ])
+    if (path === '/api/model-config/performance?from=2026-10-04&to=2026-10-04') return Response.json([])
     return Response.json({})
   })
 
@@ -129,8 +136,18 @@ it('redirects to Profiles and saves the visible models in order with a copyable 
     click('Eliminar')
     click('Confirmar')
     await wait(() => expect(button('arquitecto')).toBeUndefined())
-    click('Proveedores')
-    await wait(() => expect(container.textContent).toContain('Provider catalog fixture'))
+
+    click('Perfiles')
+    click('Rendimiento')
+    const performance = container.querySelector('[role="tabpanel"][aria-label="Rendimiento"]')!
+    const firstProvider = () => performance.querySelector('tbody tr')?.children[1]?.textContent
+    await wait(() => expect(firstProvider()).toBe('groq'))
+    fill('[aria-label="Rendimiento"] input[name="speed"]', '100')
+    await wait(() => expect(firstProvider()).toBe('cerebras'))
+    fill('[aria-label="Rendimiento"] input[type="date"][name="from"]', '2026-10-04')
+    fill('[aria-label="Rendimiento"] input[type="date"][name="to"]', '2026-10-04')
+    click('Aplicar')
+    await wait(() => expect(performance.textContent).toContain('Aún no hay datos'))
   } finally {
     act(() => root.unmount())
     container.remove()

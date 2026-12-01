@@ -8,13 +8,39 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { memberProviderLabel, type FallbackEntry } from '@/lib/routing'
 import type { ApiKey } from '../../../../shared/types'
+import { ModelPerformance } from './model-performance'
 import { ProfileConnection } from './profile-connection'
 
 export function ModelProfiles({ keys }: { keys: ApiKey[] | undefined }) {
+  const { t, locale } = useI18n()
+  const [tab, setTab] = useState<'settings' | 'performance'>('settings')
+  const performanceLabel = locale.startsWith('es') ? 'Rendimiento' : 'Performance'
+  return (
+    <>
+      <SegmentedControl
+        value={tab} onValueChange={setTab}
+        ariaLabel={t('modelConfig.profiles')} className="mb-4"
+        options={[
+          { value: 'settings', label: t('modelConfig.profiles') },
+          { value: 'performance', label: performanceLabel },
+        ]}
+      />
+      <div role="tabpanel" aria-label={t('modelConfig.profiles')} hidden={tab !== 'settings'}>
+        <ProfileSettings keys={keys} />
+      </div>
+      {tab === 'performance' && (
+        <div role="tabpanel" aria-label={performanceLabel}><ModelPerformance keys={keys} /></div>
+      )}
+    </>
+  )
+}
+
+function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [name, setName] = useState('')

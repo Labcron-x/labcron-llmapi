@@ -6,6 +6,59 @@ import { encrypt } from '../../lib/crypto.js';
 import { getProvider } from '../../providers/index.js';
 import { mintDashboardToken } from '../helpers/auth.js';
 
+it('reads dated performance by provider, served model and key without counting traced retries twice', async () => {
+  vi.stubEnv('ENCRYPTION_KEY', '0'.repeat(64));
+  initDb(':memory:');
+  const db = getDb();
+  const server = createApp().listen(0, '127.0.0.1');
+
+  try {
+    await once(server, 'listening');
+    const { port } = server.address() as { port: number };
+    const url = `http://127.0.0.1:${port}/api/model-config/performance`;
+    const headers = { Authorization: `Bearer ${mintDashboardToken()}` };
+    const insert = db.prepare(`
+      INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms, created_at, served_model)
+      VALUES ('groq', 'llama-3.1-8b-instant', ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insert.run(null, 'success', 1, 1, 40, '2026-10-03 23:59:59', null);
+    insert.run(1, 'error', 100, 0, 500, '2026-10-04 00:00:00', null);
+    const terminal = insert.run(2, 'success', 1_000_000, 500_000, 900, '2026-10-04 00:00:01', 'llama-3.3-70b-versatile');
+    insert.run(2, 'success', 500, 100, 220, '2026-10-04 23:59:59', 'llama-3.3-70b-versatile');
+    insert.run(2, 'canceled', 0, 0, 200, '2026-10-04 10:00:00', null);
+    insert.run(2, 'success', 1, 1, 60, '2026-10-05 00:00:00', null);
+    db.prepare(`
+      INSERT INTO request_attempts (request_id, ordinal, platform, model_id, key_ordinal, outcome, duration_ms)
+      VALUES (?, 0, 'groq', 'llama-3.1-8b-instant', 1, 'timeout', 500),
+             (?, 1, 'groq', 'llama-3.1-8b-instant', 2, 'ok', 130)
+    `).run(terminal.lastInsertRowid, terminal.lastInsertRowid);
+
+    expect((await fetch(url)).status).toBe(401);
+    for (const params of ['from=2026-02-31', 'from=2026-10-05&to=2026-10-04', 'from=2026-10-04&from=2026-10-05']) {
+      expect((await fetch(`${url}?${params}`, { headers })).status).toBe(400);
+    }
+    const response = await fetch(`${url}?from=2026-10-04&to=2026-10-04`, { headers });
+    expect(response.status).toBe(200);
+    const groups = await response.json();
+    expect(groups).toHaveLength(2);
+    expect(groups).toEqual(expect.arrayContaining([
+      {
+        platform: 'groq', modelId: 'llama-3.1-8b-instant', keyId: 1,
+        price: { input: 0.02, output: 0.03 }, successes: 0, failures: 1,
+        inputTokens: 100, outputTokens: 0, latencies: [],
+      },
+      {
+        platform: 'groq', modelId: 'llama-3.3-70b-versatile', keyId: 2,
+        price: { input: 0.10, output: 0.32 }, successes: 2, failures: 0,
+        inputTokens: 1_000_500, outputTokens: 500_100, latencies: expect.arrayContaining([[130, 1], [220, 1]]),
+      },
+    ]));
+  } finally {
+    server.close();
+    vi.unstubAllEnvs();
+  }
+});
+
 it('lists the authenticated catalog and exposes two template credentials through /api/keys', async () => {
   vi.stubEnv('ENCRYPTION_KEY', '0'.repeat(64));
   initDb(':memory:');
