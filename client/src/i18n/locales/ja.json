@@ -1287,6 +1287,14 @@
     "passwordMin": "少なくとも {min} 文字"
   },
   "agents": {
+    "setup": {
+      "button": "設定する",
+      "localOnly": "このエージェントを設定するには、Labcron が動作しているコンピューターでダッシュボードを開いてください。",
+      "willChange": "変更されます",
+      "unchanged": "変更なし",
+      "cliMissing": "Labcron CLI を利用できません。上のコマンドをコピーしてください。",
+      "error": "エージェントを設定できませんでした。"
+    },
     "openCodex": {
       "button": "Labcron で Codex を開く",
       "home": "ホームフォルダー",

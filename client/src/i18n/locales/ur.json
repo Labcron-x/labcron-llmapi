@@ -1287,6 +1287,14 @@
     "passwordMin": "کم از کم {min} حروف"
   },
   "agents": {
+    "setup": {
+      "button": "ترتیب دیں",
+      "localOnly": "اس ایجنٹ کو ترتیب دینے کے لیے ڈیش بورڈ اس کمپیوٹر پر کھولیں جہاں Labcron چل رہا ہے۔",
+      "willChange": "تبدیل ہوگا",
+      "unchanged": "کوئی تبدیلی نہیں",
+      "cliMissing": "Labcron CLI دستیاب نہیں ہے۔ اوپر دیا گیا کمانڈ کاپی کریں۔",
+      "error": "ایجنٹ کو ترتیب نہیں دیا جا سکا۔"
+    },
     "openCodex": {
       "button": "Labcron کے ساتھ Codex کھولیں",
       "home": "ذاتی فولڈر",

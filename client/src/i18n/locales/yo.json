@@ -1287,6 +1287,14 @@
     "passwordMin": "O kere ju awọn ohun kikọ {min}"
   },
   "agents": {
+    "setup": {
+      "button": "Ṣètò",
+      "localOnly": "Ṣí pánẹ́ẹ̀lì ìṣàkóso lórí kọ̀ǹpútà tí Labcron ń ṣiṣẹ́ láti ṣètò aṣojú yìí.",
+      "willChange": "Yóò yí padà",
+      "unchanged": "Kò sí ìyípadà",
+      "cliMissing": "Labcron CLI kò sí. Da àṣẹ tó wà lókè kọ.",
+      "error": "A kò lè ṣètò aṣojú náà."
+    },
     "openCodex": {
       "button": "Ṣí Codex pẹ̀lú Labcron",
       "home": "Àpò fáìlì ilé",

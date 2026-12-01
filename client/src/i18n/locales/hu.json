@@ -1287,6 +1287,14 @@
     "passwordMin": "Legalább {min} karakter"
   },
   "agents": {
+    "setup": {
+      "button": "Beállítás",
+      "localOnly": "Az ügynök beállításához nyissa meg az irányítópultot azon a számítógépen, amelyen a Labcron fut.",
+      "willChange": "Módosul",
+      "unchanged": "Nincs módosítás",
+      "cliMissing": "A Labcron CLI nem érhető el. Másolja ki a fenti parancsot.",
+      "error": "Az ügynök beállítása sikertelen."
+    },
     "openCodex": {
       "button": "A Codex megnyitása a Labcronnal",
       "home": "Saját mappa",

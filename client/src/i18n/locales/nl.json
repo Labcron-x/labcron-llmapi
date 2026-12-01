@@ -1287,6 +1287,14 @@
     "passwordMin": "Tenminste {min} personages"
   },
   "agents": {
+    "setup": {
+      "button": "Configureren",
+      "localOnly": "Open het dashboard op de computer waarop Labcron draait om deze agent te configureren.",
+      "willChange": "Wordt gewijzigd",
+      "unchanged": "Geen wijzigingen",
+      "cliMissing": "De Labcron-CLI is niet beschikbaar. Kopieer de bovenstaande opdracht.",
+      "error": "De agent kon niet worden geconfigureerd."
+    },
     "openCodex": {
       "button": "Codex openen met Labcron",
       "home": "Thuismap",

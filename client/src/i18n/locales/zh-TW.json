@@ -1287,6 +1287,14 @@
     "passwordMin": "至少 {min} 個字元"
   },
   "agents": {
+    "setup": {
+      "button": "設定",
+      "localOnly": "請在執行 Labcron 的電腦上開啟控制台，以設定此代理程式。",
+      "willChange": "將變更",
+      "unchanged": "無變更",
+      "cliMissing": "Labcron CLI 無法使用。請複製上方的指令。",
+      "error": "無法設定此代理程式。"
+    },
     "openCodex": {
       "button": "使用 Labcron 開啟 Codex",
       "home": "家目錄",

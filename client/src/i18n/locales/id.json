@@ -1287,6 +1287,14 @@
     "passwordMin": "Setidaknya karakter {min}"
   },
   "agents": {
+    "setup": {
+      "button": "Konfigurasi",
+      "localOnly": "Buka dasbor di komputer yang menjalankan Labcron untuk mengonfigurasi agen ini.",
+      "willChange": "Akan berubah",
+      "unchanged": "Tidak ada perubahan",
+      "cliMissing": "Labcron CLI tidak tersedia. Salin perintah di atas.",
+      "error": "Agen tidak dapat dikonfigurasi."
+    },
     "openCodex": {
       "button": "Buka Codex dengan Labcron",
       "home": "Folder beranda",

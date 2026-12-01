@@ -1287,6 +1287,14 @@
     "passwordMin": "Ít nhất ký tự {min}"
   },
   "agents": {
+    "setup": {
+      "button": "Cấu hình",
+      "localOnly": "Mở bảng điều khiển trên máy tính đang chạy Labcron để cấu hình tác nhân này.",
+      "willChange": "Sẽ thay đổi",
+      "unchanged": "Không có thay đổi",
+      "cliMissing": "Không thể dùng CLI của Labcron. Hãy sao chép lệnh ở trên.",
+      "error": "Không thể cấu hình tác nhân."
+    },
     "openCodex": {
       "button": "Mở Codex bằng Labcron",
       "home": "Thư mục cá nhân",

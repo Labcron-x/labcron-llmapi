@@ -1287,6 +1287,14 @@
     "passwordMin": "أحرف {min} على الأقل"
   },
   "agents": {
+    "setup": {
+      "button": "إعداد",
+      "localOnly": "افتح لوحة التحكم على الكمبيوتر الذي يشغّل Labcron لإعداد هذا الوكيل.",
+      "willChange": "سيتغيّر",
+      "unchanged": "بلا تغيير",
+      "cliMissing": "واجهة Labcron لسطر الأوامر غير متاحة. انسخ الأمر أعلاه.",
+      "error": "تعذّر إعداد الوكيل."
+    },
     "openCodex": {
       "button": "فتح Codex باستخدام Labcron",
       "home": "المجلد الشخصي",

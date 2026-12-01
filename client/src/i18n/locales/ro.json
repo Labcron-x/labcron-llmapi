@@ -1287,6 +1287,14 @@
     "passwordMin": "Cel puțin {min} personaje"
   },
   "agents": {
+    "setup": {
+      "button": "Configurează",
+      "localOnly": "Deschide panoul de control pe computerul pe care rulează Labcron pentru a configura acest agent.",
+      "willChange": "Se va modifica",
+      "unchanged": "Nicio modificare",
+      "cliMissing": "Interfața CLI Labcron nu este disponibilă. Copiază comanda de mai sus.",
+      "error": "Agentul nu a putut fi configurat."
+    },
     "openCodex": {
       "button": "Deschide Codex cu Labcron",
       "home": "Dosar personal",

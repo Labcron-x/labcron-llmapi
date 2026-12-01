@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/page-header'
 import { CopyButton } from '@/components/copy-button'
 import { AgentIcon } from '@/components/agent-icons'
 import { OpenCodexButton } from '@/components/agents/open-codex-button'
+import { SetupAgentButton } from '@/components/agents/setup-agent-button'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -48,6 +49,10 @@ function WebAgentsPage() {
   const { data: keyData } = useQuery<KeyResponse>({
     queryKey: ['api-key'],
     queryFn: () => apiFetch('/api/settings/api-key'),
+  })
+  const setupAccess = useQuery<{ local: boolean }>({
+    queryKey: ['agents', 'setup-access'],
+    queryFn: () => apiFetch('/api/agents/setup', { cache: 'no-store' }),
   })
   const seen = useRecentAgents()
   const origin = import.meta.env.DEV
@@ -143,6 +148,13 @@ function WebAgentsPage() {
                   </div>
                 </div>
                 {tool.id === 'codex' && <OpenCodexButton />}
+                {tool.configType === 'file' && tool.id !== 'codex' && (
+                  <SetupAgentButton
+                    tool={tool.id}
+                    local={setupAccess.data?.local}
+                    accessError={setupAccess.isError && !setupAccess.data}
+                  />
+                )}
                 <div>
                   <p className="text-xs font-medium">{t('agents.manualLabel')}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{t('agents.manualHint')}</p>

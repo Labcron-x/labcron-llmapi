@@ -1287,6 +1287,14 @@
     "passwordMin": "לפחות {min} דמויות"
   },
   "agents": {
+    "setup": {
+      "button": "הגדרה",
+      "localOnly": "כדי להגדיר את הסוכן, יש לפתוח את לוח הבקרה במחשב שבו פועל Labcron.",
+      "willChange": "ישתנה",
+      "unchanged": "ללא שינויים",
+      "cliMissing": "כלי שורת הפקודה של Labcron אינו זמין. העתיקו את הפקודה שמופיעה למעלה.",
+      "error": "לא ניתן היה להגדיר את הסוכן."
+    },
     "openCodex": {
       "button": "פתיחת Codex עם Labcron",
       "home": "תיקיית הבית",

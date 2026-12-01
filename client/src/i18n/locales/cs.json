@@ -1287,6 +1287,14 @@
     "passwordMin": "Alespoň {min} postavy"
   },
   "agents": {
+    "setup": {
+      "button": "Nastavit",
+      "localOnly": "Chcete-li nastavit tohoto agenta, otevřete panel na počítači, kde běží Labcron.",
+      "willChange": "Změní se",
+      "unchanged": "Beze změn",
+      "cliMissing": "Labcron CLI není k dispozici. Zkopírujte příkaz výše.",
+      "error": "Agenta se nepodařilo nastavit."
+    },
     "openCodex": {
       "button": "Otevřít Codex s Labcronem",
       "home": "Domovská složka",

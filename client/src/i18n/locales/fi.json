@@ -1287,6 +1287,14 @@
     "passwordMin": "Vähintään {min} hahmoa"
   },
   "agents": {
+    "setup": {
+      "button": "Määritä",
+      "localOnly": "Määritä tämä agentti avaamalla hallintapaneeli tietokoneella, jossa Labcron on käynnissä.",
+      "willChange": "Muuttuu",
+      "unchanged": "Ei muutoksia",
+      "cliMissing": "Labcronin komentorivityökalu ei ole käytettävissä. Kopioi yllä oleva komento.",
+      "error": "Agentin määritys epäonnistui."
+    },
     "openCodex": {
       "button": "Avaa Codex Labcronilla",
       "home": "Kotikansio",

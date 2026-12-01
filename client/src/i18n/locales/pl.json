@@ -1287,6 +1287,14 @@
     "passwordMin": "Co najmniej {min} znaków"
   },
   "agents": {
+    "setup": {
+      "button": "Skonfiguruj",
+      "localOnly": "Otwórz panel na komputerze, na którym działa Labcron, aby skonfigurować tego agenta.",
+      "willChange": "Ulegnie zmianie",
+      "unchanged": "Brak zmian",
+      "cliMissing": "Interfejs CLI Labcron jest niedostępny. Skopiuj powyższe polecenie.",
+      "error": "Nie udało się skonfigurować agenta."
+    },
     "openCodex": {
       "button": "Otwórz Codex z Labcronem",
       "home": "Folder domowy",

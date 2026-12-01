@@ -1287,6 +1287,14 @@
     "passwordMin": "Åtminstone {min} karaktärer"
   },
   "agents": {
+    "setup": {
+      "button": "Konfigurera",
+      "localOnly": "Öppna kontrollpanelen på datorn som kör Labcron för att konfigurera den här agenten.",
+      "willChange": "Kommer att ändras",
+      "unchanged": "Inga ändringar",
+      "cliMissing": "Labcron CLI är inte tillgängligt. Kopiera kommandot ovan.",
+      "error": "Det gick inte att konfigurera agenten."
+    },
     "openCodex": {
       "button": "Öppna Codex med Labcron",
       "home": "Hemmapp",

@@ -1287,6 +1287,14 @@
     "passwordMin": "Ən azı {min} personaj"
   },
   "agents": {
+    "setup": {
+      "button": "Konfiqurasiya et",
+      "localOnly": "Bu agenti konfiqurasiya etmək üçün paneli Labcron-un işlədiyi kompüterdə açın.",
+      "willChange": "Dəyişəcək",
+      "unchanged": "Dəyişiklik yoxdur",
+      "cliMissing": "Labcron CLI əlçatan deyil. Yuxarıdakı əmri kopyalayın.",
+      "error": "Agenti konfiqurasiya etmək mümkün olmadı."
+    },
     "openCodex": {
       "button": "Codex-i Labcron ilə aç",
       "home": "Şəxsi qovluq",
