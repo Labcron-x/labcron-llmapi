@@ -85,15 +85,24 @@ describe('labcron: conversaciones de Codex', () => {
       const body: any = await res.json()
       expect(res.status).toBe(200)
       expect(body.perfilLabcron).toBe(true)
-      expect(body.sessions[0].comandos.orquestador).toBe(`cd "${CWD}" && codex resume ${S1} --profile labcron --sandbox workspace-write --ask-for-approval on-request`)
+      const comando: string = body.sessions[0].comandos.orquestador
+      expect(comando.startsWith(`cd "${CWD}" && codex resume ${S1} `)).toBe(true)
+      expect(comando).toContain(`-c model_providers.orq_labcron.base_url=http://127.0.0.1:${port}/v1`)
+      expect(comando).toContain('-m auto:smart')
+      expect(comando).not.toContain('--profile')
     } finally {
       server.close()
     }
   })
   it('arma el comando de reanudación con y sin cadena', async () => {
     const { codexCommand } = await import('../../routes/labcron.js')
-    const base = `codex resume ${S1} --profile labcron --sandbox workspace-write --ask-for-approval on-request`
-    expect(codexCommand(S1, false)).toBe(base)
-    expect(codexCommand(S1, true)).toBe(`${base} -m auto:codex-primero`)
+    const url = 'http://localhost:3001'
+    const proveedor = '-c model_provider=orq_labcron -c model_providers.orq_labcron.name=Labcron '
+      + '-c model_providers.orq_labcron.base_url=http://localhost:3001/v1 '
+      + '-c model_providers.orq_labcron.env_key=LABCRON_KEY -c model_providers.orq_labcron.requires_openai_auth=false'
+    const resto = '--sandbox workspace-write --ask-for-approval on-request'
+    // Sin --profile: Codex >= 0.134 lo rechaza si config.toml aún tiene [profiles.labcron].
+    expect(codexCommand(S1, false, url)).toBe(`codex resume ${S1} ${proveedor} -m auto:smart ${resto}`)
+    expect(codexCommand(S1, true, url)).toBe(`codex resume ${S1} ${proveedor} -m auto:codex-primero ${resto}`)
   })
 })

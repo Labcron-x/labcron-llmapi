@@ -179,8 +179,10 @@ describe('rutas del orquestador', () => {
     expect(lanzamiento().comando).not.toContain('auto:');
     guardar('.codex/config.toml', '[profiles.labcron]\nmodel = "auto:balanced"');
     expect((await continuar('codex')).status).toBe(200);
-    expect(lanzamiento().comando).toContain('labcron');
-    expect(lanzamiento().comando).not.toContain('auto:');
+    // Sin perfil elegido: proveedor por opciones -c y modelo por defecto, nunca --profile (Codex >= 0.134).
+    expect(lanzamiento().comando).toContain('orq_labcron');
+    expect(lanzamiento().comando).toContain('auto:smart');
+    expect(lanzamiento().comando).not.toContain('--profile');
   });
 
   it('rechaza peticiones externas, modos inválidos, carpetas fuera de la lista y API sin clave', async () => {

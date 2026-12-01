@@ -324,8 +324,23 @@ function cadenaExiste(nombre: string): boolean {
   } catch { return false; }
 }
 
-export function codexCommand(sessionId: string, conCadena: boolean): string {
-  return `codex resume ${sessionId} --profile labcron --sandbox workspace-write --ask-for-approval on-request${conCadena ? ' -m auto:codex-primero' : ''}`;
+// El proveedor viaja en opciones -c y no en `--profile labcron`: Codex >= 0.134 ya no lee
+// [profiles.<nombre>] de config.toml y rechaza --profile mientras ese bloque exista.
+const opcionesCodexLabcron = (url: string) => [
+  '-c', 'model_provider=orq_labcron',
+  '-c', 'model_providers.orq_labcron.name=Labcron',
+  '-c', `model_providers.orq_labcron.base_url=${url}/v1`,
+  '-c', 'model_providers.orq_labcron.env_key=LABCRON_KEY',
+  '-c', 'model_providers.orq_labcron.requires_openai_auth=false',
+];
+
+function argumentosCodex(sessionId: string, conCadena: boolean, url: string): string[] {
+  return ['resume', sessionId, ...opcionesCodexLabcron(url), '-m', conCadena ? 'auto:codex-primero' : 'auto:smart',
+    '--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'];
+}
+
+export function codexCommand(sessionId: string, conCadena: boolean, url: string): string {
+  return ['codex', ...argumentosCodex(sessionId, conCadena, url)].join(' ');
 }
 
 function proyectosOrquestador(home: string): string[] {
@@ -387,9 +402,10 @@ labcronRouter.post('/iniciar-orquestador', async (req: Request, res: Response) =
 labcronRouter.get('/codex-sessions', (req: Request, res: Response) => {
   const conCadena = cadenaExiste('codex-primero');
   const sessions = listCodexSessions(15).map(s => ({
-    ...s, comandos: { orquestador: `cd "${s.cwd}" && ${codexCommand(s.sessionId, conCadena)}` },
+    ...s, comandos: { orquestador: `cd "${s.cwd}" && ${codexCommand(s.sessionId, conCadena, routerUrl(req))}` },
   }));
-  res.json({ sessions, puedeAbrir: isLoopback(req), perfilLabcron: codexTieneperfil() });
+  // Ya no hace falta el perfil labcron de Codex: el proveedor va en opciones -c (ver codexCommand).
+  res.json({ sessions, puedeAbrir: isLoopback(req), perfilLabcron: true });
 });
 
 // Solo desde esta PC y solo para sesiones leídas del disco: el cliente nunca elige carpeta ni comando.
@@ -412,11 +428,8 @@ labcronRouter.post('/codex-continue', async (req: Request, res: Response) => {
     const ruta = rutaPerfil(req, 'codex');
     if (ruta) {
       await abrirTerminal('codex', true, s.cwd, os.homedir(), undefined, sessionId, { ...ruta, seguir: true });
-    } else if (!codexTieneperfil()) {
-      res.status(409).json({ error: { message: 'Falta el perfil labcron de Codex. Corre: bash ~/.codex/skills/orquestar-codex/instalar.sh' } });
-      return;
     } else {
-      abrirCodexAnterior(sessionId, s.cwd, cadenaExiste('codex-primero') || req.body?.cadena === true);
+      abrirCodexAnterior(sessionId, s.cwd, cadenaExiste('codex-primero') || req.body?.cadena === true, routerUrl(req));
     }
   } catch (err: any) {
     res.status(500).json({ error: { message: `No pude abrir la terminal: ${err?.message ?? err}. Usa el comando para copiar.` } });
@@ -425,8 +438,8 @@ labcronRouter.post('/codex-continue', async (req: Request, res: Response) => {
   res.json({ ok: true, sessionId, cwd: s.cwd });
 });
 
-function abrirCodexAnterior(sessionId: string, cwd: string, conCadena: boolean) {
-  const cmd = codexCommand(sessionId, conCadena);
+function abrirCodexAnterior(sessionId: string, cwd: string, conCadena: boolean, url: string) {
+  const cmd = codexCommand(sessionId, conCadena, url);
   const env = { ...process.env, LABCRON_KEY: getUnifiedApiKey() };
   if (process.platform === 'win32') {
     spawn('cmd.exe', ['/c', 'start', '"Labcron Codex"', 'cmd', '/k', cmd],
@@ -435,7 +448,6 @@ function abrirCodexAnterior(sessionId: string, cwd: string, conCadena: boolean) 
     const script = `cd ${JSON.stringify(cwd)} && LABCRON_KEY=${env.LABCRON_KEY} ${cmd}`;
     spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(script)}`], { detached: true, stdio: 'ignore' }).unref();
   } else {
-    spawn('x-terminal-emulator', ['-e', 'codex', 'resume', sessionId, '--profile', 'labcron', '--sandbox', 'workspace-write', '--ask-for-approval', 'on-request',
-      ...(conCadena ? ['-m', 'auto:codex-primero'] : [])], { cwd, env, detached: true, stdio: 'ignore' }).unref();
+    spawn('x-terminal-emulator', ['-e', 'codex', ...argumentosCodex(sessionId, conCadena, url)], { cwd, env, detached: true, stdio: 'ignore' }).unref();
   }
 }
