@@ -90,6 +90,10 @@ const navItems = [
   // /premium para el dueño; reactivar aquí cuando Labcron ofrezca su propio servicio.
 ]
 
+// Analytics lives in the three-dots menu on desktop to free space in the top bar; the
+// mobile menu below still lists every entry in navItems.
+const desktopNavItems = navItems.filter((item) => item.to !== '/analytics')
+
 // The modality pages behind "Models"; surfaced in the nav dropdown and
 // the mobile submenu so Fusion/Embeddings/Image/Audio are discoverable without
 // first landing on the chat table.
@@ -153,7 +157,7 @@ function NavItem({ to, children }: { to: string; children: React.ReactNode }) {
 function Brand() {
   return (
     <Link to="/" className="flex items-center gap-2 transition-opacity hover:opacity-70">
-      <img src={`${import.meta.env.BASE_URL}labcron-logo.png`} alt="" className="m-1.5 size-[70px] shrink-0 rounded-full border-2 border-[aliceblue] p-0.5" />
+      <img src={`${import.meta.env.BASE_URL}labcron-logo.png`} alt="" className="m-1.5 size-[70px] shrink-0 rounded-full border-4 border-[aliceblue] p-0.5" />
       <span className="text-xl font-semibold tracking-tight">Labcron - x</span>
     </Link>
   )
@@ -304,7 +308,7 @@ function Navbar() {
             className="ms-10 hidden items-center gap-6 md:flex"
             style={isDesktopApp ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
           >
-            {navItems.map((item) => {
+            {desktopNavItems.map((item) => {
               const menu = navMenus[item.to]
               return menu ? (
                 // Split control: the label navigates, the chevron reveals the
@@ -355,6 +359,18 @@ function Navbar() {
                 <MoreHorizontal />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuGroup>
+                  {analyticsItems.map((entry) => (
+                    <DropdownMenuItem
+                      key={entry.to}
+                      onClick={() => navigate(entry.to)}
+                      className={location.pathname.startsWith(entry.to) ? 'bg-accent text-accent-foreground font-medium' : undefined}
+                    >
+                      {t(entry.labelKey)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
                 <AccountMenuItems
                   showUpgrade={showUpgrade}
                   showLocalCredentials={showLocalCredentials}
