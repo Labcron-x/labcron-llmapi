@@ -20,6 +20,7 @@ import type { ApiKey } from '../../../../shared/types'
 import { ModelPerformance } from './model-performance'
 import { ModelStatus } from './model-status'
 import { ProfileConnection } from './profile-connection'
+import { ProfileOrchestrator } from './profile-orchestrator'
 
 export function ModelProfiles({ keys }: { keys: ApiKey[] | undefined }) {
   const { t, locale } = useI18n()
@@ -116,13 +117,13 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
           </ul>
         </CardContent>
       </Card>
-      {profile && <ProfileEditor key={profile.id} profile={profile} keys={keys} />}
+      {profile && <ProfileEditor key={profile.id} profile={profile} keys={keys} profiles={profiles} />}
     </div>
     </>
   )
 }
 
-function ProfileEditor({ profile, keys }: { profile: Chain; keys: ApiKey[] | undefined }) {
+function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiKey[] | undefined; profiles: { data: Chain[] | undefined } }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [newName, setNewName] = useState<string | null>(null)
@@ -278,6 +279,7 @@ function ProfileEditor({ profile, keys }: { profile: Chain; keys: ApiKey[] | und
         </CardContent>
       </Card>
       <ProfileConnection name={profile.name} />
+      <ProfileOrchestrator profile={profile} profiles={profiles} />
     </div>
   )
 }

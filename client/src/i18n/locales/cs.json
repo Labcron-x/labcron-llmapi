@@ -39,7 +39,11 @@
     "projectsError": "Could not load project folders.",
     "localOnly": "Open the dashboard on the computer running Labcron to start an orchestrator.",
     "noProjects": "No folders were found in ~/proyectos or in recent conversations.",
-    "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
+    "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config.",
+    "profileTitle": "Profile orchestrator",
+    "profileReplace": "Replace with {profile}. Press to continue.",
+    "profileInvalid": "Profiles with invalid names cannot be activated.",
+    "toggleProfile": "Activate {name} with this profile"
   },
   "modelConfig": {
     "routerProfile": "Profil směrovače",
@@ -62,7 +66,9 @@
     "helpStep4": "4. Easiest: in the Orchestrator page, switch on “Use my model profile” for Claude or Codex and pick this profile. By hand, run the commands below in Claude Code or Codex.",
     "howClaude": "In Claude Code",
     "howCodex": "In Codex",
-    "howCodexNote": "Codex needs its “labcron” profile installed once (bash ~/.codex/skills/orquestar-codex/instalar.sh)."
+    "howCodexNote": "Codex needs its “labcron” profile installed once (bash ~/.codex/skills/orquestar-codex/instalar.sh).",
+    "orchestratorHelp": "Terminals opened from the dashboard use this profile. It does not change the global Claude or Codex settings.",
+    "replacesOther": "Turning it on replaces {profile}."
   },
   "nav": {
     "modelConfig": "Profily modelů",

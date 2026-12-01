@@ -39,7 +39,11 @@
     "projectsError": "No se pudieron cargar las carpetas de proyecto.",
     "localOnly": "Abre el panel en la computadora donde corre Labcron para iniciar un orquestador.",
     "noProjects": "No se encontraron carpetas en ~/proyectos ni en las conversaciones recientes.",
-    "apiKeyMissing": "Para habilitar Codex (API key), configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config."
+    "apiKeyMissing": "Para habilitar Codex (API key), configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config.",
+    "profileTitle": "Orquestador del perfil",
+    "profileReplace": "Reemplazar con {profile}. Presiona para continuar.",
+    "profileInvalid": "Perfiles con nombre inválido no tienen permiso para activarse.",
+    "toggleProfile": "Activar {name} con este perfil"
   },
   "modelConfig": {
     "routerProfile": "Perfil del router",
@@ -62,7 +66,9 @@
     "helpStep4": "4. Lo más fácil: en la página Orquestador, activa «Usar mi perfil de modelos» en Claude o Codex y elige este perfil. A mano, corre los comandos de abajo en Claude Code o en Codex.",
     "howClaude": "En Claude Code",
     "howCodex": "En Codex",
-    "howCodexNote": "Codex necesita su perfil «labcron» instalado una vez (bash ~/.codex/skills/orquestar-codex/instalar.sh)."
+    "howCodexNote": "Codex necesita su perfil «labcron» instalado una vez (bash ~/.codex/skills/orquestar-codex/instalar.sh).",
+    "orchestratorHelp": "Las terminales abiertas desde el panel usan este perfil. No cambia la configuración global de Claude ni de Codex.",
+    "replacesOther": "Si lo enciendes, este perfil reemplaza a {profile}."
   },
   "nav": {
     "modelConfig": "Perfiles de modelos",
