@@ -1,10 +1,7 @@
-import { createRequire } from 'node:module';
 import { Router } from 'express';
-import type Catalog from '../data/proveedores-catalogo.json';
+import { catalog } from '../data/proveedores-catalogo.js';
 import { getDb } from '../db/index.js';
 import { MODEL_PRICING } from '../db/model-pricing.js';
-
-const catalog: typeof Catalog = createRequire(import.meta.url)('../data/proveedores-catalogo.json');
 
 export const modelConfigRouter = Router();
 
