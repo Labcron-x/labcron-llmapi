@@ -35,6 +35,7 @@
 | T14 | Tope de gasto por key y autoajuste con costo | codex | @high | Opcional: solo con aprobación explícita (toca el núcleo del router) |
 | T15 | Orquestador: interruptor y selector de perfil para Claude y Codex (solo sesiones lanzadas desde el panel) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados). Pendiente: probar abriendo una terminal real; avisar si el perfil tiene espacios en el nombre |
 | T16 | Perfiles de modelos: arrastrar para ordenar los modelos (principal arriba) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados). Pendiente: prueba visual con ratón |
+| T17 | Perfiles de modelos: tarjeta Estado (bolitas verde/gris: perfil activo, orquestador Claude/Codex, último modelo) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados). Pendiente: prueba visual |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -42,6 +43,8 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 - agy sin cuota individual hasta ~2026-12-03; mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
+
+0b. Pendiente de decisión del usuario: lista de prioridad de agentes del orquestador (T18 panel + T19 skill; una lista global con codex, agy, opencode, gemini-cli, labcron e interruptor por agente). Falta confirmar dónde guardar los cambios de la skill (`actualizar.sh` hace git pull).
 
 0. Lote panel de modelos: T11, T12 y T13 hechas (la pestaña Proveedores se quitó a pedido del usuario; las keys se cargan en /keys). T14 (tope de gasto) opcional, solo con aprobación. Seguir con T12 y T13 (en paralelo, archivos distintos) en panel nuevo `/config-modelos`; NO tocar /keys, Fallback, Analytics ni el router (ver prohibidos en cada tarea). El usuario pidió no hacer push. Ojo: lanzar.sh dejó una carpeta suelta cuando ya existía el directorio del worktree; borrar `../wt-*` viejos antes de lanzar.
 
