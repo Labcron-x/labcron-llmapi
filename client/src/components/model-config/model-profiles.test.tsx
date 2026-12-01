@@ -107,14 +107,49 @@ it('redirects to Profiles and saves the visible models in order with a copyable 
     await wait(() => expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(2))
     expect(profile.routing_strategy).toBe('priority')
     expect(container.textContent).not.toMatch(/Other relay|Anonymous/)
-    for (const input of container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) act(() => input.click())
+    const inputs = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    inputs.forEach((input, index) => {
+      act(() => input.click())
+      vi.spyOn(input.closest('li')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, index * 48, 320, 48))
+    })
+    const firstModel = () => container.querySelector('input[type="checkbox"]')?.closest('li')?.textContent
     click('Subir Relay')
+    expect(firstModel()).toMatch(/Relay.*Principal/)
+    click('Bajar Relay')
+    expect(firstModel()).toMatch(/Native.*Principal/)
+
+    const handle = button('Arrastra para reordenar el modelo Relay')!
+    const press = (code: string) => act(() => {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, code }))
+    })
+    act(() => handle.focus())
+    press('Space')
+    await wait(() => expect(handle.getAttribute('aria-pressed')).toBe('true'))
+    press('ArrowUp')
+    press('Space')
+    expect(firstModel()).toMatch(/Relay.*Principal/)
+    click('Bajar Relay')
+
+    const pointer = (target: EventTarget, type: string, clientY: number) => act(() => {
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, isPrimary: true, clientX: 280, clientY }))
+    })
+    pointer(handle, 'pointerdown', 72)
+    pointer(document, 'pointermove', 24)
+    expect(inputs[0].closest('li')!.querySelector('span[aria-hidden="true"].top-0')).not.toBeNull()
+    pointer(document, 'pointerup', 24)
+    expect(firstModel()).toMatch(/Relay.*Principal/)
+
+    // The pointer sensor suppresses the click generated immediately after a drop.
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)) })
     click('Guardar cambios')
-    await wait(() => expect(button('Guardar cambios')?.disabled).toBe(true))
+    await wait(() => {
+      expect(button('Guardar cambios')?.disabled).toBe(true)
+      expect(button('Descartar')).toBeUndefined()
+    })
     expect(save).toHaveBeenCalledWith([
       { modelDbId: 2, priority: 1, enabled: true }, { modelDbId: 1, priority: 2, enabled: true },
     ])
-    expect(container.textContent).toContain('Principal')
+    expect(firstModel()).toMatch(/Relay.*Principal/)
 
     await wait(() => expect(container.querySelector('option[value="7"]')).not.toBeNull())
     act(() => {

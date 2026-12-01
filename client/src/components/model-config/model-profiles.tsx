@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, pointerWithin, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Chain } from '@/components/chain-manager'
 import { ConfirmButton } from '@/components/confirm-button'
@@ -12,6 +15,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { memberProviderLabel, type FallbackEntry } from '@/lib/routing'
+import { cn } from '@/lib/utils'
 import type { ApiKey } from '../../../../shared/types'
 import { ModelPerformance } from './model-performance'
 import { ProfileConnection } from './profile-connection'
@@ -122,6 +126,10 @@ function ProfileEditor({ profile, keys }: { profile: Chain; keys: ApiKey[] | und
   const [newName, setNewName] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [draft, setDraft] = useState<number[] | null>(null)
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
   const fallbackUrl = `/api/fallback?profile=${profile.id}`
   const chainKey = ['fallback', 'chain', profile.id]
   const chain = useQuery({ queryKey: chainKey, queryFn: () => apiFetch<FallbackEntry[]>(fallbackUrl) })
@@ -188,6 +196,13 @@ function ProfileEditor({ profile, keys }: { profile: Chain; keys: ApiKey[] | und
     setDraft(ordered)
   }
 
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    if (busy || !over || active.id === over.id) return
+    const from = selected.findIndex(id => id === active.id)
+    const to = selected.findIndex(id => id === over.id)
+    if (from >= 0 && to >= 0) move(from, to - from)
+  }
+
   return (
     <div className="space-y-4">
       <Card>
@@ -226,33 +241,21 @@ function ProfileEditor({ profile, keys }: { profile: Chain; keys: ApiKey[] | und
             <>
               <Input type="search" aria-label={t('playground.searchModels')} placeholder={t('playground.searchModels')}
                 value={search} onChange={event => setSearch(event.target.value)} />
-              <ul className="max-h-96 divide-y overflow-y-auto rounded-lg border">
-                {[...selected.map(id => byId.get(id)!), ...unselected].map(row => {
-                  const index = selected.indexOf(row.modelDbId)
-                  return (
-                    <li key={row.modelDbId} className="flex min-h-12 items-center gap-2 px-3 py-2">
-                      <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                        <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={index >= 0} disabled={busy}
-                          onChange={event => setDraft(event.target.checked
-                            ? [...selected, row.modelDbId]
-                            : selected.filter(id => id !== row.modelDbId))} />
-                        <span className="min-w-0 break-all">
-                          {row.displayName} <span className="text-xs text-muted-foreground">· {memberProviderLabel(row, available)}</span>
-                        </span>
-                      </label>
-                      {index === 0 && <Badge variant="secondary">{t('modelConfig.primary')}</Badge>}
-                      {index >= 0 && (
-                        <div className="flex shrink-0">
-                          <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveUp')} ${row.displayName}`}
-                            disabled={busy || index === 0} onClick={() => move(index, -1)}><ChevronUp /></Button>
-                          <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveDown')} ${row.displayName}`}
-                            disabled={busy || index === selected.length - 1} onClick={() => move(index, 1)}><ChevronDown /></Button>
-                        </div>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
+              <DndContext sensors={sensors} onDragEnd={handleDragEnd}
+                collisionDetection={args => args.pointerCoordinates ? pointerWithin(args) : closestCenter(args)}>
+                <SortableContext items={selected} strategy={verticalListSortingStrategy}>
+                  <ul className="max-h-96 divide-y overflow-y-auto rounded-lg border">
+                    {[...selected.map(id => byId.get(id)!), ...unselected].map(row => {
+                      const index = selected.indexOf(row.modelDbId)
+                      return (
+                        <ProfileModelRow key={row.modelDbId} row={row} provider={memberProviderLabel(row, available)}
+                          index={index} count={selected.length} busy={busy} onMove={offset => move(index, offset)}
+                          onToggle={checked => setDraft(checked ? [...selected, row.modelDbId] : selected.filter(id => id !== row.modelDbId))} />
+                      )
+                    })}
+                  </ul>
+                </SortableContext>
+              </DndContext>
               {term && !unselected.length && <p className="text-sm text-muted-foreground">{t('models.noMatches')}</p>}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" size="sm" disabled={!dirty || busy} onClick={() => save.mutate()}>{t('common.saveChanges')}</Button>
@@ -274,5 +277,52 @@ function ProfileEditor({ profile, keys }: { profile: Chain; keys: ApiKey[] | und
       </Card>
       <ProfileConnection name={profile.name} />
     </div>
+  )
+}
+
+function ProfileModelRow({ row, provider, index, count, busy, onMove, onToggle }: {
+  row: FallbackEntry
+  provider: string
+  index: number
+  count: number
+  busy: boolean
+  onMove: (offset: number) => void
+  onToggle: (checked: boolean) => void
+}) {
+  const { t } = useI18n()
+  const selected = index >= 0
+  const canDrag = selected && count > 1 && !busy
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, activeIndex } =
+    useSortable({ id: row.modelDbId, disabled: { draggable: !canDrag, droppable: !canDrag } })
+
+  return (
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn('relative flex min-h-12 items-center gap-2 px-3 py-2', isDragging && 'z-10 bg-card ring-2 ring-inset ring-primary')}>
+      {isOver && activeIndex !== index && (
+        <span aria-hidden="true" className={cn('pointer-events-none absolute inset-x-2 z-20 h-0.5 bg-primary',
+          activeIndex > index ? 'top-0' : 'bottom-0')} />
+      )}
+      <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={selected} disabled={busy}
+          onChange={event => onToggle(event.target.checked)} />
+        <span className="min-w-0 break-all">
+          {row.displayName} <span className="text-xs text-muted-foreground">· {provider}</span>
+        </span>
+      </label>
+      {index === 0 && <Badge variant="secondary">{t('modelConfig.primary')}</Badge>}
+      {selected && (
+        <div className="flex shrink-0">
+          <Button {...attributes} {...listeners} ref={setActivatorNodeRef} type="button" variant="ghost" size="icon-xs"
+            className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing" disabled={!canDrag}
+            aria-label={`${t('models.dragToReorderGroup')} ${row.displayName}`} title={t('models.dragToReorder')}>
+            <GripVertical />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveUp')} ${row.displayName}`}
+            disabled={busy || index === 0} onClick={() => onMove(-1)}><ChevronUp /></Button>
+          <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveDown')} ${row.displayName}`}
+            disabled={busy || index === count - 1} onClick={() => onMove(1)}><ChevronDown /></Button>
+        </div>
+      )}
+    </li>
   )
 }
