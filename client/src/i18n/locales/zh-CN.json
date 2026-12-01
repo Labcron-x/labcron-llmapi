@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "智能体优先级",
+    "priorityHelp": "编排器会先使用列表最上方的智能体。如果它失败或用完配额，编排器会切换到下一个启用的智能体。已禁用的智能体会被跳过。",
+    "priorityPosition": "第 {position} 位",
+    "priorityLoadError": "无法加载智能体优先级。",
+    "prioritySaveError": "无法保存智能体优先级。",
+    "prioritySaved": "已保存智能体优先级。",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

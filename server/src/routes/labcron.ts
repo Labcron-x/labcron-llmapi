@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
 import { leerLimitesClaude, leerLimitesCodex } from '../lib/orquestador-limites.js';
+import { guardarPrioridad, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
 import { abrirTerminal, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
 
 export const labcronRouter = Router();
@@ -95,6 +96,28 @@ function rutaPerfil(req: Request, proveedor: Proveedor) {
   if (id === null) return undefined;
   return { url: routerUrl(req), modelo: `auto:${nombrePerfil(id) ?? 'balanced'}`, clave: getUnifiedApiKey() };
 }
+
+labcronRouter.route('/orquestador-prioridad')
+  .get((_req, res) => {
+    try {
+      res.json({ agentes: leerPrioridad(os.homedir()) });
+    } catch {
+      res.status(500).json({ error: { message: 'No se pudo leer la prioridad de agentes.' } });
+    }
+  })
+  .put((req, res) => {
+    const agentes = validarPrioridad(req.body?.agentes);
+    if (!agentes) {
+      res.status(400).json({ error: { message: 'Prioridad de agentes inválida.' } });
+      return;
+    }
+    try {
+      guardarPrioridad(os.homedir(), agentes);
+      res.json({ agentes });
+    } catch {
+      res.status(500).json({ error: { message: 'No se pudo guardar la prioridad de agentes.' } });
+    }
+  });
 
 labcronRouter.route('/orquestador-perfil/:proveedor')
   .all((req, res, next) => {

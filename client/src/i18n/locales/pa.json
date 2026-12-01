@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "ਏਜੰਟਾਂ ਦੀ ਤਰਜੀਹ",
+    "priorityHelp": "ਆਰਕੈਸਟਰੇਟਰ ਪਹਿਲਾਂ ਸੂਚੀ ਵਿੱਚ ਸਭ ਤੋਂ ਉੱਪਰਲੇ ਏਜੰਟ ਨੂੰ ਵਰਤਦਾ ਹੈ। ਜੇ ਉਹ ਅਸਫਲ ਹੋ ਜਾਵੇ ਜਾਂ ਉਸ ਦਾ ਕੋਟਾ ਮੁੱਕ ਜਾਵੇ, ਤਾਂ ਇਹ ਅਗਲੇ ਸਰਗਰਮ ਏਜੰਟ ਕੋਲ ਜਾਂਦਾ ਹੈ। ਬੰਦ ਕੀਤੇ ਏਜੰਟਾਂ ਨੂੰ ਛੱਡ ਦਿੱਤਾ ਜਾਂਦਾ ਹੈ।",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "ਏਜੰਟਾਂ ਦੀ ਤਰਜੀਹ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ।",
+    "prioritySaveError": "ਏਜੰਟਾਂ ਦੀ ਤਰਜੀਹ ਸੁਰੱਖਿਅਤ ਨਹੀਂ ਹੋ ਸਕੀ।",
+    "prioritySaved": "ਏਜੰਟਾਂ ਦੀ ਤਰਜੀਹ ਸੁਰੱਖਿਅਤ ਹੋ ਗਈ।",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

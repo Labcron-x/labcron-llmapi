@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "නියෝජිත ප්‍රමුඛතාව",
+    "priorityHelp": "සම්බන්ධීකාරකය මුලින්ම ලැයිස්තුවේ ඉහළින් ඇති නියෝජිතයා භාවිත කරයි. එය අසාර්ථක වුවහොත් හෝ කෝටාව අවසන් වුවහොත් ඊළඟ සක්‍රිය නියෝජිතයා වෙත මාරු වේ. අක්‍රිය නියෝජිතයන් මඟ හැරේ.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "නියෝජිත ප්‍රමුඛතාව පූරණය කළ නොහැකි විය.",
+    "prioritySaveError": "නියෝජිත ප්‍රමුඛතාව සුරැකිය නොහැකි විය.",
+    "prioritySaved": "නියෝජිත ප්‍රමුඛතාව සුරැකිණි.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "ایجنٹوں کی ترجیح",
+    "priorityHelp": "آرکسٹریٹر پہلے فہرست کے سب سے اوپر والے ایجنٹ کو استعمال کرتا ہے۔ اگر وہ ناکام ہو جائے یا اس کا کوٹہ ختم ہو جائے تو یہ اگلے فعال ایجنٹ پر جاتا ہے۔ غیر فعال ایجنٹ استعمال نہیں ہوتے۔",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "ایجنٹوں کی ترجیح لوڈ نہیں ہو سکی۔",
+    "prioritySaveError": "ایجنٹوں کی ترجیح محفوظ نہیں ہو سکی۔",
+    "prioritySaved": "ایجنٹوں کی ترجیح محفوظ ہو گئی۔",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "ఏజెంట్ల ప్రాధాన్యం",
+    "priorityHelp": "సమన్వయకర్త ముందుగా జాబితాలో పైభాగంలోని ఏజెంట్‌ను ఉపయోగిస్తుంది. అది విఫలమైతే లేదా కోటా అయిపోతే తదుపరి సక్రియ ఏజెంట్‌కు మారుతుంది. నిలిపివేసిన ఏజెంట్లను దాటవేస్తుంది.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "ఏజెంట్ల ప్రాధాన్యాన్ని లోడ్ చేయలేకపోయాం.",
+    "prioritySaveError": "ఏజెంట్ల ప్రాధాన్యాన్ని సేవ్ చేయలేకపోయాం.",
+    "prioritySaved": "ఏజెంట్ల ప్రాధాన్యం సేవ్ చేయబడింది.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

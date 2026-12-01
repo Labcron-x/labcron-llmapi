@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Kipaumbele cha mawakala",
+    "priorityHelp": "Mratibu huanza na wakala aliye juu ya orodha. Wakala huyo akishindwa au akimaliza mgao wake, mratibu huhamia kwa wakala hai anayefuata. Mawakala waliozimwa hurukwa.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Imeshindwa kupakia kipaumbele cha mawakala.",
+    "prioritySaveError": "Imeshindwa kuhifadhi kipaumbele cha mawakala.",
+    "prioritySaved": "Kipaumbele cha mawakala kimehifadhiwa.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

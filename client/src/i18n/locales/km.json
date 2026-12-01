@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "អាទិភាពភ្នាក់ងារ",
+    "priorityHelp": "កម្មវិធីសម្របសម្រួលប្រើភ្នាក់ងារនៅលើគេក្នុងបញ្ជីមុន។ បើវាបរាជ័យ ឬអស់កូតា កម្មវិធីនឹងប្ដូរទៅភ្នាក់ងារសកម្មបន្ទាប់។ ភ្នាក់ងារដែលបានបិទនឹងត្រូវរំលង។",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "មិនអាចផ្ទុកអាទិភាពភ្នាក់ងារបានទេ។",
+    "prioritySaveError": "មិនអាចរក្សាទុកអាទិភាពភ្នាក់ងារបានទេ។",
+    "prioritySaved": "បានរក្សាទុកអាទិភាពភ្នាក់ងារ។",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

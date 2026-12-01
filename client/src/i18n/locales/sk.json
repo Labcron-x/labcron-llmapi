@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Priorita agentov",
+    "priorityHelp": "Orchestrátor najskôr použije agenta na začiatku zoznamu. Ak agent zlyhá alebo vyčerpá kvótu, orchestrátor prejde na ďalšieho aktívneho agenta. Vypnutí agenti sa preskakujú.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Prioritu agentov sa nepodarilo načítať.",
+    "prioritySaveError": "Prioritu agentov sa nepodarilo uložiť.",
+    "prioritySaved": "Priorita agentov bola uložená.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

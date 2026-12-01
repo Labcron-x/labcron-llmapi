@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Mức ưu tiên của tác nhân",
+    "priorityHelp": "Bộ điều phối dùng tác nhân ở đầu danh sách trước. Nếu tác nhân đó thất bại hoặc hết hạn mức, bộ điều phối chuyển sang tác nhân đang hoạt động tiếp theo. Các tác nhân bị tắt sẽ được bỏ qua.",
+    "priorityPosition": "Thứ {position}",
+    "priorityLoadError": "Không thể tải mức ưu tiên của tác nhân.",
+    "prioritySaveError": "Không thể lưu mức ưu tiên của tác nhân.",
+    "prioritySaved": "Đã lưu mức ưu tiên của tác nhân.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

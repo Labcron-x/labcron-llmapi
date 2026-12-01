@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "एजेन्ट प्राथमिकता",
+    "priorityHelp": "अर्केस्ट्रेटरले सूचीको सबैभन्दा माथिको एजेन्ट पहिले प्रयोग गर्छ। त्यो असफल भएमा वा कोटा सकिएमा अर्को सक्रिय एजेन्टमा जान्छ। निष्क्रिय एजेन्टहरू प्रयोग हुँदैनन्।",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "एजेन्ट प्राथमिकता लोड गर्न सकिएन।",
+    "prioritySaveError": "एजेन्ट प्राथमिकता सुरक्षित गर्न सकिएन।",
+    "prioritySaved": "एजेन्ट प्राथमिकता सुरक्षित भयो।",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

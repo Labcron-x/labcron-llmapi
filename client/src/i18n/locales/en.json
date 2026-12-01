@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Agent priority",
+    "priorityHelp": "The orchestrator uses the agent at the top first. If it fails or runs out of quota, it moves to the next active agent. Disabled agents are skipped.",
+    "priorityPosition": "#{position}",
+    "priorityLoadError": "Could not load agent priority.",
+    "prioritySaveError": "Could not save agent priority.",
+    "prioritySaved": "Agent priority saved.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

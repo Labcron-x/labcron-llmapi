@@ -8,6 +8,7 @@ import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { PageHeader } from '@/components/page-header'
+import { PrioridadAgentes } from '@/components/orquestador/prioridad-agentes'
 
 type Proveedor = 'claude' | 'codex'
 type Comandos = { bash?: string; powershell?: string; orquestador: string }
@@ -579,6 +580,7 @@ export default function OrquestadorPage() {
       />
       <div className="space-y-6">
         <MedidoresLimites />
+        <PrioridadAgentes />
         <IniciarOrquestador />
         <div className="grid gap-6 lg:grid-cols-2">
           <TarjetaClaude />

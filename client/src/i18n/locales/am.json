@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "የወኪሎች ቅድሚያ",
+    "priorityHelp": "አስተባባሪው ከላይ ያለውን ወኪል ቀድሞ ይጠቀማል። ካልሰራ ወይም ኮታው ካለቀ ወደ ቀጣዩ ንቁ ወኪል ይሄዳል። የቦዘኑ ወኪሎች አይጠቀሙም።",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "የወኪሎችን ቅድሚያ መጫን አልተቻለም።",
+    "prioritySaveError": "የወኪሎችን ቅድሚያ ማስቀመጥ አልተቻለም።",
+    "prioritySaved": "የወኪሎች ቅድሚያ ተቀምጧል።",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

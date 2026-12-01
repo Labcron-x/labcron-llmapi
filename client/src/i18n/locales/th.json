@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "ลำดับความสำคัญของเอเจนต์",
+    "priorityHelp": "ตัวประสานงานใช้เอเจนต์บนสุดของรายการก่อน หากเอเจนต์นั้นทำงานไม่สำเร็จหรือโควตาหมด ระบบจะเปลี่ยนไปใช้เอเจนต์ที่เปิดใช้งานลำดับถัดไป เอเจนต์ที่ปิดใช้งานจะถูกข้าม",
+    "priorityPosition": "ที่ {position}",
+    "priorityLoadError": "โหลดลำดับความสำคัญของเอเจนต์ไม่ได้",
+    "prioritySaveError": "บันทึกลำดับความสำคัญของเอเจนต์ไม่ได้",
+    "prioritySaved": "บันทึกลำดับความสำคัญของเอเจนต์แล้ว",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

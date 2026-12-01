@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "代理程式優先順序",
+    "priorityHelp": "協調器會先使用清單最上方的代理程式。若該代理程式失敗或用完配額，協調器會切換至下一個已啟用的代理程式。已停用的代理程式會被略過。",
+    "priorityPosition": "第 {position} 位",
+    "priorityLoadError": "無法載入代理程式優先順序。",
+    "prioritySaveError": "無法儲存代理程式優先順序。",
+    "prioritySaved": "已儲存代理程式優先順序。",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

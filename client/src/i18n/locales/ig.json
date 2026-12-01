@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Usoro mkpa nke ndị nnọchi anya",
+    "priorityHelp": "Onye nhazi na-amalite na onye nnọchi anya dị n’elu ndepụta. Ọ bụrụ na ọ daa ma ọ bụ oke ojiji ya agwụ, a na-aga na nke ọzọ na-arụ ọrụ. A naghị eji ndị agbanyụrụ.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Enweghị ike ibunye usoro mkpa nke ndị nnọchi anya.",
+    "prioritySaveError": "Enweghị ike ịchekwa usoro mkpa nke ndị nnọchi anya.",
+    "prioritySaved": "Echekwara usoro mkpa nke ndị nnọchi anya.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

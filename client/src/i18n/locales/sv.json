@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Agentprioritet",
+    "priorityHelp": "Orkestreraren använder först agenten högst upp i listan. Om den misslyckas eller förbrukar sin kvot går orkestreraren vidare till nästa aktiva agent. Inaktiverade agenter hoppas över.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Det gick inte att läsa in agentprioriteten.",
+    "prioritySaveError": "Det gick inte att spara agentprioriteten.",
+    "prioritySaved": "Agentprioriteten har sparats.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

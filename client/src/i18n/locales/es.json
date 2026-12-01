@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Prioridad de agentes",
+    "priorityHelp": "El orquestador usa primero el de arriba y, si falla o se queda sin cuota, pasa al siguiente activo. Los desactivados no se usan.",
+    "priorityPosition": "{position}.º",
+    "priorityLoadError": "No se pudo cargar la prioridad de agentes.",
+    "prioritySaveError": "No se pudo guardar la prioridad de agentes.",
+    "prioritySaved": "Prioridad de agentes guardada.",
     "useModelProfile": "Usar mi perfil de modelos",
     "chooseModelProfile": "Elige un perfil de modelos",
     "profileEnabled": "Activo con {perfil}. Las terminales del panel usan Labcron.",

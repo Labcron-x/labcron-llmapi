@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "एजंटांचा प्राधान्यक्रम",
+    "priorityHelp": "समन्वयक यादीतील सर्वांत वरचा एजंट प्रथम वापरतो. तो अयशस्वी झाला किंवा त्याचा कोटा संपला, तर समन्वयक पुढील सक्रिय एजंटकडे वळतो. निष्क्रिय एजंट वापरले जात नाहीत.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "एजंटांचा प्राधान्यक्रम लोड करता आला नाही.",
+    "prioritySaveError": "एजंटांचा प्राधान्यक्रम जतन करता आला नाही.",
+    "prioritySaved": "एजंटांचा प्राधान्यक्रम जतन केला.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

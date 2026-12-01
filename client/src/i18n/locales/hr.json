@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Prioritet agenata",
+    "priorityHelp": "Orkestrator najprije koristi agenta na vrhu popisa. Ako ne uspije ili potroši kvotu, prelazi na sljedećeg aktivnog agenta. Isključeni agenti se ne koriste.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Učitavanje prioriteta agenata nije uspjelo.",
+    "prioritySaveError": "Spremanje prioriteta agenata nije uspjelo.",
+    "prioritySaved": "Prioritet agenata je spremljen.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

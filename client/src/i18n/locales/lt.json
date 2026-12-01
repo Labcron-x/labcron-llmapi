@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Agentų prioritetas",
+    "priorityHelp": "Orkestratorius pirmiausia naudoja sąrašo viršuje esantį agentą. Jei jis nesuveikia arba išnaudoja kvotą, pereinama prie kito aktyvaus agento. Išjungti agentai praleidžiami.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Nepavyko įkelti agentų prioriteto.",
+    "prioritySaveError": "Nepavyko išsaugoti agentų prioriteto.",
+    "prioritySaved": "Agentų prioritetas išsaugotas.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",
