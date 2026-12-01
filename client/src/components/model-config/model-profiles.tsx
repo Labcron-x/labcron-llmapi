@@ -1,0 +1,240 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import type { Chain } from '@/components/chain-manager'
+import { ConfirmButton } from '@/components/confirm-button'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { useI18n } from '@/i18n'
+import { apiFetch } from '@/lib/api'
+import { memberProviderLabel, type FallbackEntry } from '@/lib/routing'
+import type { ApiKey } from '../../../../shared/types'
+import { ProfileConnection } from './profile-connection'
+
+export function ModelProfiles({ keys }: { keys: ApiKey[] | undefined }) {
+  const { t } = useI18n()
+  const queryClient = useQueryClient()
+  const [name, setName] = useState('')
+  const [selectedId, setSelectedId] = useState<number>()
+  const profiles = useQuery({
+    queryKey: ['profiles'],
+    queryFn: () => apiFetch<Chain[]>('/api/profiles'),
+  })
+  const create = useMutation({
+    mutationFn: (name: string) => apiFetch<Chain>('/api/profiles', {
+      method: 'POST', body: JSON.stringify({ name, empty: true }),
+    }),
+    onSuccess: async profile => {
+      setName('')
+      setSelectedId(profile.id)
+      queryClient.setQueryData<Chain[]>(['profiles'], current => [...(current ?? []), profile])
+      try {
+        await apiFetch(`/api/profiles/${profile.id}`, {
+          method: 'PUT', body: JSON.stringify({ routing_strategy: 'priority' }),
+        })
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: ['profiles'] })
+      }
+    },
+  })
+  const profile = profiles.data?.find(item => item.id === selectedId) ?? profiles.data?.[0]
+
+  return (
+    <div className="grid items-start gap-4 md:grid-cols-[16rem_minmax(0,1fr)]">
+      <Card>
+        <CardContent className="space-y-4">
+          <form className="flex gap-2" onSubmit={event => {
+            event.preventDefault()
+            if (name.trim()) create.mutate(name.trim())
+          }}>
+            <Input aria-label={t('modelConfig.profileName')} placeholder={t('modelConfig.profileName')}
+              required maxLength={20} value={name} onChange={event => setName(event.target.value)} disabled={create.isPending} />
+            <Button type="submit" disabled={!name.trim() || create.isPending}>{t('chains.create')}</Button>
+          </form>
+          {profiles.isPending && <p role="status">{t('common.loading')}</p>}
+          {profiles.isError && (
+            <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+              {profiles.error.message}
+              <Button type="button" variant="outline" size="sm" onClick={() => void profiles.refetch()}>{t('errors.tryAgain')}</Button>
+            </p>
+          )}
+          <ul className="space-y-1">
+            {profiles.data?.map(item => (
+              <li key={item.id}>
+                <Button type="button" className="w-full justify-start" aria-pressed={item.id === profile?.id}
+                  variant={item.id === profile?.id ? 'secondary' : 'ghost'} onClick={() => setSelectedId(item.id)}>
+                  {item.name}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+      {profile && <ProfileEditor key={profile.id} profile={profile} keys={keys} />}
+    </div>
+  )
+}
+
+function ProfileEditor({ profile, keys }: { profile: Chain; keys: ApiKey[] | undefined }) {
+  const { t } = useI18n()
+  const queryClient = useQueryClient()
+  const [newName, setNewName] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [draft, setDraft] = useState<number[] | null>(null)
+  const fallbackUrl = `/api/fallback?profile=${profile.id}`
+  const chainKey = ['fallback', 'chain', profile.id]
+  const chain = useQuery({ queryKey: chainKey, queryFn: () => apiFetch<FallbackEntry[]>(fallbackUrl) })
+  const edit = useMutation({
+    mutationFn: (changes: { name: string } | { routing_strategy: 'priority' }) => apiFetch<Chain>(`/api/profiles/${profile.id}`, {
+      method: 'PUT', body: JSON.stringify(changes),
+    }),
+    onSuccess: updated => {
+      queryClient.setQueryData<Chain[]>(['profiles'], current => current?.map(item => item.id === updated.id ? updated : item))
+      setNewName(null)
+      return queryClient.invalidateQueries({ queryKey: ['profiles'], exact: true })
+    },
+  })
+  const remove = useMutation({
+    mutationFn: () => apiFetch(`/api/profiles/${profile.id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.setQueryData<Chain[]>(['profiles'], current => current?.filter(item => item.id !== profile.id))
+      return queryClient.invalidateQueries({ queryKey: ['profiles'] })
+    },
+  })
+
+  const entries = chain.data ?? []
+  const providerKeys = keys?.filter(key => key.enabled && !key.keyless) ?? []
+  const available = entries.filter(row => providerKeys.some(key => {
+    if (key.platform !== row.platform) return false
+    if (row.platform !== 'custom') return true
+    if (row.endpointScope) return key.baseUrl?.trim().replace(/\/+$/, '') === row.endpointScope
+    return row.keyId == null || row.keyId === key.id
+  }))
+  const byId = new Map(available.map(row => [row.modelDbId, row]))
+  const saved = available.filter(row => row.enabled).map(row => row.modelDbId)
+  const selected = (draft ?? saved).filter(id => byId.has(id))
+  const dirty = selected.length !== saved.length || selected.some((id, index) => id !== saved[index])
+  const save = useMutation({
+    mutationFn: () => {
+      // The endpoint upserts only submitted rows. Keep hidden models and their
+      // priorities intact when a provider key goes away.
+      const used = new Set(entries.filter(row => row.enabled && !byId.has(row.modelDbId)).map(row => row.priority))
+      let priority = 0
+      const enabled = selected.map(modelDbId => {
+        do { priority += 1 } while (used.has(priority))
+        return { modelDbId, priority, enabled: true }
+      })
+      const disabled = available.filter(row => row.enabled && !selected.includes(row.modelDbId))
+        .map(({ modelDbId, priority }) => ({ modelDbId, priority, enabled: false }))
+      return apiFetch(fallbackUrl, { method: 'PUT', body: JSON.stringify([...enabled, ...disabled]) })
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: chainKey, exact: true })
+      setDraft(null)
+    },
+  })
+
+  const busy = save.isPending || edit.isPending || remove.isPending
+  const canEditName = profile.type === 'custom'
+  const term = search.trim().toLowerCase()
+  const unselected = available.filter(row => !selected.includes(row.modelDbId) &&
+    `${row.displayName} ${row.modelId} ${memberProviderLabel(row, available)}`.toLowerCase().includes(term))
+
+  function move(index: number, offset: number) {
+    const ordered = [...selected]
+    const [modelDbId] = ordered.splice(index, 1)
+    ordered.splice(index + offset, 0, modelDbId)
+    setDraft(ordered)
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">{profile.name}</h2>
+            {canEditName && newName === null && (
+              <div className="flex gap-1">
+                <Button type="button" variant="ghost" size="sm" disabled={busy}
+                  onClick={() => setNewName(profile.name)}>{t('playgroundSessions.rename')}</Button>
+                <ConfirmButton size="sm" disabled={busy} onConfirm={() => remove.mutate()}>{t('common.delete')}</ConfirmButton>
+              </div>
+            )}
+          </div>
+          {newName !== null && (
+            <form className="flex flex-wrap gap-2" onSubmit={event => {
+              event.preventDefault()
+              if (newName.trim() && newName.trim() !== profile.name) edit.mutate({ name: newName.trim() })
+            }}>
+              <Input className="w-auto max-w-full" aria-label={t('modelConfig.profileName')} required maxLength={20}
+                value={newName} onChange={event => setNewName(event.target.value)} disabled={busy} />
+              <Button type="submit" size="sm" disabled={!newName.trim() || newName.trim() === profile.name || busy}>{t('common.save')}</Button>
+              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setNewName(null)}>{t('common.cancel')}</Button>
+            </form>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {chain.isPending && <p role="status">{t('common.loading')}</p>}
+          {chain.isError && (
+            <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+              {chain.error.message}
+              <Button type="button" variant="outline" size="sm" onClick={() => void chain.refetch()}>{t('errors.tryAgain')}</Button>
+            </p>
+          )}
+          {chain.isSuccess && keys && (available.length ? (
+            <>
+              <Input type="search" aria-label={t('playground.searchModels')} placeholder={t('playground.searchModels')}
+                value={search} onChange={event => setSearch(event.target.value)} />
+              <ul className="max-h-96 divide-y overflow-y-auto rounded-lg border">
+                {[...selected.map(id => byId.get(id)!), ...unselected].map(row => {
+                  const index = selected.indexOf(row.modelDbId)
+                  return (
+                    <li key={row.modelDbId} className="flex min-h-12 items-center gap-2 px-3 py-2">
+                      <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                        <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={index >= 0} disabled={busy}
+                          onChange={event => setDraft(event.target.checked
+                            ? [...selected, row.modelDbId]
+                            : selected.filter(id => id !== row.modelDbId))} />
+                        <span className="min-w-0 break-all">
+                          {row.displayName} <span className="text-xs text-muted-foreground">· {memberProviderLabel(row, available)}</span>
+                        </span>
+                      </label>
+                      {index === 0 && <Badge variant="secondary">{t('modelConfig.primary')}</Badge>}
+                      {index >= 0 && (
+                        <div className="flex shrink-0">
+                          <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveUp')} ${row.displayName}`}
+                            disabled={busy || index === 0} onClick={() => move(index, -1)}><ChevronUp /></Button>
+                          <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveDown')} ${row.displayName}`}
+                            disabled={busy || index === selected.length - 1} onClick={() => move(index, 1)}><ChevronDown /></Button>
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              {term && !unselected.length && <p className="text-sm text-muted-foreground">{t('models.noMatches')}</p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" size="sm" disabled={!dirty || busy} onClick={() => save.mutate()}>{t('common.saveChanges')}</Button>
+                {dirty && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>{t('common.discard')}</Button>}
+                {profile.routing_strategy !== 'priority' && (
+                  <Button type="button" size="sm" variant="outline" disabled={busy}
+                    onClick={() => edit.mutate({ routing_strategy: 'priority' })}>
+                    {t('strategies.title')} · {t('strategies.manual')}
+                  </Button>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t('models.noModelsTitle')} · <Link to="/keys" className="underline">{t('nav.keys')}</Link>
+            </p>
+          ))}
+        </CardContent>
+      </Card>
+      <ProfileConnection name={profile.name} />
+    </div>
+  )
+}

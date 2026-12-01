@@ -30,11 +30,15 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "profiles": "Profili",
+    "profileName": "Nome del profilo",
+    "primary": "Principale",
+    "pasteClientKey": "Incolla la chiave client salvata",
     "free": "Gratis",
     "paid": "A pagamento"
   },
   "nav": {
-    "modelConfig": "Impostazioni dei modelli",
+    "modelConfig": "Profili dei modelli",
     "models": "Modelli",
     "playground": "Playground",
     "keys": "Chiavi",

@@ -80,7 +80,7 @@ const navItems = [
   { to: '/models', labelKey: 'nav.models' },
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/keys', labelKey: 'nav.keys' },
-  { to: '/config-modelos', labelKey: 'nav.modelConfig' },
+  { to: '/perfiles-modelos', labelKey: 'nav.modelConfig' },
   { to: '/agents', labelKey: 'nav.agents' },
   // Labcron: sección propia (texto en español, sin clave de i18n).
   { to: '/orquestador', labelKey: 'nav.orquestador', label: 'Orquestador' },
@@ -534,7 +534,8 @@ function App() {
                       <Route path="/models/decision" element={<DecisionPage />} />
                       <Route path="/playground" element={<PlaygroundPage />} />
                       <Route path="/keys" element={<KeysPage />} />
-                      <Route path="/config-modelos" element={<ModelConfigPage />} />
+                      <Route path="/perfiles-modelos" element={<ModelConfigPage />} />
+                      <Route path="/config-modelos" element={<Navigate to="/perfiles-modelos" replace />} />
                       <Route path="/agents" element={<AgentsPage />} />
                       <Route path="/orquestador" element={<OrquestadorPage />} />
                       <Route path="/skills" element={<SkillsPage />} />

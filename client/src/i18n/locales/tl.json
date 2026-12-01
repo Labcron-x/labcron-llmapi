@@ -30,11 +30,15 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "profiles": "Mga profile",
+    "profileName": "Pangalan ng profile",
+    "primary": "Pangunahin",
+    "pasteClientKey": "I-paste ang naka-save na client key",
     "free": "Libre",
     "paid": "May bayad"
   },
   "nav": {
-    "modelConfig": "Mga setting ng modelo",
+    "modelConfig": "Mga profile ng modelo",
     "models": "Mga Modelo",
     "playground": "Palaruan",
     "keys": "Mga Susi",

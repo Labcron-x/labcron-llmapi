@@ -30,11 +30,15 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "profiles": "சுயவிவரங்கள்",
+    "profileName": "சுயவிவரப் பெயர்",
+    "primary": "முதன்மை",
+    "pasteClientKey": "சேமித்த கிளையன்ட் விசையை ஒட்டவும்",
     "free": "இலவசம்",
     "paid": "கட்டணத்துடன்"
   },
   "nav": {
-    "modelConfig": "மாதிரி அமைப்புகள்",
+    "modelConfig": "மாதிரி சுயவிவரங்கள்",
     "models": "மாதிரிகள்",
     "playground": "விளையாட்டு மைதானம்",
     "keys": "விசைகள்",

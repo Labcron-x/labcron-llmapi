@@ -30,11 +30,15 @@
     "apiKeyMissing": "To enable Codex (API key), set ORQ_OPENAI_API_KEY in ~/.config/orquestar-agentes/config."
   },
   "modelConfig": {
+    "profiles": "ပရိုဖိုင်များ",
+    "profileName": "ပရိုဖိုင်အမည်",
+    "primary": "အဓိက",
+    "pasteClientKey": "သိမ်းထားသော ကလိုင်းယင့်ကီးကို ကူးထည့်ပါ",
     "free": "အခမဲ့",
     "paid": "အခပေး"
   },
   "nav": {
-    "modelConfig": "မော်ဒယ် ဆက်တင်များ",
+    "modelConfig": "မော်ဒယ် ပရိုဖိုင်များ",
     "models": "မော်ဒယ်များ",
     "playground": "ကစားကွင်း",
     "keys": "သော့များ",

@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { expect, it, vi } from 'vitest'
+import App from '@/App'
+import { copyText } from '@/lib/clipboard'
+
+vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn().mockResolvedValue(true) }))
+
+it('redirects to Profiles and saves the visible models in order with a copyable client configuration', async () => {
+  const clientKey = `sk-cp-${'a'.repeat(44)}1234`
+  const entries = [
+    { modelDbId: 1, modelId: 'native', displayName: 'Native', platform: 'groq', priority: 1, enabled: false },
+    { modelDbId: 2, modelId: 'relay', displayName: 'Relay', platform: 'custom', endpointScope: 'https://relay.example/v1', priority: 2, enabled: false },
+    { modelDbId: 3, modelId: 'hidden', displayName: 'Other relay', platform: 'custom', endpointScope: 'https://relay.example/v2', priority: 3, enabled: false },
+    { modelDbId: 4, modelId: 'anon', displayName: 'Anonymous', platform: 'kilo', priority: 4, enabled: false },
+  ]
+  let profile = { id: 2, name: 'programador', type: 'custom', routing_strategy: null as string | null }
+  let hasProfile = false
+  const defaultProfile = { id: 1, name: 'Default', type: 'default' }
+  const save = vi.fn((ordered: { modelDbId: number; priority: number; enabled: boolean }[]) => {
+    for (const row of ordered) Object.assign(entries.find(entry => entry.modelDbId === row.modelDbId)!, row)
+    entries.sort((a, b) => a.priority - b.priority)
+  })
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    if (path === '/api/auth/status') return Response.json({ authenticated: true, needsSetup: false })
+    if (path === '/api/update/release') return Response.json({ disabled: true })
+    if (path === '/api/settings/api-key') return Response.json({ apiKey: 'unified-fixture' })
+    if (path === '/api/client-profiles') return Response.json([{ id: 7, name: 'Ada', enabled: true, maskedKey: 'sk-c...1234' }])
+    if (path === '/api/keys') return Response.json([
+      { id: 1, platform: 'groq', enabled: true, keyless: false },
+      { id: 2, platform: 'custom', baseUrl: 'https://relay.example/v1/', enabled: true, keyless: false },
+      { id: 3, platform: 'custom', baseUrl: 'https://relay.example/v2', enabled: false, keyless: false },
+      { id: 4, platform: 'kilo', enabled: true, keyless: true },
+    ])
+    if (path === '/api/profiles' && init?.method === 'POST') {
+      expect(body).toEqual({ name: 'programador', empty: true })
+      hasProfile = true
+      return Response.json(profile, { status: 201 })
+    }
+    if (path === '/api/profiles/2' && init?.method === 'PUT') {
+      profile = { ...profile, ...body }
+      return Response.json(profile)
+    }
+    if (path === '/api/profiles/2' && init?.method === 'DELETE') {
+      hasProfile = false
+      return Response.json({ success: true })
+    }
+    if (path === '/api/profiles') return Response.json(hasProfile ? [defaultProfile, profile] : [defaultProfile])
+    if (path === '/api/fallback?profile=2') {
+      if (init?.method === 'PUT') {
+        save(body)
+        return Response.json({ success: true })
+      }
+      return Response.json(entries)
+    }
+    if (path === '/api/fallback?profile=1') return Response.json([])
+    if (path === '/api/model-config') return Response.json([
+      { id: 'fixture', name: 'Provider catalog fixture', baseUrl: 'https://catalog.example/v1', pricingUrl: 'https://catalog.example', models: [] },
+    ])
+    return Response.json({})
+  })
+
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('__SERVER_PORT__', '3001')
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('fetch', fetchMock)
+  window.localStorage.setItem('freellmapi.locale', 'es')
+  window.history.replaceState(null, '', '/config-modelos')
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  const button = (label: string) => Array.from(container.querySelectorAll('button'))
+    .find(node => (node.getAttribute('aria-label') ?? node.textContent?.trim()) === label)
+  const wait = async (assertion: () => void) => {
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      assertion()
+    })
+  }
+  const click = (label: string) => act(() => button(label)!.click())
+  const fill = (selector: string, value: string) => {
+    const input = container.querySelector<HTMLInputElement>(selector)!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  try {
+    act(() => root.render(<App />))
+    await wait(() => {
+      expect(window.location.pathname).toBe('/perfiles-modelos')
+      expect(container.querySelector('h1')?.textContent).toBe('Perfiles de modelos')
+      expect(container.querySelector('nav a[href="/perfiles-modelos"]')?.textContent).toBe('Perfiles de modelos')
+      expect(button('Perfiles')?.getAttribute('aria-selected')).toBe('true')
+    })
+    fill('form input', 'programador')
+    click('Crear')
+    await wait(() => expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(2))
+    expect(profile.routing_strategy).toBe('priority')
+    expect(container.textContent).not.toMatch(/Other relay|Anonymous/)
+    for (const input of container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) act(() => input.click())
+    click('Subir Relay')
+    click('Guardar cambios')
+    await wait(() => expect(button('Guardar cambios')?.disabled).toBe(true))
+    expect(save).toHaveBeenCalledWith([
+      { modelDbId: 2, priority: 1, enabled: true }, { modelDbId: 1, priority: 2, enabled: true },
+    ])
+    expect(container.textContent).toContain('Principal')
+
+    await wait(() => expect(container.querySelector('option[value="7"]')).not.toBeNull())
+    act(() => {
+      const select = container.querySelector('select')!
+      select.value = '7'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    fill('input[type="password"]', clientKey)
+    click('Copiar')
+    await wait(() => expect(JSON.parse(vi.mocked(copyText).mock.calls[0][0])).toEqual({
+      base_url: expect.stringMatching(/\/v1$/), model: 'auto:programador', api_key: clientKey,
+    }))
+    expect(container.textContent).not.toContain(clientKey)
+
+    click('Cambiar nombre')
+    fill('input[value="programador"]', 'arquitecto')
+    click('Guardar')
+    await wait(() => expect(container.querySelector('pre')?.textContent).toContain('auto:arquitecto'))
+    click('Eliminar')
+    click('Confirmar')
+    await wait(() => expect(button('arquitecto')).toBeUndefined())
+    click('Proveedores')
+    await wait(() => expect(container.textContent).toContain('Provider catalog fixture'))
+  } finally {
+    act(() => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
