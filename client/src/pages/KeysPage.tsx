@@ -122,44 +122,42 @@ export default function KeysPage() {
 
   return (
     <div>
-      <PageHeader
-        title={t('keys.pageTitle')}
-        description={t('keys.pageDescription')}
-        actions={
-          <>
-            {(tab === 'providers' || tab === 'quotaSignals') && keys.length > 0 && (
-              <Button variant="outline" size="sm" onClick={() => checkAll.mutate()} disabled={checkAll.isPending}>
-                {checkAll.isPending ? t('keys.checking') : t('keys.checkAll')}
+      {/* Title on its own row; tabs and actions get a second full-width row so they do not squeeze the header. */}
+      <PageHeader title={t('keys.pageTitle')} description={t('keys.pageDescription')} divider={false} />
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-6">
+        <SegmentedControl
+          value={tab}
+          onValueChange={setTab}
+          options={KEYS_TABS.map(tb => ({ value: tb.id, label: t(tb.labelKey) }))}
+          ariaLabel={t('keys.pageTitle')}
+          className="w-full sm:w-auto"
+        />
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          {(tab === 'providers' || tab === 'quotaSignals') && keys.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => checkAll.mutate()} disabled={checkAll.isPending}>
+              {checkAll.isPending ? t('keys.checking') : t('keys.checkAll')}
+            </Button>
+          )}
+          {keys.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>
+              <Download className="size-3.5" />
+              {t('keys.export')}
+            </Button>
+          )}
+          {tab === 'providers' && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => openAddKey('', 'import')}>
+                <Upload className="size-3.5" />
+                {t('keys.importButton')}
               </Button>
-            )}
-            {keys.length > 0 && (
-              <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>
-                <Download className="size-3.5" />
-                {t('keys.export')}
+              <Button size="sm" onClick={() => openAddKey('', 'custom')}>
+                <Plus className="size-3.5" />
+                {t('keys.paneCustomEndpoint')}
               </Button>
-            )}
-            {tab === 'providers' && (
-              <>
-                <Button variant="outline" size="sm" onClick={() => openAddKey('', 'import')}>
-                  <Upload className="size-3.5" />
-                  {t('keys.importButton')}
-                </Button>
-                <Button size="sm" onClick={() => openAddKey('', 'custom')}>
-                  <Plus className="size-3.5" />
-                  {t('keys.paneCustomEndpoint')}
-                </Button>
-              </>
-            )}
-            <SegmentedControl
-              value={tab}
-              onValueChange={setTab}
-              options={KEYS_TABS.map(tb => ({ value: tb.id, label: t(tb.labelKey) }))}
-              ariaLabel={t('keys.pageTitle')}
-              className="w-full sm:w-auto"
-            />
-          </>
-        }
-      />
+            </>
+          )}
+        </div>
+      </div>
 
       <div className="space-y-8">
         {tab === 'apiKey' && (
