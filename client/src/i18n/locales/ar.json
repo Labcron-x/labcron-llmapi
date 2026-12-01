@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "أولوية الوكلاء",
+    "priorityHelp": "يبدأ المنسّق بالوكيل في أعلى القائمة. إذا فشل أو نفدت حصته، ينتقل إلى الوكيل النشط التالي. يتخطّى المنسّق الوكلاء غير النشطين.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "تعذّر تحميل أولوية الوكلاء.",
+    "prioritySaveError": "تعذّر حفظ أولوية الوكلاء.",
+    "prioritySaved": "تم حفظ أولوية الوكلاء.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

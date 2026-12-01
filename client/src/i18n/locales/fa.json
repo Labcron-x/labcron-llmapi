@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "اولویت عامل‌ها",
+    "priorityHelp": "هماهنگ‌کننده ابتدا از عامل بالای فهرست استفاده می‌کند. اگر عامل ناموفق باشد یا سهمیه‌اش تمام شود، به عامل فعال بعدی می‌رود. عامل‌های غیرفعال استفاده نمی‌شوند.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "بارگیری اولویت عامل‌ها ممکن نبود.",
+    "prioritySaveError": "ذخیرهٔ اولویت عامل‌ها ممکن نبود.",
+    "prioritySaved": "اولویت عامل‌ها ذخیره شد.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

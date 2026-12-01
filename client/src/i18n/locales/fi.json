@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Agenttien järjestys",
+    "priorityHelp": "Orkestraattori käyttää ensin listan ylintä agenttia. Jos se epäonnistuu tai kiintiö loppuu, orkestraattori siirtyy seuraavaan aktiiviseen agenttiin. Käytöstä poistettuja agentteja ei käytetä.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Agenttien järjestyksen lataaminen epäonnistui.",
+    "prioritySaveError": "Agenttien järjestyksen tallentaminen epäonnistui.",
+    "prioritySaved": "Agenttien järjestys tallennettiin.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

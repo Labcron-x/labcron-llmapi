@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "에이전트 우선순위",
+    "priorityHelp": "오케스트레이터는 목록 맨 위의 에이전트를 먼저 사용합니다. 실패하거나 할당량이 소진되면 다음 활성 에이전트로 넘어갑니다. 비활성화된 에이전트는 건너뜁니다.",
+    "priorityPosition": "{position}위",
+    "priorityLoadError": "에이전트 우선순위를 불러오지 못했습니다.",
+    "prioritySaveError": "에이전트 우선순위를 저장하지 못했습니다.",
+    "prioritySaved": "에이전트 우선순위를 저장했습니다.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

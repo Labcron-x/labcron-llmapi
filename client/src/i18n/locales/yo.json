@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Ipò ààyò àwọn aṣojú",
+    "priorityHelp": "Aláṣètò máa ń lo aṣojú tó wà lókè àtòjọ kọ́kọ́. Tí kò bá ṣiṣẹ́ tàbí tí ìpín rẹ̀ bá tán, aláṣètò máa lọ sí aṣojú tó ń ṣiṣẹ́ tó tẹ̀ lé e. A máa fo àwọn aṣojú tí a ti pa.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "A kò lè ṣàkójọ ipò ààyò àwọn aṣojú.",
+    "prioritySaveError": "A kò lè fi ipò ààyò àwọn aṣojú pamọ́.",
+    "prioritySaved": "A ti fi ipò ààyò àwọn aṣojú pamọ́.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

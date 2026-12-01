@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "ଏଜେଣ୍ଟମାନଙ୍କ ଅଗ୍ରାଧିକାର",
+    "priorityHelp": "ସମନ୍ୱୟକାରୀ ପ୍ରଥମେ ତାଲିକାର ଶୀର୍ଷରେ ଥିବା ଏଜେଣ୍ଟକୁ ବ୍ୟବହାର କରେ। ସେହି ଏଜେଣ୍ଟ ବିଫଳ ହେଲେ କିମ୍ବା କୋଟା ସରିଗଲେ ପରବର୍ତ୍ତୀ ସକ୍ରିୟ ଏଜେଣ୍ଟକୁ ବ୍ୟବହାର କରେ। ନିଷ୍କ୍ରିୟ ଏଜେଣ୍ଟଗୁଡ଼ିକ ବ୍ୟବହୃତ ହୁଅନ୍ତି ନାହିଁ।",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "ଏଜେଣ୍ଟମାନଙ୍କ ଅଗ୍ରାଧିକାର ଲୋଡ୍ କରିହେଲା ନାହିଁ।",
+    "prioritySaveError": "ଏଜେଣ୍ଟମାନଙ୍କ ଅଗ୍ରାଧିକାର ସଞ୍ଚୟ କରିହେଲା ନାହିଁ।",
+    "prioritySaved": "ଏଜେଣ୍ଟମାନଙ୍କ ଅଗ୍ରାଧିକାର ସଞ୍ଚୟ ହୋଇଛି।",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

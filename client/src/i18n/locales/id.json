@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Prioritas agen",
+    "priorityHelp": "Orkestrator menggunakan agen teratas terlebih dahulu. Jika agen gagal atau kehabisan kuota, orkestrator beralih ke agen aktif berikutnya. Agen yang dinonaktifkan dilewati.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Prioritas agen tidak dapat dimuat.",
+    "prioritySaveError": "Prioritas agen tidak dapat disimpan.",
+    "prioritySaved": "Prioritas agen telah disimpan.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Aracı önceliği",
+    "priorityHelp": "Orkestratör önce listenin en üstündeki aracıyı kullanır. Aracı başarısız olursa veya kotası dolarsa sıradaki etkin aracıya geçer. Devre dışı aracılar atlanır.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Aracı önceliği yüklenemedi.",
+    "prioritySaveError": "Aracı önceliği kaydedilemedi.",
+    "prioritySaved": "Aracı önceliği kaydedildi.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

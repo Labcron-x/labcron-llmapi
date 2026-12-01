@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "முகவர்களின் முன்னுரிமை",
+    "priorityHelp": "ஒருங்கிணைப்பான் பட்டியலில் மேலுள்ள முகவரை முதலில் பயன்படுத்தும். அது தோல்வியடைந்தாலோ ஒதுக்கீடு தீர்ந்தாலோ அடுத்த செயலில் உள்ள முகவருக்கு மாறும். முடக்கப்பட்ட முகவர்கள் தவிர்க்கப்படுவர்.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "முகவர்களின் முன்னுரிமையை ஏற்ற முடியவில்லை.",
+    "prioritySaveError": "முகவர்களின் முன்னுரிமையைச் சேமிக்க முடியவில்லை.",
+    "prioritySaved": "முகவர்களின் முன்னுரிமை சேமிக்கப்பட்டது.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

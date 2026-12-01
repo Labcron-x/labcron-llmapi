@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Prioritatea agenților",
+    "priorityHelp": "Orchestratorul folosește mai întâi agentul din fruntea listei. Dacă acesta eșuează sau își epuizează cota, trece la următorul agent activ. Agenții dezactivați sunt omiși.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Prioritatea agenților nu a putut fi încărcată.",
+    "prioritySaveError": "Prioritatea agenților nu a putut fi salvată.",
+    "prioritySaved": "Prioritatea agenților a fost salvată.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

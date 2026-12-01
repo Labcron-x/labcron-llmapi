@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "ಏಜೆಂಟ್‌ಗಳ ಆದ್ಯತೆ",
+    "priorityHelp": "ಸಂಯೋಜಕವು ಮೊದಲು ಪಟ್ಟಿಯ ಮೇಲಿರುವ ಏಜೆಂಟ್ ಅನ್ನು ಬಳಸುತ್ತದೆ. ಅದು ವಿಫಲವಾದರೆ ಅಥವಾ ಕೋಟಾ ಮುಗಿದರೆ ಮುಂದಿನ ಸಕ್ರಿಯ ಏಜೆಂಟ್‌ಗೆ ಬದಲಾಗುತ್ತದೆ. ನಿಷ್ಕ್ರಿಯ ಏಜೆಂಟ್‌ಗಳನ್ನು ಬಳಸುವುದಿಲ್ಲ.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "ಏಜೆಂಟ್‌ಗಳ ಆದ್ಯತೆಯನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.",
+    "prioritySaveError": "ಏಜೆಂಟ್‌ಗಳ ಆದ್ಯತೆಯನ್ನು ಉಳಿಸಲಾಗಲಿಲ್ಲ.",
+    "prioritySaved": "ಏಜೆಂಟ್‌ಗಳ ಆದ್ಯತೆಯನ್ನು ಉಳಿಸಲಾಗಿದೆ.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Priyoridad ng mga ahente",
+    "priorityHelp": "Unang ginagamit ng tagapag-ugnay ang ahente sa itaas ng listahan. Kung pumalya ito o naubos ang quota, lilipat sa susunod na aktibong ahente. Nilalaktawan ang mga naka-disable na ahente.",
+    "priorityPosition": "Ika-{position}",
+    "priorityLoadError": "Hindi ma-load ang priyoridad ng mga ahente.",
+    "prioritySaveError": "Hindi ma-save ang priyoridad ng mga ahente.",
+    "prioritySaved": "Na-save ang priyoridad ng mga ahente.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

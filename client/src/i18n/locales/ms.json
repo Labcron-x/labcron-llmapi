@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Keutamaan ejen",
+    "priorityHelp": "Pengatur menggunakan ejen teratas dalam senarai terlebih dahulu. Jika ejen gagal atau kehabisan kuota, pengatur beralih kepada ejen aktif seterusnya. Ejen yang dinyahaktifkan dilangkau.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Keutamaan ejen tidak dapat dimuatkan.",
+    "prioritySaveError": "Keutamaan ejen tidak dapat disimpan.",
+    "prioritySaved": "Keutamaan ejen telah disimpan.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

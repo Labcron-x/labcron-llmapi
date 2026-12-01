@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "აგენტების პრიორიტეტი",
+    "priorityHelp": "ორკესტრატორი ჯერ სიის სათავეში მყოფ აგენტს იყენებს. თუ ის ვერ იმუშავებს ან კვოტა ამოეწურება, ორკესტრატორი შემდეგ აქტიურ აგენტზე გადადის. გამორთული აგენტები არ გამოიყენება.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "აგენტების პრიორიტეტი ვერ ჩაიტვირთა.",
+    "prioritySaveError": "აგენტების პრიორიტეტი ვერ შეინახა.",
+    "prioritySaved": "აგენტების პრიორიტეტი შენახულია.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

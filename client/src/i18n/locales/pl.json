@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Priorytet agentów",
+    "priorityHelp": "Orkiestrator zaczyna od agenta na górze listy. Jeśli agent zawiedzie lub wyczerpie limit, orkiestrator przechodzi do następnego aktywnego agenta. Wyłączeni agenci są pomijani.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Nie udało się wczytać priorytetu agentów.",
+    "prioritySaveError": "Nie udało się zapisać priorytetu agentów.",
+    "prioritySaved": "Zapisano priorytet agentów.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

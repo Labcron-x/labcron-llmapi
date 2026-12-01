@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Ügynökök prioritása",
+    "priorityHelp": "A vezérlő először a lista tetején lévő ügynököt használja. Hiba vagy a kvóta kimerülése esetén a következő aktív ügynökre vált. A kikapcsolt ügynököket kihagyja.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Az ügynökök prioritását nem sikerült betölteni.",
+    "prioritySaveError": "Az ügynökök prioritását nem sikerült menteni.",
+    "prioritySaved": "Az ügynökök prioritása mentve.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

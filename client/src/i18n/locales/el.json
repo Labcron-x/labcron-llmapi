@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Προτεραιότητα πρακτόρων",
+    "priorityHelp": "Ο ενορχηστρωτής ξεκινά με τον πρώτο πράκτορα στη λίστα. Αν αποτύχει ή εξαντλήσει το όριό του, περνά στον επόμενο ενεργό πράκτορα. Οι απενεργοποιημένοι πράκτορες δεν χρησιμοποιούνται.",
+    "priorityPosition": "{position}η",
+    "priorityLoadError": "Δεν ήταν δυνατή η φόρτωση της προτεραιότητας πρακτόρων.",
+    "prioritySaveError": "Δεν ήταν δυνατή η αποθήκευση της προτεραιότητας πρακτόρων.",
+    "prioritySaved": "Η προτεραιότητα πρακτόρων αποθηκεύτηκε.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

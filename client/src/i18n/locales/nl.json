@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Agentprioriteit",
+    "priorityHelp": "De orchestrator gebruikt eerst de bovenste agent. Als die faalt of zijn quotum bereikt, gaat de orchestrator door naar de volgende actieve agent. Uitgeschakelde agents worden overgeslagen.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "De agentprioriteit kon niet worden geladen.",
+    "prioritySaveError": "De agentprioriteit kon niet worden opgeslagen.",
+    "prioritySaved": "Agentprioriteit opgeslagen.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

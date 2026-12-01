@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Agentprioritet",
+    "priorityHelp": "Orkestratoren bruger først agenten øverst på listen. Hvis agenten fejler eller løber tør for kvote, bruges den næste aktive agent. Deaktiverede agenter bruges ikke.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Agentprioriteten kunne ikke indlæses.",
+    "prioritySaveError": "Agentprioriteten kunne ikke gemmes.",
+    "prioritySaved": "Agentprioriteten er gemt.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

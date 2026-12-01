@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Fifikon wakilai",
+    "priorityHelp": "Mai tsara aikin yana fara da wakilin da ke saman jerin. Idan ya gaza ko kason amfaninsa ya ƙare, sai a koma ga wakili mai aiki na gaba. Ba a amfani da wakilan da aka kashe.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "An kasa loda fifikon wakilai.",
+    "prioritySaveError": "An kasa adana fifikon wakilai.",
+    "prioritySaved": "An adana fifikon wakilai.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

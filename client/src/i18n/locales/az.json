@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Agent prioriteti",
+    "priorityHelp": "Orkestrator əvvəlcə siyahının başındakı agentdən istifadə edir. Agent uğursuz olarsa və ya kvotası bitərsə, növbəti aktiv agentə keçir. Deaktiv agentlər istifadə olunmur.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Agent prioritetini yükləmək mümkün olmadı.",
+    "prioritySaveError": "Agent prioritetini yadda saxlamaq mümkün olmadı.",
+    "prioritySaved": "Agent prioriteti yadda saxlanıldı.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "Agentenpriorität",
+    "priorityHelp": "Der Orchestrator verwendet zuerst den obersten Agenten. Wenn dieser ausfällt oder sein Kontingent aufbraucht, wechselt er zum nächsten aktiven Agenten. Deaktivierte Agenten werden übersprungen.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "Die Agentenpriorität konnte nicht geladen werden.",
+    "prioritySaveError": "Die Agentenpriorität konnte nicht gespeichert werden.",
+    "prioritySaved": "Agentenpriorität gespeichert.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

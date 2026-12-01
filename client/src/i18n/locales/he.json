@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "סדר עדיפויות של סוכנים",
+    "priorityHelp": "המתזמר מתחיל בסוכן שבראש הרשימה. אם הסוכן נכשל או ממצה את המכסה שלו, המתזמר עובר לסוכן הפעיל הבא. סוכנים מושבתים אינם בשימוש.",
+    "priorityPosition": "{position}.",
+    "priorityLoadError": "לא ניתן לטעון את סדר העדיפויות של הסוכנים.",
+    "prioritySaveError": "לא ניתן לשמור את סדר העדיפויות של הסוכנים.",
+    "prioritySaved": "סדר העדיפויות של הסוכנים נשמר.",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",

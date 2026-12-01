@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "priorityTitle": "エージェントの優先順位",
+    "priorityHelp": "オーケストレーターは一覧の先頭のエージェントを最初に使います。失敗した場合や利用枠を使い切った場合は、次の有効なエージェントに切り替えます。無効なエージェントはスキップされます。",
+    "priorityPosition": "{position}位",
+    "priorityLoadError": "エージェントの優先順位を読み込めませんでした。",
+    "prioritySaveError": "エージェントの優先順位を保存できませんでした。",
+    "prioritySaved": "エージェントの優先順位を保存しました。",
     "useModelProfile": "Use my model profile",
     "chooseModelProfile": "Choose a model profile",
     "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",
