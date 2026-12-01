@@ -1287,6 +1287,13 @@
     "passwordMin": "Angalau vibambo {min}"
   },
   "agents": {
+    "openCodex": {
+      "button": "Fungua Codex kwa kutumia Labcron",
+      "home": "Folda ya nyumbani",
+      "help": "Hufungua Codex kwa kutumia modeli za kipanga njia chako. Codex yako ya kawaida na mipangilio yake havibadiliki.",
+      "localOnly": "Fungua dashibodi kwenye kompyuta inayoendesha Labcron ili kuanzisha Codex.",
+      "error": "Imeshindikana kufungua terminali ya Codex."
+    },
     "title": "Mawakala wa usimbaji",
     "description": "Unganisha zana za usimbaji na lango moja la miundo ya bure kwa usanidi ulioundwa na ulio salama kwa hifadhi rudufu.",
     "apiKey": "Ufunguo wa API",

@@ -1287,6 +1287,13 @@
     "passwordMin": "Hindi bababa sa {min} mga karakter"
   },
   "agents": {
+    "openCodex": {
+      "button": "Buksan ang Codex gamit ang Labcron",
+      "home": "Home folder",
+      "help": "Binubuksan ang Codex gamit ang mga modelo ng iyong router nang hindi binabago ang karaniwan mong Codex o ang mga setting nito.",
+      "localOnly": "Buksan ang dashboard sa computer na nagpapatakbo ng Labcron para simulan ang Codex.",
+      "error": "Hindi mabuksan ang terminal ng Codex."
+    },
     "title": "Mga coding agent",
     "description": "Ikonekta ang mga coding tool sa iisang free-model gateway gamit ang nabuong, backup-safe na configuration.",
     "apiKey": "API key",

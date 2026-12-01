@@ -8,6 +8,7 @@ import { useI18n } from '@/i18n'
 import { PageHeader } from '@/components/page-header'
 import { CopyButton } from '@/components/copy-button'
 import { AgentIcon } from '@/components/agent-icons'
+import { OpenCodexButton } from '@/components/agents/open-codex-button'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -141,6 +142,7 @@ function WebAgentsPage() {
                     <CopyButton text={command} className="size-7 shrink-0" label={t('common.copy')} />
                   </div>
                 </div>
+                {tool.id === 'codex' && <OpenCodexButton />}
                 <div>
                   <p className="text-xs font-medium">{t('agents.manualLabel')}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{t('agents.manualHint')}</p>

@@ -1287,6 +1287,13 @@
     "passwordMin": "En az {min} karakter"
   },
   "agents": {
+    "openCodex": {
+      "button": "Codex’i Labcron ile aç",
+      "home": "Ana klasör",
+      "help": "Codex’i yönlendiricinizin modelleriyle açar. Her zamanki Codex’iniz ve ayarları değişmez.",
+      "localOnly": "Codex’i başlatmak için paneli Labcron’un çalıştığı bilgisayarda açın.",
+      "error": "Codex terminali açılamadı."
+    },
     "title": "Kodlama ajanları",
     "description": "Kodlama araçlarını, otomatik oluşturulan ve yedeklemeye uygun bir yapılandırmayla tek bir ücretsiz model ağ geçidine bağlayın.",
     "apiKey": "API anahtarı",

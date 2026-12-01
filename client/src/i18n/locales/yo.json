@@ -1287,6 +1287,13 @@
     "passwordMin": "O kere ju awọn ohun kikọ {min}"
   },
   "agents": {
+    "openCodex": {
+      "button": "Ṣí Codex pẹ̀lú Labcron",
+      "home": "Àpò fáìlì ilé",
+      "help": "Ó ń ṣí Codex pẹ̀lú àwọn àwòṣe inú olulana rẹ. Codex tí o máa ń lò àti ètò rẹ̀ kò yí padà.",
+      "localOnly": "Láti bẹ̀rẹ̀ Codex, ṣí pánẹ́lì ìṣàkóso lórí kọ̀ǹpútà tí Labcron ti ń ṣiṣẹ́.",
+      "error": "A kò lè ṣí ẹ̀rọ ìlà àṣẹ Codex."
+    },
     "title": "Awọn aṣoju kikọ koodu",
     "description": "So awọn irinṣẹ kikọ koodu pọ mọ ẹnu-ọna awoṣe ọfẹ kan pẹlu iṣeto ti a ṣẹda, ti o ni aabo afẹyinti.",
     "apiKey": "Bọtini API",

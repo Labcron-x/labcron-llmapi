@@ -1287,6 +1287,13 @@
     "passwordMin": "Opekempe mkpụrụedemede {min}"
   },
   "agents": {
+    "openCodex": {
+      "button": "Mepee Codex site na Labcron",
+      "home": "Folda ụlọ",
+      "help": "Ọ na-emepe Codex site na ụdị AI nke rawụta gị, na-agbanweghị Codex ị na-ejikarị ma ọ bụ ntọala ya.",
+      "localOnly": "Iji malite Codex, mepee dashbọọdụ na kọmputa ebe Labcron na-arụ ọrụ.",
+      "error": "Enweghị ike imepe ọnụ Codex."
+    },
     "title": "Ndị ejenti koodu",
     "description": "Jikọọ ngwaọrụ koodu na otu ọnụ ụzọ ụdị n'efu nwere nhazi emepụtara nke dị mma maka ndabere.",
     "apiKey": "Igodo API",

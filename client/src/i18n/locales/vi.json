@@ -1287,6 +1287,13 @@
     "passwordMin": "Ít nhất ký tự {min}"
   },
   "agents": {
+    "openCodex": {
+      "button": "Mở Codex bằng Labcron",
+      "home": "Thư mục cá nhân",
+      "help": "Mở Codex với các mô hình từ bộ định tuyến của bạn. Codex bạn thường dùng và các thiết lập của nó vẫn giữ nguyên.",
+      "localOnly": "Mở bảng điều khiển trên máy tính đang chạy Labcron để khởi động Codex.",
+      "error": "Không thể mở cửa sổ dòng lệnh của Codex."
+    },
     "title": "Tác nhân lập trình",
     "description": "Kết nối các công cụ lập trình với một cổng mô hình miễn phí duy nhất bằng cấu hình được tạo sẵn, an toàn khi sao lưu.",
     "apiKey": "Khóa API",

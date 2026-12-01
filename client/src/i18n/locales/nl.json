@@ -1287,6 +1287,13 @@
     "passwordMin": "Tenminste {min} personages"
   },
   "agents": {
+    "openCodex": {
+      "button": "Codex openen met Labcron",
+      "home": "Thuismap",
+      "help": "Opent Codex met de modellen van je router. Je gebruikelijke Codex en de instellingen ervan blijven ongewijzigd.",
+      "localOnly": "Open het dashboard op de computer waarop Labcron draait om Codex te starten.",
+      "error": "De Codex-terminal kon niet worden geopend."
+    },
     "title": "Codeeragenten",
     "description": "Verbind codeertools met één gateway voor gratis modellen, met gegenereerde, back-upveilige configuratie.",
     "apiKey": "API-sleutel",

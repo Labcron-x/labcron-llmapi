@@ -1287,6 +1287,13 @@
     "passwordMin": "Akalla haruffa {min}"
   },
   "agents": {
+    "openCodex": {
+      "button": "Buɗe Codex da Labcron",
+      "home": "Babban fayil na gida",
+      "help": "Yana buɗe Codex da samfuran na’urar da ke karkatar da buƙatunku. Codex ɗinku na yau da kullum da saitunansa suna nan yadda suke.",
+      "localOnly": "Don buɗe Codex, buɗe allon sarrafawa a kwamfutar da ke gudanar da Labcron.",
+      "error": "An kasa buɗe tashar Codex."
+    },
     "title": "Wakilan rubuta kod",
     "description": "Haɗa kayan aikin rubuta kod zuwa gateway ɗaya na samfura kyauta tare da saitin da aka ƙirƙira, mai kiyaye madadin.",
     "apiKey": "Maɓallin API",

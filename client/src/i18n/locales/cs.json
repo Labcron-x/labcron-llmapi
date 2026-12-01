@@ -1287,6 +1287,13 @@
     "passwordMin": "Alespoň {min} postavy"
   },
   "agents": {
+    "openCodex": {
+      "button": "Otevřít Codex s Labcronem",
+      "home": "Domovská složka",
+      "help": "Otevře Codex s modely vašeho směrovače. Běžný Codex ani jeho nastavení se nezmění.",
+      "localOnly": "Chcete-li spustit Codex, otevřete panel na počítači, na kterém běží Labcron.",
+      "error": "Terminál Codexu se nepodařilo otevřít."
+    },
     "title": "Agenti pro kódování",
     "description": "Připojte kódovací nástroje k jedné bráně bezplatných modelů s generovanou konfigurací a bezpečným zálohováním.",
     "apiKey": "API klíč",

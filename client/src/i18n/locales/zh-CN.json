@@ -1287,6 +1287,13 @@
     "passwordMin": "至少 {min} 个字符"
   },
   "agents": {
+    "openCodex": {
+      "button": "使用 Labcron 打开 Codex",
+      "home": "主文件夹",
+      "help": "使用路由器提供的模型打开 Codex。你平时使用的 Codex 及其配置不会改变。",
+      "localOnly": "请在运行 Labcron 的电脑上打开控制面板，以启动 Codex。",
+      "error": "无法打开 Codex 终端。"
+    },
     "title": "编程智能体",
     "description": "通过生成的、可安全备份的配置，将编程工具连接到一个免费模型网关。",
     "apiKey": "API 密钥",

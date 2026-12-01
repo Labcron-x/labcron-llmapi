@@ -1287,6 +1287,13 @@
     "passwordMin": "Ən azı {min} personaj"
   },
   "agents": {
+    "openCodex": {
+      "button": "Codex-i Labcron ilə aç",
+      "home": "Şəxsi qovluq",
+      "help": "Codex-i yönləndiricinizin modelləri ilə açır. Adi Codex-i və onun konfiqurasiyasını dəyişmir.",
+      "localOnly": "Codex-i açmaq üçün paneli Labcron-un işlədiyi kompüterdə açın.",
+      "error": "Codex terminalını açmaq mümkün olmadı."
+    },
     "title": "Kodlaşdırma agentləri",
     "description": "Kodlaşdırma alətlərini generasiya olunmuş, ehtiyat nüsxə üçün təhlükəsiz konfiqurasiya ilə vahid pulsuz model şlüzünə qoşun.",
     "apiKey": "API açarı",

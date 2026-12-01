@@ -1287,6 +1287,13 @@
     "passwordMin": "I det mindste {min} karakterer"
   },
   "agents": {
+    "openCodex": {
+      "button": "Åbn Codex med Labcron",
+      "home": "Hjemmemappe",
+      "help": "Åbner Codex med din routers modeller uden at ændre din almindelige Codex eller dens indstillinger.",
+      "localOnly": "Åbn kontrolpanelet på den computer, der kører Labcron, for at åbne Codex.",
+      "error": "Codex-terminalen kunne ikke åbnes."
+    },
     "title": "Kodningsagenter",
     "description": "Forbind kodningsværktøjer til én gateway for gratis modeller med genereret, backup-sikker konfiguration.",
     "apiKey": "API-nøgle",

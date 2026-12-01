@@ -1287,6 +1287,13 @@
     "passwordMin": "{min}자 이상"
   },
   "agents": {
+    "openCodex": {
+      "button": "Labcron으로 Codex 열기",
+      "home": "홈 폴더",
+      "help": "라우터의 모델로 Codex를 엽니다. 평소 사용하는 Codex와 설정은 그대로 유지됩니다.",
+      "localOnly": "Codex를 실행하려면 Labcron이 실행 중인 컴퓨터에서 대시보드를 여세요.",
+      "error": "Codex 터미널을 열 수 없습니다."
+    },
     "title": "코딩 에이전트",
     "description": "자동 생성되고 백업에 안전한 구성으로 코딩 도구를 하나의 무료 모델 게이트웨이에 연결하세요.",
     "apiKey": "API 키",

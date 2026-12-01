@@ -896,6 +896,13 @@
     "unchecked": "unchecked"
   },
   "agents": {
+    "openCodex": {
+      "button": "Open Codex with Labcron",
+      "home": "Home folder",
+      "help": "Opens Codex with your router’s models without changing your usual Codex or its settings.",
+      "localOnly": "Open the dashboard on the computer running Labcron to launch Codex.",
+      "error": "Could not open the Codex terminal."
+    },
     "title": "Coding agents",
     "description": "Connect coding tools to one free-model gateway with generated, backup-safe configuration.",
     "apiKey": "API key",
