@@ -20,6 +20,7 @@ import { ProviderList } from '@/components/keys/provider-list'
 import { ProviderChecklistSection } from '@/components/keys/provider-checklist-section'
 import { KeylessNotice } from '@/components/keys/keyless-notice'
 import { AddKeyDialog } from '@/components/keys/add-key-dialog'
+import { ProviderGuide } from '@/components/keys/provider-guide'
 import { ExportKeysDialog } from '@/components/keys/export-keys-dialog'
 import { AgentCompatibilitySection } from '@/components/keys/agent-compatibility-section'
 
@@ -170,6 +171,7 @@ export default function KeysPage() {
 
         {tab === 'providers' && (
           <>
+            <ProviderGuide />
             <AvisoSinKey />
             <div className="flex flex-wrap items-start justify-between gap-3">
               <ProviderChecklistSection onAddKey={platform => openAddKey(platform as Platform)} />

@@ -8,9 +8,8 @@ import { AddKeyForm, type AddedKeyScopeOffer } from './add-key-form'
 import { ImportKeysSection } from './import-keys-section'
 import { CustomProviderSection } from './custom-provider-section'
 import { ModelSelectDialog } from './model-select-dialog'
-import { ProviderGuide } from './provider-guide'
 
-type Pane = 'guide' | 'provider' | 'import' | 'custom'
+type Pane = 'provider' | 'import' | 'custom'
 
 // The single "Add key" surface: one dialog, three panes (paste a provider key,
 // import a file, or point at a custom OpenAI-compatible endpoint). Each pane
@@ -23,7 +22,10 @@ export function AddKeyDialog({ open, onOpenChange, initialPlatform }: {
   initialPlatform?: Platform
 }) {
   const { t } = useI18n()
-  const [pane, setPane] = useState<Pane>(initialPlatform ? 'provider' : 'guide')
+  const [pane, setPane] = useState<Pane>(initialPlatform ? 'provider' : 'import')
+  // The provider-key pane only exists when the dialog was opened for one provider; the generic
+  // "Añadir clave" offers just import and custom endpoint (provider keys live in the step-by-step list).
+  const shownPane: Pane = pane === 'provider' && !initialPlatform ? 'import' : pane
   const close = () => onOpenChange(false)
 
   // #657: the scope picker for a key the provider pane just added. It lives
@@ -61,11 +63,10 @@ export function AddKeyDialog({ open, onOpenChange, initialPlatform }: {
           </div>
 
           <SegmentedControl
-            value={pane}
+            value={shownPane}
             onValueChange={setPane}
             options={[
-              { value: 'guide', label: t('keys.paneStepByStep') },
-              { value: 'provider', label: t('keys.paneProviderKey') },
+              ...(initialPlatform ? [{ value: 'provider' as const, label: t('keys.paneProviderKey') }] : []),
               { value: 'import', label: t('keys.paneImportFile') },
               { value: 'custom', label: t('keys.paneCustomEndpoint') },
             ]}
@@ -73,10 +74,9 @@ export function AddKeyDialog({ open, onOpenChange, initialPlatform }: {
             className="mb-5"
           />
 
-          {pane === 'guide' && <ProviderGuide />}
-          {pane === 'provider' && <AddKeyForm onSuccess={finishAdd} initialPlatform={initialPlatform} />}
-          {pane === 'import' && <ImportKeysSection onImported={close} />}
-          {pane === 'custom' && <CustomProviderSection onAdded={close} />}
+          {shownPane === 'provider' && <AddKeyForm onSuccess={finishAdd} initialPlatform={initialPlatform} />}
+          {shownPane === 'import' && <ImportKeysSection onImported={close} />}
+          {shownPane === 'custom' && <CustomProviderSection onAdded={close} />}
         </DialogPopup>
       </Dialog>
 
