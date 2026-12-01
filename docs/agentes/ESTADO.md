@@ -31,7 +31,7 @@
 | T10 | Orquestador: medidores de límite (Claude y Codex) y botones para abrir orquestador en terminal nueva | codex | @high | Hecha (integrada; panel y servidor recompilados, router reiniciado) |
 | T11 | Panel /config-modelos: catálogo de proveedores (OpenAI, Claude, DeepSeek, Grok, Kimi, GLM, Gemini) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados; copia de data en ~/labcron-backup-20261201-0948). Pendiente: verificar precios/modelos del catálogo y probar una plantilla real |
 | T12 | Perfiles de modelos: renombrar módulo, editor de perfiles según mis providers y bloque por persona | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados; ruta /perfiles-modelos) |
-| T13 | Config. de modelos: análisis de rendimiento por empresa | codex | @high | Pendiente (depende de T11) |
+| T13 | Perfiles de modelos: pestaña Rendimiento por empresa; se quita la pestaña Proveedores | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados) |
 | T14 | Tope de gasto por key y autoajuste con costo | codex | @high | Opcional: solo con aprobación explícita (toca el núcleo del router) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
@@ -41,7 +41,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-0. Lote panel de modelos: T11 y T12 hechas. Seguir con T12 y T13 (en paralelo, archivos distintos) en panel nuevo `/config-modelos`; NO tocar /keys, Fallback, Analytics ni el router (ver prohibidos en cada tarea). El usuario pidió no hacer push. Ojo: lanzar.sh dejó una carpeta suelta cuando ya existía el directorio del worktree; borrar `../wt-*` viejos antes de lanzar.
+0. Lote panel de modelos: T11, T12 y T13 hechas (la pestaña Proveedores se quitó a pedido del usuario; las keys se cargan en /keys). T14 (tope de gasto) opcional, solo con aprobación. Seguir con T12 y T13 (en paralelo, archivos distintos) en panel nuevo `/config-modelos`; NO tocar /keys, Fallback, Analytics ni el router (ver prohibidos en cada tarea). El usuario pidió no hacer push. Ojo: lanzar.sh dejó una carpeta suelta cuando ya existía el directorio del worktree; borrar `../wt-*` viejos antes de lanzar.
 
 1. Hecho: push de main (d03e038), CI y Docker en verde; `labcron@0.8.4` publicado en npm (cuenta labcron-x) y cli-release en verde; router reiniciado sin admin; clave unificada regenerada con prefijo `labcron-` y guardada en la config del orquestador (prueba real OK). Pendiente del usuario: Trusted Publisher en npmjs.com (Labcron-x / labcron-llmapi / cli-release.yml) para que las próximas versiones se publiquen solas. Pregunta abierta: ¿clientes con app de escritorio o Docker? (necesitan un release con tag). Publicar desde aquí con 2FA: node --require tty.js npm-cli.js publish ... --browser=false imprime el enlace de aprobación.
 2. Después: el usuario configura Trusted Publisher en npmjs.com para `labcron` (Labcron-x / labcron-llmapi / cli-release.yml).
