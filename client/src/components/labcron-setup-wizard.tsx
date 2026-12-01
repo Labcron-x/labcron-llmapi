@@ -25,29 +25,22 @@ export function setSetupCompleted(done: boolean) {
 type Proveedor = { nombre: string; url: string; para: string; nota?: string; platform: string; pasos: string }
 const GRUPOS: { titulo: string; detalle: string; items: Proveedor[] }[] = [
   {
-    titulo: 'Principales',
-    detalle: 'Los modelos más conocidos.',
+    titulo: 'Free',
+    detalle: 'Modelos gratuitos: todos los proveedores con plan gratis.',
+    items: [], // se llena con el catálogo (ver PROVEEDORES_FREE)
+  },
+  {
+    // Antes eran dos grupos (Principales y Más proveedores); van juntos y abajo. Cerebras se retiró del asistente.
+    titulo: 'Más proveedores',
+    detalle: 'Los más conocidos y otros con cuota gratis; cada key suma tokens.',
     items: [
       { nombre: 'ChatGPT (OpenAI)', url: 'https://platform.openai.com/api-keys', para: 'GPT, el más usado', platform: 'openai',
         pasos: 'Inicia sesión o crea tu cuenta → “Create new secret key” → copia la key (empieza con sk-).',
         nota: 'De pago: la API se cobra aparte de la suscripción ChatGPT Plus.' },
       { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes', platform: 'google',
         pasos: 'Entra con tu cuenta de Google → “Create API key” → copia la key.' },
-    ],
-  },
-  {
-    titulo: 'Free',
-    detalle: 'Modelos gratuitos: todos los proveedores con plan gratis.',
-    items: [], // se llena con el catálogo (ver PROVEEDORES_FREE)
-  },
-  {
-    titulo: 'Más proveedores',
-    detalle: 'Cuota gratis con tu cuenta; cada key suma tokens.',
-    items: [
       { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código', platform: 'groq',
         pasos: 'Inicia sesión o crea tu cuenta → “Create API Key” → copia la key. Si dice “Access denied”, tu red está bloqueada: usa otro.' },
-      { nombre: 'Cerebras', url: 'https://cloud.cerebras.ai', para: 'modelos grandes y rápidos', platform: 'cerebras',
-        pasos: 'Regístrate o inicia sesión → menú izquierdo “API Keys” → “Generate API Key” → copia la key.' },
       { nombre: 'Mistral', url: 'https://console.mistral.ai/api-keys', para: 'código (Codestral)', platform: 'mistral',
         pasos: 'Inicia sesión o crea tu cuenta → “New key” → ponle nombre → copia la key (solo se muestra una vez).' },
       { nombre: 'NVIDIA', url: 'https://build.nvidia.com/meta/llama-3_1-8b-instruct', para: 'modelos abiertos', platform: 'nvidia',
@@ -72,7 +65,7 @@ const PASOS_ESPECIALES: Record<string, string> = {
 }
 // Retirados del asistente por pedido de Labcron: su key es difícil de conseguir o daba problemas. El router
 // los sigue soportando (quien ya los tenga configurados no pierde nada); solo no se ofrecen aquí.
-const RETIRADOS = new Set(['kiosapi', 'iteracompute', 'llmtr', 'novai', 'typecast', 'cartesia', 'freeinference', 'freemodel',
+const RETIRADOS = new Set(['silvr', 'zro', 'kiosapi', 'iteracompute', 'llmtr', 'novai', 'typecast', 'cartesia', 'freeinference', 'freemodel',
   'logfare', 'radeon', 'llm7', 'huggingface', 'reka', 'nara', 'llmkiwi', 'modelscope', 'qianfan', 'volcengine', 'longcat', 'xfyun'])
 const YA_LISTADOS = new Set(['openai', 'google', 'groq', 'cerebras', 'mistral', 'nvidia', 'openrouter'])
 const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, ...LISTED_PLATFORMS
@@ -483,7 +476,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
           <h2 className="text-xl font-semibold">Conecta tus proveedores de IA</h2>
           <p className="text-sm text-muted-foreground">
             Cada key suma su cuota: mientras más proveedores, más tokens. Saca la key en la web del proveedor
-            (<b className="text-foreground">Sacar key</b>) y pégala aquí con <b className="text-foreground">Pegar key</b>. Empieza por ChatGPT y Gemini; luego suma más.
+            (<b className="text-foreground">Sacar key</b>) y pégala aquí con <b className="text-foreground">Pegar key</b>. Empieza por los gratis de arriba; luego suma más.
           </p>
           <ProveedoresPasoAPaso keys={keys} />
           <p className="text-xs text-muted-foreground">

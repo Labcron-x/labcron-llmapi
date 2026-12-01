@@ -24,7 +24,7 @@ it('lists the step-by-step providers with Sacar key, a status light and Añadir 
 
     const row = (name: string) => [...container.querySelectorAll('tr')].find(tr => tr.textContent?.includes(name))!
     // Main providers from the wizard are all there, each with its "Sacar key" link.
-    for (const name of ['ChatGPT (OpenAI)', 'Gemini (Google AI Studio)', 'Mistral', 'NVIDIA', 'Groq', 'Cerebras']) {
+    for (const name of ['ChatGPT (OpenAI)', 'Gemini (Google AI Studio)', 'Mistral', 'NVIDIA', 'Groq']) {
       expect(row(name).querySelector('a[href^="https://"]')?.textContent).toContain('Sacar key')
     }
     // Connected provider: green light with text, and the button offers a second account.
@@ -36,6 +36,10 @@ it('lists the step-by-step providers with Sacar key, a status light and Añadir 
     // Providers without a key keep "Pegar key" and show they are missing.
     expect(buttons).toContain('Pegar key')
     expect(row('Mistral').textContent).toContain('Falta')
+    // Free goes first and the well-known providers share one group below it; three providers were retired.
+    const groups = [...container.querySelectorAll('span.uppercase')].map(el => el.textContent)
+    expect(groups).toEqual(['Free', 'Más proveedores'])
+    expect(container.textContent).not.toMatch(/Cerebras|SilvR|Zro \/ MoonMath/)
     // The "free" group is there, with its search box.
     expect(container.querySelector('input[aria-label="Buscar proveedor gratis"]')).not.toBeNull()
   } finally {
