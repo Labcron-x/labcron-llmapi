@@ -1287,6 +1287,13 @@
     "passwordMin": "Cel puțin {min} personaje"
   },
   "agents": {
+    "openCodex": {
+      "button": "Deschide Codex cu Labcron",
+      "home": "Dosar personal",
+      "help": "Deschide Codex cu modelele routerului tău. Codexul pe care îl folosești de obicei și setările sale rămân neschimbate.",
+      "localOnly": "Deschide panoul pe computerul pe care rulează Labcron pentru a porni Codex.",
+      "error": "Terminalul Codex nu a putut fi deschis."
+    },
     "title": "Agenți de codare",
     "description": "Conectează instrumentele de codare la un singur gateway de modele gratuite, cu configurație generată, sigură pentru backup.",
     "apiKey": "Cheie API",

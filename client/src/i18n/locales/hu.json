@@ -1287,6 +1287,13 @@
     "passwordMin": "Legalább {min} karakter"
   },
   "agents": {
+    "openCodex": {
+      "button": "A Codex megnyitása a Labcronnal",
+      "home": "Saját mappa",
+      "help": "A Codexet a router modelljeivel indítja el. A megszokott Codex és a beállításai változatlanok maradnak.",
+      "localOnly": "A Codex indításához nyissa meg a kezelőfelületet azon a számítógépen, amelyen a Labcron fut.",
+      "error": "A Codex terminálját nem sikerült megnyitni."
+    },
     "title": "Kódoló ügynökök",
     "description": "Kösd össze a kódolóeszközöket egyetlen ingyenes modellátjáróval, generált, mentésbiztos konfigurációval.",
     "apiKey": "API kulcs",

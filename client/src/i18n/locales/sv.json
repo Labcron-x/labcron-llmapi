@@ -1287,6 +1287,13 @@
     "passwordMin": "Åtminstone {min} karaktärer"
   },
   "agents": {
+    "openCodex": {
+      "button": "Öppna Codex med Labcron",
+      "home": "Hemmapp",
+      "help": "Öppnar Codex med routerns modeller. Vanliga Codex och dess inställningar förblir oförändrade.",
+      "localOnly": "Öppna kontrollpanelen på datorn som kör Labcron för att starta Codex.",
+      "error": "Codex-terminalen kunde inte öppnas."
+    },
     "title": "Kodningsagenter",
     "description": "Anslut kodningsverktyg till en gemensam gateway för gratismodeller med genererad konfiguration som säkerhetskopieras tryggt.",
     "apiKey": "API-nyckel",

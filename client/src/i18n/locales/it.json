@@ -1287,6 +1287,13 @@
     "passwordMin": "Almeno {min} caratteri"
   },
   "agents": {
+    "openCodex": {
+      "button": "Apri Codex con Labcron",
+      "home": "Cartella personale",
+      "help": "Apre Codex con i modelli del tuo router, senza modificare il tuo Codex abituale o le sue impostazioni.",
+      "localOnly": "Apri il pannello sul computer su cui è in esecuzione Labcron per avviare Codex.",
+      "error": "Impossibile aprire il terminale di Codex."
+    },
     "title": "Agenti di coding",
     "description": "Collega gli strumenti di coding a un unico gateway di modelli gratuiti con configurazione generata e sicura per il backup.",
     "apiKey": "Chiave API",

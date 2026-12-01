@@ -1287,6 +1287,13 @@
     "passwordMin": "Vähintään {min} hahmoa"
   },
   "agents": {
+    "openCodex": {
+      "button": "Avaa Codex Labcronilla",
+      "home": "Kotikansio",
+      "help": "Avaa Codexin reitittimesi malleilla. Tavallinen Codexisi ja sen asetukset säilyvät ennallaan.",
+      "localOnly": "Avaa hallintapaneeli tietokoneella, jossa Labcron on käynnissä, jotta voit käynnistää Codexin.",
+      "error": "Codexin päätettä ei voitu avata."
+    },
     "title": "Koodausagentit",
     "description": "Yhdistä koodaustyökalut yhteen ilmaisten mallien yhdyskäytävään generoidulla, varmuuskopiot turvaavalla kokoonpanolla.",
     "apiKey": "API-avain",

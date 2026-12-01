@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
 import { leerLimitesClaude, leerLimitesCodex } from '../lib/orquestador-limites.js';
 import { guardarPrioridad, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
@@ -334,13 +335,13 @@ const opcionesCodexLabcron = (url: string) => [
   '-c', 'model_providers.orq_labcron.requires_openai_auth=false',
 ];
 
-function argumentosCodex(sessionId: string, conCadena: boolean, url: string): string[] {
-  return ['resume', sessionId, ...opcionesCodexLabcron(url), '-m', conCadena ? 'auto:codex-primero' : 'auto:smart',
+function argumentosCodex(url: string, modelo: string, sessionId?: string): string[] {
+  return [...(sessionId === undefined ? [] : ['resume', sessionId]), ...opcionesCodexLabcron(url), '-m', modelo,
     '--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'];
 }
 
 export function codexCommand(sessionId: string, conCadena: boolean, url: string): string {
-  return ['codex', ...argumentosCodex(sessionId, conCadena, url)].join(' ');
+  return ['codex', ...argumentosCodex(url, conCadena ? 'auto:codex-primero' : 'auto:smart', sessionId)].join(' ');
 }
 
 function proyectosOrquestador(home: string): string[] {
@@ -408,6 +409,29 @@ labcronRouter.get('/codex-sessions', (req: Request, res: Response) => {
   res.json({ sessions, puedeAbrir: isLoopback(req), perfilLabcron: true });
 });
 
+labcronRouter.post('/codex-nuevo', async (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede abrir desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  try {
+    const home = os.homedir();
+    const { cwd } = req.body ?? {};
+    const carpeta = typeof cwd === 'string' && proyectosOrquestador(home).includes(cwd) ? cwd : home;
+    const ruta = rutaPerfil(req, 'codex');
+    const args = argumentosCodex(ruta?.url ?? routerUrl(req), ruta?.modelo ?? 'auto:smart');
+    const child = lanzarCodex(args, carpeta, ruta?.clave ?? getUnifiedApiKey());
+    const usaLanzador = process.platform === 'win32' || process.platform === 'darwin';
+    const lanzamiento = once(child, usaLanzador ? 'exit' : 'spawn');
+    child.unref();
+    const [code] = await lanzamiento;
+    if (usaLanzador && code !== 0) throw new Error('Falló el lanzador de terminal.');
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: { message: 'No se pudo abrir la terminal de Codex.' } });
+  }
+});
+
 // Solo desde esta PC y solo para sesiones leídas del disco: el cliente nunca elige carpeta ni comando.
 labcronRouter.post('/codex-continue', async (req: Request, res: Response) => {
   if (!isLoopback(req)) {
@@ -439,15 +463,24 @@ labcronRouter.post('/codex-continue', async (req: Request, res: Response) => {
 });
 
 function abrirCodexAnterior(sessionId: string, cwd: string, conCadena: boolean, url: string) {
-  const cmd = codexCommand(sessionId, conCadena, url);
-  const env = { ...process.env, LABCRON_KEY: getUnifiedApiKey() };
+  const args = argumentosCodex(url, conCadena ? 'auto:codex-primero' : 'auto:smart', sessionId);
+  lanzarCodex(args, cwd, getUnifiedApiKey()).unref();
+}
+
+function lanzarCodex(args: string[], cwd: string, clave: string) {
+  const env = { ...process.env, LABCRON_KEY: clave };
+  const options = { cwd, env, detached: true, stdio: 'ignore' as const };
   if (process.platform === 'win32') {
-    spawn('cmd.exe', ['/c', 'start', '"Labcron Codex"', 'cmd', '/k', cmd],
-      { cwd, env, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
-  } else if (process.platform === 'darwin') {
-    const script = `cd ${JSON.stringify(cwd)} && LABCRON_KEY=${env.LABCRON_KEY} ${cmd}`;
-    spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(script)}`], { detached: true, stdio: 'ignore' }).unref();
-  } else {
-    spawn('x-terminal-emulator', ['-e', 'codex', ...argumentosCodex(sessionId, conCadena, url)], { cwd, env, detached: true, stdio: 'ignore' }).unref();
+    const cmd = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe');
+    return spawn(cmd, ['/d', '/c', 'start', '"Labcron Codex"', 'cmd', '/d', '/k', ['codex', ...args].join(' ')], {
+      ...options, env: { ...env, NoDefaultCurrentDirectoryInExePath: '1' }, windowsVerbatimArguments: true,
+    });
   }
+  if (process.platform === 'darwin') {
+    const citarSh = (arg: string) => "'" + arg.replaceAll("'", "'\\''") + "'";
+    const script = `cd ${citarSh(cwd)} && LABCRON_KEY=${citarSh(clave)} ${['codex', ...args].map(citarSh).join(' ')}`;
+    const linea = '/bin/sh -c ' + citarSh(script);
+    return spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(linea)}`], options);
+  }
+  return spawn('x-terminal-emulator', ['-e', 'codex', ...args], options);
 }

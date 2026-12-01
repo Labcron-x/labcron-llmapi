@@ -1287,6 +1287,13 @@
     "passwordMin": "Bent jau {min} veikėjų"
   },
   "agents": {
+    "openCodex": {
+      "button": "Atidaryti „Codex“ su „Labcron“",
+      "home": "Asmeninis aplankas",
+      "help": "Atidaro „Codex“ su jūsų maršruto parinktuvo modeliais. Įprastas „Codex“ ir jo nustatymai nesikeičia.",
+      "localOnly": "Norėdami paleisti „Codex“, atidarykite skydelį kompiuteryje, kuriame veikia „Labcron“.",
+      "error": "Nepavyko atidaryti „Codex“ terminalo."
+    },
     "title": "Kodavimo agentai",
     "description": "Prijunkite kodavimo įrankius prie vieno nemokamų modelių šliuzo su sugeneruota, atsarginėms kopijoms saugia konfigūracija.",
     "apiKey": "API raktas",

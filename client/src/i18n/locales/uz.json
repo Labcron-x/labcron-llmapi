@@ -1287,6 +1287,13 @@
     "passwordMin": "Kamida {min} belgilar"
   },
   "agents": {
+    "openCodex": {
+      "button": "Codex’ni Labcron bilan ochish",
+      "home": "Uy jildi",
+      "help": "Codex’ni marshrutizatoringiz modellari bilan ochadi. Odatdagi Codex yoki uning sozlamalari o‘zgarmaydi.",
+      "localOnly": "Codex’ni ishga tushirish uchun Labcron ishlayotgan kompyuterda boshqaruv panelini oching.",
+      "error": "Codex terminalini ochib bo‘lmadi."
+    },
     "title": "Kodlash agentlari",
     "description": "Kodlash vositalarini yaratilgan, zaxira nusxa uchun xavfsiz konfiguratsiya bilan yagona bepul model shlyuziga ulang.",
     "apiKey": "API kaliti",

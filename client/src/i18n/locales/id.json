@@ -1287,6 +1287,13 @@
     "passwordMin": "Setidaknya karakter {min}"
   },
   "agents": {
+    "openCodex": {
+      "button": "Buka Codex dengan Labcron",
+      "home": "Folder beranda",
+      "help": "Membuka Codex dengan model dari router Anda tanpa mengubah Codex yang biasa digunakan atau pengaturannya.",
+      "localOnly": "Buka dasbor di komputer yang menjalankan Labcron untuk memulai Codex.",
+      "error": "Terminal Codex tidak dapat dibuka."
+    },
     "title": "Agen coding",
     "description": "Hubungkan alat coding ke satu gateway model gratis dengan konfigurasi yang dihasilkan otomatis dan aman untuk dicadangkan.",
     "apiKey": "Kunci API",

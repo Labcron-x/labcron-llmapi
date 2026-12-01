@@ -81,6 +81,51 @@ afterEach(async () => {
 });
 
 describe('rutas del orquestador', () => {
+  it('abre una sesión nueva de Codex solo en loopback y con una carpeta de la lista o la personal', async () => {
+    const nuevo = (datos: unknown, externa = false) => fetch(base + '/codex-nuevo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(externa && { 'X-Test-Remote': '1' }) },
+      body: JSON.stringify(datos),
+    });
+    expect((await nuevo({ cwd }, true)).status).toBe(403);
+    expect(spawn).not.toHaveBeenCalled();
+
+    const fueraDeLista = path.join(home, 'otra carpeta');
+    fs.mkdirSync(fueraDeLista);
+    const respuesta = await nuevo({ cwd: fueraDeLista, comando: 'no-usar', args: ['no-usar'] });
+    expect(respuesta.status).toBe(200);
+    expect(await respuesta.json()).toEqual({ ok: true });
+
+    getDb().prepare('INSERT INTO settings VALUES (?, ?)').run('orquestador_codex_perfil', '2');
+    expect((await nuevo({ cwd })).status).toBe(200);
+    expect((await nuevo({})).status).toBe(200);
+
+    const llamadas = vi.mocked(spawn).mock.calls;
+    expect(llamadas).toHaveLength(3);
+    expect(llamadas.map(([, , options]) => options?.cwd)).toEqual([home, cwd, home]);
+    const lanzador = process.platform === 'win32' ? 'cmd.exe'
+      : process.platform === 'darwin' ? 'osascript' : 'x-terminal-emulator';
+    for (const [i, [file, args, options]] of llamadas.entries()) {
+      const comando = args.join(' ').replace(/['\\]/g, '');
+      expect(path.basename(file)).toBe(lanzador);
+      expect(comando).toContain('codex -c model_provider=orq_labcron');
+      expect(comando).toContain(`model_providers.orq_labcron.base_url=${base}/v1`);
+      expect(comando).toContain('model_providers.orq_labcron.env_key=LABCRON_KEY');
+      expect(comando).toContain(i === 0 ? '-m auto:smart' : '-m auto:revision');
+      expect(comando).not.toMatch(/\bresume\b|--profile|no-usar/);
+      expect(options?.env?.LABCRON_KEY).toBe('freellmapi-fixture');
+    }
+
+    vi.mocked(spawn).mockImplementationOnce(() => {
+      const child = Object.assign(new EventEmitter(), { unref: vi.fn() });
+      queueMicrotask(() => child.emit('error', new Error('detalle interno')));
+      return child as unknown as ReturnType<typeof spawn>;
+    });
+    const fallo = await nuevo({});
+    expect(fallo.status).toBe(500);
+    expect(await fallo.json()).toEqual({ error: { message: 'No se pudo abrir la terminal de Codex.' } });
+  });
+
   it('guarda la prioridad global y rechaza listas inválidas sin modificar la configuración', async () => {
     const archivo = guardar('.config/orquestar-agentes/config', '# Conservar\r\nLABCRON_KEY="fixture"');
     const url = base + '/orquestador-prioridad';

@@ -1287,6 +1287,13 @@
     "passwordMin": "Sekurang-kurangnya {min} watak"
   },
   "agents": {
+    "openCodex": {
+      "button": "Buka Codex dengan Labcron",
+      "home": "Folder rumah",
+      "help": "Membuka Codex dengan model penghala anda tanpa mengubah Codex yang biasa digunakan atau tetapannya.",
+      "localOnly": "Buka papan pemuka pada komputer yang menjalankan Labcron untuk memulakan Codex.",
+      "error": "Terminal Codex tidak dapat dibuka."
+    },
     "title": "Ejen pengekodan",
     "description": "Sambungkan alat pengekodan kepada satu gateway model percuma dengan konfigurasi terjana yang selamat untuk sandaran.",
     "apiKey": "Kunci API",

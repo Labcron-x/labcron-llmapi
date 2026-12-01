@@ -1287,6 +1287,13 @@
     "passwordMin": "少なくとも {min} 文字"
   },
   "agents": {
+    "openCodex": {
+      "button": "Labcron で Codex を開く",
+      "home": "ホームフォルダー",
+      "help": "ルーターのモデルを使って Codex を開きます。普段使っている Codex やその設定は変更されません。",
+      "localOnly": "Codex を起動するには、Labcron が動作しているコンピューターでダッシュボードを開いてください。",
+      "error": "Codex のターミナルを開けませんでした。"
+    },
     "title": "コーディングエージェント",
     "description": "コーディングツールを 1 つの無料モデルゲートウェイに接続します。設定は自動生成され、バックアップも安全です。",
     "apiKey": "API キー",
