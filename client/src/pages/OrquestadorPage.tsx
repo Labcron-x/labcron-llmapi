@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Loader2, Play, RefreshCw, TerminalSquare, Zap } from 'lucide-react'
 import { API_BASE, apiFetch, getToken } from '@/lib/api'
 import { useI18n } from '@/i18n'
 import { copyText } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { PageHeader } from '@/components/page-header'
 
 type Proveedor = 'claude' | 'codex'
@@ -20,8 +21,18 @@ type Medidor = { disponible: boolean; motivo?: 'claudeMissing' | 'claudeStale' |
 type Limites = Record<Proveedor, Medidor>
 type Proyectos = { carpetas: string[]; puedeAbrir: boolean }
 type Modo = Proveedor | 'labcron' | 'codex-api'
+type PerfilOrquestador = { perfilId: number | null }
 
 const COMANDO_CODEX = 'codex --profile labcron -m auto:codex-primero --sandbox workspace-write --ask-for-approval on-request'
+const PERFIL_ORQUESTADOR = ['labcron', 'orquestador-perfil']
+const rutaPerfil = (proveedor: Proveedor) => `/api/labcron/orquestador-perfil/${proveedor}`
+
+function usePerfilOrquestador(proveedor: Proveedor) {
+  return useQuery<PerfilOrquestador>({
+    queryKey: [...PERFIL_ORQUESTADOR, proveedor],
+    queryFn: () => apiFetch(rutaPerfil(proveedor)),
+  })
+}
 
 function VentanaLimite({ titulo, ventana, semanal }: { titulo: string; ventana?: Ventana; semanal?: boolean }) {
   const { t, locale } = useI18n()
@@ -113,6 +124,7 @@ function MedidoresLimites() {
 
 function IniciarOrquestador() {
   const { t } = useI18n()
+  const guardandoPerfil = useIsMutating({ mutationKey: PERFIL_ORQUESTADOR }) > 0
   const [seleccion, setSeleccion] = useState('')
   const [continuar, setContinuar] = useState(false)
   const proyectos = useQuery({
@@ -170,7 +182,7 @@ function IniciarOrquestador() {
       <div className="flex flex-wrap gap-2">
         {modos.map(([modo, etiqueta]) => (
           <Button key={modo} size="sm" variant="outline"
-            disabled={!cwd || !proyectos.data?.puedeAbrir || abrir.isPending || (modo === 'codex-api' && !proyectos.data.codexApi)}
+            disabled={!cwd || !proyectos.data?.puedeAbrir || abrir.isPending || guardandoPerfil || (modo === 'codex-api' && !proyectos.data.codexApi)}
             aria-describedby={modo === 'codex-api' && faltaKey ? 'orquestador-codex-key' : undefined}
             onClick={() => abrir.mutate(modo)}>
             {abrir.isPending && abrir.variables === modo && <Loader2 className="size-3.5 animate-spin" />}
@@ -210,6 +222,67 @@ function CopiarBoton({ texto, etiqueta }: { texto: string; etiqueta: string }) {
   )
 }
 
+function SelectorPerfilOrquestador({ proveedor }: { proveedor: Proveedor }) {
+  const { t } = useI18n()
+  const queryClient = useQueryClient()
+  const queryKey = [...PERFIL_ORQUESTADOR, proveedor]
+  const configuracion = usePerfilOrquestador(proveedor)
+  const perfiles = useQuery<Perfil[]>({ queryKey: ['profiles'], queryFn: () => apiFetch('/api/profiles') })
+  const [borrador, setBorrador] = useState<number | null>(null)
+  const opciones = Array.isArray(perfiles.data) ? perfiles.data : []
+  const perfilId = configuracion.data?.perfilId ?? null
+  const activo = perfilId !== null
+  const seleccionado = opciones.find(p => p.id === (perfilId ?? borrador))
+  const borrado = activo && perfiles.isSuccess && !seleccionado
+  const guardar = useMutation({
+    mutationKey: queryKey,
+    onMutate: () => queryClient.cancelQueries({ queryKey }),
+    mutationFn: (perfilId: number | null) => apiFetch<PerfilOrquestador>(rutaPerfil(proveedor), {
+      method: 'PUT', body: JSON.stringify({ perfilId }),
+    }),
+    onSuccess: data => queryClient.setQueryData(queryKey, data),
+    onError: () => {
+      toast.error(t('orquestador.profileError'))
+      void perfiles.refetch()
+    },
+  })
+  const id = `orquestador-perfil-${proveedor}`
+
+  return (
+    <div className="mt-4 space-y-2 rounded-xl border p-3 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <span id={id}>{t('orquestador.useModelProfile')}</span>
+        <Switch aria-labelledby={id} checked={activo}
+          disabled={configuracion.isPending || configuracion.isError || guardar.isPending || (!activo && !seleccionado)}
+          onCheckedChange={checked => {
+            if (checked && seleccionado) guardar.mutate(seleccionado.id)
+            if (!checked) {
+              setBorrador(perfilId)
+              guardar.mutate(null)
+            }
+          }} />
+      </div>
+      <select aria-label={t('orquestador.chooseModelProfile')} aria-describedby={`${id}-estado`}
+        value={seleccionado?.id ?? ''} disabled={!opciones.length || guardar.isPending || !configuracion.isSuccess || perfiles.isError}
+        onChange={e => {
+          const elegido = Number(e.target.value)
+          setBorrador(elegido)
+          if (activo) guardar.mutate(elegido)
+        }} className="w-full rounded-lg border bg-background px-3 py-2">
+        <option value="" disabled>{t('orquestador.chooseModelProfile')}</option>
+        {opciones.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      <p id={`${id}-estado`} role="status" className={borrado ? 'text-amber-800 dark:text-amber-300' : 'text-muted-foreground'}>
+        {configuracion.isError || perfiles.isError ? t('orquestador.profileError')
+          : configuracion.isPending || perfiles.isPending || guardar.isPending ? t('common.loading')
+          : borrado ? t('orquestador.profileMissing')
+          : activo && seleccionado ? t('orquestador.profileEnabled', { perfil: seleccionado.name })
+          : t('orquestador.profileDisabled')}
+      </p>
+    </div>
+  )
+}
+
 function TarjetaClaude() {
   return (
     <section className="rounded-3xl border bg-card p-6">
@@ -223,12 +296,14 @@ function TarjetaClaude() {
         terminal nueva la <b className="text-foreground">misma conversación, con todo su historial</b>, pero usando los modelos
         gratis del router. Sigues desde donde ibas. Cuando Claude se renueve, vuelve a abrirla con <code className="font-mono">claude --continue</code>.
       </p>
+      <SelectorPerfilOrquestador proveedor="claude" />
       <ModoAutomatico proveedor="claude" />
     </section>
   )
 }
 
 function TarjetaCodex() {
+  const perfil = usePerfilOrquestador('codex')
   const { data } = useQuery<RespuestaSesiones>({
     queryKey: ['labcron', 'codex-sessions'],
     queryFn: () => apiFetch('/api/labcron/codex-sessions'),
@@ -245,12 +320,13 @@ function TarjetaCodex() {
         nueva la <b className="text-foreground">misma conversación, con todo su historial</b>, usando los modelos gratis del router.
         Cuando Codex se renueve, vuelve a abrirla con <code className="font-mono">codex resume</code>.
       </p>
-      {data?.perfilLabcron === false && (
+      {data?.perfilLabcron === false && perfil.data?.perfilId === null && (
         <div className="mt-3 rounded-xl bg-amber-600/15 p-3 text-xs text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
           Falta el perfil <code className="font-mono">labcron</code> de Codex. Instálalo con{' '}
           <code className="font-mono">bash ~/.codex/skills/orquestar-codex/instalar.sh</code>.
         </div>
       )}
+      <SelectorPerfilOrquestador proveedor="codex" />
       <ModoAutomatico proveedor="codex" />
     </section>
   )
@@ -384,6 +460,7 @@ function ModoAutomatico({ proveedor }: { proveedor: Proveedor }) {
 
 function ListaConversaciones() {
   const [filtro, setFiltro] = useState<'todas' | 'claude' | 'codex'>('todas')
+  const guardandoPerfil = useIsMutating({ mutationKey: PERFIL_ORQUESTADOR }) > 0
   const claude = useQuery<RespuestaSesiones>({
     queryKey: ['labcron', 'claude-sessions'],
     queryFn: () => apiFetch('/api/labcron/claude-sessions'),
@@ -475,7 +552,7 @@ function ListaConversaciones() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {(s.proveedor === 'claude' ? claude.data?.puedeAbrir : codex.data?.puedeAbrir) && (
-                  <Button size="sm" disabled={abrir.isPending} onClick={() => abrir.mutate(s)}>
+                  <Button size="sm" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate(s)}>
                     {abrir.isPending && abrir.variables?.sessionId === s.sessionId && abrir.variables?.proveedor === s.proveedor
                       ? <Loader2 className="size-3.5 animate-spin" />
                       : <Play className="size-3.5" />}

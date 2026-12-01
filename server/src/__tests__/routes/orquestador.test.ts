@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { Server } from 'node:http';
+import { connectDb, getDb } from '../../db/index.js';
 import { comandoTerminal } from '../../lib/orquestador-terminal.js';
 import { labcronRouter } from '../../routes/labcron.js';
 
@@ -38,6 +39,12 @@ function iniciar(data: unknown, externa = false) {
 }
 
 beforeEach(async () => {
+  connectDb(':memory:').exec(`
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE profiles (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+    INSERT INTO settings VALUES ('unified_api_key', 'freellmapi-fixture');
+    INSERT INTO profiles VALUES (1, 'programador'), (2, 'revision');
+  `);
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'orquestador-t10-'));
   vi.spyOn(os, 'homedir').mockReturnValue(home);
   vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(home, '.claude'));
@@ -67,12 +74,85 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await new Promise<void>(resolve => server.close(() => resolve()));
+  getDb().close();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   fs.rmSync(home, { recursive: true, force: true });
 });
 
 describe('rutas del orquestador', () => {
+  it('guarda perfiles independientes y los aplica al abrir y reanudar una terminal', async () => {
+    const sessionId = '33333333-3333-4333-8333-333333333333';
+    guardar(`.claude/projects/proj/${sessionId}.jsonl`,
+      JSON.stringify({ type: 'user', cwd, message: { role: 'user', content: 'hola' } }));
+    guardar('.codex/sessions/rollout-previo.jsonl', [
+      { type: 'session_meta', payload: { id: sessionId, cwd, source: 'cli' } },
+      { type: 'event_msg', payload: { type: 'user_message', message: 'hola' } },
+    ].map(evento => JSON.stringify(evento)).join('\n'));
+    guardar('.config/orquestar-agentes/config', `ORQ_OPENAI_API_KEY=${keyFalsa}`);
+
+    const perfil = (proveedor: string) => base + '/orquestador-perfil/' + proveedor;
+    const guardarPerfil = (proveedor: string, perfilId: unknown) => fetch(perfil(proveedor), {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ perfilId }),
+    });
+    const continuar = (proveedor: string, cadena = false) => fetch(base + '/' + proveedor + '-continue', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, cadena }),
+    });
+    const lanzamiento = () => {
+      const [, args, options] = vi.mocked(spawn).mock.lastCall!;
+      return { comando: args.join(' '), env: options?.env };
+    };
+
+    expect(await (await fetch(perfil('claude'))).json()).toEqual({ perfilId: null });
+    expect((await iniciar({ modo: 'claude', cwd })).status).toBe(200);
+    expect(lanzamiento().comando).not.toContain('--model');
+    expect((await guardarPerfil('otro', 1)).status).toBe(404);
+    expect((await guardarPerfil('claude', 'programador')).status).toBe(400);
+    expect((await guardarPerfil('claude', 999)).status).toBe(404);
+    expect((await guardarPerfil('claude', 1)).status).toBe(200);
+    expect((await guardarPerfil('codex', 2)).status).toBe(200);
+    expect(await (await fetch(perfil('claude'))).json()).toEqual({ perfilId: 1 });
+    expect(await (await fetch(perfil('codex'))).json()).toEqual({ perfilId: 2 });
+
+    for (const modo of ['claude', 'labcron', 'codex', 'codex-api']) {
+      expect((await iniciar({ modo, cwd })).status).toBe(200);
+      const { comando, env } = lanzamiento();
+      if (modo.startsWith('codex')) {
+        expect(comando).toContain('auto:revision');
+        expect(comando).toContain(`${base}/v1`);
+        expect(env?.LABCRON_KEY).toBe('freellmapi-fixture');
+      } else {
+        expect(comando).toContain('auto:programador');
+        expect(env?.ANTHROPIC_BASE_URL).toBe(base);
+      }
+    }
+    expect((await continuar('claude')).status).toBe(200);
+    expect(lanzamiento().comando).toContain('auto:programador');
+    expect(lanzamiento().comando).toContain(sessionId);
+    expect((await continuar('codex', true)).status).toBe(200);
+    expect(lanzamiento().comando).toContain('auto:revision');
+    expect(lanzamiento().comando).toContain(sessionId);
+
+    getDb().prepare("UPDATE profiles SET name = 'renombrado' WHERE id = 2").run();
+    expect((await iniciar({ modo: 'codex', cwd, continuar: true })).status).toBe(200);
+    expect(lanzamiento().comando).toContain('auto:renombrado');
+    expect(lanzamiento().comando).toContain(sessionId);
+    getDb().prepare('DELETE FROM profiles WHERE id = 2').run();
+    expect(await (await fetch(perfil('codex'))).json()).toEqual({ perfilId: 2 });
+    expect((await continuar('codex', true)).status).toBe(200);
+    expect(lanzamiento().comando).toContain('auto:balanced');
+
+    expect((await guardarPerfil('codex', null)).status).toBe(200);
+    expect(await (await fetch(perfil('codex'))).json()).toEqual({ perfilId: null });
+    expect((await iniciar({ modo: 'codex-api', cwd })).status).toBe(200);
+    expect(lanzamiento().comando).toContain('https://api.openai.com/v1');
+    expect(lanzamiento().comando).not.toContain('auto:');
+    guardar('.codex/config.toml', '[profiles.labcron]\nmodel = "auto:balanced"');
+    expect((await continuar('codex')).status).toBe(200);
+    expect(lanzamiento().comando).toContain('labcron');
+    expect(lanzamiento().comando).not.toContain('auto:');
+  });
+
   it('rechaza peticiones externas, modos inválidos, carpetas fuera de la lista y API sin clave', async () => {
     for (const [datos, externa, status] of [
       [{ modo: 'claude', cwd }, true, 403],

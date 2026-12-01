@@ -1,5 +1,11 @@
 {
   "orquestador": {
+    "useModelProfile": "Use my model profile",
+    "chooseModelProfile": "Choose a model profile",
+    "profileEnabled": "Active with {perfil}. Terminals opened from the dashboard use Labcron.",
+    "profileDisabled": "Off",
+    "profileMissing": "The selected profile no longer exists. Terminals opened from the dashboard will use auto:balanced.",
+    "profileError": "Could not load or save the orchestrator profile.",
     "limits": "Subscription limits",
     "refresh": "Refresh",
     "noData": "No data",

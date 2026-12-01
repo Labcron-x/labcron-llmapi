@@ -7,16 +7,18 @@ const comandos = { claude: 'claude', labcron: 'claude-labcron', codex: 'codex', 
 const instruccion = 'orquestar-agentes Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
 const variableKey = 'ORQ_OPENAI_API_KEY';
 const rutaConfig = (home: string) => path.join(home, '.config', 'orquestar-agentes', 'config');
-const opcionesApi = [
+const opcionesProveedorCodex = (id: string, nombre: string, url: string, clave: string) => [
   '--no-daemon',
-  '-c', 'model_provider=orq_openai_api',
-  '-c', 'model_providers.orq_openai_api.name=OpenAI',
-  '-c', 'model_providers.orq_openai_api.base_url=https://api.openai.com/v1',
-  '-c', 'model_providers.orq_openai_api.env_key=ORQ_OPENAI_API_KEY',
-  '-c', 'model_providers.orq_openai_api.requires_openai_auth=false',
+  '-c', `model_provider=${id}`,
+  '-c', `model_providers.${id}.name=${nombre}`,
+  '-c', `model_providers.${id}.base_url=${url}`,
+  '-c', `model_providers.${id}.env_key=${clave}`,
+  '-c', `model_providers.${id}.requires_openai_auth=false`,
 ];
+const opcionesApi = opcionesProveedorCodex('orq_openai_api', 'OpenAI', 'https://api.openai.com/v1', variableKey);
 
 type Modo = keyof typeof comandos;
+type RutaLabcron = { url: string; modelo: string; clave: string; seguir?: boolean };
 
 export function modoOrquestador(value: unknown): value is Modo {
   return typeof value === 'string' && Object.hasOwn(comandos, value);
@@ -46,14 +48,27 @@ export function carpetasOrquestador(home: string, sesiones: { cwd: string }[]): 
 
 const citarSh = (arg: string) => "'" + arg.replaceAll("'", "'\\''") + "'";
 
+function entornoLabcron(codex: boolean, ruta: RutaLabcron): Record<string, string> {
+  return codex ? { LABCRON_KEY: ruta.clave } : {
+    ANTHROPIC_BASE_URL: ruta.url,
+    ANTHROPIC_AUTH_TOKEN: ruta.clave,
+    ANTHROPIC_API_KEY: '',
+  };
+}
+
 export function comandoTerminal(
-  modo: Modo, continuar: boolean, cwd: string, home: string, plataforma = process.platform, sesion?: string,
+  modo: Modo, continuar: boolean, cwd: string, home: string, plataforma = process.platform, sesion?: string, ruta?: RutaLabcron,
 ) {
   const codex = modo === 'codex' || modo === 'codex-api';
+  const opcionesCodex = ruta
+    ? [...opcionesProveedorCodex('orq_labcron', 'Labcron', ruta.url + '/v1', 'LABCRON_KEY'), '-m', ruta.modelo]
+    : modo === 'codex-api' ? opcionesApi : [];
   const args = codex
-    ? [...(modo === 'codex-api' ? opcionesApi : []), ...(continuar ? ['resume', sesion ?? '--last'] : ['$' + instruccion])]
-    : [...(continuar ? ['--continue'] : []), '/' + instruccion];
-  const cmd = comandos[modo];
+    ? [...opcionesCodex, ...(ruta?.seguir ? ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'] : []),
+      ...(continuar ? ['resume', sesion ?? '--last'] : ['$' + instruccion])]
+    : [...(ruta ? ['--model', ruta.modelo] : []),
+      ...(sesion ? ['--resume', sesion] : [...(continuar ? ['--continue'] : []), '/' + instruccion])];
+  const cmd = ruta && modo === 'labcron' ? 'claude' : comandos[modo];
   if (plataforma === 'win32') {
     const linea = [cmd, ...args.map(arg => arg.includes(' ') ? '"' + arg + '"' : arg)].join(' ');
     return {
@@ -66,9 +81,11 @@ export function comandoTerminal(
     // Terminal.app ejecuta el script en su propio entorno. Cargar la clave al
     // iniciar su shell mantiene el valor fuera del AppleScript y de los argumentos.
     const leerKey = "process.stdout.write(require('node:util').parseEnv(require('node:fs').readFileSync(process.argv[1], 'utf8')).ORQ_OPENAI_API_KEY?.trim() || '')";
-    const entorno = modo === 'codex-api'
-      ? `${variableKey}="$(${[process.execPath, '-e', leerKey, rutaConfig(home)].map(citarSh).join(' ')})" `
-      : '';
+    const entorno = ruta
+      ? Object.entries(entornoLabcron(codex, ruta)).map(([variable, valor]) => `${variable}=${citarSh(valor)} `).join('')
+      : modo === 'codex-api'
+        ? `${variableKey}="$(${[process.execPath, '-e', leerKey, rutaConfig(home)].map(citarSh).join(' ')})" `
+        : '';
     const script = `cd ${citarSh(cwd)} && ${entorno}${[cmd, ...args].map(citarSh).join(' ')}`;
     const linea = '/bin/sh -c ' + citarSh(script);
     return { file: 'osascript', args: ['-e', `tell application "Terminal" to do script ${JSON.stringify(linea)}`] };
@@ -76,14 +93,17 @@ export function comandoTerminal(
   return { file: 'x-terminal-emulator', args: ['-e', cmd, ...args] };
 }
 
-export function abrirTerminal(modo: Modo, continuar: boolean, cwd: string, home: string, key?: string, sesion?: string): Promise<void> {
-  const comando = comandoTerminal(modo, continuar, cwd, home, process.platform, sesion);
+export function abrirTerminal(
+  modo: Modo, continuar: boolean, cwd: string, home: string, key?: string, sesion?: string, ruta?: RutaLabcron,
+): Promise<void> {
+  const comando = comandoTerminal(modo, continuar, cwd, home, process.platform, sesion, ruta);
   return new Promise((resolve, reject) => {
     const child = spawn(comando.file, comando.args, {
       cwd,
       env: {
         ...process.env,
         ...(key && { [variableKey]: key }),
+        ...(ruta && entornoLabcron(modo === 'codex' || modo === 'codex-api', ruta)),
         ...(process.platform === 'win32' && { NoDefaultCurrentDirectoryInExePath: '1' }),
       },
       detached: true,
