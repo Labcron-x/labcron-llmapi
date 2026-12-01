@@ -851,7 +851,9 @@
     "groupHandleCopyFailed": "Couldn't copy to the clipboard",
     "capUsagePercent": "{used} of {cap} ({pct}%)",
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
-    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset."
+    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
+    "paneStepByStep": "Paso a paso",
+    "guideIntro": "Cada key que pegues suma su cuota. Si el proveedor ya tiene una, pulsa Añadir otra key para sumar otra cuenta."
   },
   "backups": {
     "title": "Backups",
