@@ -853,7 +853,8 @@
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
     "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
     "paneStepByStep": "Paso a paso",
-    "guideIntro": "Cada key que pegues suma su cuota. Si el proveedor ya tiene una, pulsa Añadir otra key para sumar otra cuenta."
+    "guideIntro": "Cada key que pegues suma su cuota. Si el proveedor ya tiene una, pulsa Añadir otra key para sumar otra cuenta.",
+    "importButton": "Importar claves"
   },
   "backups": {
     "title": "Backups",

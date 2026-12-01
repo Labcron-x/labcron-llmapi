@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { PageHeader } from '@/components/page-header'
 import type { ApiKey, Platform } from '../../../shared/types'
-import { Plus, Download, Info, X } from 'lucide-react'
+import { Plus, Download, Upload, Info, X } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { LISTED_PLATFORMS, type HealthData } from '@/components/keys/shared'
 import { QuotaSignalsSection } from '@/components/keys/quota-signals-section'
@@ -84,14 +84,17 @@ export default function KeysPage() {
   // Provider the Add key dialog opens preselected to, when the add flow was
   // entered from a checklist chip (or a link) rather than the generic Add key button.
   const [addPlatform, setAddPlatform] = useState<Platform | ''>(linkedPlatform ?? '')
+  // Pane opened by the header's "Importar claves" / "Endpoint personalizado" buttons.
+  const [addPane, setAddPane] = useState<'import' | 'custom' | undefined>(undefined)
   // Drop the param once read, so closing the dialog and reloading does not reopen it.
   useEffect(() => {
     if (searchParams.has('add')) setSearchParams(prev => { prev.delete('add'); return prev }, { replace: true })
   }, [searchParams, setSearchParams])
   const [exportOpen, setExportOpen] = useState(false)
 
-  const openAddKey = (platform: Platform | '' = '') => {
+  const openAddKey = (platform: Platform | '' = '', pane?: 'import' | 'custom') => {
     setAddPlatform(platform)
+    setAddPane(pane)
     setAddOpen(true)
   }
 
@@ -136,10 +139,16 @@ export default function KeysPage() {
               </Button>
             )}
             {tab === 'providers' && (
-              <Button size="sm" onClick={() => openAddKey()}>
-                <Plus className="size-3.5" />
-                {t('keys.addKey')}
-              </Button>
+              <>
+                <Button variant="outline" size="sm" onClick={() => openAddKey('', 'import')}>
+                  <Upload className="size-3.5" />
+                  {t('keys.importButton')}
+                </Button>
+                <Button size="sm" onClick={() => openAddKey('', 'custom')}>
+                  <Plus className="size-3.5" />
+                  {t('keys.paneCustomEndpoint')}
+                </Button>
+              </>
             )}
             <SegmentedControl
               value={tab}
@@ -182,7 +191,7 @@ export default function KeysPage() {
         )}
       </div>
 
-      <AddKeyDialog open={addOpen} onOpenChange={setAddOpen} initialPlatform={addPlatform || undefined} />
+      <AddKeyDialog open={addOpen} onOpenChange={setAddOpen} initialPlatform={addPlatform || undefined} initialPane={addPane} />
       {/* Mounted only while open so the export flow always starts at step one
           and never retains a previously typed password. */}
       {exportOpen && <ExportKeysDialog open={exportOpen} onOpenChange={setExportOpen} />}

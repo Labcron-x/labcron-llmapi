@@ -853,7 +853,8 @@
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
     "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
     "paneStepByStep": "Step by step",
-    "guideIntro": "Every key you paste adds its quota. If a provider already has one, press Add another key to add a second account."
+    "guideIntro": "Every key you paste adds its quota. If a provider already has one, press Add another key to add a second account.",
+    "importButton": "Import keys"
   },
   "backups": {
     "title": "备份",

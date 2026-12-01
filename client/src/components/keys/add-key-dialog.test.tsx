@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { AddKeyDialog } from './add-key-dialog'
 
-async function tabsOf(initialPlatform?: 'groq') {
+async function tabsOf(initialPlatform?: 'groq', initialPane?: 'import' | 'custom') {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('fetch', vi.fn(async () => Response.json([])))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -15,11 +15,12 @@ async function tabsOf(initialPlatform?: 'groq') {
   try {
     await act(async () => root.render(
       <QueryClientProvider client={client}>
-        <I18nProvider initialLocale="es"><AddKeyDialog open onOpenChange={() => {}} initialPlatform={initialPlatform} /></I18nProvider>
+        <I18nProvider initialLocale="es"><AddKeyDialog open onOpenChange={() => {}} initialPlatform={initialPlatform} initialPane={initialPane} /></I18nProvider>
       </QueryClientProvider>,
     ))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    return [...document.body.querySelectorAll('[role="tab"], [role="radio"]')].map(el => el.textContent?.trim())
+    const tabs = [...document.body.querySelectorAll('[role="tab"], [role="radio"]')].map(el => el.textContent?.trim())
+    return Object.assign(tabs, { title: document.body.querySelector('[role="dialog"] h2, [data-slot="dialog-title"]')?.textContent })
   } finally {
     act(() => root.unmount())
     client.clear()
@@ -35,4 +36,9 @@ it('Añadir clave offers only import and custom endpoint, and the provider pane 
   expect(generic.join(' ')).not.toMatch(/Paso a paso/)
   const forProvider = await tabsOf('groq')
   expect(forProvider).toHaveLength(3)
+  // Header buttons "Importar claves" / "Endpoint personalizado" open that pane alone, without tabs.
+  const custom = await tabsOf(undefined, 'custom')
+  expect(custom).toHaveLength(0)
+  expect(custom.title).toBe('Endpoint personalizado')
+  expect((await tabsOf(undefined, 'import')).title).toBe('Importar claves')
 })

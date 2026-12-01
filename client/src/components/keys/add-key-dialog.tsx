@@ -16,17 +16,20 @@ type Pane = 'provider' | 'import' | 'custom'
 // keeps its own mutation and asks the dialog to close on success.
 // `initialPlatform` preselects a provider in the "Provider key" pane, for
 // entry points like the checklist chips that already name the provider.
-export function AddKeyDialog({ open, onOpenChange, initialPlatform }: {
+export function AddKeyDialog({ open, onOpenChange, initialPlatform, initialPane }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialPlatform?: Platform
+  // Opened from the page header's "Importar claves" / "Endpoint personalizado" buttons: that pane only, no tabs.
+  initialPane?: 'import' | 'custom'
 }) {
   const { t } = useI18n()
-  const [pane, setPane] = useState<Pane>(initialPlatform ? 'provider' : 'import')
+  const [pane, setPane] = useState<Pane>(initialPlatform ? 'provider' : (initialPane ?? 'import'))
   // The provider-key pane only exists when the dialog was opened for one provider; the generic
   // "Añadir clave" offers just import and custom endpoint (provider keys live in the step-by-step list).
   const shownPane: Pane = pane === 'provider' && !initialPlatform ? 'import' : pane
   const close = () => onOpenChange(false)
+  const singlePane = !!initialPane && !initialPlatform
 
   // #657: the scope picker for a key the provider pane just added. It lives
   // here, not in the pane, because the pane unmounts with this dialog — the
@@ -46,6 +49,7 @@ export function AddKeyDialog({ open, onOpenChange, initialPlatform }: {
   if (open !== prevOpen) {
     setPrevOpen(open)
     if (open && initialPlatform) setPane('provider')
+    else if (open && initialPane) setPane(initialPane)
   }
 
   return (
@@ -53,7 +57,7 @@ export function AddKeyDialog({ open, onOpenChange, initialPlatform }: {
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogPopup maxWidth="max-w-3xl">
           <div className="mb-4 flex items-center justify-between gap-4">
-            <DialogTitle>{t('keys.addKey')}</DialogTitle>
+            <DialogTitle>{singlePane ? t(shownPane === 'custom' ? 'keys.paneCustomEndpoint' : 'keys.importButton') : t('keys.addKey')}</DialogTitle>
             <DialogClose
               aria-label={t('common.dismiss')}
               className="-mr-1 rounded-lg p-1 text-muted-foreground/70 transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -62,7 +66,7 @@ export function AddKeyDialog({ open, onOpenChange, initialPlatform }: {
             </DialogClose>
           </div>
 
-          <SegmentedControl
+          {!singlePane && <SegmentedControl
             value={shownPane}
             onValueChange={setPane}
             options={[
@@ -72,7 +76,7 @@ export function AddKeyDialog({ open, onOpenChange, initialPlatform }: {
             ]}
             ariaLabel={t('keys.addKey')}
             className="mb-5"
-          />
+          />}
 
           {shownPane === 'provider' && <AddKeyForm onSuccess={finishAdd} initialPlatform={initialPlatform} />}
           {shownPane === 'import' && <ImportKeysSection onImported={close} />}
