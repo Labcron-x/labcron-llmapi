@@ -190,7 +190,7 @@ function ErrorKey({ k, proveedor }: { k: Key; proveedor: string }) {
 
 // Pegar la key de un proveedor sin salir del asistente. ChatGPT va como endpoint personalizado de OpenAI.
 const OPENAI_BASE = 'https://api.openai.com/v1'
-function PegarKey({ p }: { p: Proveedor }) {
+function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
   const queryClient = useQueryClient()
   const [abierto, setAbierto] = useState(false)
   const [key, setKey] = useState('')
@@ -243,7 +243,7 @@ function PegarKey({ p }: { p: Proveedor }) {
     onError: (e: unknown) => toast.error(`No se pudo guardar: ${e instanceof Error ? e.message : String(e)}`),
   })
   if (!abierto) {
-    return <Button size="sm" variant="outline" onClick={() => setAbierto(true)}>Pegar key</Button>
+    return <Button size="sm" variant="outline" onClick={() => setAbierto(true)}>{tiene ? 'Añadir otra key' : 'Pegar key'}</Button>
   }
   const faltaKey = key.trim().length < 8
   const faltaModelo = esOpenai && modelo.trim().length === 0
@@ -303,6 +303,104 @@ function PegarKey({ p }: { p: Proveedor }) {
   )
 }
 
+// Lista de proveedores del paso a paso (Cómo · Sacar key · Pegar key · luz de estado). La usan el asistente
+// de bienvenida y el diálogo "Añadir clave" de /keys, para que las dos pantallas se vean y funcionen igual.
+export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
+  const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
+  const [verTodosFree, setVerTodosFree] = useState(false)
+  const [filtroFree, setFiltroFree] = useState('')
+  const keysDe = (pl: string) => reales.filter(k => pl === 'openai' ? (k.platform === 'custom' && k.label === 'ChatGPT') : k.platform === pl)
+  return (
+    <>
+      <div className="space-y-3">
+        {GRUPOS.map(g => {
+          const esFree = g.titulo === 'Free'
+          const filtrados = esFree
+            ? PROVEEDORES_FREE.filter(p => !filtroFree || `${p.nombre} ${p.para}`.toLowerCase().includes(filtroFree.toLowerCase()))
+            : g.items
+          const items = esFree && !verTodosFree && !filtroFree ? filtrados.slice(0, FREE_VISIBLES) : filtrados
+          return (
+          <div key={g.titulo} className="overflow-hidden rounded-xl border">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
+              <span className="text-xs font-semibold uppercase tracking-wide">{g.titulo}</span>
+              <span className="text-xs text-muted-foreground">{esFree ? `${PROVEEDORES_FREE.length} proveedores gratis` : g.detalle}</span>
+            </div>
+            {esFree && (
+              <div className="border-t px-3 py-2">
+                <input value={filtroFree} onChange={e => setFiltroFree(e.target.value)} placeholder="Buscar proveedor gratis…"
+                  aria-label="Buscar proveedor gratis"
+                  className="w-full rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />
+              </div>
+            )}
+            <table className="w-full text-sm">
+              <tbody>
+                {items.map(p => (
+                  <Fragment key={p.platform}>
+                  <tr className="border-t align-top">
+                    <td className="px-3 py-2 font-medium">
+                      {p.nombre}
+                      {p.nota && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{p.nota}</div>}
+                      <div className="mt-1 text-xs font-normal text-muted-foreground"><span className="font-medium text-foreground/80">Cómo: </span>{p.pasos}</div>
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">{p.para}</td>
+                    <td className="px-3 py-2 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-2">
+                          Sacar key <ExternalLink className="size-3" />
+                        </a>
+                        {(() => {
+                          const ks = keysDe(p.platform), e = estadoProveedor(ks)
+                          const mala = e.color === 'rojo' ? ks.find(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : undefined
+                          return <Luz estado={mala ? { color: 'rojo', texto: ayudaError(mala.status, mala.lastHealthError, p.nombre).corto } : e} />
+                        })()}
+                      </div>
+                    </td>
+                  </tr>
+                  <tr className="align-top">
+                    <td colSpan={3} className="px-3 pb-2">
+                      {(() => {
+                        const ks = keysDe(p.platform)
+                        const malas = estadoProveedor(ks).color === 'rojo' ? ks.filter(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : []
+                        const sinCheck = estadoProveedor(ks).texto.startsWith('Guardada')
+                        if (sinCheck) return [
+                          <div key="sin-check" className="mt-1 w-full rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-left text-xs">
+                            Este proveedor no permite comprobar la key sin gastar su cuota gratis, así que no se prueba ahora.
+                            Se verifica sola la primera vez que se use (por ejemplo en el paso <b>Probar</b>). Si estaba mal, la luz pasará a rojo.
+                          </div>,
+                        ]
+                        return malas.slice(0, 1).map(k => <ErrorKey key={k.id ?? 0} k={k} proveedor={p.nombre.replace(/ \(.*\)$/, '')} />)
+                      })()}
+                      <div className="flex justify-end">
+                        <PegarKey p={p} tiene={keysDe(p.platform).length > 0} />
+                      </div>
+                    </td>
+                  </tr>
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+            {esFree && !filtroFree && filtrados.length > FREE_VISIBLES && (
+              <button type="button" onClick={() => setVerTodosFree(v => !v)}
+                className="w-full border-t px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+                {verTodosFree ? 'Mostrar menos' : `Ver todos los gratis (${filtrados.length})`}
+              </button>
+            )}
+            {esFree && filtroFree && !filtrados.length && (
+              <div className="border-t px-3 py-2 text-xs text-muted-foreground">Ningún proveedor coincide con “{filtroFree}”.</div>
+            )}
+          </div>
+          )
+        })}
+      </div>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <Luz estado={{ color: 'verde', texto: 'Funciona' }} />
+        <Luz estado={{ color: 'naranja', texto: 'Falta o comprobando' }} />
+        <Luz estado={{ color: 'rojo', texto: 'Error o límite: revisa la key' }} />
+      </p>
+    </>
+  )
+}
+
 export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   const queryClient = useQueryClient()
   // El paso se recuerda: "Ir a Claves" sale de esta página y al volver sigue donde iba.
@@ -325,9 +423,6 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   })
 
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
-  const [verTodosFree, setVerTodosFree] = useState(false)
-  const [filtroFree, setFiltroFree] = useState('')
-  const keysDe = (pl: string) => reales.filter(k => pl === 'openai' ? (k.platform === 'custom' && k.label === 'ChatGPT') : k.platform === pl)
   const proveedores = new Set(reales.map(k => k.platform ?? '')).size
   const apiKey = keyData?.apiKey ?? ''
   const esInteligente = routing?.strategy === 'smartest'
@@ -390,91 +485,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
             Cada key suma su cuota: mientras más proveedores, más tokens. Saca la key en la web del proveedor
             (<b className="text-foreground">Sacar key</b>) y pégala aquí con <b className="text-foreground">Pegar key</b>. Empieza por ChatGPT y Gemini; luego suma más.
           </p>
-          <div className="space-y-3">
-            {GRUPOS.map(g => {
-              const esFree = g.titulo === 'Free'
-              const filtrados = esFree
-                ? PROVEEDORES_FREE.filter(p => !filtroFree || `${p.nombre} ${p.para}`.toLowerCase().includes(filtroFree.toLowerCase()))
-                : g.items
-              const items = esFree && !verTodosFree && !filtroFree ? filtrados.slice(0, FREE_VISIBLES) : filtrados
-              return (
-              <div key={g.titulo} className="overflow-hidden rounded-xl border">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide">{g.titulo}</span>
-                  <span className="text-xs text-muted-foreground">{esFree ? `${PROVEEDORES_FREE.length} proveedores gratis` : g.detalle}</span>
-                </div>
-                {esFree && (
-                  <div className="border-t px-3 py-2">
-                    <input value={filtroFree} onChange={e => setFiltroFree(e.target.value)} placeholder="Buscar proveedor gratis…"
-                      aria-label="Buscar proveedor gratis"
-                      className="w-full rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />
-                  </div>
-                )}
-                <table className="w-full text-sm">
-                  <tbody>
-                    {items.map(p => (
-                      <Fragment key={p.platform}>
-                      <tr className="border-t align-top">
-                        <td className="px-3 py-2 font-medium">
-                          {p.nombre}
-                          {p.nota && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{p.nota}</div>}
-                          <div className="mt-1 text-xs font-normal text-muted-foreground"><span className="font-medium text-foreground/80">Cómo: </span>{p.pasos}</div>
-                        </td>
-                        <td className="px-3 py-2 text-muted-foreground">{p.para}</td>
-                        <td className="px-3 py-2 text-right">
-                          <div className="flex flex-wrap items-center justify-end gap-2">
-                            <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-2">
-                              Sacar key <ExternalLink className="size-3" />
-                            </a>
-                            {(() => {
-                              const ks = keysDe(p.platform), e = estadoProveedor(ks)
-                              const mala = e.color === 'rojo' ? ks.find(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : undefined
-                              return <Luz estado={mala ? { color: 'rojo', texto: ayudaError(mala.status, mala.lastHealthError, p.nombre).corto } : e} />
-                            })()}
-                          </div>
-                        </td>
-                      </tr>
-                      <tr className="align-top">
-                        <td colSpan={3} className="px-3 pb-2">
-                          {(() => {
-                            const ks = keysDe(p.platform)
-                            const malas = estadoProveedor(ks).color === 'rojo' ? ks.filter(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : []
-                            const sinCheck = estadoProveedor(ks).texto.startsWith('Guardada')
-                            if (sinCheck) return [
-                              <div key="sin-check" className="mt-1 w-full rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-left text-xs">
-                                Este proveedor no permite comprobar la key sin gastar su cuota gratis, así que no se prueba ahora.
-                                Se verifica sola la primera vez que se use (por ejemplo en el paso <b>Probar</b>). Si estaba mal, la luz pasará a rojo.
-                              </div>,
-                            ]
-                            return malas.slice(0, 1).map(k => <ErrorKey key={k.id ?? 0} k={k} proveedor={p.nombre.replace(/ \(.*\)$/, '')} />)
-                          })()}
-                          <div className="flex justify-end">
-                            <PegarKey p={p} />
-                          </div>
-                        </td>
-                      </tr>
-                      </Fragment>
-                    ))}
-                  </tbody>
-                </table>
-                {esFree && !filtroFree && filtrados.length > FREE_VISIBLES && (
-                  <button type="button" onClick={() => setVerTodosFree(v => !v)}
-                    className="w-full border-t px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
-                    {verTodosFree ? 'Mostrar menos' : `Ver todos los gratis (${filtrados.length})`}
-                  </button>
-                )}
-                {esFree && filtroFree && !filtrados.length && (
-                  <div className="border-t px-3 py-2 text-xs text-muted-foreground">Ningún proveedor coincide con “{filtroFree}”.</div>
-                )}
-              </div>
-              )
-            })}
-          </div>
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <Luz estado={{ color: 'verde', texto: 'Funciona' }} />
-            <Luz estado={{ color: 'naranja', texto: 'Falta o comprobando' }} />
-            <Luz estado={{ color: 'rojo', texto: 'Error o límite: revisa la key' }} />
-          </p>
+          <ProveedoresPasoAPaso keys={keys} />
           <p className="text-xs text-muted-foreground">
             Algunos proveedores gratis que no piden key ya vienen activados. Si la web de un proveedor no abre o dice
             “Access denied”, usa otro: con tres cualquiera basta.

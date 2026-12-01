@@ -851,7 +851,9 @@
     "groupHandleCopyFailed": "无法复制到剪贴板",
     "capUsagePercent": "{used} of {cap} ({pct}%)",
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
-    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset."
+    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
+    "paneStepByStep": "Step by step",
+    "guideIntro": "Every key you paste adds its quota. If a provider already has one, press Add another key to add a second account."
   },
   "backups": {
     "title": "备份",
