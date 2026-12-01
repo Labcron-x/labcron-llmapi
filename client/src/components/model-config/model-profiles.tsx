@@ -77,6 +77,7 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
         <p>{t('modelConfig.helpStep1')}</p>
         <p>{t('modelConfig.helpStep2')}</p>
         <p>{t('modelConfig.helpStep3')}</p>
+        <p>{t('modelConfig.helpStep4')}</p>
       </div>
     </details>
     <div className="grid items-start gap-4 md:grid-cols-[16rem_minmax(0,1fr)]">

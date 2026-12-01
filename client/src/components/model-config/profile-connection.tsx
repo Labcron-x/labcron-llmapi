@@ -37,6 +37,7 @@ export function ProfileConnection({ name }: { name: string }) {
     client.maskedKey.endsWith(value.slice(-4)) ? value : ''
   const credential = client ? clientKey : (unified.data?.apiKey ?? '')
   const config = { base_url: apiBaseUrl(), model: `auto:${name.toLowerCase()}` }
+  const origin = config.base_url.replace(/\/v1\/?$/, '')
   const maskedKey = client?.maskedKey ?? (credential ? `${credential.slice(0, 8)}…` : '…')
   const error = clients.error ?? (!client ? unified.error : null)
 
@@ -70,6 +71,19 @@ export function ProfileConnection({ name }: { name: string }) {
         <pre dir="ltr" className="overflow-x-auto rounded-lg bg-muted p-3 text-xs">
           <code>{JSON.stringify({ ...config, api_key: maskedKey }, null, 2)}</code>
         </pre>
+        {[
+          { label: t('modelConfig.howClaude'), command: (key: string) => `ANTHROPIC_BASE_URL=${origin} ANTHROPIC_AUTH_TOKEN=${key} ANTHROPIC_API_KEY= claude --model ${config.model}` },
+          { label: t('modelConfig.howCodex'), command: (key: string) => `LABCRON_KEY=${key} codex --profile labcron -m ${config.model}` },
+        ].map(item => (
+          <div key={item.label} className="space-y-1">
+            <div className="flex items-center justify-between gap-2 text-sm font-medium">
+              {item.label}
+              {credential && <CopyButton key={`${item.label}:${name}:${clientId}`} className="size-8 shrink-0" label={t('common.copy')} text={item.command(credential)} />}
+            </div>
+            <pre dir="ltr" className="overflow-x-auto rounded-lg bg-muted p-3 text-xs"><code>{item.command(maskedKey)}</code></pre>
+          </div>
+        ))}
+        <p className="text-xs text-muted-foreground">{t('modelConfig.howCodexNote')}</p>
       </CardContent>
     </Card>
   )

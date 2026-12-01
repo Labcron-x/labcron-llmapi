@@ -46,7 +46,11 @@
     "helpIntro": "A profile is a list of models you choose for one kind of work, for example “programmer” or “writer”. Anyone using that profile only gets those models.",
     "helpStep1": "1. Create a profile with a name and tick the models you want. Only models from providers where you already added a key (in Keys) are listed.",
     "helpStep2": "2. Put them in order: the first is the main model and the rest are backups, in that order. If the main one fails or runs out of quota, the router moves to the next one on its own.",
-    "helpStep3": "3. To use it, set the base URL and key shown below in your app or agent, and use the model “auto:profile-name”. Each person can have their own profile and key."
+    "helpStep3": "3. To use it, set the base URL and key shown below in your app or agent, and use the model “auto:profile-name”. Each person can have their own profile and key.",
+    "helpStep4": "4. Easiest: in the Orchestrator page, switch on “Use my model profile” for Claude or Codex and pick this profile. By hand, run the commands below in Claude Code or Codex.",
+    "howClaude": "In Claude Code",
+    "howCodex": "In Codex",
+    "howCodexNote": "Codex needs its “labcron” profile installed once (bash ~/.codex/skills/orquestar-codex/instalar.sh)."
   },
   "nav": {
     "modelConfig": "모델 프로필",
