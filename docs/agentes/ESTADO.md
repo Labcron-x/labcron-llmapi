@@ -47,6 +47,7 @@
 | T26 | /keys → Proveedores: título "Paso a paso" pasa a "Proveedores" (solo ahí) | codex | @high | Hecha (publicada en v0.17.5; panel recompilado). Prueba visual OK |
 | T27 | /orquestador → Prioridad de agentes: `labcron` se muestra como "Labcron LLM Router" (id sin cambios) | codex | @high | Hecha (publicada en v0.17.5; panel recompilado). Prueba visual OK. Ojo: `model-profiles.test.tsx:109` falló una vez en la corrida de codex (prueba inestable, ajena a T27) |
 | T28 | /keys Proveedores: "Añadir otra key" suma (no reemplaza) y cada key se ve en su fila; pagados con key piden solo la key (credential-only add) | codex (sin cuota) → agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK: filas por key (ElectronHub 2), aviso "se suma… no reemplaza", Cancelar. Pendiente: probar guardar una key real; publicar en próxima versión |
+| T29 | /keys Proveedores: ocultar la etiqueta de la key cuando repite el nombre del proveedor | agy (codex sin cuota) | gemini-4-hydrogen-medium | En curso |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
