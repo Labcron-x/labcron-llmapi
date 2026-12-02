@@ -16,6 +16,7 @@ import { ClientProfilesSection } from '@/components/keys/client-profiles-section
 import { ProxySettingsSection } from '@/components/keys/proxy-settings-section'
 import { BackupsSection } from '@/components/keys/backups-section'
 import { AnthropicSection } from '@/components/keys/anthropic-section'
+import { contarProblemas } from '@/components/keys/problemas'
 import { ProviderList } from '@/components/keys/provider-list'
 import { ProviderChecklistSection } from '@/components/keys/provider-checklist-section'
 import { KeylessNotice } from '@/components/keys/keyless-notice'
@@ -24,14 +25,7 @@ import { ProviderGuide } from '@/components/keys/provider-guide'
 import { ExportKeysDialog } from '@/components/keys/export-keys-dialog'
 import { AgentCompatibilitySection } from '@/components/keys/agent-compatibility-section'
 
-type KeysTab = 'providers' | 'quotaSignals' | 'apiKey' | 'anthropic' | 'agents'
-const KEYS_TABS: { id: KeysTab; labelKey: string }[] = [
-  { id: 'providers', labelKey: 'keys.tabProviders' },
-  { id: 'quotaSignals', labelKey: 'keys.tabQuotaSignals' },
-  { id: 'apiKey', labelKey: 'keys.tabApiKey' },
-  { id: 'anthropic', labelKey: 'keys.tabAnthropic' },
-  { id: 'agents', labelKey: 'keys.tabAgents' },
-]
+type KeysTab = 'providers' | 'health' | 'quotaSignals' | 'apiKey' | 'anthropic' | 'agents'
 
 const SIN_KEY_AVISO = 'Los marcados como "sin key" son servicios gratis que no piden registro; vienen activados para que Labcron funcione desde el primer minuto. Son limitados (pocos modelos, algunos lentos). Para más capacidad, agrega keys gratis (Groq, Gemini, Cerebras, OpenRouter…) con el ⚙ Asistente de configuración. Para que Codex y los agentes usen Labcron, copia la clave unificada y guárdala con labcron-llm.sh clave <clave>.'
 
@@ -98,8 +92,7 @@ export default function KeysPage() {
     setAddOpen(true)
   }
 
-  // Kept at page level for the header's "Check all" gate; ProviderList runs the
-  // same query (deduped by react-query) for the list itself.
+  // The header uses the same keys and health queries as ProviderList.
   const { data: keys = [] } = useQuery<ApiKey[]>({
     queryKey: ['keys'],
     queryFn: () => apiFetch('/api/keys'),
@@ -115,6 +108,11 @@ export default function KeysPage() {
     queryKey: ['keys-providers'],
     queryFn: () => apiFetch('/api/keys/providers'),
   })
+  const providerSummary = providersData?.summary
+  const { proveedores, claves } = contarProblemas(keys, healthData?.keys)
+  const problemasTitle = proveedores > 0
+    ? `${proveedores} ${proveedores === 1 ? 'proveedor' : 'proveedores'} con problemas (${claves} ${claves === 1 ? 'clave' : 'claves'})`
+    : undefined
 
   const checkAll = useMutation({
     mutationFn: () => apiFetch('/api/health/check-all', { method: 'POST' }),
@@ -133,24 +131,32 @@ export default function KeysPage() {
         <SegmentedControl
           value={tab}
           onValueChange={setTab}
-          options={KEYS_TABS.map(tb => (
-            tb.id === 'providers' && providersData?.summary
-              ? {
-                  value: tb.id,
-                  label: t(tb.labelKey),
-                  badge: providersData.summary.total,
-                  badgeTitle: t('keys.checklistSummary', {
-                    configured: providersData.summary.configured,
-                    total: providersData.summary.total,
-                  }),
-                }
-              : { value: tb.id, label: t(tb.labelKey) }
-          ))}
+          options={[
+            {
+              value: 'providers',
+              label: t('keys.tabProviders'),
+              badge: providerSummary?.total,
+              badgeTitle: providerSummary && t('keys.checklistSummary', {
+                configured: providerSummary.configured,
+                total: providerSummary.total,
+              }),
+            },
+            {
+              value: 'health',
+              label: 'Salud de proveedores',
+              badge: proveedores || undefined,
+              badgeTitle: problemasTitle,
+            },
+            { value: 'quotaSignals', label: t('keys.tabQuotaSignals') },
+            { value: 'apiKey', label: t('keys.tabApiKey') },
+            { value: 'anthropic', label: t('keys.tabAnthropic') },
+            { value: 'agents', label: t('keys.tabAgents') },
+          ]}
           ariaLabel={t('keys.pageTitle')}
           className="w-full sm:w-auto"
         />
         <div className="flex max-w-full flex-wrap items-center gap-2">
-          {(tab === 'providers' || tab === 'quotaSignals') && keys.length > 0 && (
+          {(tab === 'health' || tab === 'quotaSignals') && keys.length > 0 && (
             <Button variant="outline" size="sm" onClick={() => checkAll.mutate()} disabled={checkAll.isPending}>
               {checkAll.isPending ? t('keys.checking') : t('keys.checkAll')}
             </Button>
@@ -201,9 +207,10 @@ export default function KeysPage() {
               <ProviderChecklistSection onAddKey={platform => openAddKey(platform as Platform)} />
               <KeylessNotice />
             </div>
-            <ProviderList onAddKey={platform => openAddKey(platform ?? '')} />
           </>
         )}
+
+        {tab === 'health' && <ProviderList onAddKey={platform => openAddKey(platform ?? '')} />}
       </div>
 
       <AddKeyDialog open={addOpen} onOpenChange={setAddOpen} initialPlatform={addPlatform || undefined} initialPane={addPane} />

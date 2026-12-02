@@ -9,7 +9,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nProvider } from '@/i18n'
 import KeysPage from './KeysPage'
 
-vi.mock('@/lib/api', () => ({ apiFetch: vi.fn(async () => []) }))
+vi.mock('@/lib/api', () => ({
+  apiFetch: vi.fn(async (path: string) => path === '/api/health'
+    ? { platforms: [], keys: [], quotaStates: [] }
+    : []),
+}))
 // Only the page's own add-key wiring is under test; the sections are stubbed.
 vi.mock('@/components/keys/add-key-dialog', () => ({
   AddKeyDialog: ({ open, initialPlatform }: { open: boolean; initialPlatform?: string }) =>
