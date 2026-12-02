@@ -48,7 +48,7 @@
 | T27 | /orquestador → Prioridad de agentes: `labcron` se muestra como "Labcron LLM Router" (id sin cambios) | codex | @high | Hecha (publicada en v0.17.5; panel recompilado). Prueba visual OK. Ojo: `model-profiles.test.tsx:109` falló una vez en la corrida de codex (prueba inestable, ajena a T27) |
 | T28 | /keys Proveedores: "Añadir otra key" suma (no reemplaza) y cada key se ve en su fila; pagados con key piden solo la key (credential-only add) | codex (sin cuota) → agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK: filas por key (ElectronHub 2), aviso "se suma… no reemplaza", Cancelar. Pendiente: probar guardar una key real; publicar en próxima versión |
 | T29 | /keys Proveedores: ocultar la etiqueta de la key cuando repite el nombre del proveedor | agy (codex sin cuota) | gemini-4-hydrogen-medium | Hecha (integrada en main; 1.er intento de agy se cortó sin commit, reintento OK; test 577/577, build OK, lint sin errores nuevos; panel recompilado) |
-| T30 | /models/chat: número de tokens restantes ("1.2B") a 40px (style en línea, solo ese span) | agy | gemini-4-hydrogen-medium | En curso |
+| T30 | /models/chat: número de tokens restantes ("1.2B") a 40px (style en línea, solo ese span) | agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado; 2.ª vuelta por pedido del usuario: es un medidor con valores variables → cabecera flex-wrap, número whitespace-nowrap leading-none, prueba con 0…1234.5B; 583 pruebas OK; visto en panel a 1440 y 375 px, sin desbordes) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
