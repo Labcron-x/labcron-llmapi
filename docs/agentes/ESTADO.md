@@ -61,7 +61,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-0000. 2026-12-02 tarde: T33 y T34 subidas a main (6dc64860, con desktop 0.17.7 y notas en docs/agentes/release-v0.17.7.md). La v0.17.7 NO está publicada: GitHub Actions cayó (major outage desde 18:48 UTC) y no corrió CI. Al volver Actions: si CI no corrió para 6dc64860, subir este commit de docs para dispararlo (ci.yml no tiene workflow_dispatch); con CI verde, borrador + etiqueta v0.17.7 sobre ese commit y vigilar desktop-release.
+0000. 2026-12-02: v0.17.7 publicada (T33 Vercel AI Gateway y MegaNova, T34 medidor de Codex; CI verde en Node 20/22/24, escritorio Win/macOS/Linux, Docker v0.17.7 y latest). GitHub Actions cayó ~18:48-19:10 UTC y retrasó la publicación; el push sí se procesó al volver. Siguiente idea: sonda de saldo de Vercel con /v1/credits (quotaProbe). Codex sigue bloqueado por créditos del espacio de trabajo de ChatGPT.
 
 000. 2026-12-02: T28 a T32 y el arreglo de NVIDIA (638d068f) subidos y publicados en v0.17.6 (escritorio Win/macOS/Linux, Docker v0.17.6 y latest; CI verde). Pendientes: T33 y T34 con agy cuando tenga cuota; Codex bloqueado por workspace_member_credits_depleted (créditos del espacio de trabajo de ChatGPT). Las keys de NVIDIA 82 (nvap...Tytq, la real) y 84 (nvap...v_8V) desaparecieron de la base entre ~11:50 y 12:16 (solo se borran por DELETE /api/keys/:id desde el panel). El usuario confirmó que las borró él (no es un fallo). La 85 (nvap...j-8I) era la falsa y ya está en invalid. Ojo: `labcron-llm.sh iniciar` sobrescribe labcron.log; copia el registro antes de reiniciar si hace falta rastrear algo.
 
