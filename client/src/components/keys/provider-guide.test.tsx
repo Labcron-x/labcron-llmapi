@@ -6,11 +6,21 @@ import { expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { ProviderGuide } from './provider-guide'
 
-it('lists the step-by-step providers with Sacar key, a status light and Añadir otra key when connected', async () => {
+it('lists Top 10 Free, Free and Pagados in order, ranks by analytics and supports custom paid providers', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json([
-    { id: 1, platform: 'google', label: 'Gemini', status: 'healthy', enabled: true },
-  ])))
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    if (url.includes('/api/analytics/by-platform')) {
+      return Response.json([
+        { providerId: 'google', requests: 12, successRate: 98, avgTokensPerSecond: 45, avgLatencyMs: 300 },
+        { providerId: 'custom:https://api.anthropic.com/v1', requests: 10, successRate: 99, avgTokensPerSecond: null, avgLatencyMs: 250 },
+      ])
+    }
+    return Response.json([
+      { id: 1, platform: 'google', label: 'Gemini', status: 'healthy', enabled: true },
+      { id: 2, platform: 'custom', label: 'Claude', status: 'healthy', enabled: true },
+    ])
+  }))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const container = document.body.appendChild(document.createElement('div'))
   const root = createRoot(container)
@@ -20,28 +30,64 @@ it('lists the step-by-step providers with Sacar key, a status light and Añadir 
         <I18nProvider initialLocale="es"><ProviderGuide /></I18nProvider>
       </QueryClientProvider>,
     ))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
 
     const row = (name: string) => [...container.querySelectorAll('tr')].find(tr => tr.textContent?.includes(name))!
-    // Main providers from the wizard are all there, each with its "Sacar key" link.
-    for (const name of ['ChatGPT (OpenAI)', 'Gemini (Google AI Studio)', 'Mistral', 'NVIDIA', 'Groq']) {
+    // Free (incl. Mistral & NVIDIA in Top 10 Free) and Pagados (7 providers) are all there with "Sacar key".
+    for (const name of ['Mistral', 'NVIDIA', 'ChatGPT (OpenAI)', 'Gemini (Google AI Studio)', 'Groq', 'Claude (Anthropic)', 'DeepSeek', 'Grok (xAI)', 'Kimi (Moonshot)']) {
       expect(row(name).querySelector('a[href^="https://"]')?.textContent).toContain('Sacar key')
     }
-    // Connected provider: green light with text, and the button offers a second account.
+    // Connected providers show green light, metrics text and "Añadir otra key".
     const gemini = row('Gemini (Google AI Studio)')
     expect(gemini.textContent).toContain('Conectado')
+    expect(gemini.textContent).toContain('98 % éxito · 45 tok/s')
     expect(gemini.querySelector('.bg-emerald-500, [class*="emerald"]')).not.toBeNull()
+    const claude = row('Claude (Anthropic)')
+    expect(claude.textContent).toContain('Conectado')
+    expect(claude.textContent).toContain('99 % éxito')
+    expect(claude.textContent).not.toContain('tok/s')
     const buttons = [...container.querySelectorAll('button')].map(b => b.textContent)
-    expect(buttons.filter(text => text === 'Añadir otra key')).toHaveLength(1)
+    expect(buttons.filter(text => text === 'Añadir otra key')).toHaveLength(2)
     // Providers without a key keep "Pegar key" and show they are missing.
     expect(buttons).toContain('Pegar key')
     expect(row('Mistral').textContent).toContain('Falta')
-    // Free goes first and the well-known providers share one group below it; three providers were retired.
+    // Three groups in order: Top 10 Free, Free, Pagados; retired providers are absent.
     const groups = [...container.querySelectorAll('span.uppercase')].map(el => el.textContent)
-    expect(groups).toEqual(['Free', 'Más proveedores'])
+    expect(groups).toEqual(['Top 10 Free', 'Free', 'Pagados'])
     expect(container.textContent).not.toMatch(/Cerebras|SilvR|Zro \/ MoonMath/)
-    // The "free" group is there, with its search box.
-    expect(container.querySelector('input[aria-label="Buscar proveedor gratis"]')).not.toBeNull()
+    // Single search box above the two free blocks.
+    expect(container.querySelectorAll('input[aria-label="Buscar proveedor gratis"]')).toHaveLength(1)
+  } finally {
+    act(() => root.unmount())
+    client.clear()
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('shows catalog order without error if analytics request fails', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    if (url.includes('/api/analytics/by-platform')) {
+      return new Response('boom', { status: 500 })
+    }
+    return Response.json([])
+  }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(
+      <QueryClientProvider client={client}>
+        <I18nProvider initialLocale="es"><ProviderGuide /></I18nProvider>
+      </QueryClientProvider>,
+    ))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+
+    const groups = [...container.querySelectorAll('span.uppercase')].map(el => el.textContent)
+    expect(groups).toEqual(['Top 10 Free', 'Free', 'Pagados'])
+    expect(container.querySelector('[role="alert"]')).toBeNull()
   } finally {
     act(() => root.unmount())
     client.clear()

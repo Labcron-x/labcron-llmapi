@@ -23,34 +23,39 @@ export function setSetupCompleted(done: boolean) {
 }
 
 type Proveedor = { nombre: string; url: string; para: string; nota?: string; platform: string; pasos: string }
-const GRUPOS: { titulo: string; detalle: string; items: Proveedor[] }[] = [
-  {
-    titulo: 'Free',
-    detalle: 'Modelos gratuitos: todos los proveedores con plan gratis.',
-    items: [], // se llena con el catálogo (ver PROVEEDORES_FREE)
-  },
-  {
-    // Antes eran dos grupos (Principales y Más proveedores); van juntos y abajo. Cerebras se retiró del asistente.
-    titulo: 'Más proveedores',
-    detalle: 'Los más conocidos y otros con cuota gratis; cada key suma tokens.',
-    items: [
-      { nombre: 'ChatGPT (OpenAI)', url: 'https://platform.openai.com/api-keys', para: 'GPT, el más usado', platform: 'openai',
-        pasos: 'Inicia sesión o crea tu cuenta → “Create new secret key” → copia la key (empieza con sk-).',
-        nota: 'De pago: la API se cobra aparte de la suscripción ChatGPT Plus.' },
-      { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes', platform: 'google',
-        pasos: 'Entra con tu cuenta de Google → “Create API key” → copia la key.' },
-      { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código', platform: 'groq',
-        pasos: 'Inicia sesión o crea tu cuenta → “Create API Key” → copia la key. Si dice “Access denied”, tu red está bloqueada: usa otro.' },
-      { nombre: 'Mistral', url: 'https://console.mistral.ai/api-keys', para: 'código (Codestral)', platform: 'mistral',
-        pasos: 'Inicia sesión o crea tu cuenta → “New key” → ponle nombre → copia la key (solo se muestra una vez).' },
-      { nombre: 'NVIDIA', url: 'https://build.nvidia.com/meta/llama-3_1-8b-instruct', para: 'modelos abiertos', platform: 'nvidia',
-        pasos: 'En la página del modelo pulsa “Get API Key” → escribe tu correo → “Next” → crea tu cuenta → “Copy Key”.' },
-    ],
-  },
+const CUSTOM_PAGADOS: Record<string, { baseUrl: string; label: string }> = {
+  openai: { baseUrl: 'https://api.openai.com/v1', label: 'ChatGPT' },
+  anthropic: { baseUrl: 'https://api.anthropic.com/v1', label: 'Claude' },
+  deepseek: { baseUrl: 'https://api.deepseek.com/v1', label: 'DeepSeek' },
+  xai: { baseUrl: 'https://api.x.ai/v1', label: 'Grok' },
+  moonshot: { baseUrl: 'https://api.moonshot.ai/v1', label: 'Kimi' },
+}
+const NOTA_PAGO = 'De pago: se cobra por uso en la web del proveedor.'
+const PASOS_PAGO = 'Inicia sesión o crea tu cuenta → crea una API key → copia la key.'
+const PAGADOS: Proveedor[] = [
+  { nombre: 'ChatGPT (OpenAI)', url: 'https://platform.openai.com/api-keys', para: 'GPT, el más usado', platform: 'openai',
+    pasos: 'Inicia sesión o crea tu cuenta → “Create new secret key” → copia la key (empieza con sk-).',
+    nota: 'De pago: la API se cobra aparte de la suscripción ChatGPT Plus.' },
+  { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes', platform: 'google',
+    pasos: 'Entra con tu cuenta de Google → “Create API key” → copia la key.' },
+  { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código', platform: 'groq',
+    pasos: 'Inicia sesión o crea tu cuenta → “Create API Key” → copia la key. Si dice “Access denied”, tu red está bloqueada: usa otro.' },
+  { nombre: 'Claude (Anthropic)', url: 'https://console.anthropic.com/settings/keys', para: 'razonamiento y código', platform: 'anthropic',
+    pasos: PASOS_PAGO, nota: NOTA_PAGO },
+  { nombre: 'DeepSeek', url: 'https://platform.deepseek.com/api_keys', para: 'barato, código', platform: 'deepseek',
+    pasos: PASOS_PAGO, nota: NOTA_PAGO },
+  { nombre: 'Grok (xAI)', url: 'https://console.x.ai', para: 'Grok, contexto largo', platform: 'xai',
+    pasos: PASOS_PAGO, nota: NOTA_PAGO },
+  { nombre: 'Kimi (Moonshot)', url: 'https://platform.moonshot.ai/console/api-keys', para: 'contexto largo, agentes', platform: 'moonshot',
+    pasos: PASOS_PAGO, nota: NOTA_PAGO },
 ]
 
 const OPENROUTER: Proveedor = { nombre: 'OpenRouter', url: 'https://openrouter.ai/settings/keys', para: 'decenas de modelos :free', platform: 'openrouter',
   pasos: 'Sign up o Sign in → “Create Key” → copia la key (empieza con sk-or-).' }
+const MISTRAL: Proveedor = { nombre: 'Mistral', url: 'https://console.mistral.ai/api-keys', para: 'código (Codestral)', platform: 'mistral',
+  pasos: 'Inicia sesión o crea tu cuenta → “New key” → ponle nombre → copia la key (solo se muestra una vez).' }
+const NVIDIA: Proveedor = { nombre: 'NVIDIA', url: 'https://build.nvidia.com/meta/llama-3_1-8b-instruct', para: 'modelos abiertos', platform: 'nvidia',
+  pasos: 'En la página del modelo pulsa “Get API Key” → escribe tu correo → “Next” → crea tu cuenta → “Copy Key”.' }
 // Todos los proveedores gratis del catálogo del panel, menos los ya listados arriba, los que no piden key
 // (ya vienen activados), los de búsqueda web y los que solo sirven para decisiones de enrutamiento.
 // Proveedores cuya credencial son dos datos unidos con ":" (el router los separa).
@@ -68,7 +73,7 @@ const PASOS_ESPECIALES: Record<string, string> = {
 const RETIRADOS = new Set(['silvr', 'zro', 'kiosapi', 'iteracompute', 'llmtr', 'novai', 'typecast', 'cartesia', 'freeinference', 'freemodel',
   'logfare', 'radeon', 'llm7', 'huggingface', 'reka', 'nara', 'llmkiwi', 'modelscope', 'qianfan', 'volcengine', 'longcat', 'xfyun'])
 const YA_LISTADOS = new Set(['openai', 'google', 'groq', 'cerebras', 'mistral', 'nvidia', 'openrouter'])
-const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, ...LISTED_PLATFORMS
+const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, MISTRAL, NVIDIA, ...LISTED_PLATFORMS
   .filter(pl => !pl.keyless && !YA_LISTADOS.has(pl.value) && !RETIRADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label)
     // Solo voz, transcripción, embeddings o imágenes: no sirven para chat ni para los agentes.
     && !(/transcri|tts|speech|embedding|clip|image \+ tts/i.test(pl.label) && !/chat/i.test(pl.label)))
@@ -106,12 +111,69 @@ function CopyBox({ value, label, display }: { value: string; label: string; disp
 
 // Luz de estado por proveedor: verde funciona, naranja falta o se está comprobando, rojo error o límite.
 type Estado = { color: 'verde' | 'naranja' | 'rojo'; texto: string }
+export type AnaliticaPlataforma = {
+  providerId: string
+  requests: number
+  successRate: number
+  avgTokensPerSecond: number | null
+  avgLatencyMs: number
+}
+
+function keysDeProveedor(reales: Key[], platform: string): Key[] {
+  const custom = CUSTOM_PAGADOS[platform]
+  return reales.filter(k => custom ? (k.platform === 'custom' && k.label === custom.label) : k.platform === platform)
+}
+
+function providerIdDe(platform: string): string {
+  const custom = CUSTOM_PAGADOS[platform]
+  return custom ? `custom:${custom.baseUrl.replace(/\/+$/, '')}` : platform
+}
+
+function capaRendimiento(estado: Estado, stat: AnaliticaPlataforma | undefined): number {
+  const tieneDatos = !!stat && stat.requests >= 3
+  if (estado.color === 'rojo' || (tieneDatos && stat.successRate < 50)) return 3
+  if (tieneDatos && stat.successRate >= 50) return 0
+  if (estado.color === 'verde') return 1
+  return 2
+}
+
+// Ordena proveedores por rendimiento real (capas A-D) manteniendo el orden del catálogo en los empates.
+export function ordenarPorRendimiento<T extends { platform: string }>(
+  lista: readonly T[],
+  keys: Key[] | undefined,
+  analiticas: readonly AnaliticaPlataforma[] | undefined,
+): T[] {
+  const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
+  const porId = new Map((Array.isArray(analiticas) ? analiticas : []).map(a => [a.providerId, a]))
+  return lista
+    .map((item, idx) => {
+      const stat = porId.get(providerIdDe(item.platform))
+      const estado = estadoProveedor(keysDeProveedor(reales, item.platform))
+      return { item, idx, stat, capa: capaRendimiento(estado, stat) }
+    })
+    .sort((a, b) => {
+      if (a.capa !== b.capa) return a.capa - b.capa
+      if (a.capa === 0 && a.stat && b.stat) {
+        if (b.stat.successRate !== a.stat.successRate) return b.stat.successRate - a.stat.successRate
+        const tpsA = a.stat.avgTokensPerSecond
+        const tpsB = b.stat.avgTokensPerSecond
+        if (tpsA !== tpsB) {
+          if (tpsA == null) return 1
+          if (tpsB == null) return -1
+          return tpsB - tpsA
+        }
+        if (a.stat.avgLatencyMs !== b.stat.avgLatencyMs) return a.stat.avgLatencyMs - b.stat.avgLatencyMs
+      }
+      return a.idx - b.idx
+    })
+    .map(x => x.item)
+}
+
 // Proveedores del asistente (incluidos todos los gratis) que aún no tienen ninguna key (para el contador del botón).
 export function proveedoresSinKey(keys: Key[] | undefined): number {
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
-  const tiene = (pl: string) => reales.some(k => pl === 'openai' ? (k.platform === 'custom' && k.label === 'ChatGPT') : k.platform === pl)
-  const todos = new Set([...GRUPOS.flatMap(g => g.items), ...PROVEEDORES_FREE].map(p => p.platform))
-  return [...todos].filter(pl => !tiene(pl)).length
+  const todos = new Set([...PAGADOS, ...PROVEEDORES_FREE].map(p => p.platform))
+  return [...todos].filter(pl => keysDeProveedor(reales, pl).length === 0).length
 }
 
 export function estadoProveedor(keys: Key[]): Estado {
@@ -181,27 +243,31 @@ function ErrorKey({ k, proveedor }: { k: Key; proveedor: string }) {
   )
 }
 
-// Pegar la key de un proveedor sin salir del asistente. ChatGPT va como endpoint personalizado de OpenAI.
-const OPENAI_BASE = 'https://api.openai.com/v1'
+// Pegar la key de un proveedor sin salir del asistente. Los de pago personalizados se guardan como endpoint custom.
 function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
   const queryClient = useQueryClient()
   const [abierto, setAbierto] = useState(false)
   const [key, setKey] = useState('')
   const [modelo, setModelo] = useState('')
+  const custom = CUSTOM_PAGADOS[p.platform]
+  const esCustom = !!custom
   const esOpenai = p.platform === 'openai'
   const dos = DOS_CAMPOS[p.platform]
   const [proyecto, setProyecto] = useState('')
-  // ChatGPT: busca los modelos de chat de la cuenta con la key pegada, para elegir uno en vez de escribirlo.
+  // Endpoints personalizados: busca los modelos de chat de la cuenta con la key pegada, para elegir uno.
   const [modelos, setModelos] = useState<string[]>([])
   const [buscando, setBuscando] = useState(false)
   const [errorBusqueda, setErrorBusqueda] = useState('')
   async function buscarModelos() {
+    if (!custom) return
     setBuscando(true); setErrorBusqueda('')
     try {
       const res = await apiFetch<{ models?: { id: string }[] }>('/api/keys/custom/discover-models', {
-        method: 'POST', body: JSON.stringify({ baseUrl: OPENAI_BASE, apiKey: key.trim() }) })
+        method: 'POST', body: JSON.stringify({ baseUrl: custom.baseUrl, apiKey: key.trim() }) })
       const ids = (res.models ?? []).map(m => m.id)
-        .filter(id => /^(gpt|o\d|chatgpt)/i.test(id) && !/(embed|tts|whisper|dall|image|audio|realtime|transcribe|moderation|search)/i.test(id))
+        .filter(id => esOpenai
+          ? /^(gpt|o\d|chatgpt)/i.test(id) && !/(embed|tts|whisper|dall|image|audio|realtime|transcribe|moderation|search)/i.test(id)
+          : !/(embed|tts|whisper|image|audio|moderation)/i.test(id))
         .sort()
       setModelos(ids)
       // Por defecto el "mini" más nuevo sin fecha (barato y capaz), luego cualquier mini, luego el primero.
@@ -210,15 +276,15 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
       if (ids.length && !modelo) setModelo(mini[0] ?? ids.find(i => /mini/i.test(i)) ?? ids[0]!)
       if (!ids.length) setErrorBusqueda('Tu cuenta no devolvió modelos de chat. Escribe el nombre del modelo a mano.')
     } catch (e) {
-      const a = ayudaError('error', e instanceof Error ? e.message : String(e), 'OpenAI')
+      const a = ayudaError('error', e instanceof Error ? e.message : String(e), esOpenai ? 'OpenAI' : custom.label)
       setErrorBusqueda(`${a.titulo}. ${a.hacer}`)
     } finally { setBuscando(false) }
   }
   const guardar = useMutation({
     mutationFn: async () => {
-      const res = await (esOpenai
+      const res = await (custom
         ? apiFetch<{ keyId?: number }>('/api/keys/custom', { method: 'POST', body: JSON.stringify({
-            baseUrl: OPENAI_BASE, apiKey: key.trim(), model: modelo.trim(), displayName: `ChatGPT ${modelo.trim()}`, label: 'ChatGPT', supportsTools: true }) })
+            baseUrl: custom.baseUrl, apiKey: key.trim(), model: modelo.trim(), displayName: `${custom.label} ${modelo.trim()}`, label: custom.label, supportsTools: true }) })
         : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform,
             key: dos ? `${proyecto.trim()}:${key.trim()}` : key.trim() }) }))
       // Comprobar la key ya mismo, para que la luz pase a verde o rojo sin esperar la revisión periódica.
@@ -239,14 +305,15 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
     return <Button size="sm" variant="outline" onClick={() => setAbierto(true)}>{tiene ? 'Añadir otra key' : 'Pegar key'}</Button>
   }
   const faltaKey = key.trim().length < 8
-  const faltaModelo = esOpenai && modelo.trim().length === 0
+  const faltaModelo = esCustom && modelo.trim().length === 0
   const malProyecto = !!dos && (proyecto.trim() === '' || (dos.patron1 ? !dos.patron1.test(proyecto.trim()) : false))
   const malPat = !!dos && !faltaKey && (dos.patron2 ? !dos.patron2.test(key.trim()) : false)
   const listo = !faltaKey && !faltaModelo && !malProyecto && !malPat
+  const etiquetaModelo = esOpenai ? 'OpenAI' : (custom?.label ?? p.nombre)
   const motivo = dos && malProyecto ? `Revisa el campo: ${dos.primero}.`
     : faltaKey ? (dos ? `Pega: ${dos.segundo}.` : 'Pega la key completa.')
     : malPat && dos ? `Revisa el campo: ${dos.segundo}.`
-    : faltaModelo ? 'Elige o escribe el modelo de OpenAI.' : ''
+    : faltaModelo ? `Elige o escribe el modelo de ${etiquetaModelo}.` : ''
   return (
     <form
       className="mt-2 flex w-full flex-col gap-2"
@@ -265,7 +332,7 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
         aria-label={`Key de ${p.nombre}`}
         className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
-      {esOpenai && (<>
+      {esCustom && (<>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" variant="outline" disabled={faltaKey || buscando} onClick={() => void buscarModelos()}>
             {buscando && <Loader2 className="size-3.5 animate-spin" />} Buscar mis modelos
@@ -279,8 +346,8 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
         </div>
         <input
           value={modelo} onChange={e => setModelo(e.target.value)}
-          placeholder="o escribe el nombre del modelo de OpenAI"
-          aria-label="Modelo de OpenAI"
+          placeholder={`o escribe el nombre del modelo de ${etiquetaModelo}`}
+          aria-label={`Modelo de ${etiquetaModelo}`}
           className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         />
         {errorBusqueda && <div role="alert" className="text-xs text-red-600 dark:text-red-400">{errorBusqueda}</div>}
@@ -302,88 +369,127 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
   const [verTodosFree, setVerTodosFree] = useState(false)
   const [filtroFree, setFiltroFree] = useState('')
-  const keysDe = (pl: string) => reales.filter(k => pl === 'openai' ? (k.platform === 'custom' && k.label === 'ChatGPT') : k.platform === pl)
+  const analiticasQuery = useQuery<AnaliticaPlataforma[]>({
+    queryKey: ['analytics', 'by-platform', '7d'],
+    queryFn: () => apiFetch('/api/analytics/by-platform?range=7d'),
+  })
+  // El orden se congela una vez cuando llegan keys y analíticas (o falla la consulta) para evitar saltos al pegar keys.
+  const [ordenFijo, setOrdenFijo] = useState<{ free: string[]; pagados: string[] } | null>(null)
+  const listoParaOrden = keys !== undefined && !analiticasQuery.isPending
+  if (listoParaOrden && ordenFijo === null) {
+    setOrdenFijo({
+      free: ordenarPorRendimiento(PROVEEDORES_FREE, keys, analiticasQuery.data).map(p => p.platform),
+      pagados: ordenarPorRendimiento(PAGADOS, keys, analiticasQuery.data).map(p => p.platform),
+    })
+  }
+
+  const mapFree = new Map(PROVEEDORES_FREE.map(p => [p.platform, p]))
+  const mapPagados = new Map(PAGADOS.map(p => [p.platform, p]))
+  const freeOrdenados = ordenFijo ? ordenFijo.free.map(pl => mapFree.get(pl)!).filter(Boolean) : PROVEEDORES_FREE
+  const pagadosOrdenados = ordenFijo ? ordenFijo.pagados.map(pl => mapPagados.get(pl)!).filter(Boolean) : PAGADOS
+
+  const top10Base = freeOrdenados.slice(0, 10)
+  const restoBase = freeOrdenados.slice(10)
+  const coincide = (p: Proveedor) => !filtroFree || `${p.nombre} ${p.para}`.toLowerCase().includes(filtroFree.toLowerCase())
+  const top10Items = top10Base.filter(coincide)
+  const restoFiltrados = restoBase.filter(coincide)
+  const restoItems = !verTodosFree && !filtroFree ? restoFiltrados.slice(0, FREE_VISIBLES) : restoFiltrados
+
+  const analiticasPorId = new Map((Array.isArray(analiticasQuery.data) ? analiticasQuery.data : []).map(a => [a.providerId, a]))
+  const keysDe = (pl: string) => keysDeProveedor(reales, pl)
+
+  function renderTabla(items: Proveedor[]) {
+    return (
+      <table className="w-full text-sm">
+        <tbody>
+          {items.map(p => {
+            const ks = keysDe(p.platform)
+            const estado = estadoProveedor(ks)
+            const stat = analiticasPorId.get(providerIdDe(p.platform))
+            const metrica = capaRendimiento(estado, stat) === 0 && stat
+              ? `${Math.round(stat.successRate)} % éxito${stat.avgTokensPerSecond != null ? ` · ${Math.round(stat.avgTokensPerSecond)} tok/s` : ''}`
+              : null
+            const mala = estado.color === 'rojo' ? ks.find(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : undefined
+            const malas = estado.color === 'rojo' ? ks.filter(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : []
+            const sinCheck = estado.texto.startsWith('Guardada')
+            return (
+              <Fragment key={p.platform}>
+                <tr className="border-t align-top">
+                  <td className="px-3 py-2 font-medium">
+                    {p.nombre}
+                    {p.nota && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{p.nota}</div>}
+                    <div className="mt-1 text-xs font-normal text-muted-foreground"><span className="font-medium text-foreground/80">Cómo: </span>{p.pasos}</div>
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground">
+                    <div>{p.para}</div>
+                    {metrica && <div className="mt-0.5 text-xs tabular-nums text-muted-foreground/80">{metrica}</div>}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-2">
+                        Sacar key <ExternalLink className="size-3" />
+                      </a>
+                      <Luz estado={mala ? { color: 'rojo', texto: ayudaError(mala.status, mala.lastHealthError, p.nombre).corto } : estado} />
+                    </div>
+                  </td>
+                </tr>
+                <tr className="align-top">
+                  <td colSpan={3} className="px-3 pb-2">
+                    {sinCheck ? (
+                      <div className="mt-1 w-full rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-left text-xs">
+                        Este proveedor no permite comprobar la key sin gastar su cuota gratis, así que no se prueba ahora.
+                        Se verifica sola la primera vez que se use (por ejemplo en el paso <b>Probar</b>). Si estaba mal, la luz pasará a rojo.
+                      </div>
+                    ) : malas.slice(0, 1).map(k => <ErrorKey key={k.id ?? 0} k={k} proveedor={p.nombre.replace(/ \(.*\)$/, '')} />)}
+                    <div className="flex justify-end">
+                      <PegarKey p={p} tiene={ks.length > 0} />
+                    </div>
+                  </td>
+                </tr>
+              </Fragment>
+            )
+          })}
+        </tbody>
+      </table>
+    )
+  }
+
   return (
     <>
       <div className="space-y-3">
-        {GRUPOS.map(g => {
-          const esFree = g.titulo === 'Free'
-          const filtrados = esFree
-            ? PROVEEDORES_FREE.filter(p => !filtroFree || `${p.nombre} ${p.para}`.toLowerCase().includes(filtroFree.toLowerCase()))
-            : g.items
-          const items = esFree && !verTodosFree && !filtroFree ? filtrados.slice(0, FREE_VISIBLES) : filtrados
-          return (
-          <div key={g.titulo} className="overflow-hidden rounded-xl border">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
-              <span className="text-xs font-semibold uppercase tracking-wide">{g.titulo}</span>
-              <span className="text-xs text-muted-foreground">{esFree ? `${PROVEEDORES_FREE.length} proveedores gratis` : g.detalle}</span>
-            </div>
-            {esFree && (
-              <div className="border-t px-3 py-2">
-                <input value={filtroFree} onChange={e => setFiltroFree(e.target.value)} placeholder="Buscar proveedor gratis…"
-                  aria-label="Buscar proveedor gratis"
-                  className="w-full rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />
-              </div>
-            )}
-            <table className="w-full text-sm">
-              <tbody>
-                {items.map(p => (
-                  <Fragment key={p.platform}>
-                  <tr className="border-t align-top">
-                    <td className="px-3 py-2 font-medium">
-                      {p.nombre}
-                      {p.nota && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{p.nota}</div>}
-                      <div className="mt-1 text-xs font-normal text-muted-foreground"><span className="font-medium text-foreground/80">Cómo: </span>{p.pasos}</div>
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">{p.para}</td>
-                    <td className="px-3 py-2 text-right">
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-2">
-                          Sacar key <ExternalLink className="size-3" />
-                        </a>
-                        {(() => {
-                          const ks = keysDe(p.platform), e = estadoProveedor(ks)
-                          const mala = e.color === 'rojo' ? ks.find(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : undefined
-                          return <Luz estado={mala ? { color: 'rojo', texto: ayudaError(mala.status, mala.lastHealthError, p.nombre).corto } : e} />
-                        })()}
-                      </div>
-                    </td>
-                  </tr>
-                  <tr className="align-top">
-                    <td colSpan={3} className="px-3 pb-2">
-                      {(() => {
-                        const ks = keysDe(p.platform)
-                        const malas = estadoProveedor(ks).color === 'rojo' ? ks.filter(k => ['invalid', 'error', 'rate_limited'].includes(k.status ?? '')) : []
-                        const sinCheck = estadoProveedor(ks).texto.startsWith('Guardada')
-                        if (sinCheck) return [
-                          <div key="sin-check" className="mt-1 w-full rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-left text-xs">
-                            Este proveedor no permite comprobar la key sin gastar su cuota gratis, así que no se prueba ahora.
-                            Se verifica sola la primera vez que se use (por ejemplo en el paso <b>Probar</b>). Si estaba mal, la luz pasará a rojo.
-                          </div>,
-                        ]
-                        return malas.slice(0, 1).map(k => <ErrorKey key={k.id ?? 0} k={k} proveedor={p.nombre.replace(/ \(.*\)$/, '')} />)
-                      })()}
-                      <div className="flex justify-end">
-                        <PegarKey p={p} tiene={keysDe(p.platform).length > 0} />
-                      </div>
-                    </td>
-                  </tr>
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-            {esFree && !filtroFree && filtrados.length > FREE_VISIBLES && (
-              <button type="button" onClick={() => setVerTodosFree(v => !v)}
-                className="w-full border-t px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
-                {verTodosFree ? 'Mostrar menos' : `Ver todos los gratis (${filtrados.length})`}
-              </button>
-            )}
-            {esFree && filtroFree && !filtrados.length && (
-              <div className="border-t px-3 py-2 text-xs text-muted-foreground">Ningún proveedor coincide con “{filtroFree}”.</div>
-            )}
+        <input value={filtroFree} onChange={e => setFiltroFree(e.target.value)} placeholder="Buscar proveedor gratis…"
+          aria-label="Buscar proveedor gratis"
+          className="w-full rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />
+        <div className="overflow-hidden rounded-xl border">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
+            <span className="text-xs font-semibold uppercase tracking-wide">Top 10 Free</span>
+            <span className="text-xs text-muted-foreground">Los 10 gratis que mejor funcionan (últimos 7 días)</span>
           </div>
-          )
-        })}
+          {renderTabla(top10Items)}
+        </div>
+        <div className="overflow-hidden rounded-xl border">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
+            <span className="text-xs font-semibold uppercase tracking-wide">Free</span>
+            <span className="text-xs text-muted-foreground">{restoBase.length} proveedores gratis más</span>
+          </div>
+          {renderTabla(restoItems)}
+          {!filtroFree && restoFiltrados.length > FREE_VISIBLES && (
+            <button type="button" onClick={() => setVerTodosFree(v => !v)}
+              className="w-full border-t px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+              {verTodosFree ? 'Mostrar menos' : `Ver todos los gratis (${restoFiltrados.length})`}
+            </button>
+          )}
+        </div>
+        {filtroFree && top10Items.length === 0 && restoFiltrados.length === 0 && (
+          <div className="rounded-xl border px-3 py-2 text-xs text-muted-foreground">Ningún proveedor coincide con “{filtroFree}”.</div>
+        )}
+        <div className="overflow-hidden rounded-xl border">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
+            <span className="text-xs font-semibold uppercase tracking-wide">Pagados</span>
+            <span className="text-xs text-muted-foreground">Los más conocidos; cada key suma tokens.</span>
+          </div>
+          {renderTabla(pagadosOrdenados)}
+        </div>
       </div>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <Luz estado={{ color: 'verde', texto: 'Funciona' }} />
