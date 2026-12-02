@@ -47,7 +47,7 @@
 | T26 | /keys → Proveedores: título "Paso a paso" pasa a "Proveedores" (solo ahí) | codex | @high | Hecha (publicada en v0.17.5; panel recompilado). Prueba visual OK |
 | T27 | /orquestador → Prioridad de agentes: `labcron` se muestra como "Labcron LLM Router" (id sin cambios) | codex | @high | Hecha (publicada en v0.17.5; panel recompilado). Prueba visual OK. Ojo: `model-profiles.test.tsx:109` falló una vez en la corrida de codex (prueba inestable, ajena a T27) |
 | T28 | /keys Proveedores: "Añadir otra key" suma (no reemplaza) y cada key se ve en su fila; pagados con key piden solo la key (credential-only add) | codex (sin cuota) → agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK: filas por key (ElectronHub 2), aviso "se suma… no reemplaza", Cancelar. Pendiente: probar guardar una key real; publicar en próxima versión |
-| T29 | /keys Proveedores: ocultar la etiqueta de la key cuando repite el nombre del proveedor | agy (codex sin cuota) | gemini-4-hydrogen-medium | En curso |
+| T29 | /keys Proveedores: ocultar la etiqueta de la key cuando repite el nombre del proveedor | agy (codex sin cuota) | gemini-4-hydrogen-medium | Hecha (integrada en main; 1.er intento de agy se cortó sin commit, reintento OK; test 577/577, build OK, lint sin errores nuevos; panel recompilado) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -56,9 +56,9 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-00. T23 a T27 integradas, subidas y publicadas en v0.17.5 (2026-12-02: escritorio, Docker latest; CI verde); /keys tiene ahora pestañas "Proveedores" (sección titulada "Proveedores", antes "Paso a paso") y "Salud de proveedores" (lista de claves, píldora roja con proveedores con problemas). Idea abierta: mostrar también el % de éxito en los proveedores con datos y éxito < 50 % (p. ej. Gemini 30 %, queda último sin explicación). Aparte, en el repo orquestador-labcron (solo si el usuario lo pide y sin encargos en curso): agy ya no acepta `gemini-3.8-flash-*`; sus modelos son `gemini-4-hydrogen-low/medium/high/xhigh`.
+00. T28 y T29 integradas y subidas a main (2026-12-02, sin versión nueva: van en la próxima). T23 a T27 integradas, subidas y publicadas en v0.17.5 (2026-12-02: escritorio, Docker latest; CI verde); /keys tiene ahora pestañas "Proveedores" (sección titulada "Proveedores", antes "Paso a paso") y "Salud de proveedores" (lista de claves, píldora roja con proveedores con problemas). Idea abierta: mostrar también el % de éxito en los proveedores con datos y éxito < 50 % (p. ej. Gemini 30 %, queda último sin explicación). Aparte, en el repo orquestador-labcron (solo si el usuario lo pide y sin encargos en curso): agy ya no acepta `gemini-3.8-flash-*`; sus modelos son `gemini-4-hydrogen-low/medium/high/xhigh`.
 
-0b. T18 integrada y regla añadida a ~/.claude/CLAUDE.md (hecho). Decisión del usuario: NO tocar los scripts de la skill (su repo es de otro: NemiasVasquez/claude-orquestador; actualizar.sh hace git pull). Falta añadir a ~/.claude/CLAUDE.md la regla: al repartir, leer ORQ_PRIORIDAD (activos, en orden) y ORQ_DESACTIVADOS de ~/.config/orquestar-agentes/config y respetarlos; sin lista, comportamiento normal. Mostrar el texto al usuario antes de escribirlo.
+0b. T18 integrada y regla añadida a ~/.claude/CLAUDE.md (hecho). Decisión del usuario: NO tocar los scripts de la skill (su repo es de otro: NemiasVasquez/claude-orquestador; actualizar.sh hace git pull). La regla de ORQ_PRIORIDAD y ORQ_DESACTIVADOS ya está en ~/.claude/CLAUDE.md (verificado 2026-12-02).
 
 0. Lote panel de modelos: T11, T12 y T13 hechas (la pestaña Proveedores se quitó a pedido del usuario; las keys se cargan en /keys). T14 (tope de gasto) opcional, solo con aprobación. Seguir con T12 y T13 (en paralelo, archivos distintos) en panel nuevo `/config-modelos`; NO tocar /keys, Fallback, Analytics ni el router (ver prohibidos en cada tarea). El usuario pidió no hacer push. Ojo: lanzar.sh dejó una carpeta suelta cuando ya existía el directorio del worktree; borrar `../wt-*` viejos antes de lanzar.
 
