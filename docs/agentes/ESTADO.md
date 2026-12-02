@@ -44,6 +44,7 @@
 | T23 | /keys Paso a paso: Top 10 Free por rendimiento (analytics by-platform 7d), Free y Pagados (+ Claude, DeepSeek, Grok, Kimi como endpoints personalizados) según maqueta D:/a/1.html | codex (sin cuota) → agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK (2026-12-02). Pendiente: probar una key real de Claude/DeepSeek/Grok/Kimi; publicar en próxima versión |
 | T24 | /keys: píldora roja con el total de proveedores en la pestaña "Proveedores" (`/api/keys/providers`, title con `keys.checklistSummary`) | agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK: "Proveedores 101" |
 | T25 | /keys: pestaña "Proveedores" (Paso a paso) y pestaña nueva "Salud de proveedores" (lista de claves) con píldora roja de proveedores con problemas | codex | @high | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK: "Salud de proveedores 8" = 8 grupos del filtro Con problemas (11 claves) |
+| T26 | /keys → Proveedores: título "Paso a paso" pasa a "Proveedores" (solo ahí) | codex | @high | En curso |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
