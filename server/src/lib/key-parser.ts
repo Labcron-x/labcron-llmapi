@@ -186,6 +186,9 @@ export const PREFIX_MAP: Record<string, string> = {
   XFYUN_: 'xfyun',
   SPARK_: 'xfyun',
   IFLYTEK_: 'xfyun',
+  AI_GATEWAY_: 'vercel',
+  VERCEL_AI_GATEWAY_: 'vercel',
+  MEGANOVA_: 'meganova',
 };
 
 export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
@@ -323,6 +326,8 @@ export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
   xfyun: 'xfyun',
   spark: 'xfyun',
   iflytek: 'xfyun',
+  vercel: 'vercel',
+  meganova: 'meganova',
   tavily: 'tavily',
   exa: 'exa',
   firecrawl: 'firecrawl',

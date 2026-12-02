@@ -311,6 +311,17 @@ export type Platform =
   // does not publish a token ceiling or a QPS figure for it, so neither is
   // claimed here.
   | 'xfyun'
+  // Vercel AI Gateway — OpenAI-compatible (https://ai-gateway.vercel.sh/v1),
+  // one key for hundreds of models. Free tier: $5 of AI Gateway credit every
+  // 30 days from the first request, on a subset of models; buying credits ends
+  // it (docs: vercel.com/docs/ai-gateway/pricing, 2026-12). /models is public,
+  // so the key is checked on GET /v1/credits (401 on a bad key).
+  | 'vercel'
+  // MegaNova AI — OpenAI-compatible (https://api.meganova.ai/v1). Free tier
+  // with no card: a daily request quota on its free models (tagged "free" in
+  // /models: Manta, GLM-4.7-Flash, Mistral Small 3.2…). /models is public, so
+  // the key is checked with the one-token probe (T31).
+  | 'meganova'
   // AI Horde — free, community-powered inference (volunteer workers) via an
   // OpenAI-compatible proxy (https://oai.aihorde.net/v1). Queue-based, so calls
   // can take tens of seconds; no tool support; usage is reported as kudos, not
