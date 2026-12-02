@@ -27,15 +27,17 @@ const INVALID_PROBE_KEY = 'labcron-invalid-key-check';
 const KEY_INFERENCE_TIMEOUT_MS = 20_000;
 const KEY_INFERENCE_RECHECK_MS = 24 * 60 * 60 * 1000;
 const NOT_CHAT_MODEL = /embed|rerank|retriev|guard|safety|moderation|tts|asr|whisper|speech|audio|transcri|image|ocr|parse|clip|reward|topic-control/i;
-const SMALL_MODEL = /nano|mini|small|bolt|lite|tiny|\b[1-9]b\b|e[1-9]b/i;
+// Whole words only: "mini" must not match "minimax" (a model that hangs 45s+).
+const SMALL_MODEL = /\b(nano|mini|small|bolt|lite|tiny)\b|\b[1-9]b\b|\be[1-9]b\b/i;
+const KEY_CHECK_MODELS = 5;
 
-/** Up to three chat models from an OpenAI-style /models body, small ones first. */
+/** Up to five chat models from an OpenAI-style /models body, small ones first. */
 export function keyCheckModels(catalog: unknown): string[] {
   const data = (catalog as { data?: unknown } | null)?.data;
   const ids = (Array.isArray(data) ? data : [])
     .map(m => (m as { id?: unknown } | null)?.id)
     .filter((id): id is string => typeof id === 'string' && id.length > 0 && !NOT_CHAT_MODEL.test(id));
-  return [...ids.filter(id => SMALL_MODEL.test(id)), ...ids.filter(id => !SMALL_MODEL.test(id))].slice(0, 3);
+  return [...ids.filter(id => SMALL_MODEL.test(id)), ...ids.filter(id => !SMALL_MODEL.test(id))].slice(0, KEY_CHECK_MODELS);
 }
 
 // Shared with the media/embeddings custom-endpoint paths; re-exported so
@@ -821,11 +823,16 @@ export class OpenAICompatProvider extends BaseProvider {
   private readonly inferenceVerifiedAt = new Map<string, number>();
 
   /**
-   * Verify a key whose /models is public with a one-token chat completion on up
-   * to three chat models from the catalog. 401/403 → invalid; 2xx → valid;
-   * 400/404/410/422 are about the model (NVIDIA checks the model before the
-   * key), so the next one is tried; 429, 5xx, timeouts or no answer are
-   * inconclusive and thrown, so health keeps the status and counts nothing.
+   * Verify a key whose /models is public with a one-token, streamed chat
+   * request to several small chat models of the catalog AT ONCE: on NVIDIA
+   * some free models hang for 45s+ while others answer in 3s, so asking one at
+   * a time left good keys unverified. The first 2xx proves the key (the rest
+   * are aborted). It is invalid only when some model refused it with 401/403
+   * and none left it unjudged (a made-up key: NVIDIA answers 403 in under a
+   * second); a 401/403 next to a hang may be a per-model entitlement, not the
+   * key. 400/404/410/422 are about the model and count for nothing; 429, 5xx
+   * and timeouts leave the key unjudged. Otherwise the check is inconclusive
+   * and thrown, so health keeps the status and counts nothing.
    */
   private async validateKeyByInference(apiKey: string, catalog: unknown): Promise<KeyValidationResult> {
     const hash = createHash('sha256').update(apiKey).digest('hex');
@@ -836,25 +843,57 @@ export class OpenAICompatProvider extends BaseProvider {
     if (candidates.length === 0) {
       throw new Error(`${this.name} /models answers without a key and lists no chat model to check it with; the key was not verified`);
     }
-    for (const model of candidates) {
-      const res = await this.fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...this.authHeader(apiKey), ...this.extraHeaders },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false }),
-      }, KEY_INFERENCE_TIMEOUT_MS, { timeoutBounds: 'request' });
-      if (res.ok) {
-        this.inferenceVerifiedAt.set(hash, Date.now());
-        return true;
-      }
-      if (res.status === 401 || res.status === 403) {
-        this.inferenceVerifiedAt.delete(hash);
-        return this.validationResult(res);
-      }
-      if (res.status === 429 || res.status >= 500) {
-        throw providerHttpError(res, `${this.name} answered HTTP ${res.status} to the key check; the key was not verified`);
-      }
+    const stop = new AbortController();
+    // 'model': 400/404/410/422, about the model, neutral. 'unsure': 429, 5xx,
+    // timeout or transport error — the key was never judged by that model.
+    type Outcome = { kind: 'valid' } | { kind: 'refused'; res: Response } | { kind: 'model' | 'unsure'; why: string };
+    let settled = false;
+    const valid = new Promise<Outcome>(resolve => {
+      const ask = async (model: string): Promise<Outcome> => {
+        try {
+          // Streamed and judged on the status line: the gateway checks the key
+          // before the model runs, so the answer does not wait for generation.
+          const res = await this.fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...this.authHeader(apiKey), ...this.extraHeaders },
+            body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: true }),
+          }, KEY_INFERENCE_TIMEOUT_MS, { timeoutBounds: 'headers', signal: stop.signal });
+          if (res.ok) {
+            void res.body?.cancel().catch(() => {});
+            if (!settled) { settled = true; resolve({ kind: 'valid' }); }
+            return { kind: 'valid' };
+          }
+          if (res.status === 401 || res.status === 403) return { kind: 'refused', res };
+          void res.body?.cancel().catch(() => {});
+          const kind = res.status === 429 || res.status >= 500 ? 'unsure' : 'model';
+          return { kind, why: `${model}: HTTP ${res.status}` };
+        } catch (err) {
+          return { kind: 'unsure', why: `${model}: ${err instanceof Error ? err.message : String(err)}` };
+        }
+      };
+      void Promise.all(candidates.map(ask)).then(results => {
+        if (settled) return;
+        settled = true;
+        const refused = results.filter((r): r is Extract<Outcome, { kind: 'refused' }> => r.kind === 'refused');
+        for (const r of refused.slice(1)) void r.res.body?.cancel().catch(() => {});
+        const unsure = results.filter(r => r.kind === 'unsure');
+        // Invalid only when the key was refused and no model left it unjudged.
+        if (refused.length > 0 && unsure.length === 0) return resolve(refused[0]!);
+        const why = results.filter(r => r.kind === 'model' || r.kind === 'unsure').map(r => (r as { why: string }).why);
+        resolve({ kind: 'unsure', why: (refused.length ? [`${refused.length} refused it`, ...why] : why).join('; ') });
+      });
+    });
+    const outcome = await valid;
+    stop.abort();
+    if (outcome.kind === 'valid') {
+      this.inferenceVerifiedAt.set(hash, Date.now());
+      return true;
     }
-    throw new Error(`${this.name}: none of ${candidates.join(', ')} answered the key check; the key was not verified`);
+    if (outcome.kind === 'refused') {
+      this.inferenceVerifiedAt.delete(hash);
+      return this.validationResult(outcome.res);
+    }
+    throw new Error(`${this.name} did not confirm the key (${outcome.why}); the key was not verified`);
   }
 
   /**

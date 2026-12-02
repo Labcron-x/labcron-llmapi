@@ -457,66 +457,94 @@ describe('OpenAICompatProvider', () => {
   });
 
   describe('validateKey when /models answers any key (NVIDIA NIM, T31)', () => {
-    const catalog = JSON.stringify({ object: 'list', data: [
-      { id: 'nvidia/nemotron-3.5-embed-1b' },
-      { id: 'mistralai/mistral-large-4-1t-a52b' },
-      { id: 'nvidia/nemotron-3.5-bolt-e4b' },
-      { id: 'meta/llama-3.1-8b-instruct' },
-    ] });
-    const json = (status: number, body: unknown = {}) => ({
+    const json =(status: number, body: unknown = {}) => ({
       ok: status >= 200 && status < 300,
       status,
       statusText: '',
       headers: new Headers({ 'content-type': 'application/json' }),
+      body: { cancel: () => Promise.resolve() },
       json: () => Promise.resolve(typeof body === 'string' ? JSON.parse(body) : body),
       text: () => Promise.resolve(typeof body === 'string' ? body : JSON.stringify(body)),
     }) as any;
-    const publicModels = () => vi.spyOn(global, 'fetch')
-      .mockResolvedValueOnce(json(200, catalog))
-      .mockResolvedValueOnce(json(200, catalog));
+    const refusal = { status: 403, title: 'Forbidden', detail: 'Authorization failed' };
+    type Answer = number | 'hang' | 'drop';
+    // /models answers any key; each chat model answers as `chat` says. 'hang'
+    // never answers until aborted; 'drop' is a transport error.
+    function nim(chat: Record<string, Answer>) {
+      const aborted: string[] = [];
+      const spy = vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
+        if (String(url).endsWith('/models')) return json(200, catalog);
+        const model = JSON.parse(String(init?.body)).model as string;
+        const answer = chat[model] ?? 404;
+        if (answer === 'drop') throw new Error('socket hang up');
+        if (answer === 'hang') {
+          return new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => {
+            aborted.push(model);
+            reject(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }));
+          }));
+        }
+        return json(answer, answer === 403 ? refusal : {});
+      });
+      const asked = () => spy.mock.calls
+        .filter(([url]) => String(url).endsWith('/chat/completions'))
+        .map(([, init]) => JSON.parse(String(init?.body)));
+      return { spy, aborted, asked };
+    }
+    const catalog = JSON.stringify({ object: 'list', data: [
+      { id: 'nvidia/nemotron-3.5-embed-1b' },
+      { id: 'minimaxai/minimax-m3.1-flash' },
+      { id: 'mistralai/mistral-large-4-1t-a52b' },
+      { id: 'nvidia/nemotron-3.5-bolt-e4b' },
+      { id: 'meta/llama-3.1-8b-instruct' },
+    ] });
+    const BOLT = 'nvidia/nemotron-3.5-bolt-e4b';
+    const LLAMA = 'meta/llama-3.1-8b-instruct';
+    const MINIMAX = 'minimaxai/minimax-m3.1-flash';
+    const MISTRAL = 'mistralai/mistral-large-4-1t-a52b';
 
-    it('marks a key the chat endpoint refuses (403) invalid, with the provider reason', async () => {
-      const fetchSpy = publicModels()
-        .mockResolvedValueOnce(json(403, { status: 403, title: 'Forbidden', detail: 'Authorization failed' }));
+    it('asks small chat models first, streamed, one token, never embedding models ("mini" is not "minimax")', async () => {
+      const { asked } = nim({ [BOLT]: 403, [LLAMA]: 403, [MINIMAX]: 403, [MISTRAL]: 403 });
+      await provider.validateKey('nvapi-fake');
+      const bodies = asked();
+      expect(bodies.map(b => b.model)).toEqual([BOLT, LLAMA, MINIMAX, MISTRAL]);
+      for (const b of bodies) expect(b).toMatchObject({ max_tokens: 1, stream: true });
+    });
+
+    it('marks a key every model refuses (403) invalid, with the provider reason', async () => {
+      nim({ [BOLT]: 403, [LLAMA]: 403, [MINIMAX]: 403, [MISTRAL]: 403 });
       expect(await provider.validateKey('nvapi-fake')).toEqual({
         valid: false,
         error: 'TestProvider key validation failed (HTTP 403): Authorization failed',
       });
-      const [url, init] = fetchSpy.mock.calls[2]!;
-      expect(String(url)).toBe('https://api.test.com/v1/chat/completions');
-      const body = JSON.parse(String((init as RequestInit).body));
-      // Small chat models first; embedding models are never used.
-      expect(body).toMatchObject({ model: 'nvidia/nemotron-3.5-bolt-e4b', max_tokens: 1 });
     });
 
-    it('accepts a key the chat endpoint serves, and trusts it for a day without asking again', async () => {
-      const fetchSpy = publicModels().mockResolvedValueOnce(json(200, { choices: [] }));
+    it('ignores retired or unknown models (410/404) when the rest refuse the key', async () => {
+      nim({ [BOLT]: 410, [LLAMA]: 403, [MINIMAX]: 404, [MISTRAL]: 403 });
+      expect(await provider.validateKey('nvapi-fake')).toMatchObject({ valid: false });
+    });
+
+    it('accepts a key as soon as one model serves it, aborting the models that hang (NVIDIA)', async () => {
+      const { aborted } = nim({ [BOLT]: 'hang', [LLAMA]: 200, [MINIMAX]: 'hang', [MISTRAL]: 'hang' });
       expect(await provider.validateKey('nvapi-real')).toBe(true);
-      fetchSpy.mockResolvedValueOnce(json(200, catalog));
+      await vi.waitFor(() => expect(aborted.sort()).toEqual([BOLT, MINIMAX, MISTRAL].sort()));
+    });
+
+    it('trusts a served key for a day: the next check asks /models only', async () => {
+      const { spy } = nim({ [BOLT]: 200, [LLAMA]: 200, [MINIMAX]: 200, [MISTRAL]: 200 });
       expect(await provider.validateKey('nvapi-real')).toBe(true);
-      // 2nd check: /models only (publicness and the chat verdict are cached).
-      expect(fetchSpy).toHaveBeenCalledTimes(4);
+      const before = spy.mock.calls.length;
+      expect(await provider.validateKey('nvapi-real')).toBe(true);
+      expect(spy.mock.calls.length - before).toBe(1);
+      expect(String(spy.mock.calls.at(-1)![0])).toBe('https://api.test.com/v1/models');
     });
 
-    it('skips models the provider retired (410) and judges the key on the next one', async () => {
-      const fetchSpy = publicModels()
-        .mockResolvedValueOnce(json(410, { title: 'Gone' }))
-        .mockResolvedValueOnce(json(403, { detail: 'Authorization failed' }));
-      const result = await provider.validateKey('nvapi-fake');
-      expect(result).toMatchObject({ valid: false });
-      expect(JSON.parse(String((fetchSpy.mock.calls[3]![1] as RequestInit).body)).model).toBe('meta/llama-3.1-8b-instruct');
+    it('is inconclusive when a refusal sits next to a model that never judged the key (429, drop)', async () => {
+      nim({ [BOLT]: 403, [LLAMA]: 429, [MINIMAX]: 'drop', [MISTRAL]: 403 });
+      await expect(provider.validateKey('nvapi-any')).rejects.toThrow(/not verified/);
     });
 
-    it('is inconclusive (throws) on 429, so health neither greens nor disables the key', async () => {
-      publicModels().mockResolvedValueOnce(json(429, { error: { message: 'rate limited' } }));
-      await expect(provider.validateKey('nvapi-any')).rejects.toThrow(/HTTP 429.*not verified/);
-    });
-
-    it('is inconclusive when no listed model answers', async () => {
-      publicModels()
-        .mockResolvedValueOnce(json(404))
-        .mockResolvedValueOnce(json(410))
-        .mockResolvedValueOnce(json(400));
+    it('is inconclusive when no listed model answers about the key', async () => {
+      nim({ [BOLT]: 404, [LLAMA]: 410, [MINIMAX]: 400, [MISTRAL]: 503 });
       await expect(provider.validateKey('nvapi-any')).rejects.toThrow(/not verified/);
     });
   });
