@@ -86,7 +86,7 @@ const FREE_VISIBLES = 8
 
 const PASOS = ['Bienvenida', 'Proveedores', 'Estrategia', 'Tu clave', 'Probar', 'Listo'] as const
 
-type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; status?: string; enabled?: boolean; lastHealthError?: string | null; autoHealthCheck?: boolean }
+type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; maskedKey?: string; status?: string; enabled?: boolean; lastHealthError?: string | null; autoHealthCheck?: boolean }
 type Routing = { strategy?: string }
 
 function CopyBox({ value, label, display }: { value: string; label: string; display?: string }) {
@@ -243,14 +243,26 @@ function ErrorKey({ k, proveedor }: { k: Key; proveedor: string }) {
   )
 }
 
+function estadoKey(k: Key): { dot: string; texto: string } {
+  if (k.enabled === false) return { dot: 'bg-zinc-400', texto: 'Deshabilitada' }
+  switch (k.status) {
+    case 'healthy': return { dot: 'bg-emerald-500', texto: 'Correcta' }
+    case 'invalid': return { dot: 'bg-red-500', texto: 'Inválida' }
+    case 'error': return { dot: 'bg-red-500', texto: 'Error' }
+    case 'rate_limited': return { dot: 'bg-amber-500', texto: 'Límite alcanzado' }
+    default: return { dot: 'bg-zinc-400', texto: 'Sin comprobar' }
+  }
+}
+
 // Pegar la key de un proveedor sin salir del asistente. Los de pago personalizados se guardan como endpoint custom.
-function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
+function PegarKey({ p, existentes = 0 }: { p: Proveedor; existentes?: number }) {
+  const tiene = existentes > 0
   const queryClient = useQueryClient()
   const [abierto, setAbierto] = useState(false)
   const [key, setKey] = useState('')
   const [modelo, setModelo] = useState('')
   const custom = CUSTOM_PAGADOS[p.platform]
-  const esCustom = !!custom
+  const pideModelo = !!custom && !tiene
   const esOpenai = p.platform === 'openai'
   const dos = DOS_CAMPOS[p.platform]
   const [proyecto, setProyecto] = useState('')
@@ -258,6 +270,7 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
   const [modelos, setModelos] = useState<string[]>([])
   const [buscando, setBuscando] = useState(false)
   const [errorBusqueda, setErrorBusqueda] = useState('')
+  const [errorGuardar, setErrorGuardar] = useState('')
   async function buscarModelos() {
     if (!custom) return
     setBuscando(true); setErrorBusqueda('')
@@ -282,9 +295,14 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
   }
   const guardar = useMutation({
     mutationFn: async () => {
+      setErrorGuardar('')
       const res = await (custom
-        ? apiFetch<{ keyId?: number }>('/api/keys/custom', { method: 'POST', body: JSON.stringify({
-            baseUrl: custom.baseUrl, apiKey: key.trim(), model: modelo.trim(), displayName: `${custom.label} ${modelo.trim()}`, label: custom.label, supportsTools: true }) })
+        ? apiFetch<{ keyId?: number }>('/api/keys/custom', {
+            method: 'POST',
+            body: JSON.stringify(tiene
+              ? { baseUrl: custom.baseUrl, apiKey: key.trim(), label: custom.label }
+              : { baseUrl: custom.baseUrl, apiKey: key.trim(), model: modelo.trim(), displayName: `${custom.label} ${modelo.trim()}`, label: custom.label, supportsTools: true }),
+          })
         : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform,
             key: dos ? `${proyecto.trim()}:${key.trim()}` : key.trim() }) }))
       // Comprobar la key ya mismo, para que la luz pase a verde o rojo sin esperar la revisión periódica.
@@ -296,16 +314,24 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['keys'] })
-      toast.success(`${p.nombre}: key guardada`)
-      setKey(''); setModelo(''); setProyecto(''); setAbierto(false)
+      toast.success(`${p.nombre}: ${tiene ? 'key añadida' : 'key guardada'}`)
+      setKey(''); setModelo(''); setProyecto(''); setErrorGuardar(''); setAbierto(false)
     },
-    onError: (e: unknown) => toast.error(`No se pudo guardar: ${e instanceof Error ? e.message : String(e)}`),
+    onError: (e: unknown) => {
+      const status = (e as { status?: number } | null)?.status
+      const msg = e instanceof Error ? e.message : String(e)
+      if (status === 409 || /\b409\b|already has that key/i.test(msg)) {
+        setErrorGuardar(`Esa key ya está guardada en ${p.nombre}.`)
+        return
+      }
+      toast.error(`No se pudo guardar: ${msg}`)
+    },
   })
   if (!abierto) {
-    return <Button size="sm" variant="outline" onClick={() => setAbierto(true)}>{tiene ? 'Añadir otra key' : 'Pegar key'}</Button>
+    return <Button size="sm" variant="outline" onClick={() => { setErrorGuardar(''); setAbierto(true) }}>{tiene ? 'Añadir otra key' : 'Pegar key'}</Button>
   }
   const faltaKey = key.trim().length < 8
-  const faltaModelo = esCustom && modelo.trim().length === 0
+  const faltaModelo = pideModelo && modelo.trim().length === 0
   const malProyecto = !!dos && (proyecto.trim() === '' || (dos.patron1 ? !dos.patron1.test(proyecto.trim()) : false))
   const malPat = !!dos && !faltaKey && (dos.patron2 ? !dos.patron2.test(key.trim()) : false)
   const listo = !faltaKey && !faltaModelo && !malProyecto && !malPat
@@ -314,11 +340,17 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
     : faltaKey ? (dos ? `Pega: ${dos.segundo}.` : 'Pega la key completa.')
     : malPat && dos ? `Revisa el campo: ${dos.segundo}.`
     : faltaModelo ? `Elige o escribe el modelo de ${etiquetaModelo}.` : ''
+  const avisoSuma = `Nueva key para ${p.nombre}. Se suma ${existentes === 1 ? 'a la que ya tienes' : `a las ${existentes} que ya tienes`}; no reemplaza ninguna.`
   return (
     <form
       className="mt-2 flex w-full flex-col gap-2"
       onSubmit={e => { e.preventDefault(); if (listo) guardar.mutate() }}
     >
+      {tiene && (
+        <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 px-2.5 py-1.5 text-xs text-foreground/90">
+          {avisoSuma}
+        </div>
+      )}
       {dos && (
         <input
           autoComplete="off" autoFocus value={proyecto} onChange={e => setProyecto(e.target.value)}
@@ -327,12 +359,12 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
         />
       )}
       <input
-        type="password" autoComplete="off" autoFocus={!dos} value={key} onChange={e => setKey(e.target.value)}
+        type="password" autoComplete="off" autoFocus={!dos} value={key} onChange={e => { setKey(e.target.value); if (errorGuardar) setErrorGuardar('') }}
         placeholder={esOpenai ? 'sk-...' : dos ? dos.segundo : `Pega aquí tu key de ${p.nombre}`}
         aria-label={`Key de ${p.nombre}`}
         className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
-      {esCustom && (<>
+      {pideModelo && (<>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" variant="outline" disabled={faltaKey || buscando} onClick={() => void buscarModelos()}>
             {buscando && <Loader2 className="size-3.5 animate-spin" />} Buscar mis modelos
@@ -352,11 +384,12 @@ function PegarKey({ p, tiene }: { p: Proveedor; tiene?: boolean }) {
         />
         {errorBusqueda && <div role="alert" className="text-xs text-red-600 dark:text-red-400">{errorBusqueda}</div>}
       </>)}
+      {errorGuardar && <div role="alert" className="text-xs text-red-600 dark:text-red-400">{errorGuardar}</div>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {motivo && <span className="mr-auto text-xs text-amber-600 dark:text-amber-400">{motivo}</span>}
-        <Button type="button" size="sm" variant="ghost" onClick={() => setAbierto(false)}>Cancelar</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => { setErrorGuardar(''); setAbierto(false) }}>Cancelar</Button>
         <Button type="submit" size="sm" disabled={!listo || guardar.isPending}>
-          {guardar.isPending && <Loader2 className="size-3.5 animate-spin" />} Guardar
+          {guardar.isPending && <Loader2 className="size-3.5 animate-spin" />} {tiene ? 'Añadir key' : 'Guardar'}
         </Button>
       </div>
     </form>
@@ -435,6 +468,28 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                 </tr>
                 <tr className="align-top">
                   <td colSpan={3} className="px-3 pb-2">
+                    {ks.length > 0 && (
+                      <ul className="mb-2 space-y-1">
+                        {ks.map((k, idx) => {
+                          const st = estadoKey(k)
+                          const etiqueta = k.label?.trim()
+                          const nombreBase = p.nombre.replace(/ \(.*\)$/, '')
+                          const mostrarEtiqueta = !!etiqueta && etiqueta !== p.nombre && etiqueta !== nombreBase
+                          return (
+                            <li key={k.id ?? `${p.platform}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-2.5 py-1 text-xs">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="truncate font-mono text-foreground">{k.maskedKey ?? '••••'}</span>
+                                {mostrarEtiqueta && <span className="truncate text-muted-foreground">{etiqueta}</span>}
+                              </div>
+                              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+                                <span aria-hidden="true" className={`inline-block size-2 rounded-full ${st.dot}`} />
+                                {st.texto}
+                              </span>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
                     {sinCheck ? (
                       <div className="mt-1 w-full rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-left text-xs">
                         Este proveedor no permite comprobar la key sin gastar su cuota gratis, así que no se prueba ahora.
@@ -442,7 +497,7 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                       </div>
                     ) : malas.slice(0, 1).map(k => <ErrorKey key={k.id ?? 0} k={k} proveedor={p.nombre.replace(/ \(.*\)$/, '')} />)}
                     <div className="flex justify-end">
-                      <PegarKey p={p} tiene={ks.length > 0} />
+                      <PegarKey p={p} existentes={ks.length} />
                     </div>
                   </td>
                 </tr>
