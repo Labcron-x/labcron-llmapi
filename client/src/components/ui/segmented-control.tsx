@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils'
 export interface SegmentOption<T extends string> {
   value: T
   label: string
+  badge?: number
+  badgeTitle?: string
 }
 
 export function SegmentedControl<T extends string>({
@@ -38,6 +40,14 @@ export function SegmentedControl<T extends string>({
           }`}
         >
           {o.label}
+          {o.badge !== undefined && (
+            <span
+              title={o.badgeTitle}
+              className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-semibold leading-none tabular-nums text-white"
+            >
+              {o.badge}
+            </span>
+          )}
         </button>
       ))}
     </div>
