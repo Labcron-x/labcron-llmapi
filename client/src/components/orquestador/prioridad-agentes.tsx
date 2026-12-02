@@ -14,6 +14,7 @@ type Agente = { id: string; activo: boolean }
 type Prioridad = { agentes: Agente[] }
 const ruta = '/api/labcron/orquestador-prioridad'
 const queryKey = ['labcron', 'orquestador-prioridad']
+const NOMBRES = new Map([['labcron', 'Labcron LLM Router']])
 
 function FilaAgente({ agente, indice, total, guardando, mover, activar }: {
   agente: Agente
@@ -27,28 +28,30 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar }: {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: agente.id, disabled: guardando })
   const posicion = t('orquestador.priorityPosition', { position: new Intl.NumberFormat(locale).format(indice + 1) })
+  const nombre = NOMBRES.get(agente.id) ?? agente.id
 
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn('relative flex min-h-12 items-center gap-2 px-2 py-2 sm:gap-3 sm:px-3', isDragging && 'z-10 bg-card ring-2 ring-inset ring-primary')}>
       <Button {...attributes} {...listeners} ref={setActivatorNodeRef} type="button" variant="ghost" size="icon-xs"
         className="shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing" disabled={guardando}
-        aria-label={`${t('models.dragToReorder')} ${agente.id}`}><GripVertical /></Button>
+        aria-label={`${t('models.dragToReorder')} ${nombre}`}><GripVertical /></Button>
       <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{posicion}</span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span className="break-all text-sm font-medium">{agente.id}</span>
+        <span className="break-all text-sm font-medium">{nombre}</span>
+        {nombre !== agente.id && <code className="text-xs text-muted-foreground">{agente.id}</code>}
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', agente.activo ? 'bg-emerald-500' : 'bg-gray-500')} />
           {t(agente.activo ? 'common.active' : 'common.inactive')}
         </span>
       </div>
       <div className="flex shrink-0">
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveUp')} ${agente.id}`}
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveUp')} ${nombre}`}
           disabled={guardando || indice === 0} onClick={() => mover(-1)}><ChevronUp /></Button>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveDown')} ${agente.id}`}
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveDown')} ${nombre}`}
           disabled={guardando || indice === total - 1} onClick={() => mover(1)}><ChevronDown /></Button>
       </div>
-      <Switch aria-label={agente.id} checked={agente.activo} disabled={guardando} onCheckedChange={activar} />
+      <Switch aria-label={nombre} checked={agente.activo} disabled={guardando} onCheckedChange={activar} />
     </li>
   )
 }
