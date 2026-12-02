@@ -44,7 +44,7 @@ export function TokenUsageBar({ data }: { data: TokenUsageData }) {
       <div className="flex items-baseline justify-between mb-3">
         <h2 className="text-sm font-medium">{t('models.monthlyTokenBudget')}</h2>
         <span className="text-xs text-muted-foreground tabular-nums">
-          <span className="text-foreground font-medium">{formatTokens(remaining)}</span> {t('models.remaining')}
+          <span className="text-foreground font-medium" style={{ fontSize: '40px' }}>{formatTokens(remaining)}</span> {t('models.remaining')}
           <span className="mx-1.5">·</span>
           {remainingPct} {t('models.of')} {formatTokens(totalBudget)}
           {totalUsed > 0 && (
