@@ -52,6 +52,7 @@
 | T31 | Servidor: comprobar de verdad la key cuando el /models del proveedor es público (NVIDIA daba verde con key falsa) | codex → agy → opencode → gemini-cli → labcron → Claude | - | Hecha (integrada en main, sin push; router reiniciado; todos los agentes sin cuota, la hizo Claude. Prueba real: key falsa de NVIDIA → invalid "HTTP 403 Authorization failed"; 6119 pruebas OK) |
 | T32 | /keys: borrar key escribiendo BORRAR (Proveedores y Salud de proveedores) y toast real al guardar | agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado; 585 pruebas OK; diálogo probado en el panel: solo habilita con BORRAR, Cancelar no borra) |
 | T33 | Proveedores nuevos con free: Vercel AI Gateway ($5 cada 30 días) y MegaNova (cuota diaria) | agy (cuando tenga cuota) | gemini-4-hydrogen-medium | Pendiente (todos los agentes sin cuota el 2026-12-02) |
+| T34 | /orquestador: medidor de Codex "Sin dato" (lee solo la última sesión; mostrar ventanas de la última que las traiga y el bloqueo por créditos) | agy (cuando tenga cuota) | gemini-4-hydrogen-medium | Pendiente |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
