@@ -50,6 +50,8 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
+00. T23 integrada (sin push; panel recompilado). Falta: el usuario inicia sesión en el navegador de chrome-devtools para la prueba visual de /keys → Añadir clave → Paso a paso. Aparte, en el repo orquestador-labcron (solo si el usuario lo pide y sin encargos en curso): agy ya no acepta `gemini-3.8-flash-*`; sus modelos son `gemini-4-hydrogen-low/medium/high/xhigh`.
+
 0b. T18 integrada y regla añadida a ~/.claude/CLAUDE.md (hecho). Decisión del usuario: NO tocar los scripts de la skill (su repo es de otro: NemiasVasquez/claude-orquestador; actualizar.sh hace git pull). Falta añadir a ~/.claude/CLAUDE.md la regla: al repartir, leer ORQ_PRIORIDAD (activos, en orden) y ORQ_DESACTIVADOS de ~/.config/orquestar-agentes/config y respetarlos; sin lista, comportamiento normal. Mostrar el texto al usuario antes de escribirlo.
 
 0. Lote panel de modelos: T11, T12 y T13 hechas (la pestaña Proveedores se quitó a pedido del usuario; las keys se cargan en /keys). T14 (tope de gasto) opcional, solo con aprobación. Seguir con T12 y T13 (en paralelo, archivos distintos) en panel nuevo `/config-modelos`; NO tocar /keys, Fallback, Analytics ni el router (ver prohibidos en cada tarea). El usuario pidió no hacer push. Ojo: lanzar.sh dejó una carpeta suelta cuando ya existía el directorio del worktree; borrar `../wt-*` viejos antes de lanzar.
