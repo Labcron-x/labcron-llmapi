@@ -19,6 +19,25 @@ import { contentToString } from '../lib/content.js';
 import { bearerAuthHeader } from '../lib/credential.js';
 import { createHash } from 'node:crypto';
 
+// Key checks for providers whose /models is public (NVIDIA NIM answers it with
+// no key or any key): the made-up key, the one-token request's timeout (short:
+// NVIDIA's chat timeout is 180s and saving a key must not wait that long) and
+// how long a proven key is trusted before the scheduled pass asks again.
+const INVALID_PROBE_KEY = 'labcron-invalid-key-check';
+const KEY_INFERENCE_TIMEOUT_MS = 20_000;
+const KEY_INFERENCE_RECHECK_MS = 24 * 60 * 60 * 1000;
+const NOT_CHAT_MODEL = /embed|rerank|retriev|guard|safety|moderation|tts|asr|whisper|speech|audio|transcri|image|ocr|parse|clip|reward|topic-control/i;
+const SMALL_MODEL = /nano|mini|small|bolt|lite|tiny|\b[1-9]b\b|e[1-9]b/i;
+
+/** Up to three chat models from an OpenAI-style /models body, small ones first. */
+export function keyCheckModels(catalog: unknown): string[] {
+  const data = (catalog as { data?: unknown } | null)?.data;
+  const ids = (Array.isArray(data) ? data : [])
+    .map(m => (m as { id?: unknown } | null)?.id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0 && !NOT_CHAT_MODEL.test(id));
+  return [...ids.filter(id => SMALL_MODEL.test(id)), ...ids.filter(id => !SMALL_MODEL.test(id))].slice(0, 3);
+}
+
 // Shared with the media/embeddings custom-endpoint paths; re-exported so
 // existing imports keep working (#1331).
 export { isAnonymousCredential } from '../lib/credential.js';
@@ -762,14 +781,80 @@ export class OpenAICompatProvider extends BaseProvider {
     // toward auto-disable. Provider-specific validate URLs keep their own shape.
     if (res.ok && !this.validateUrl && typeof res.text === 'function') {
       const text = await res.text().catch(() => '');
+      let catalog: unknown;
       try {
-        JSON.parse(text);
+        catalog = JSON.parse(text);
       } catch {
         throw providerHttpError(res, `${this.name} /models did not answer JSON (got ${JSON.stringify(text.trim().slice(0, 40))}); the service may be retired or down`);
+      }
+      // A /models that also answers a made-up key proves nothing about this
+      // one (NVIDIA NIM: 200 with no key or any key), so ask for one token.
+      // No credential (keyless sentinel) means there is no key to verify.
+      if (Object.keys(this.authHeader(apiKey)).length > 0 && await this.modelsEndpointIsPublic()) {
+        return this.validateKeyByInference(apiKey, catalog);
       }
       return true;
     }
     return this.validationResult(res);
+  }
+
+  /** Whether this provider's /models answers a made-up key, cached per
+   *  instance (providers are registered once). A transport error leaves it
+   *  unknown and uncached, and the /models verdict stands as before. */
+  private publicModels?: boolean;
+  private async modelsEndpointIsPublic(): Promise<boolean> {
+    if (this.publicModels !== undefined) return this.publicModels;
+    try {
+      const res = await this.fetchWithTimeout(this.modelsUrl, {
+        method: 'GET',
+        headers: { ...this.authHeader(INVALID_PROBE_KEY), ...this.extraHeaders },
+      }, 15_000, { timeoutBounds: 'request' });
+      this.publicModels = res.ok;
+      return this.publicModels;
+    } catch {
+      return false;
+    }
+  }
+
+  /** sha256(key) → when a one-token request last proved it, so the scheduled
+   *  pass spends at most one request per key per KEY_INFERENCE_RECHECK_MS. */
+  private readonly inferenceVerifiedAt = new Map<string, number>();
+
+  /**
+   * Verify a key whose /models is public with a one-token chat completion on up
+   * to three chat models from the catalog. 401/403 → invalid; 2xx → valid;
+   * 400/404/410/422 are about the model (NVIDIA checks the model before the
+   * key), so the next one is tried; 429, 5xx, timeouts or no answer are
+   * inconclusive and thrown, so health keeps the status and counts nothing.
+   */
+  private async validateKeyByInference(apiKey: string, catalog: unknown): Promise<KeyValidationResult> {
+    const hash = createHash('sha256').update(apiKey).digest('hex');
+    const last = this.inferenceVerifiedAt.get(hash);
+    if (last !== undefined && Date.now() - last < KEY_INFERENCE_RECHECK_MS) return true;
+
+    const candidates = keyCheckModels(catalog);
+    if (candidates.length === 0) {
+      throw new Error(`${this.name} /models answers without a key and lists no chat model to check it with; the key was not verified`);
+    }
+    for (const model of candidates) {
+      const res = await this.fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...this.authHeader(apiKey), ...this.extraHeaders },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false }),
+      }, KEY_INFERENCE_TIMEOUT_MS, { timeoutBounds: 'request' });
+      if (res.ok) {
+        this.inferenceVerifiedAt.set(hash, Date.now());
+        return true;
+      }
+      if (res.status === 401 || res.status === 403) {
+        this.inferenceVerifiedAt.delete(hash);
+        return this.validationResult(res);
+      }
+      if (res.status === 429 || res.status >= 500) {
+        throw providerHttpError(res, `${this.name} answered HTTP ${res.status} to the key check; the key was not verified`);
+      }
+    }
+    throw new Error(`${this.name}: none of ${candidates.join(', ')} answered the key check; the key was not verified`);
   }
 
   /**

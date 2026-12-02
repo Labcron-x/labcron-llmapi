@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getProvider, hasProvider } from '../../providers/index.js';
+import { isKeyProbe } from '../helpers/key-probe.js';
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
@@ -18,7 +19,7 @@ describe('CLōD, Speechify and BlazeAPI adapters', () => {
     ['blaze', 'https://api.blazeapi.org/paid/v1/usage'],
   ] as const)('%s validates on an authenticated, non-generating endpoint', async (platform, endpoint) => {
     expect(hasProvider(platform)).toBe(true);
-    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ data: [] }));
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => isKeyProbe(init) ? json({}, 401) : json({ data: [] }));
     await expect(getProvider(platform)!.validateKey('test-key')).resolves.toBe(true);
     expect(fetch.mock.calls[0][0]).toBe(endpoint);
     expect(fetch.mock.calls[0][1]?.method).toBe('GET');

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getProvider } from '../../providers/index.js';
+import { isKeyProbe } from '../helpers/key-probe.js';
 
 const completion = {
   id: 'chatcmpl-radeon',
@@ -56,6 +57,7 @@ describe('AMD Radeon Cloud provider', () => {
     let url = '';
     let init: RequestInit | undefined;
     vi.spyOn(global, 'fetch').mockImplementation(async (input, requestInit) => {
+      if (isKeyProbe(requestInit)) return new Response('', { status: 401 });
       url = String(input);
       init = requestInit;
       return new Response(JSON.stringify({ data: [] }), {

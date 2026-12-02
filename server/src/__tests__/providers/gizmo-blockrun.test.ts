@@ -6,6 +6,7 @@ import { getProvider } from '../../providers/index.js';
 import { AUTH_JSON_PROVIDER_MAP, parseKeysFromFile } from '../../lib/key-parser.js';
 import { BUILTIN_DISCOVERY_PLATFORMS } from '../../services/builtin-model-discovery.js';
 import { extendedBodyParams, platformDropsResponseFormat } from '../../lib/sampling-params.js';
+import { isKeyProbe } from '../helpers/key-probe.js';
 
 const messages: ChatMessage[] = [{ role: 'user', content: 'Say OK' }];
 const usage = { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 };
@@ -50,7 +51,7 @@ describe.each([
   });
 
   it('validates using an authenticated endpoint without inference', async () => {
-    const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(json({}));
+    const fetch = vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => isKeyProbe(init) ? json({}, 401) : json({}));
     expect(await new Provider().validateKey('key')).toBe(true);
     expect(fetch.mock.calls[0][0]).toBe(base + validationPath);
     expect(fetch.mock.calls[0][1]?.method).toBe('GET');

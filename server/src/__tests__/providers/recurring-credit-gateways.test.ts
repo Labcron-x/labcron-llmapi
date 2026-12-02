@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatCompletionChunk } from '@freellmapi/shared/types.js';
 import { getProvider, hasProvider } from '../../providers/index.js';
 import { isRetryableError } from '../../lib/error-classify.js';
+import { isKeyProbe } from '../helpers/key-probe.js';
 
 const gateways = [
   { platform: 'electronhub', base: 'https://api.electronhub.ai/v1', validate: 'https://api.electronhub.ai/v1/user/me' },
@@ -51,7 +52,7 @@ describe('recurring-credit gateway adapters', () => {
     });
 
     it(`${gateway.platform}: validates against an authenticated read-only endpoint`, async () => {
-      const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(new Response('{}'));
+      const fetch = vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => isKeyProbe(init) ? new Response('', { status: 401 }) : new Response('{}'));
       await expect(getProvider(gateway.platform)!.validateKey('test-key')).resolves.toBe(true);
       expect(fetch.mock.calls[0][0]).toBe(gateway.validate);
       expect(fetch.mock.calls[0][1]?.method).toBe('GET');
