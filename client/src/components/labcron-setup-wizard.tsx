@@ -12,6 +12,7 @@ import { SEARCH_PLATFORMS } from '@/lib/search'
 // Asistente de configuración de Labcron: guía paso a paso al entrar a Modelos hasta que se termina.
 // Muestra una sola decisión por pantalla y deja el resto en los valores predeterminados; al terminar
 // (o con "Saltar"), la página muestra el panel completo. Se puede volver a abrir desde el panel.
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 const DONE_KEY = 'labcron.setup.completed'
 const STEP_KEY = 'labcron.setup.step'
 
@@ -474,7 +475,9 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                           const st = estadoKey(k)
                           const etiqueta = k.label?.trim()
                           const nombreBase = p.nombre.replace(/ \(.*\)$/, '')
-                          const mostrarEtiqueta = !!etiqueta && etiqueta !== p.nombre && etiqueta !== nombreBase
+                          const primerTermino = p.nombre.split(/\s+/)[0] ?? ''
+                          const eq = etiqueta ? norm(etiqueta) : ''
+                          const mostrarEtiqueta = !!etiqueta && ![p.nombre, nombreBase, p.platform, primerTermino].some(v => norm(v) === eq)
                           return (
                             <li key={k.id ?? `${p.platform}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-2.5 py-1 text-xs">
                               <div className="flex min-w-0 items-center gap-2">

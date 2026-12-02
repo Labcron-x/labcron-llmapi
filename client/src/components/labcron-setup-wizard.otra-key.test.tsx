@@ -232,4 +232,33 @@ describe('ProveedoresPasoAPaso — T28 añadir otra key', () => {
     expect(chatCell.querySelector('form')).not.toBeNull()
     expect(chatCell.textContent).toContain('Esa key ya está guardada en ChatGPT (OpenAI).')
   })
+
+  it('oculta etiquetas que repiten al proveedor (electronhub, agnes, cohere) y muestra otras como "cuenta 2"', async () => {
+    vi.mocked(apiFetch).mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/analytics')) return []
+      return {}
+    })
+
+    await mount([
+      { id: 1, platform: 'electronhub', label: 'electronhub', maskedKey: 'eh_…1111', status: 'healthy', enabled: true },
+      { id: 2, platform: 'agnes', label: 'agnes', maskedKey: 'ag_…2222', status: 'healthy', enabled: true },
+      { id: 3, platform: 'cohere', label: 'cohere', maskedKey: 'co_…3333', status: 'healthy', enabled: true },
+      { id: 4, platform: 'cohere', label: 'cuenta 2', maskedKey: 'co_…4444', status: 'healthy', enabled: true },
+    ])
+
+    const ehItem = rowForProvider('ElectronHub').querySelector('li')!
+    expect(ehItem.textContent).toContain('eh_…1111')
+    expect(ehItem.textContent).not.toContain('electronhub')
+
+    const agnesItem = rowForProvider('Agnes AI').querySelector('li')!
+    expect(agnesItem.textContent).toContain('ag_…2222')
+    expect(agnesItem.textContent).not.toContain('agnes')
+
+    const cohereItems = [...rowForProvider('Cohere').querySelectorAll('li')]
+    expect(cohereItems).toHaveLength(2)
+    expect(cohereItems[0]!.textContent).toContain('co_…3333')
+    expect(cohereItems[0]!.textContent).not.toContain('cohere')
+    expect(cohereItems[1]!.textContent).toContain('co_…4444')
+    expect(cohereItems[1]!.textContent).toContain('cuenta 2')
+  })
 })
