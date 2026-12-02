@@ -41,10 +41,10 @@ export function TokenUsageBar({ data }: { data: TokenUsageData }) {
 
   return (
     <section className="rounded-3xl border bg-card p-5">
-      <div className="flex items-baseline justify-between mb-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
         <h2 className="text-sm font-medium">{t('models.monthlyTokenBudget')}</h2>
         <span className="text-xs text-muted-foreground tabular-nums">
-          <span className="text-foreground font-medium">{formatTokens(remaining)}</span> {t('models.remaining')}
+          <span className="text-foreground font-medium whitespace-nowrap leading-none" style={{ fontSize: '40px' }}>{formatTokens(remaining)}</span> {t('models.remaining')}
           <span className="mx-1.5">·</span>
           {remainingPct} {t('models.of')} {formatTokens(totalBudget)}
           {totalUsed > 0 && (
