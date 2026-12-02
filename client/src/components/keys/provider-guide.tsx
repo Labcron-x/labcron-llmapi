@@ -14,9 +14,9 @@ export function ProviderGuide() {
     refetchInterval: 4000,
   })
   return (
-    <section className="space-y-3" aria-label={t('keys.paneStepByStep')}>
+    <section className="space-y-3" aria-label="Proveedores">
       <div>
-        <h2 className="text-base font-semibold">{t('keys.paneStepByStep')}</h2>
+        <h2 className="text-base font-semibold">Proveedores</h2>
         <p className="text-sm text-muted-foreground">{t('keys.guideIntro')}</p>
       </div>
       <ProveedoresPasoAPaso keys={keys.data} />
