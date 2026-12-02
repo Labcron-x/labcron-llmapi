@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatCompletionChunk } from '@freellmapi/shared/types.js';
 import { getProvider, hasProvider } from '../../providers/index.js';
 import { isRetryableError } from '../../lib/error-classify.js';
+import { isKeyProbe } from '../helpers/key-probe.js';
 
 const credits = { 'x-credits-limit': '50000', 'x-credits-remaining': '49998.4484' };
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -81,7 +82,7 @@ describe('Router9 and Septor adapters', () => {
   });
 
   it('Septor validates through its authenticated model endpoint', async () => {
-    const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(json({ data: [] }));
+    const fetch = vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => isKeyProbe(init) ? json({}, 401) : json({ data: [] }));
     await expect(getProvider('septor')!.validateKey('test-key')).resolves.toBe(true);
     expect(fetch.mock.calls[0][0]).toBe('https://api.septorlabs.com/v1/models');
     expect(fetch.mock.calls[0][1]?.method).toBe('GET');

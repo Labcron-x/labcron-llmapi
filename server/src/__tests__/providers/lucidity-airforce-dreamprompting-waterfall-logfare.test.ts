@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getProvider, hasProvider } from '../../providers/index.js';
+import { isKeyProbe } from '../helpers/key-probe.js';
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
@@ -23,7 +24,7 @@ describe('Lucidity Composite, Api.Airforce, DreamPrompting, Waterfall and Logfar
 
   it.each(PLATFORMS)('%s validates on the authenticated /models endpoint', async platform => {
     expect(hasProvider(platform)).toBe(true);
-    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ data: [] }));
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => isKeyProbe(init) ? json({}, 401) : json({ data: [] }));
     await expect(getProvider(platform)!.validateKey('test-key')).resolves.toBe(true);
     expect(fetch.mock.calls[0][0]).toBe(`${BASE[platform]}/models`);
     expect(fetch.mock.calls[0][1]?.method).toBe('GET');

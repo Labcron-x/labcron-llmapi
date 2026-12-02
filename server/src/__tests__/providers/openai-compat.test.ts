@@ -442,13 +442,83 @@ describe('OpenAICompatProvider', () => {
   });
 
   it('validateKey accepts a JSON model list', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      text: () => Promise.resolve('{"object":"list","data":[]}'),
-    } as any);
+    const fetchSpy = vi.spyOn(global, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: () => Promise.resolve('{"object":"list","data":[]}'),
+      } as any)
+      // The made-up key is refused: /models really checks keys, so no chat.
+      .mockResolvedValueOnce({ ok: false, status: 401, headers: new Headers() } as any);
     expect(await provider.validateKey('valid')).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(String(fetchSpy.mock.calls[1]![0])).toBe('https://api.test.com/v1/models');
+  });
+
+  describe('validateKey when /models answers any key (NVIDIA NIM, T31)', () => {
+    const catalog = JSON.stringify({ object: 'list', data: [
+      { id: 'nvidia/nemotron-3.5-embed-1b' },
+      { id: 'mistralai/mistral-large-4-1t-a52b' },
+      { id: 'nvidia/nemotron-3.5-bolt-e4b' },
+      { id: 'meta/llama-3.1-8b-instruct' },
+    ] });
+    const json = (status: number, body: unknown = {}) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      statusText: '',
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: () => Promise.resolve(typeof body === 'string' ? JSON.parse(body) : body),
+      text: () => Promise.resolve(typeof body === 'string' ? body : JSON.stringify(body)),
+    }) as any;
+    const publicModels = () => vi.spyOn(global, 'fetch')
+      .mockResolvedValueOnce(json(200, catalog))
+      .mockResolvedValueOnce(json(200, catalog));
+
+    it('marks a key the chat endpoint refuses (403) invalid, with the provider reason', async () => {
+      const fetchSpy = publicModels()
+        .mockResolvedValueOnce(json(403, { status: 403, title: 'Forbidden', detail: 'Authorization failed' }));
+      expect(await provider.validateKey('nvapi-fake')).toEqual({
+        valid: false,
+        error: 'TestProvider key validation failed (HTTP 403): Authorization failed',
+      });
+      const [url, init] = fetchSpy.mock.calls[2]!;
+      expect(String(url)).toBe('https://api.test.com/v1/chat/completions');
+      const body = JSON.parse(String((init as RequestInit).body));
+      // Small chat models first; embedding models are never used.
+      expect(body).toMatchObject({ model: 'nvidia/nemotron-3.5-bolt-e4b', max_tokens: 1 });
+    });
+
+    it('accepts a key the chat endpoint serves, and trusts it for a day without asking again', async () => {
+      const fetchSpy = publicModels().mockResolvedValueOnce(json(200, { choices: [] }));
+      expect(await provider.validateKey('nvapi-real')).toBe(true);
+      fetchSpy.mockResolvedValueOnce(json(200, catalog));
+      expect(await provider.validateKey('nvapi-real')).toBe(true);
+      // 2nd check: /models only (publicness and the chat verdict are cached).
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
+    });
+
+    it('skips models the provider retired (410) and judges the key on the next one', async () => {
+      const fetchSpy = publicModels()
+        .mockResolvedValueOnce(json(410, { title: 'Gone' }))
+        .mockResolvedValueOnce(json(403, { detail: 'Authorization failed' }));
+      const result = await provider.validateKey('nvapi-fake');
+      expect(result).toMatchObject({ valid: false });
+      expect(JSON.parse(String((fetchSpy.mock.calls[3]![1] as RequestInit).body)).model).toBe('meta/llama-3.1-8b-instruct');
+    });
+
+    it('is inconclusive (throws) on 429, so health neither greens nor disables the key', async () => {
+      publicModels().mockResolvedValueOnce(json(429, { error: { message: 'rate limited' } }));
+      await expect(provider.validateKey('nvapi-any')).rejects.toThrow(/HTTP 429.*not verified/);
+    });
+
+    it('is inconclusive when no listed model answers', async () => {
+      publicModels()
+        .mockResolvedValueOnce(json(404))
+        .mockResolvedValueOnce(json(410))
+        .mockResolvedValueOnce(json(400));
+      await expect(provider.validateKey('nvapi-any')).rejects.toThrow(/not verified/);
+    });
   });
 
   it('validateKey preserves the provider reason on confirmed 401', async () => {
