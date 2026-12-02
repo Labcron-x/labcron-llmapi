@@ -57,7 +57,9 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 - `npm run lint -w client` ya fallaba en `main` antes de T01 (38 problemas en otros archivos): compara contra esa base.
 - agy sin cuota individual hasta ~2026-12-03; mientras tanto, código y UI a `opencode` / `labcron`.
 
-. 2026-12-02: las keys de NVIDIA 82 (nvap...Tytq, la real) y 84 (nvap...v_8V) desaparecieron de la base entre ~11:50 y 12:16 (solo se borran por DELETE /api/keys/:id desde el panel). Preguntado al usuario si las borró él. La 85 (nvap...j-8I) era la falsa y ya está en invalid. Ojo: `labcron-llm.sh iniciar` sobrescribe labcron.log; copia el registro antes de reiniciar si hace falta rastrear algo.
+## Siguiente paso
+
+000. 2026-12-02: T30, T31 y T32 integradas en main, sin push (preguntar). Las keys de NVIDIA 82 (nvap...Tytq, la real) y 84 (nvap...v_8V) desaparecieron de la base entre ~11:50 y 12:16 (solo se borran por DELETE /api/keys/:id desde el panel). Preguntado al usuario si las borró él. La 85 (nvap...j-8I) era la falsa y ya está en invalid. Ojo: `labcron-llm.sh iniciar` sobrescribe labcron.log; copia el registro antes de reiniciar si hace falta rastrear algo.
 
 00. T28 y T29 integradas y subidas a main (2026-12-02, sin versión nueva: van en la próxima). T23 a T27 integradas, subidas y publicadas en v0.17.5 (2026-12-02: escritorio, Docker latest; CI verde); /keys tiene ahora pestañas "Proveedores" (sección titulada "Proveedores", antes "Paso a paso") y "Salud de proveedores" (lista de claves, píldora roja con proveedores con problemas). Idea abierta: mostrar también el % de éxito en los proveedores con datos y éxito < 50 % (p. ej. Gemini 30 %, queda último sin explicación). Aparte, en el repo orquestador-labcron (solo si el usuario lo pide y sin encargos en curso): agy ya no acepta `gemini-3.8-flash-*`; sus modelos son `gemini-4-hydrogen-low/medium/high/xhigh`.
 
