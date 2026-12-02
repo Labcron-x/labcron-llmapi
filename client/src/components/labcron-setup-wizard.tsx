@@ -1,13 +1,14 @@
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2, Trash2 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { copyText } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { LISTED_PLATFORMS } from '@/components/keys/shared'
-import { SEARCH_PLATFORMS } from '@/lib/search'
+import { ConfirmarBorrarKey } from '@/components/keys/confirmar-borrar-key'
+import { invalidateSearchQueries, SEARCH_PLATFORMS } from '@/lib/search'
 
 // Asistente de configuración de Labcron: guía paso a paso al entrar a Modelos hasta que se termina.
 // Muestra una sola decisión por pantalla y deja el resto en los valores predeterminados; al terminar
@@ -308,14 +309,26 @@ function PegarKey({ p, existentes = 0 }: { p: Proveedor; existentes?: number }) 
             key: dos ? `${proyecto.trim()}:${key.trim()}` : key.trim() }) }))
       // Comprobar la key ya mismo, para que la luz pase a verde o rojo sin esperar la revisión periódica.
       const id = (res as { id?: number; keyId?: number })?.id ?? (res as { keyId?: number })?.keyId
-      if (id) void apiFetch(`/api/health/check/${id}`, { method: 'POST' })
-        .catch(() => undefined)
-        .finally(() => void queryClient.invalidateQueries({ queryKey: ['keys'] }))
-      return res
+      let checkStatus: string | undefined
+      if (id) {
+        try {
+          const checkRes = await apiFetch<{ keyId?: number; status?: string }>(`/api/health/check/${id}`, { method: 'POST' })
+          checkStatus = checkRes?.status
+        } catch {
+          checkStatus = undefined
+        }
+      }
+      return checkStatus
     },
-    onSuccess: () => {
+    onSuccess: (checkStatus) => {
       void queryClient.invalidateQueries({ queryKey: ['keys'] })
-      toast.success(`${p.nombre}: ${tiene ? 'key añadida' : 'key guardada'}`)
+      if (checkStatus === 'healthy') {
+        toast.success(`${p.nombre}: key verificada`)
+      } else if (checkStatus === 'invalid') {
+        toast.error(`${p.nombre} rechazó la key. Revisa que esté bien copiada.`)
+      } else {
+        toast.info(`${p.nombre}: key guardada, todavía sin verificar`)
+      }
       setKey(''); setModelo(''); setProyecto(''); setErrorGuardar(''); setAbierto(false)
     },
     onError: (e: unknown) => {
@@ -400,9 +413,23 @@ function PegarKey({ p, existentes = 0 }: { p: Proveedor; existentes?: number }) 
 // Lista de proveedores del paso a paso (Cómo · Sacar key · Pegar key · luz de estado). La usan el asistente
 // de bienvenida y el diálogo "Añadir clave" de /keys, para que las dos pantallas se vean y funcionen igual.
 export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
+  const queryClient = useQueryClient()
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
   const [verTodosFree, setVerTodosFree] = useState(false)
   const [filtroFree, setFiltroFree] = useState('')
+  const [keyABorrar, setKeyABorrar] = useState<{ id: number; maskedKey: string; proveedor: string } | null>(null)
+  const borrarKey = useMutation({
+    mutationFn: ({ id }: { id: number; proveedor: string }) => apiFetch(`/api/keys/${id}`, { method: 'DELETE' }),
+    onSuccess: (_data, { proveedor }) => {
+      queryClient.invalidateQueries({ queryKey: ['keys'] })
+      invalidateSearchQueries(queryClient)
+      queryClient.invalidateQueries({ queryKey: ['health'] })
+      queryClient.invalidateQueries({ queryKey: ['fallback'] })
+      queryClient.invalidateQueries({ queryKey: ['keys-providers'] })
+      toast.success(`${proveedor}: key borrada`)
+      setKeyABorrar(null)
+    },
+  })
   const analiticasQuery = useQuery<AnaliticaPlataforma[]>({
     queryKey: ['analytics', 'by-platform', '7d'],
     queryFn: () => apiFetch('/api/analytics/by-platform?range=7d'),
@@ -484,10 +511,24 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                                 <span className="truncate font-mono text-foreground">{k.maskedKey ?? '••••'}</span>
                                 {mostrarEtiqueta && <span className="truncate text-muted-foreground">{etiqueta}</span>}
                               </div>
-                              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
-                                <span aria-hidden="true" className={`inline-block size-2 rounded-full ${st.dot}`} />
-                                {st.texto}
-                              </span>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+                                  <span aria-hidden="true" className={`inline-block size-2 rounded-full ${st.dot}`} />
+                                  {st.texto}
+                                </span>
+                                {k.id != null && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className="text-muted-foreground hover:text-destructive"
+                                    aria-label="Borrar key"
+                                    onClick={() => setKeyABorrar({ id: k.id!, maskedKey: k.maskedKey ?? '••••', proveedor: p.nombre })}
+                                  >
+                                    <Trash2 className="size-3" />
+                                  </Button>
+                                )}
+                              </div>
                             </li>
                           )
                         })}
@@ -549,6 +590,16 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
           {renderTabla(pagadosOrdenados)}
         </div>
       </div>
+      <ConfirmarBorrarKey
+        open={keyABorrar !== null}
+        onOpenChange={(open) => { if (!open) setKeyABorrar(null) }}
+        maskedKey={keyABorrar?.maskedKey}
+        proveedor={keyABorrar?.proveedor}
+        pending={borrarKey.isPending}
+        onConfirm={() => {
+          if (keyABorrar) borrarKey.mutate({ id: keyABorrar.id, proveedor: keyABorrar.proveedor })
+        }}
+      />
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <Luz estado={{ color: 'verde', texto: 'Funciona' }} />
         <Luz estado={{ color: 'naranja', texto: 'Falta o comprobando' }} />

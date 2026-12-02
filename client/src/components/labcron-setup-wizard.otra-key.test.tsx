@@ -8,7 +8,7 @@ import { toast } from '@/lib/toast'
 import { ProveedoresPasoAPaso } from './labcron-setup-wizard'
 
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
-vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 type WizardKey = {
   id?: number
@@ -38,6 +38,7 @@ beforeEach(() => {
   vi.mocked(apiFetch).mockReset()
   vi.mocked(toast.success).mockReset()
   vi.mocked(toast.error).mockReset()
+  vi.mocked(toast.info).mockReset()
 })
 
 afterEach(() => {
@@ -153,6 +154,7 @@ describe('ProveedoresPasoAPaso — T28 añadir otra key', () => {
     vi.mocked(apiFetch).mockImplementation(async (path: string) => {
       if (path.startsWith('/api/analytics')) return []
       if (path === '/api/keys') return { id: 99 }
+      if (path === '/api/health/check/99') return { keyId: 99, status: 'healthy' }
       return {}
     })
 
@@ -176,7 +178,7 @@ describe('ProveedoresPasoAPaso — T28 añadir otra key', () => {
       body: JSON.stringify({ platform: 'groq', key: 'gsk_nueva_key_123456' }),
     }))
     expect(vi.mocked(apiFetch)).toHaveBeenCalledWith('/api/health/check/99', { method: 'POST' })
-    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Groq: key añadida')
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Groq: key verificada')
     expect(groqCell.querySelector('form')).toBeNull()
 
     await mount([
@@ -260,5 +262,122 @@ describe('ProveedoresPasoAPaso — T28 añadir otra key', () => {
     expect(cohereItems[0]!.textContent).not.toContain('cohere')
     expect(cohereItems[1]!.textContent).toContain('co_…4444')
     expect(cohereItems[1]!.textContent).toContain('cuenta 2')
+  })
+})
+
+describe('ProveedoresPasoAPaso — T32 borrar key y verdad al guardar', () => {
+  it('diálogo Borrar key: deshabilitado con "", "borrar" y "BORRA"; habilitado con "BORRAR" y " BORRAR "; Cancelar no llama a DELETE y confirmar llama DELETE', async () => {
+    vi.mocked(apiFetch).mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/analytics')) return []
+      return {}
+    })
+
+    await mount([
+      { id: 42, platform: 'groq', maskedKey: 'gsk_…4242', status: 'healthy', enabled: true },
+    ])
+
+    const groqCell = rowForProvider('Groq')
+    const btnTrash = groqCell.querySelector('button[aria-label="Borrar key"]') as HTMLButtonElement
+    expect(btnTrash).not.toBeNull()
+
+    await act(async () => { btnTrash.click() })
+    await flush()
+
+    const input = document.querySelector('input[aria-label="Escribe BORRAR para confirmar"]') as HTMLInputElement
+    const btnBorrar = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Borrar') as HTMLButtonElement
+    const btnCancelar = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Cancelar') as HTMLButtonElement
+    expect(input).not.toBeNull()
+    expect(btnBorrar.disabled).toBe(true)
+
+    await act(async () => { setInputValue(input, 'borrar') })
+    expect(btnBorrar.disabled).toBe(true)
+
+    await act(async () => { setInputValue(input, 'BORRA') })
+    expect(btnBorrar.disabled).toBe(true)
+
+    await act(async () => { setInputValue(input, ' BORRAR ') })
+    expect(btnBorrar.disabled).toBe(false)
+
+    await act(async () => { btnCancelar.click() })
+    await flush()
+    expect(vi.mocked(apiFetch)).not.toHaveBeenCalledWith('/api/keys/42', expect.objectContaining({ method: 'DELETE' }))
+    expect(document.querySelector('input[aria-label="Escribe BORRAR para confirmar"]')).toBeNull()
+
+    await act(async () => { btnTrash.click() })
+    await flush()
+    const input2 = document.querySelector('input[aria-label="Escribe BORRAR para confirmar"]') as HTMLInputElement
+    const btnBorrar2 = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Borrar') as HTMLButtonElement
+    expect(input2.value).toBe('')
+    await act(async () => { setInputValue(input2, 'BORRAR') })
+    expect(btnBorrar2.disabled).toBe(false)
+
+    await act(async () => { btnBorrar2.click() })
+    await flush()
+
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledWith('/api/keys/42', { method: 'DELETE' })
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Groq: key borrada')
+  })
+
+  it('guardar una key con check invalid muestra error y no "verificada"; con healthy muestra "verificada"; con unknown muestra toast neutral', async () => {
+    vi.mocked(apiFetch).mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/analytics')) return []
+      if (path === '/api/keys') return { id: 77 }
+      if (path === '/api/health/check/77') return { keyId: 77, status: 'invalid' }
+      return {}
+    })
+
+    await mount([])
+
+    const groqCell = rowForProvider('Groq')
+    const btnPegar = [...groqCell.querySelectorAll('button')].find(b => b.textContent?.includes('Pegar key'))!
+    await act(async () => { btnPegar.click() })
+    await flush()
+
+    const input = groqCell.querySelector('input[aria-label="Key de Groq"]') as HTMLInputElement
+    await act(async () => { setInputValue(input, 'gsk_falsa_12345678') })
+    await act(async () => { (groqCell.querySelector('button[type="submit"]') as HTMLButtonElement).click() })
+    await flush()
+
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Groq rechazó la key. Revisa que esté bien copiada.')
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalledWith('Groq: key verificada')
+
+    // Ahora con healthy
+    vi.mocked(toast.success).mockReset()
+    vi.mocked(toast.error).mockReset()
+    vi.mocked(apiFetch).mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/analytics')) return []
+      if (path === '/api/keys') return { id: 78 }
+      if (path === '/api/health/check/78') return { keyId: 78, status: 'healthy' }
+      return {}
+    })
+
+    const btnPegar2 = [...groqCell.querySelectorAll('button')].find(b => b.textContent?.includes('Pegar key'))!
+    await act(async () => { btnPegar2.click() })
+    await flush()
+    await act(async () => { setInputValue(groqCell.querySelector('input[aria-label="Key de Groq"]') as HTMLInputElement, 'gsk_buena_12345678') })
+    await act(async () => { (groqCell.querySelector('button[type="submit"]') as HTMLButtonElement).click() })
+    await flush()
+
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Groq: key verificada')
+
+    // Ahora con unknown
+    vi.mocked(toast.success).mockReset()
+    vi.mocked(toast.info).mockReset()
+    vi.mocked(apiFetch).mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/analytics')) return []
+      if (path === '/api/keys') return { id: 79 }
+      if (path === '/api/health/check/79') return { keyId: 79, status: 'unknown' }
+      return {}
+    })
+
+    const btnPegar3 = [...groqCell.querySelectorAll('button')].find(b => b.textContent?.includes('Pegar key'))!
+    await act(async () => { btnPegar3.click() })
+    await flush()
+    await act(async () => { setInputValue(groqCell.querySelector('input[aria-label="Key de Groq"]') as HTMLInputElement, 'gsk_duda_12345678') })
+    await act(async () => { (groqCell.querySelector('button[type="submit"]') as HTMLButtonElement).click() })
+    await flush()
+
+    expect(vi.mocked(toast.info)).toHaveBeenCalledWith('Groq: key guardada, todavía sin verificar')
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
   })
 })
