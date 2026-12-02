@@ -18,7 +18,10 @@ type RespuestaSesiones = { sessions?: Sesion[]; puedeAbrir?: boolean; perfilLabc
 type Perfil = { id: number; name: string; is_active?: boolean | number }
 type FilaPerfil = { model_db_id: number; priority: number; enabled: boolean; platform: string; model_id: string }
 type Ventana = { usado: number; renueva?: string }
-type Medidor = { disponible: boolean; motivo?: 'claudeMissing' | 'claudeStale' | 'codexMissing'; cincoHoras?: Ventana; semanal?: Ventana }
+type Medidor = {
+  disponible: boolean; motivo?: 'claudeMissing' | 'claudeStale' | 'codexMissing'; actualizado?: string
+  cincoHoras?: Ventana; semanal?: Ventana; bloqueo?: { tipo: string; desde: string }
+}
 type Limites = Record<Proveedor, Medidor>
 type Proyectos = { carpetas: string[]; puedeAbrir: boolean }
 type Modo = Proveedor | 'labcron' | 'codex-api'
@@ -71,7 +74,10 @@ function VentanaLimite({ titulo, ventana, semanal }: { titulo: string; ventana?:
 }
 
 function MedidoresLimites() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const hora = (iso: string) => new Intl.DateTimeFormat(locale, {
+    weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(iso))
   const queryClient = useQueryClient()
   const limites = useQuery<Limites>({
     queryKey: ['labcron', 'limites'],
@@ -101,6 +107,13 @@ function MedidoresLimites() {
             return (
               <div key={proveedor} className="space-y-3 rounded-xl border p-4">
                 <h3 className="font-semibold">{proveedor === 'claude' ? 'Claude' : 'Codex'}</h3>
+                {medidor.bloqueo && (
+                  <p role="alert" className="rounded-lg bg-red-500/15 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300">
+                    {medidor.bloqueo.tipo === 'workspace_member_credits_depleted'
+                      ? t('orquestador.codexCreditsDepleted')
+                      : t('orquestador.codexLimitReached', { tipo: medidor.bloqueo.tipo })}
+                  </p>
+                )}
                 <VentanaLimite titulo={t('orquestador.fiveHours')} ventana={medidor.cincoHoras} />
                 <VentanaLimite titulo={t('orquestador.weekly')} ventana={medidor.semanal} semanal />
                 {!medidor.disponible && medidor.motivo && (
@@ -108,6 +121,9 @@ function MedidoresLimites() {
                 )}
                 {medidor.disponible && (!medidor.cincoHoras || !medidor.semanal) && (
                   <p className="text-xs text-muted-foreground">{t('orquestador.missingWindow')}</p>
+                )}
+                {medidor.disponible && medidor.actualizado && (
+                  <p className="text-xs text-muted-foreground">{t('orquestador.readAt', { hora: hora(medidor.actualizado) })}</p>
                 )}
               </div>
             )

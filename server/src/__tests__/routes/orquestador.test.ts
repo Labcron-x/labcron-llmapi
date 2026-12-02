@@ -322,7 +322,7 @@ describe('rutas del orquestador', () => {
       actualizado: new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString(),
       cincoHoras: { usado: 99 },
     }));
-    const actualizado = '2026-11-30T21:00:00.000Z';
+    const actualizado = new Date(Math.floor(Date.now() / 1000) * 1000 - 60_000).toISOString();
     const tokenCount = (rate_limits: unknown) => JSON.stringify({
       type: 'event_msg', timestamp: actualizado, payload: { type: 'token_count', rate_limits },
     });
@@ -330,17 +330,78 @@ describe('rutas del orquestador', () => {
     fs.utimesSync(anterior, 1, 1);
     guardar('.codex/sessions/b/rollout-reciente.jsonl', [
       tokenCount({ primary: { used_percent: 20 } }),
-      tokenCount({ primary: { used_percent: 90, resets_in_seconds: 60 }, secondary: { used_percent: 0 } }),
+      tokenCount({ primary: { used_percent: 90, resets_in_seconds: 3600 }, secondary: { used_percent: 0 } }),
       tokenCount(null),
       '{incompleto',
     ].join('\n'));
     expect(await get()).toEqual({
       claude: { disponible: false, motivo: 'claudeStale' },
-      codex: { disponible: true, actualizado, cincoHoras: { usado: 90, renueva: '2026-11-30T21:01:00.000Z' }, semanal: { usado: 0 } },
+      codex: {
+        disponible: true, actualizado,
+        cincoHoras: { usado: 90, renueva: new Date(Date.parse(actualizado) + 3_600_000).toISOString() },
+        semanal: { usado: 0 },
+      },
     });
     const ahora = new Date().toISOString();
     guardar('.claude/orq-limites.json', JSON.stringify({ actualizado: ahora, semanal: { usado: 85 } }));
     expect((await get()).claude).toEqual({ disponible: true, actualizado: ahora, semanal: { usado: 85 } });
+  });
+
+  it('Codex cortado por créditos: muestra las ventanas de la última sesión que las trae y el bloqueo (T34)', async () => {
+    const get = async () => (await (await fetch(base + '/limites')).json()).codex;
+    const reloj = Math.floor(Date.now() / 1000) * 1000;
+    const hace = (min: number) => new Date(reloj - min * 60_000).toISOString();
+    const tokenCount = (timestamp: string, rate_limits: unknown) => JSON.stringify({
+      type: 'event_msg', timestamp, payload: { type: 'token_count', rate_limits },
+    });
+    const enUnaHora = Math.floor(Date.now() / 1000) + 3600;
+    const enUnaSemana = Math.floor(Date.now() / 1000) + 7 * 86400;
+    // Sesión anterior: ventanas reales; dentro del archivo, un evento posterior sin ventanas no las borra.
+    const anterior = guardar('.codex/sessions/2026/12/02/rollout-anterior.jsonl', [
+      tokenCount(hace(60), {
+        limit_id: 'codex', primary: { used_percent: 53, window_minutes: 300, resets_at: enUnaHora },
+        secondary: { used_percent: 8, window_minutes: 10080, resets_at: enUnaSemana }, rate_limit_reached_type: null,
+      }),
+      tokenCount(hace(59), { limit_id: 'codex', primary: null, secondary: null, rate_limit_reached_type: null }),
+    ].join('\n'));
+    fs.utimesSync(anterior, new Date(Date.now() - 60 * 60_000), new Date(Date.now() - 60 * 60_000));
+    // Sesión más reciente: cortada por créditos, sin ventanas.
+    guardar('.codex/sessions/2026/12/02/rollout-reciente.jsonl', tokenCount(hace(5), {
+      limit_id: 'premium', primary: null, secondary: null, credits: { has_credits: false },
+      rate_limit_reached_type: 'workspace_member_credits_depleted',
+    }));
+    expect(await get()).toEqual({
+      disponible: true,
+      actualizado: hace(60),
+      cincoHoras: { usado: 53, renueva: new Date(enUnaHora * 1000).toISOString() },
+      semanal: { usado: 8, renueva: new Date(enUnaSemana * 1000).toISOString() },
+      bloqueo: { tipo: 'workspace_member_credits_depleted', desde: hace(5) },
+    });
+  });
+
+  it('Codex: una ventana que ya se renovó después de la lectura vuelve a 0 %; sin ventanas en ningún rollout, codexMissing con bloqueo', async () => {
+    const get = async () => (await (await fetch(base + '/limites')).json()).codex;
+    const reloj = Math.floor(Date.now() / 1000) * 1000;
+    const hace = (min: number) => new Date(reloj - min * 60_000).toISOString();
+    const tokenCount = (timestamp: string, rate_limits: unknown) => JSON.stringify({
+      type: 'event_msg', timestamp, payload: { type: 'token_count', rate_limits },
+    });
+    const solo = guardar('.codex/sessions/x/rollout-solo.jsonl', tokenCount(hace(10), {
+      primary: null, secondary: null, rate_limit_reached_type: 'workspace_member_credits_depleted',
+    }));
+    expect(await get()).toEqual({
+      disponible: false, motivo: 'codexMissing',
+      bloqueo: { tipo: 'workspace_member_credits_depleted', desde: hace(10) },
+    });
+    fs.rmSync(solo);
+    guardar('.codex/sessions/x/rollout-vencido.jsonl', tokenCount(hace(400), {
+      primary: { used_percent: 97, resets_at: Math.floor(Date.now() / 1000) - 60 },
+      secondary: { used_percent: 40, resets_at: Math.floor(Date.now() / 1000) + 86400 },
+    }));
+    const codex = await get();
+    expect(codex.cincoHoras).toEqual({ usado: 0 });
+    expect(codex.semanal.usado).toBe(40);
+    expect(codex.bloqueo).toBeUndefined();
   });
 
   it('la statusLine convierte el epoch, conserva la captura si faltan límites y termina bien ante JSON inválido', () => {
