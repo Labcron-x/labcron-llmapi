@@ -8,6 +8,7 @@ import { PrioridadAgentes } from './prioridad-agentes'
 
 it('reordena por flechas, teclado y puntero, y recarga el orden y los estados guardados', async () => {
   const inicial = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron']
+  const nombreRouter = 'Labcron LLM Router'
   let persistida = { agentes: inicial.map(id => ({ id, activo: true })) }
   const guardar = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -37,22 +38,27 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
   })
   const boton = (nombre: string) => [...container.querySelectorAll('button')]
     .find(el => (el.getAttribute('aria-label') ?? el.textContent) === nombre)!
-  const interruptor = (id: string) => container.querySelector<HTMLElement>(`[role="switch"][aria-label="${id}"]`)!
+  const interruptor = (nombre: string) => container.querySelector<HTMLElement>(`[role="switch"][aria-label="${nombre}"]`)!
   const orden = () => [...container.querySelectorAll('[role="switch"]')].map(el => el.getAttribute('aria-label'))
   const estado = () => container.querySelector('section > div:last-child [role="status"]')?.textContent
 
   try {
     montar()
-    await esperar(() => expect(orden()).toEqual(inicial))
+    await esperar(() => expect(orden()).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', nombreRouter]))
+    const filaRouter = interruptor(nombreRouter).closest('li')
+    expect(filaRouter?.textContent).toContain(nombreRouter)
+    expect(filaRouter?.querySelector('code')?.textContent).toBe('labcron')
+    expect(boton(`Move up ${nombreRouter}`)).toBeDefined()
+    expect(boton(`Move down ${nombreRouter}`)).toBeDefined()
     expect(boton('Save').disabled).toBe(true)
     act(() => boton('Move up agy').click())
-    expect(orden()).toEqual(['agy', 'codex', 'opencode', 'gemini-cli', 'labcron'])
+    expect(orden()).toEqual(['agy', 'codex', 'opencode', 'gemini-cli', nombreRouter])
 
     container.querySelectorAll('li').forEach(fila => {
       vi.spyOn(fila, 'getBoundingClientRect').mockImplementation(() =>
         new DOMRect(0, [...container.querySelectorAll('li')].indexOf(fila) * 48, 320, 48))
     })
-    const labcron = boton('Drag to reorder labcron')
+    const labcron = boton(`Drag to reorder ${nombreRouter}`)
     const tecla = (code: string) => act(() => {
       labcron.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, code }))
     })
@@ -61,7 +67,7 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
     await esperar(() => expect(labcron.getAttribute('aria-pressed')).toBe('true'))
     tecla('ArrowUp')
     tecla('Space')
-    expect(orden()).toEqual(['agy', 'codex', 'opencode', 'labcron', 'gemini-cli'])
+    expect(orden()).toEqual(['agy', 'codex', 'opencode', nombreRouter, 'gemini-cli'])
 
     const puntero = (target: EventTarget, type: string, clientY: number) => act(() => {
       target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, isPrimary: true, clientX: 30, clientY }))
@@ -70,7 +76,8 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
     puntero(document, 'pointermove', 120)
     puntero(document, 'pointerup', 120)
     const esperado = ['agy', 'codex', 'gemini-cli', 'opencode', 'labcron']
-    expect(orden()).toEqual(esperado)
+    const nombresEsperados = esperado.map(id => id === 'labcron' ? nombreRouter : id)
+    expect(orden()).toEqual(nombresEsperados)
     // dnd-kit suppresses the click immediately after a pointer drop.
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)) })
     act(() => interruptor('codex').click())
@@ -79,7 +86,7 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
 
     act(() => boton('Save').click())
     await esperar(() => expect(estado()).toBe('Could not save agent priority.'))
-    expect(orden()).toEqual(esperado)
+    expect(orden()).toEqual(nombresEsperados)
     expect(interruptor('codex').getAttribute('aria-checked')).toBe('false')
     act(() => boton('Save').click())
     await esperar(() => expect(estado()).toBe('Agent priority saved.'))
@@ -88,7 +95,7 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
     act(() => root.unmount())
     root = createRoot(container)
     montar()
-    await esperar(() => expect(orden()).toEqual(esperado))
+    await esperar(() => expect(orden()).toEqual(nombresEsperados))
     expect(interruptor('codex').getAttribute('aria-checked')).toBe('false')
     expect(boton('Save').disabled).toBe(true)
   } finally {
