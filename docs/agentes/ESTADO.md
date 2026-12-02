@@ -42,6 +42,7 @@
 | T21 | /agents: botón Configurar en las demás cajas (el servidor lanza el CLI compilado `labcron setup-<agente>`; copia de seguridad; clave solo por entorno y redactada) | codex (1.er intento paró por rootDir; 2.º con CLI como proceso hijo) | @high | Hecha (integrada en main, sin push). Pendiente: publicar en próxima versión y probar con un agente real |
 | T22 | /keys → Añadir clave: pestaña Paso a paso (proveedores con Cómo, Sacar key, Pegar key, bolita de estado, Añadir otra key); lista extraída del asistente a `ProveedoresPasoAPaso` | Claude (codex y opencode sin cuota) | - | Hecha (integrada en main, sin push). Pendiente: publicar en próxima versión |
 | T23 | /keys Paso a paso: Top 10 Free por rendimiento (analytics by-platform 7d), Free y Pagados (+ Claude, DeepSeek, Grok, Kimi como endpoints personalizados) según maqueta D:/a/1.html | codex (sin cuota) → agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Pendiente: prueba visual con sesión iniciada; probar una key real de Claude/DeepSeek/Grok/Kimi; publicar en próxima versión |
+| T24 | /keys: píldora roja con el total de proveedores en la pestaña "Proveedores" (`/api/keys/providers`, title con `keys.checklistSummary`) | agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Pendiente: prueba visual |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
