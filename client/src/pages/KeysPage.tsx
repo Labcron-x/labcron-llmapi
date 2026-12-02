@@ -111,6 +111,11 @@ export default function KeysPage() {
     refetchInterval: 30000,
   })
 
+  const { data: providersData } = useQuery<{ summary: { total: number; configured: number; unconfigured: number } }>({
+    queryKey: ['keys-providers'],
+    queryFn: () => apiFetch('/api/keys/providers'),
+  })
+
   const checkAll = useMutation({
     mutationFn: () => apiFetch('/api/health/check-all', { method: 'POST' }),
     onSuccess: () => {
@@ -128,7 +133,19 @@ export default function KeysPage() {
         <SegmentedControl
           value={tab}
           onValueChange={setTab}
-          options={KEYS_TABS.map(tb => ({ value: tb.id, label: t(tb.labelKey) }))}
+          options={KEYS_TABS.map(tb => (
+            tb.id === 'providers' && providersData?.summary
+              ? {
+                  value: tb.id,
+                  label: t(tb.labelKey),
+                  badge: providersData.summary.total,
+                  badgeTitle: t('keys.checklistSummary', {
+                    configured: providersData.summary.configured,
+                    total: providersData.summary.total,
+                  }),
+                }
+              : { value: tb.id, label: t(tb.labelKey) }
+          ))}
           ariaLabel={t('keys.pageTitle')}
           className="w-full sm:w-auto"
         />
