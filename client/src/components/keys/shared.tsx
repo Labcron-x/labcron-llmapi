@@ -138,6 +138,8 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'volcengine', label: 'Volcengine Ark (free daily, needs cn real-name)', url: 'https://console.volcengine.com/ark' },
   { value: 'longcat', label: 'LongCat (free daily, email signup ok)', url: 'https://longcat.chat/platform' },
   { value: 'xfyun', label: 'iFlytek Spark (free Lite, needs cn real-name)', url: 'https://console.xfyun.cn' },
+  { value: 'vercel', label: 'Vercel AI Gateway ($5 free credit every 30 days)', url: 'https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys' },
+  { value: 'meganova', label: 'MegaNova AI (free daily quota on small models)', url: 'https://meganova.ai' },
 ]
 
 /** Providers a new user can pick (`hidden` ones only stay for existing keys). */

@@ -707,6 +707,25 @@ register(new OpenAICompatProvider({
   baseUrl: 'https://spark-api-open.xf-yun.com/v1',
 }));
 
+// Vercel AI Gateway — $5 free credit every 30 days on a subset of models. Its
+// /models answers any key, and a one-token probe could pick a model outside the
+// free subset and refuse a good key, so validation reads GET /v1/credits, which
+// needs a real key (401 otherwise) and spends nothing.
+register(new OpenAICompatProvider({
+  platform: 'vercel',
+  name: 'Vercel AI Gateway',
+  baseUrl: 'https://ai-gateway.vercel.sh/v1',
+  validateUrl: 'https://ai-gateway.vercel.sh/v1/credits',
+}));
+
+// MegaNova AI — free daily quota on the models its /models tags "free". No
+// key-only endpoint, so the key is checked with the one-token probe (T31).
+register(new OpenAICompatProvider({
+  platform: 'meganova',
+  name: 'MegaNova AI',
+  baseUrl: 'https://api.meganova.ai/v1',
+}));
+
 // AI Horde — free, community-powered inference (volunteer workers) via an
 // OpenAI-compatible proxy. Dedicated AIHordeProvider (not OpenAICompatProvider)
 // because the proxy is queue-based and diverges from the OpenAI contract:
