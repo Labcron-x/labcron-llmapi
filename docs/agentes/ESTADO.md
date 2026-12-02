@@ -43,7 +43,7 @@
 | T22 | /keys → Añadir clave: pestaña Paso a paso (proveedores con Cómo, Sacar key, Pegar key, bolita de estado, Añadir otra key); lista extraída del asistente a `ProveedoresPasoAPaso` | Claude (codex y opencode sin cuota) | - | Hecha (integrada en main, sin push). Pendiente: publicar en próxima versión |
 | T23 | /keys Paso a paso: Top 10 Free por rendimiento (analytics by-platform 7d), Free y Pagados (+ Claude, DeepSeek, Grok, Kimi como endpoints personalizados) según maqueta D:/a/1.html | codex (sin cuota) → agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK (2026-12-02). Pendiente: probar una key real de Claude/DeepSeek/Grok/Kimi; publicar en próxima versión |
 | T24 | /keys: píldora roja con el total de proveedores en la pestaña "Proveedores" (`/api/keys/providers`, title con `keys.checklistSummary`) | agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK: "Proveedores 101" |
-| T25 | /keys: pestaña "Proveedores" (Paso a paso) y pestaña nueva "Salud de proveedores" (lista de claves) con píldora roja de proveedores con problemas | codex | @high | En curso |
+| T25 | /keys: pestaña "Proveedores" (Paso a paso) y pestaña nueva "Salud de proveedores" (lista de claves) con píldora roja de proveedores con problemas | codex | @high | Hecha (integrada en main, sin push; panel recompilado). Prueba visual OK: "Salud de proveedores 8" = 8 grupos del filtro Con problemas (11 claves) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -52,7 +52,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-00. T23 y T24 integradas (sin push) y vistas en el panel. Idea abierta: mostrar también el % de éxito en los proveedores con datos y éxito < 50 % (p. ej. Gemini 30 %, queda último sin explicación). Aparte, en el repo orquestador-labcron (solo si el usuario lo pide y sin encargos en curso): agy ya no acepta `gemini-3.8-flash-*`; sus modelos son `gemini-4-hydrogen-low/medium/high/xhigh`.
+00. T23, T24 y T25 integradas (sin push) y vistas en el panel; /keys tiene ahora pestañas "Proveedores" (Paso a paso) y "Salud de proveedores" (lista de claves, píldora roja con proveedores con problemas). Idea abierta: mostrar también el % de éxito en los proveedores con datos y éxito < 50 % (p. ej. Gemini 30 %, queda último sin explicación). Aparte, en el repo orquestador-labcron (solo si el usuario lo pide y sin encargos en curso): agy ya no acepta `gemini-3.8-flash-*`; sus modelos son `gemini-4-hydrogen-low/medium/high/xhigh`.
 
 0b. T18 integrada y regla añadida a ~/.claude/CLAUDE.md (hecho). Decisión del usuario: NO tocar los scripts de la skill (su repo es de otro: NemiasVasquez/claude-orquestador; actualizar.sh hace git pull). Falta añadir a ~/.claude/CLAUDE.md la regla: al repartir, leer ORQ_PRIORIDAD (activos, en orden) y ORQ_DESACTIVADOS de ~/.config/orquestar-agentes/config y respetarlos; sin lista, comportamiento normal. Mostrar el texto al usuario antes de escribirlo.
 
