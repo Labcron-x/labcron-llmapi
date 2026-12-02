@@ -46,6 +46,7 @@ import { EditModelsDialog } from './edit-models-dialog'
 import { ModelScopeDialog } from './model-scope-dialog'
 import { TestModelsDialog } from './test-models-dialog'
 import { AddModelDialog } from './add-model-dialog'
+import { ConfirmarBorrarKey } from './confirmar-borrar-key'
 import { groupHandle } from '@/lib/endpoint-groups'
 import { invalidateSearchQueries, SEARCH_PROVIDERS, isSearchPlatform } from '@/lib/search'
 
@@ -130,6 +131,11 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
   // the retired Providers page; everything else that page did already lived here.
   const [testTarget, setTestTarget] = useState<{ platform: string; keyId?: number; label: string } | null>(null)
   const [addModelTarget, setAddModelTarget] = useState<{ platform: string; keyId?: number } | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<
+    | { tipo: 'single'; id: number; maskedKey: string; proveedor: string }
+    | { tipo: 'bulk'; ids: number[]; proveedor: string }
+    | null
+  >(null)
   const { data: keys = [], isLoading } = useQuery<ApiKey[]>({
     queryKey: ['keys'],
     queryFn: () => apiFetch('/api/keys'),
@@ -670,16 +676,20 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                       {/* Delete takes the dashboard's arm-then-fire idiom, same as the
                           per-key Remove below; the armed label names the count, since
                           one misclick here would take out the whole selection. */}
-                      <ConfirmButton
+                      <Button
+                        type="button"
                         variant="outline"
                         size="xs"
                         className="text-muted-foreground hover:text-destructive"
-                        confirmLabel={t('keys.bulkDeleteConfirm', { count: groupSelected.length })}
-                        onConfirm={() => bulk('delete')}
+                        onClick={() => setConfirmDelete({
+                          tipo: 'bulk',
+                          ids: groupSelected.map(k => k.id),
+                          proveedor: group.label,
+                        })}
                         disabled={bulkKeys.isPending}
                       >
                         {t('keys.bulkDelete')}
-                      </ConfirmButton>
+                      </Button>
                       <Button size="xs" variant="ghost" onClick={clearGroup}>
                         {t('common.dismiss')}
                       </Button>
@@ -968,19 +978,23 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                                   <RefreshCw className={`size-3 ${isChecking ? 'animate-spin' : ''}`} />
                                 </Button>
                               </Tooltip>
-                              <ConfirmButton
+                              <Button
+                                type="button"
                                 variant="ghost"
                                 size="icon-xs"
-                                armedSize="xs"
                                 className="text-muted-foreground hover:text-destructive"
-                                confirmLabel={t('keys.confirmRemove')}
-                                onConfirm={() => deleteKey.mutate(k.id)}
+                                onClick={() => setConfirmDelete({
+                                  tipo: 'single',
+                                  id: k.id,
+                                  maskedKey: k.maskedKey,
+                                  proveedor: group.label,
+                                })}
                                 disabled={deleteKey.isPending}
                                 title={t('common.remove')}
                                 aria-label={t('common.remove')}
                               >
                                 <Trash2 className="size-3" />
-                              </ConfirmButton>
+                              </Button>
                             </div>
                           </div>
                           {checkinRequired && (
@@ -1160,6 +1174,33 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
           />
         ) : null
       })()}
+
+      <ConfirmarBorrarKey
+        open={confirmDelete !== null}
+        onOpenChange={(open) => { if (!open) setConfirmDelete(null) }}
+        maskedKey={confirmDelete?.tipo === 'single' ? confirmDelete.maskedKey : undefined}
+        cantidad={confirmDelete?.tipo === 'bulk' ? confirmDelete.ids.length : undefined}
+        proveedor={confirmDelete?.proveedor}
+        pending={deleteKey.isPending || bulkKeys.isPending}
+        onConfirm={() => {
+          if (!confirmDelete) return
+          if (confirmDelete.tipo === 'single') {
+            deleteKey.mutate(confirmDelete.id, { onSettled: () => setConfirmDelete(null) })
+          } else {
+            const ids = confirmDelete.ids
+            bulkKeys.mutate({ ids, action: 'delete' }, {
+              onSettled: () => {
+                setSelectedKeyIds(prev => {
+                  const next = new Set(prev)
+                  ids.forEach(id => next.delete(id))
+                  return next
+                })
+                setConfirmDelete(null)
+              },
+            })
+          }
+        }}
+      />
     </div>
   )
 }
