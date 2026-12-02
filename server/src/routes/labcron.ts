@@ -350,7 +350,7 @@ function proyectosOrquestador(home: string): string[] {
 
 labcronRouter.get('/limites', async (_req: Request, res: Response) => {
   const claude = leerLimitesClaude(os.homedir());
-  const codex = await leerLimitesCodex(rolloutsPorFecha()[0]?.file);
+  const codex = await leerLimitesCodex(rolloutsPorFecha().slice(0, 30).map(r => r.file));
   res.json({ claude, codex });
 });
 
