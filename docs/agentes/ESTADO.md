@@ -51,8 +51,8 @@
 | T30 | /models/chat: número de tokens restantes ("1.2B") a 40px (style en línea, solo ese span) | agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado; 2.ª vuelta por pedido del usuario: es un medidor con valores variables → cabecera flex-wrap, número whitespace-nowrap leading-none, prueba con 0…1234.5B; 583 pruebas OK; visto en panel a 1440 y 375 px, sin desbordes) |
 | T31 | Servidor: comprobar de verdad la key cuando el /models del proveedor es público (NVIDIA daba verde con key falsa) | codex → agy → opencode → gemini-cli → labcron → Claude | - | Hecha (integrada en main, sin push; router reiniciado; todos los agentes sin cuota, la hizo Claude. Prueba real: key falsa de NVIDIA → invalid "HTTP 403 Authorization failed"; 6119 pruebas OK) |
 | T32 | /keys: borrar key escribiendo BORRAR (Proveedores y Salud de proveedores) y toast real al guardar | agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado; 585 pruebas OK; diálogo probado en el panel: solo habilita con BORRAR, Cancelar no borra) |
-| T33 | Proveedores nuevos con free: Vercel AI Gateway ($5 cada 30 días) y MegaNova (cuota diaria) | agy (cuando tenga cuota) | gemini-4-hydrogen-medium | Pendiente (todos los agentes sin cuota el 2026-12-02) |
-| T34 | /orquestador: medidor de Codex "Sin dato" (lee solo la última sesión; mostrar ventanas de la última que las traiga y el bloqueo por créditos) | agy (cuando tenga cuota) | gemini-4-hydrogen-medium | Pendiente |
+| T33 | Proveedores nuevos con free: Vercel AI Gateway ($5 cada 30 días) y MegaNova (cuota diaria) | agy (sin cuota) → Claude | - | Hecha (integrada en main, sin push; router reiniciado; aparecen en /keys → Proveedores, píldora 103; Vercel valida con /v1/credits, MegaNova con la prueba de 1 token; modelos con Descubrir modelos) |
+| T34 | /orquestador: medidor de Codex "Sin dato" (lee solo la última sesión; mostrar ventanas de la última que las traiga y el bloqueo por créditos) | agy (sin cuota) → Claude | - | Hecha (integrada en main, sin push; visto en /orquestador: aviso rojo de créditos, 5 h 53 %, semanal 8 %, "Leído") |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -61,7 +61,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-0000. Pedido del usuario (2026-12-02): sumar más proveedores de buena calidad con plan gratis. Investigado por Claude (agentes sin cuota): T33 con Vercel AI Gateway y MegaNova; descartados SambaNova, Chutes, Scaleway, Alibaba, GitHub Models y Hetzner (motivos en la tarea). Lanzar T33 con agy cuando tenga cuota (~2026-12-03), salvo que el usuario pida que lo haga Claude ya. Plantilla de cómo se agrega uno: commit df1000a6 (shared/types.ts, server/src/providers/index.ts, lib/key-parser.ts, routes/keys.ts, client keys/shared.tsx y lib/routing.ts, prueba). La prueba de key de T31 ya consulta 5 modelos en paralelo (commit 638d068f).
+0000. 2026-12-02 tarde: T33 (Vercel AI Gateway y MegaNova) y T34 (medidor de Codex) integradas en main, sin push: preguntar si subir y publicar v0.17.7. Siguiente idea: sonda de saldo de Vercel con /v1/credits (quotaProbe).
 
 000. 2026-12-02: T28 a T32 y el arreglo de NVIDIA (638d068f) subidos y publicados en v0.17.6 (escritorio Win/macOS/Linux, Docker v0.17.6 y latest; CI verde). Pendientes: T33 y T34 con agy cuando tenga cuota; Codex bloqueado por workspace_member_credits_depleted (créditos del espacio de trabajo de ChatGPT). Las keys de NVIDIA 82 (nvap...Tytq, la real) y 84 (nvap...v_8V) desaparecieron de la base entre ~11:50 y 12:16 (solo se borran por DELETE /api/keys/:id desde el panel). El usuario confirmó que las borró él (no es un fallo). La 85 (nvap...j-8I) era la falsa y ya está en invalid. Ojo: `labcron-llm.sh iniciar` sobrescribe labcron.log; copia el registro antes de reiniciar si hace falta rastrear algo.
 
