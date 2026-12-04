@@ -36,7 +36,7 @@ try {
 
   rmSync(REA_DIR, { recursive: true, force: true });
   mkdirSync(REA_DIR, { recursive: true });
-  const extracted = spawnSync('tar', ['-x', '-C', REA_DIR], {
+  const extracted = spawnSync('tar', ['-x', '-f', '-', '-C', REA_DIR], {
     input: archive,
     stdio: ['pipe', 'inherit', 'inherit'],
   });
