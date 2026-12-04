@@ -1,0 +1,9 @@
+{
+  "repo": "https://github.com/morluto/rea.git",
+  "commit": "f6819749d3fe341c949ebff572d8bb39d08e0887",
+  "commitDate": "2026-12-04T21:02:47+08:00",
+  "version": "7.0.0",
+  "license": "MIT",
+  "copiedAt": "2026-12-04",
+  "method": "git archive del commit (sin historial). No incluye los submódulos opcionales de third_party/ (binwalk, ghidra-nativeaot, jadx-headless-mcp, unblob, wakaru), que tampoco van en el paquete npm rea-agents."
+}
