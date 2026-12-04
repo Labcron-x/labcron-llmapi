@@ -25,10 +25,20 @@ interface ReaMessage {
   error?: { message: string };
 }
 
-function timeoutMs(): number {
-  const configured = Number(process.env.LABCRON_REA_MCP_TIMEOUT_MS);
+function envMs(name: string, fallback: number): number {
+  const configured = Number(process.env[name]);
   return Number.isInteger(configured) && configured > 0 && configured <= 2_147_483_647
-    ? configured : 15 * 60_000;
+    ? configured : fallback;
+}
+
+// tools/call can run a long analysis; initialize and tools/list must not keep an
+// agent's tools/list waiting that long when REA hangs while starting.
+function timeoutMs(): number {
+  return envMs('LABCRON_REA_MCP_TIMEOUT_MS', 15 * 60_000);
+}
+
+function initTimeoutMs(): number {
+  return envMs('LABCRON_REA_MCP_INIT_TIMEOUT_MS', 60_000);
 }
 
 function errorMessage(error: unknown): string {
@@ -76,7 +86,7 @@ class ReaMcpConnection {
       protocolVersion: MCP_PROTOCOL_VERSION,
       capabilities: {},
       clientInfo: { name: 'labcron', version: '1.0.0' },
-    }) as { protocolVersion?: string } | undefined;
+    }, initTimeoutMs()) as { protocolVersion?: string } | undefined;
     if (result?.protocolVersion !== MCP_PROTOCOL_VERSION) {
       throw new Error(`Versión MCP de REA no compatible: ${result?.protocolVersion ?? 'desconocida'}.`);
     }
@@ -93,7 +103,7 @@ class ReaMcpConnection {
         const seen = new Set<string>();
         let cursor: string | undefined;
         do {
-          const page = await this.request('tools/list', cursor === undefined ? undefined : { cursor }) as {
+          const page = await this.request('tools/list', cursor === undefined ? undefined : { cursor }, initTimeoutMs()) as {
             tools: ReaTool[];
             nextCursor?: string;
           };
@@ -118,10 +128,9 @@ class ReaMcpConnection {
     if (this.child.stdin.writable) this.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
   }
 
-  request(method: string, params?: Record<string, unknown>): Promise<unknown> {
+  request(method: string, params?: Record<string, unknown>, ms = timeoutMs()): Promise<unknown> {
     if (this.failure) return Promise.reject(this.failure);
     const id = ++this.nextId;
-    const ms = timeoutMs();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         settle(new Error(`Plazo de REA agotado para ${method} (${ms} ms).`));
