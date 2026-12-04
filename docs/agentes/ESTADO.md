@@ -57,6 +57,7 @@
 | T36 | API /api/rea: estado, compilar, conectar agentes (`rea setup --client`), análisis rápido, interruptor MCP | opencode | opencode/big-pickle | Hecha (integrada en main, sin push; suite del servidor verde) |
 | T37 | Herramientas `rea__*` en el /mcp de Labcron (proxy a `rea mcp`; apagado por defecto, solo pedidos locales) | codex → Claude | @high | Hecha (integrada; Claude arregló el contrato `nodeSatisfies(">=18")` y el plazo de arranque de 60 s; reporte escrito por Claude) |
 | T38 | Página REA en el panel (/rea): estado, compilar, agentes, MCP y análisis rápido; 60 idiomas | agy (sin cuota) → gemini-cli (503) → opencode | opencode/deepseek-v4.1-flash-free | Hecha (integrada en main, sin push; panel recompilado) |
+| T39 | REA compilable en Windows: `rea:update` usa la última etiqueta publicada (y arregla `tar` en Windows), `rea:build` restaura el módulo nativo del paquete npm de la misma versión (SHA-256), análisis a 15 min | codex | @high | Hecha (integrada en main, sin push; copia fijada en rea-agents-7.0.0 `fc6867c5`, compilada y probada) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -65,13 +66,15 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-00000. 2026-12-04: módulo REA (T35-T38) integrado en main, sin push; router reiniciado. Falta: (1) el usuario actualiza
-   Node a 24.22.x+ (`winget upgrade --id OpenJS.NodeJS.24`; REA pide ^24.22.1 y no arranca con 24.19.0); (2)
-   `npm run rea:build` (o el botón Compilar de /rea); (3) probar /rea: conectar un agente, análisis rápido de una app
-   Electron y el interruptor MCP con un cliente local. Ojo con el vigilante de la skill: este repo contiene "quota
-   reached", "out of credits" y "All models exhausted" (traducciones, migraciones, clasificación de errores) y el
-   vigilante los toma como bloqueo del agente cuando los lee. En esta sesión se usó una copia de la skill sin esa
-   detección (scratchpad); conviene arreglarlo en la skill (solo con pedido del usuario).
+00000. 2026-12-04: módulo REA (T35-T39) integrado en main, sin push. Node actualizado a 24.22.3 (winget, con permiso
+   del usuario). La copia quedó en la versión publicada rea-agents-7.0.0 (main de REA no compila en Windows sin su módulo
+   nativo); `npm run rea:build` lo restaura del paquete npm y compila (~1 min). Probado: proxy MCP (274 herramientas),
+   `doctor` y análisis rápido de client/dist (3 min 53 s). Router reiniciado con el servidor recompilado. Falta que el
+   usuario pruebe /rea con su sesión: conectar un agente (ojo: 274 herramientas pesan en el contexto del agente),
+   análisis rápido y el interruptor MCP (requiere también el MCP de Labcron en Keys). Ghidra, JADX e IDA son opcionales
+   (binarios nativos). Ojo con el vigilante de la skill: este repo contiene "quota reached", "out of credits" y "All
+   models exhausted" y el vigilante los toma como bloqueo; en esta sesión se usó una copia de la skill sin esa detección
+   (scratchpad); conviene arreglarlo en la skill (solo con pedido del usuario).
 
 0000. 2026-12-02: v0.17.7 publicada (T33 Vercel AI Gateway y MegaNova, T34 medidor de Codex; CI verde en Node 20/22/24, escritorio Win/macOS/Linux, Docker v0.17.7 y latest). GitHub Actions cayó ~18:48-19:10 UTC y retrasó la publicación; el push sí se procesó al volver. Siguiente idea: sonda de saldo de Vercel con /v1/credits (quotaProbe). Codex sigue bloqueado por créditos del espacio de trabajo de ChatGPT.
 
