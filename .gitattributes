@@ -10,6 +10,9 @@
 # only after a Windows clone already fails two tests out of the box.
 *               text=auto eol=lf
 
+# Copia de REA (github.com/morluto/rea): se marca como código de terceros.
+vendor/rea/**   linguist-vendored
+
 # Binary assets must never be line-ending converted.
 *.png           binary
 *.jpg           binary
