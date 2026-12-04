@@ -10,6 +10,7 @@ export interface ReaUpstream {
   repo: string;
   commit: string;
   commitDate: string;
+  ref?: string;
   version: string;
   license: string;
   copiedAt: string;

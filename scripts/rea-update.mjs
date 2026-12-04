@@ -1,22 +1,43 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REA_DIR = path.join(REPO_ROOT, 'vendor', 'rea');
-const UPSTREAM_FILE = path.join(REPO_ROOT, 'vendor', 'rea.upstream.json');
+const VENDOR_DIR = path.join(REPO_ROOT, 'vendor');
+const REA_DIR = path.join(VENDOR_DIR, 'rea');
+const UPSTREAM_FILE = path.join(VENDOR_DIR, 'rea.upstream.json');
 const REPO_URL = 'https://github.com/morluto/rea.git';
+const STABLE_REF = /^refs\/tags\/(rea-agents-(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
 const METHOD =
   'git archive del commit (sin historial). No incluye los submódulos opcionales de third_party/ ' +
   '(binwalk, ghidra-nativeaot, jadx-headless-mcp, unblob, wakaru), que tampoco van en el paquete npm rea-agents.';
 
-const ref = process.argv[2] ?? 'main';
+function latestReleaseRef() {
+  const tags = execFileSync('git', ['ls-remote', '--tags', REPO_URL], { encoding: 'utf8' });
+  const releases = tags.split(/\r?\n/).flatMap(line => {
+    const match = STABLE_REF.exec(line.split('\t')[1] ?? '');
+    return match ? [match[1]] : [];
+  });
+  return releases.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0];
+}
+
+const ref = process.argv[2] ?? latestReleaseRef();
+if (ref === undefined) {
+  console.error('No se encontró ninguna etiqueta estable de REA.');
+  process.exit(1);
+}
 if (!ref.trim() || ref.startsWith('-')) {
   console.error(`Ref inválida: ${ref}`);
   process.exit(1);
+}
+if (!ref.startsWith('rea-agents-')) {
+  console.warn(
+    `Aviso: ${ref} no es una etiqueta de publicación de REA. ` +
+      'En Windows necesitarás compilar el módulo nativo con MinGW en Linux.',
+  );
 }
 
 const clone = mkdtempSync(path.join(tmpdir(), 'rea-update-'));
@@ -34,20 +55,31 @@ try {
     maxBuffer: 1024 * 1024 * 1024,
   });
 
-  rmSync(REA_DIR, { recursive: true, force: true });
-  mkdirSync(REA_DIR, { recursive: true });
-  const extracted = spawnSync('tar', ['-x', '-f', '-', '-C', REA_DIR], {
-    input: archive,
-    stdio: ['pipe', 'inherit', 'inherit'],
-  });
-  if (extracted.status !== 0) {
-    throw new Error(`tar terminó con código ${extracted.status ?? 'desconocido'}`);
+  const systemTar = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
+  const tar = process.platform === 'win32' && existsSync(systemTar) ? systemTar : 'tar';
+  mkdirSync(VENDOR_DIR, { recursive: true });
+  const extractedDir = mkdtempSync(path.join(VENDOR_DIR, '.rea-update-'));
+  try {
+    const extracted = spawnSync(tar, ['-x', '-f', '-'], {
+      cwd: extractedDir,
+      input: archive,
+      stdio: ['pipe', 'inherit', 'inherit'],
+    });
+    if (extracted.error) throw extracted.error;
+    if (extracted.status !== 0) {
+      throw new Error(`tar terminó con código ${extracted.status ?? 'desconocido'}`);
+    }
+    rmSync(REA_DIR, { recursive: true, force: true });
+    renameSync(extractedDir, REA_DIR);
+  } finally {
+    rmSync(extractedDir, { recursive: true, force: true });
   }
 
   const upstream = {
     repo: REPO_URL,
     commit,
     commitDate,
+    ref,
     version: reaPackage.version,
     license: reaPackage.license,
     copiedAt: new Date().toISOString().slice(0, 10),
