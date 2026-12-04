@@ -10,6 +10,8 @@ import type { RoutingStrategy } from '../services/scoring.js';
 import { getCacheStats, clearCache } from '../services/cache.js';
 import { getCompressionStats } from '../services/compression/stats.js';
 import { getQuotaOutlook } from '../services/quota-outlook.js';
+import { reaCommand, REA_MCP_SETTING, REA_MCP_TOOL_PREFIX } from '../services/rea-core.js';
+import { callReaMcpTool, listReaMcpTools, MCP_PROTOCOL_VERSION, stopReaMcp } from '../services/rea-mcp.js';
 import { sanitizeProviderErrorMessage } from '../lib/error-redaction.js';
 import { z } from 'zod';
 
@@ -41,8 +43,6 @@ export const mcpRouter = Router();
 // older requested version while enforcing the newer transport rule promised
 // clients batching they'd never get. Per the MCP spec the server answers with
 // the latest version it supports; clients that can't speak it disconnect.
-const PROTOCOL_VERSION = '2025-06-18';
-
 interface JsonRpcRequest {
   jsonrpc?: string;
   id?: number | string | null;
@@ -72,6 +72,13 @@ function toolJson(data: unknown) {
 
 function toolError(message: string) {
   return { content: [{ type: 'text', text: message }], isError: true };
+}
+
+function localReaCommand(req: Request): ReturnType<typeof reaCommand> {
+  const address = req.socket.remoteAddress;
+  if (address !== '127.0.0.1' && address !== '::1' && address !== '::ffff:127.0.0.1') return null;
+  if ('x-forwarded-for' in req.headers || 'forwarded' in req.headers) return null;
+  return getSetting(REA_MCP_SETTING) === '1' ? reaCommand() : null;
 }
 
 // ── Tool implementations ─────────────────────────────────────────────────
@@ -593,27 +600,53 @@ async function dispatchRpc(msg: JsonRpcRequest, id: number | string | null, req:
   switch (msg.method) {
     case 'initialize': {
       return rpcResult(id, {
-        protocolVersion: PROTOCOL_VERSION,
+        protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: 'freellmapi', version: '1.0.0' },
-        instructions: 'Use ask_freellmapi when the user explicitly asks Labcron or one of its models to perform a text task. Use healthcheck before troubleshooting availability; list_models for model choice; provider_health, provider_list, usage_summary, cache_stats, compression_stats, quota_outlook, and routing_info for diagnostics. set_routing_strategy changes server state. web_search searches the web through the configured search providers. clear_cache flushes cached responses.',
+        instructions: 'Use ask_freellmapi when the user explicitly asks Labcron or one of its models to perform a text task. Use healthcheck before troubleshooting availability; list_models for model choice; provider_health, provider_list, usage_summary, cache_stats, compression_stats, quota_outlook, and routing_info for diagnostics. set_routing_strategy changes server state. web_search searches the web through the configured search providers. clear_cache flushes cached responses. The rea__* tools come from REA for reverse engineering local apps and binaries and only appear when enabled on this router.',
       });
     }
     case 'ping':
       return rpcResult(id, {});
-    case 'tools/list':
-      return rpcResult(id, {
-        tools: Object.entries(TOOLS).map(([name, t]) => ({
-          name,
-          title: t.title,
-          description: t.description,
-          inputSchema: t.inputSchema,
-          ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}),
-          annotations: t.annotations,
-        })),
-      });
+    case 'tools/list': {
+      const tools = Object.entries(TOOLS).map(([name, t]) => ({
+        name,
+        title: t.title,
+        description: t.description,
+        inputSchema: t.inputSchema,
+        ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}),
+        annotations: t.annotations,
+      }));
+      const cmd = localReaCommand(req);
+      if (cmd) {
+        try {
+          const reaTools = await listReaMcpTools(cmd);
+          return rpcResult(id, { tools: [...tools, ...reaTools.map(t => ({
+            name: REA_MCP_TOOL_PREFIX + t.name,
+            title: t.title,
+            description: `[REA] ${t.description ?? ''}`,
+            inputSchema: t.inputSchema,
+            outputSchema: t.outputSchema,
+            annotations: t.annotations,
+          }))] });
+        } catch {
+          // rea-mcp records startup failures. Keep the Labcron tools available.
+        }
+      }
+      return rpcResult(id, { tools });
+    }
     case 'tools/call': {
       const name = msg.params?.name as string;
+      if (typeof name === 'string' && name.startsWith(REA_MCP_TOOL_PREFIX)) {
+        const cmd = localReaCommand(req);
+        if (!cmd) return rpcResult(id, toolError('Las herramientas de REA no están activas en este router.'));
+        try {
+          const args = (msg.params?.arguments as Record<string, unknown>) ?? {};
+          return rpcResult(id, await callReaMcpTool(cmd, name.slice(REA_MCP_TOOL_PREFIX.length), args));
+        } catch (err: any) {
+          return rpcResult(id, toolError(err?.message ?? 'tool failed'));
+        }
+      }
       // Object.hasOwn: a bare index lookup resolves prototype members, so
       // name:"constructor"/"toString" passed the !tool check and died inside
       // the try as a confusing tool-level error instead of -32602.
@@ -667,6 +700,7 @@ export function isMcpServerEnabled(): boolean {
 // plainly, without hinting whether the presented key would have been valid, and
 // reads the setting per request so the toggle applies without a restart.
 mcpRouter.use((req: Request, res: Response, next: NextFunction) => {
+  if (getSetting(REA_MCP_SETTING) !== '1') stopReaMcp();
   if (isMcpServerEnabled()) {
     next();
     return;
