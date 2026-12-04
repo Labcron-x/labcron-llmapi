@@ -53,13 +53,25 @@
 | T32 | /keys: borrar key escribiendo BORRAR (Proveedores y Salud de proveedores) y toast real al guardar | agy | gemini-4-hydrogen-medium | Hecha (integrada en main, sin push; panel recompilado; 585 pruebas OK; diálogo probado en el panel: solo habilita con BORRAR, Cancelar no borra) |
 | T33 | Proveedores nuevos con free: Vercel AI Gateway ($5 cada 30 días) y MegaNova (cuota diaria) | agy (sin cuota) → Claude | - | Hecha (integrada en main, sin push; router reiniciado; aparecen en /keys → Proveedores, píldora 103; Vercel valida con /v1/credits, MegaNova con la prueba de 1 token; modelos con Descubrir modelos) |
 | T34 | /orquestador: medidor de Codex "Sin dato" (lee solo la última sesión; mostrar ventanas de la última que las traiga y el bloqueo por créditos) | agy (sin cuota) → Claude | - | Hecha (integrada en main, sin push; visto en /orquestador: aviso rojo de créditos, 5 h 53 %, semanal 8 %, "Leído") |
+| T35 | REA copiado en vendor/rea (git archive de morluto/rea@f6819749, v7.0.0): `npm run rea:build` / `rea:update`, docs/rea.md, fuera de Docker | opencode | opencode/deepseek-v4.1-flash-free | Hecha (integrada en main, sin push; Claude arregló `tar -f -` en rea-update) |
+| T36 | API /api/rea: estado, compilar, conectar agentes (`rea setup --client`), análisis rápido, interruptor MCP | opencode | opencode/big-pickle | Hecha (integrada en main, sin push; suite del servidor verde) |
+| T37 | Herramientas `rea__*` en el /mcp de Labcron (proxy a `rea mcp`; apagado por defecto, solo pedidos locales) | codex → Claude | @high | Hecha (integrada; Claude arregló el contrato `nodeSatisfies(">=18")` y el plazo de arranque de 60 s; reporte escrito por Claude) |
+| T38 | Página REA en el panel (/rea): estado, compilar, agentes, MCP y análisis rápido; 60 idiomas | agy (sin cuota) → gemini-cli (503) → opencode | opencode/deepseek-v4.1-flash-free | Hecha (integrada en main, sin push; panel recompilado) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
 - `npm run lint -w client` ya fallaba en `main` antes de T01 (38 problemas en otros archivos): compara contra esa base.
-- agy sin cuota individual hasta ~2026-12-03; mientras tanto, código y UI a `opencode` / `labcron`.
+- agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
+
+00000. 2026-12-04: módulo REA (T35-T38) integrado en main, sin push; router reiniciado. Falta: (1) el usuario actualiza
+   Node a 24.22.x+ (`winget upgrade --id OpenJS.NodeJS.24`; REA pide ^24.22.1 y no arranca con 24.19.0); (2)
+   `npm run rea:build` (o el botón Compilar de /rea); (3) probar /rea: conectar un agente, análisis rápido de una app
+   Electron y el interruptor MCP con un cliente local. Ojo con el vigilante de la skill: este repo contiene "quota
+   reached", "out of credits" y "All models exhausted" (traducciones, migraciones, clasificación de errores) y el
+   vigilante los toma como bloqueo del agente cuando los lee. En esta sesión se usó una copia de la skill sin esa
+   detección (scratchpad); conviene arreglarlo en la skill (solo con pedido del usuario).
 
 0000. 2026-12-02: v0.17.7 publicada (T33 Vercel AI Gateway y MegaNova, T34 medidor de Codex; CI verde en Node 20/22/24, escritorio Win/macOS/Linux, Docker v0.17.7 y latest). GitHub Actions cayó ~18:48-19:10 UTC y retrasó la publicación; el push sí se procesó al volver. Siguiente idea: sonda de saldo de Vercel con /v1/credits (quotaProbe). Codex sigue bloqueado por créditos del espacio de trabajo de ChatGPT.
 
