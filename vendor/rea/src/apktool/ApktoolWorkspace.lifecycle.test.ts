@@ -481,19 +481,15 @@ it.each(["EACCES", "EPERM", "EIO", "ENOENT"] as const)(
         .snapshotInput(input, "decode_android_resources")
         .catch((cause: unknown) => cause);
       if (code === "EIO") expect(result).toBe(failure);
-      // A missing selected APK is the shared selected-file refusal.
-      else if (code === "ENOENT")
-        expect(result).toMatchObject({
-          _tag: "AnalysisInputError",
-          issues: [{ path: ["path"], reason: "invalid_value" }],
-        });
       else
         expect(result).toMatchObject({
-          _tag: "AnalysisAccessDeniedError",
+          _tag:
+            code === "ENOENT"
+              ? "AnalysisInputError"
+              : "AnalysisAccessDeniedError",
           operation: "decode_android_resources",
           cause: failure,
-          path: input,
-          systemCode: code,
+          ...(code === "ENOENT" ? {} : { path: input, systemCode: code }),
         });
       expect(workspace.snapshot).toBeUndefined();
       await expect(fs.stat(join(root.path, "input.apk"))).rejects.toMatchObject(

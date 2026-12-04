@@ -35,21 +35,6 @@ const application = async (): Promise<string> => {
   return root;
 };
 
-const writeRetainedApplication = async (root: string, name: string) => {
-  await writeFile(
-    join(root, "package.json"),
-    JSON.stringify({ name, main: "m0.js" }),
-  );
-  await Promise.all(
-    Array.from({ length: 20 }, (_, index) =>
-      writeFile(
-        join(root, `m${String(index)}.js`),
-        `export const value_${String(index)} = ${String(index)};\n`,
-      ),
-    ),
-  );
-};
-
 const timeoutArguments = (root: string, ...extra: readonly string[]) => [
   "analyze-javascript-application",
   root,
@@ -300,8 +285,6 @@ cliTest(
       .extend({
         code: z.literal("cleanup_incomplete"),
         retryable: z.literal(false),
-        // Never same_call while the publication cleanup is unreleased.
-        retry_class: z.enum(["change_first", "never"]),
       })
       .parse(reply.json);
     expect(failure.remediation.action).toContain("cleanup");
@@ -391,7 +374,18 @@ cliTest(
   "retains the original failure and committed cache receipt when retained-cache staging cleanup stays incomplete",
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-js-failure-cache-app-");
-    await writeRetainedApplication(root, "retained-seam");
+    await writeFile(
+      join(root, "package.json"),
+      '{"name":"retained-seam","main":"m0.js"}',
+    );
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        writeFile(
+          join(root, `m${String(index)}.js`),
+          `export const value_${String(index)} = ${String(index)};\n`,
+        ),
+      ),
+    );
     const home = await createTestTempDirectory("rea-js-failure-cache-home-");
     const cache = await createTestTempDirectory("rea-js-failure-cache-root-");
     const work = await createTestTempDirectory("rea-js-failure-cache-work-");
@@ -429,8 +423,6 @@ cliTest(
       .extend({
         code: z.literal("cleanup_incomplete"),
         retryable: z.literal(false),
-        // Never same_call while the publication cleanup is unreleased.
-        retry_class: z.enum(["change_first", "never"]),
       })
       .parse(reply.json);
     const receipt = z
@@ -481,7 +473,18 @@ cliTest(
   "reports cleanup_incomplete and keeps complete partial Evidence when retained-cache staging cleanup fails before commit",
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-js-failure-precommit-app-");
-    await writeRetainedApplication(root, "retained-precommit");
+    await writeFile(
+      join(root, "package.json"),
+      '{"name":"retained-precommit","main":"m0.js"}',
+    );
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        writeFile(
+          join(root, `m${String(index)}.js`),
+          `export const value_${String(index)} = ${String(index)};\n`,
+        ),
+      ),
+    );
     const home = await createTestTempDirectory(
       "rea-js-failure-precommit-home-",
     );
@@ -531,8 +534,6 @@ cliTest(
       .extend({
         code: z.literal("cleanup_incomplete"),
         retryable: z.literal(false),
-        // Never same_call while the publication cleanup is unreleased.
-        retry_class: z.enum(["change_first", "never"]),
       })
       .parse(reply.json);
     expect(failure.details).toMatchObject({
@@ -561,7 +562,18 @@ cliTest(
   "reports the surviving cache receipt and paging cursor when removing an oversized failure bundle fails",
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-js-failure-remains-app-");
-    await writeRetainedApplication(root, "retained-remains");
+    await writeFile(
+      join(root, "package.json"),
+      '{"name":"retained-remains","main":"m0.js"}',
+    );
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        writeFile(
+          join(root, `m${String(index)}.js`),
+          `export const value_${String(index)} = ${String(index)};\n`,
+        ),
+      ),
+    );
     const home = await createTestTempDirectory("rea-js-failure-remains-home-");
     const cache = await createTestTempDirectory(
       "rea-js-failure-remains-cache-",
@@ -580,28 +592,13 @@ cliTest(
     await mkdir(cacheDirectory, { recursive: true, mode: 0o700 });
     const expectedCacheReal = await realpath(cacheDirectory);
 
-    // The cap below depends on both runs recording the same failure bytes.
-    // The 1 ms source deadline otherwise lands in different phases from run
-    // to run: during the worker launch, the failure also keeps the
-    // interrupted ownership inspection (about 7 KB on macOS). Holding the
-    // worker's runtime directory until the deadline has fired fixes the phase.
-    const publication = (fields: Record<string, unknown>) => ({
-      ...environment,
-      REA_TEST_EVIDENCE_PUBLICATION: JSON.stringify({
-        prefix: `${expectedCacheReal}${sep}`,
-        marker,
-        mkdtemp_delay: { prefix: "rea-javascript-analysis-", ms: 20 },
-        ...fields,
-      }),
-      NODE_OPTIONS: `--max-old-space-size=2048 --import=${pathToFileURL(resolve("tests/fixtures/evidencePublicationPreload.mjs")).href}`,
-    });
     // Measure the partial observation byte size so the cap admits the record
     // while the wrapped bundle exceeds it and triggers post-write removal.
     const baseline = await cli.run({
       cwd: work,
       delivery: "budgeted",
       arguments: timeoutArguments(root, "--no-retain"),
-      environment: publication({}),
+      environment,
     });
     expect(baseline.exitCode).toBe(1);
     const baselineFailure = failureSchema.parse(baseline.json);
@@ -616,8 +613,14 @@ cliTest(
       delivery: "budgeted",
       arguments: timeoutArguments(root),
       environment: {
-        ...publication({ rm_failures: 1 }),
+        ...environment,
         REA_CLI_RETAINED_EVIDENCE_BYTES: String(completeBytes + 32),
+        REA_TEST_EVIDENCE_PUBLICATION: JSON.stringify({
+          prefix: `${expectedCacheReal}${sep}`,
+          marker,
+          rm_failures: 1,
+        }),
+        NODE_OPTIONS: `--max-old-space-size=2048 --import=${pathToFileURL(resolve("tests/fixtures/evidencePublicationPreload.mjs")).href}`,
       },
     });
     expect(JSON.parse(await readFile(marker, "utf8"))).toEqual({

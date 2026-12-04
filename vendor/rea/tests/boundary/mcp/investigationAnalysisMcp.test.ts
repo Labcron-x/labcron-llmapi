@@ -442,17 +442,7 @@ it.each<{
           ...dossier,
           relationship_coverage: { status: "complete" },
         };
-        expect(() => parseEvidence(tampered)).toThrow(
-          expect.objectContaining({
-            issues: [
-              expect.objectContaining({
-                path: ["evidence_id"],
-                message:
-                  "Evidence semantic identifier does not match its record",
-              }),
-            ],
-          }),
-        );
+        expect(() => parseEvidence(tampered)).toThrow();
         const rejected = await client.callTool({
           name: "build_call_path",
           arguments: {
@@ -796,7 +786,7 @@ it.each([
         { kind: "retained-evidence", evidence_id: `ev_${"f".repeat(64)}` },
       ],
     },
-    code: "invalid_request",
+    code: "evidence_integrity_mismatch",
   },
   {
     name: "wrong operation",
@@ -896,7 +886,7 @@ it("requires the original source closure even when the comparison reference exis
       },
     });
     expect(parseMcpToolError(response).error).toMatchObject({
-      code: "invalid_request",
+      code: "evidence_integrity_mismatch",
       details: { reason: "missing", reference_scope: "retained-closure" },
     });
   } finally {

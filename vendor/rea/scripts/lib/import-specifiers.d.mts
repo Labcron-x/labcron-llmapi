@@ -25,7 +25,10 @@ export interface VerifierSourceSpecifierFact {
   readonly line: number;
 }
 
-export function readImportClosureSpecifiers(source: string): {
-  readonly imports: readonly ImportSpecifierFact[];
-  readonly verifierSources: readonly VerifierSourceSpecifierFact[];
-};
+/**
+ * Sources loaded through `importVerifierSource(specifier, import.meta.url)`,
+ * where the specifier is a literal or `new URL(literal, import.meta.url).href`.
+ */
+export function readVerifierSourceSpecifiers(
+  source: string,
+): readonly VerifierSourceSpecifierFact[];

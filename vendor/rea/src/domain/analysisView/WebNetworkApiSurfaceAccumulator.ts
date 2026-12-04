@@ -59,21 +59,6 @@ interface HeaderNames {
   readonly cookie: Names;
   readonly setCookie: Names;
 }
-const HEADER_NAME_SURFACES = ["request", "cookie", "setCookie"] as const;
-
-/** One ordinal per selected name, plus text storage only for new names in its surface. */
-const retainedNameBytes = (
-  selected: ReadonlySet<string>,
-  existing: Names | undefined,
-): number => {
-  let bytes = 0;
-  for (const name of selected) {
-    bytes += ENTRY_BYTES;
-    if (!existing?.has(name)) bytes += ENTRY_BYTES + textBytes(name.length);
-  }
-  return bytes;
-};
-
 type Buckets = Map<string, Map<string, Map<string, Map<string, GroupState>>>>;
 
 /** Borrowed group facts; exact membership retains whole paths, never segment products. */
@@ -211,13 +196,25 @@ export class WebNetworkApiSurfaceAccumulator extends WebNetworkProjectionAccumul
       bytes += ENTRY_BYTES + textBytes(mime.length);
     if (queryNames !== undefined) {
       if (group === undefined) bytes += CAPTURE_CONTAINER_BYTES;
-      bytes += retainedNameBytes(queryNames, group?.queryNames);
+      for (const name of queryNames) {
+        bytes += ENTRY_BYTES; // This name's source ordinal, once per record.
+        if (!group?.queryNames?.has(name))
+          bytes += ENTRY_BYTES + textBytes(name.length);
+      }
     }
     if (headers !== undefined) {
-      if (group === undefined)
-        bytes += CAPTURE_CONTAINER_BYTES * HEADER_NAME_SURFACES.length;
-      for (const surface of HEADER_NAME_SURFACES)
-        bytes += retainedNameBytes(headers[surface], group?.headers?.[surface]);
+      if (group === undefined) bytes += CAPTURE_CONTAINER_BYTES * 3;
+      for (const [surface, names] of [
+        ["request", headers.request],
+        ["cookie", headers.cookie],
+        ["setCookie", headers.setCookie],
+      ] as const) {
+        for (const name of names) {
+          bytes += ENTRY_BYTES; // This name's source ordinal, once per record.
+          if (!group?.headers?.[surface].has(name))
+            bytes += ENTRY_BYTES + textBytes(name.length);
+        }
+      }
     }
     // Reserve the whole mutation while route scratch is still live. No sets,
     // map entries, arrays or new observed values are retained before admission.
@@ -275,9 +272,14 @@ export class WebNetworkApiSurfaceAccumulator extends WebNetworkProjectionAccumul
       }
     }
     if (group.headers !== undefined && headers !== undefined)
-      for (const surface of HEADER_NAME_SURFACES)
-        for (const name of headers[surface])
-          appendToMapList(group.headers[surface], name, ordinal);
+      for (const [names, selected] of [
+        [group.headers.request, headers.request],
+        [group.headers.cookie, headers.cookie],
+        [group.headers.setCookie, headers.setCookie],
+      ] as const)
+        for (const name of selected) {
+          appendToMapList(names, name, ordinal);
+        }
     return ok(undefined);
   }
 

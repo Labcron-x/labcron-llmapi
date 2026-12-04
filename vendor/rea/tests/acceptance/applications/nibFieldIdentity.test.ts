@@ -1,14 +1,14 @@
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect } from "vitest";
 
 import { encodeNibArchiveFixture } from "../../../src/artifacts/apple/NibArchive.fixture.js";
 import { toolContract } from "../../../src/contracts/toolContracts.js";
 import { interfaceBuilderAnalysisSchema } from "../../../src/domain/apple/interfaceBuilderGraph.js";
-import { writeInterfaceBuilderBundle } from "../../fixtures/interfaceBuilderBundle.js";
+import { thinMach } from "../../../src/domain/binaryTarget.fixture.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { cliTest } from "../../support/cli/cliFixture.js";
 import { createMcpSchemaValidation } from "../../fixtures/mcpSchemaValidation.js";
@@ -74,13 +74,19 @@ cliTest(
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-nib-field-identity-");
     const app = join(root, "Fixture.app");
-    const resources = await writeInterfaceBuilderBundle(
-      app,
-      "App",
+    const contents = join(app, "Contents");
+    await mkdir(join(contents, "Resources"), { recursive: true });
+    await mkdir(join(contents, "MacOS"));
+    await writeFile(
+      join(contents, "MacOS/App"),
+      thinMach(0xfeedfacf, 0x0100000c),
+    );
+    await writeFile(
+      join(contents, "Info.plist"),
       "<plist><dict><key>CFBundleExecutable</key><string>App</string><key>CFBundleIdentifier</key><string>dev.rea.nib-fields</string></dict></plist>",
     );
     const archive = createIdentityArchive();
-    const path = join(resources, "Panel.nib");
+    const path = join(contents, "Resources/Panel.nib");
     await writeFile(path, archive);
     const result = await cli.run({
       arguments: ["decode-interface-builder", app, "--json"],

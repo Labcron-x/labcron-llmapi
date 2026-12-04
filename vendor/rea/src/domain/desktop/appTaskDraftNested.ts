@@ -16,11 +16,7 @@ import {
 } from "./attributeRank.js";
 import { isXmlElement, resolvePointer } from "./viewPointer.js";
 import { spellCondition } from "./viewSelector.js";
-import {
-  checkFits,
-  likeMembers,
-  type AddedContext,
-} from "./appTaskDraftAdded.js";
+import { checkFits, type AddedContext } from "./appTaskDraftAdded.js";
 
 type Element = Record<string, JsonValue> & {
   name: string;
@@ -213,7 +209,15 @@ export const nestedRecordChecks = (
   element: JsonValue,
 ): DesktopTaskCheckInput[] => {
   if (!isXmlElement(element)) return [];
-  const likes = likeMembers(context.final, pointer, element.name, element);
+  const list = resolvePointer(
+    context.final,
+    pointer.replace(/\/[^/]+$/u, ""),
+    "xml",
+  );
+  const likes = (Array.isArray(list) ? list : []).filter(
+    (item) =>
+      item !== element && isXmlElement(item) && item.name === element.name,
+  );
   if (likes.length === 0) return [];
   return (
     recordListsOf(element)

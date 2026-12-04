@@ -22,9 +22,7 @@ it("starts each domain at its first event or enable acknowledgment, preserving e
     params: { requestId: "unobserved", encodedDataLength: 0 },
   });
   events.ingest(networkEvent);
-  expect(() => events.coverageStartedAt("Network")).toThrow(
-    "Network observation has not been enabled",
-  );
+  expect(() => events.coverageStartedAt("Network")).toThrow();
 
   events.beginAuthorizedFrame(new CdpTargetDocument({ frameId: "main" }));
   vi.setSystemTime(new Date("2026-10-24T00:00:01.000Z"));
@@ -42,9 +40,7 @@ it("starts each domain at its first event or enable acknowledgment, preserving e
   expect(events.coverageStartedAt("Runtime")).toBe("2026-10-24T00:00:02.000Z");
 
   events.beginAuthorizedFrame(new CdpTargetDocument({ frameId: "next" }));
-  expect(() => events.coverageStartedAt("Runtime")).toThrow(
-    "Runtime observation has not been enabled",
-  );
+  expect(() => events.coverageStartedAt("Runtime")).toThrow();
   events.ingest(networkEvent);
   expect(events.coverageStartedAt("Network")).toBe("2026-10-24T00:00:03.000Z");
 });

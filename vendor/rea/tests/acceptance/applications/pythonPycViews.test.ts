@@ -17,7 +17,7 @@ import { digestCanonicalValue } from "../../../src/domain/canonicalDigest.js";
 import { analysisViewResultSchema } from "../../../src/domain/analysisView/analysisViewResult.js";
 import {
   marshalCode,
-  pythonPycWithCode,
+  pythonPycHeader,
 } from "../../../src/python/PythonPyc.fixture.js";
 import { fileSubjectTarget } from "../../fixtures/evidenceSubject.js";
 import { parseMcpToolError } from "../../fixtures/mcpToolError.js";
@@ -30,20 +30,23 @@ const viewContract = toolContract("inspect_analysis_view");
 const writeSameNamePyc = async (path: string): Promise<void> => {
   await writeFile(
     path,
-    pythonPycWithCode(3531, "py311", {
-      consts: [
-        marshalCode("py311", {
-          name: "same",
-          qualname: "First.same",
-          firstlineno: 11,
-        }),
-        marshalCode("py311", {
-          name: "same",
-          qualname: "Second.same",
-          firstlineno: 22,
-        }),
-      ],
-    }),
+    Buffer.concat([
+      pythonPycHeader(3531),
+      marshalCode("py311", {
+        consts: [
+          marshalCode("py311", {
+            name: "same",
+            qualname: "First.same",
+            firstlineno: 11,
+          }),
+          marshalCode("py311", {
+            name: "same",
+            qualname: "Second.same",
+            firstlineno: 22,
+          }),
+        ],
+      }),
+    ]),
   );
 };
 

@@ -1,5 +1,3 @@
-import type { z } from "zod";
-import type { androidMappingReportSchema } from "./androidMapping.js";
 import { appendToMapList } from "../appendToMapList.js";
 import { err, ok, type Result } from "../result.js";
 import { dexDescriptorSchema, dexTypeSchema } from "./dexTypes.js";
@@ -25,11 +23,12 @@ export type ProguardMappingFailure =
       readonly line: number;
     };
 
-type MappingReport = z.output<typeof androidMappingReportSchema>;
-
 /** Why one mapping line could not be used; raw line text is never retained. */
 export type ProguardMalformedReason =
-  MappingReport["malformed"][number]["reason"];
+  | "class-line"
+  | "member-line"
+  | "member-without-class"
+  | "metadata";
 
 /** A mapping-derived class name; never an observed DEX identity. */
 export interface MappedClass {
@@ -72,25 +71,28 @@ interface ClassRecord {
 
 /** Facts parsed from one R8/ProGuard mapping file. */
 export interface ProguardMapping {
-  readonly reported: Readonly<MappingReport["reported"]>;
+  readonly reported: {
+    readonly compiler: string | null;
+    readonly compiler_version: string | null;
+    readonly min_api: string | null;
+    readonly map_version: string | null;
+    readonly pg_map_id: string | null;
+    readonly pg_map_hash: string | null;
+  };
   /** Class records keyed by residual (obfuscated) binary name. */
   readonly classes: ReadonlyMap<string, readonly ClassRecord[]>;
   /** One agreed residual binary name per original class; null means conflict. */
   readonly residualAliases: ReadonlyMap<string, string | null>;
-  readonly records: Readonly<MappingReport["records"]>;
-  readonly malformed: readonly Readonly<MappingReport["malformed"][number]>[];
-}
-
-interface AmbiguousMapping<Mapped> {
-  readonly status: "ambiguous";
-  readonly reason:
-    | "multiple-records"
-    | "descriptor-mismatch"
-    | "type-mismatch"
-    | "ambiguous-class"
-    | "residual-signature-conflict";
-  readonly candidate_count: number;
-  readonly candidates: readonly Mapped[];
+  readonly records: {
+    readonly classes: number;
+    readonly fields: number;
+    readonly methods: number;
+    readonly malformed: number;
+  };
+  readonly malformed: readonly {
+    readonly line: number;
+    readonly reason: ProguardMalformedReason;
+  }[];
 }
 
 /** Outcome of looking one observed raw DEX symbol up in a mapping. */
@@ -100,7 +102,17 @@ export type ProguardResolution<Mapped, Verifier extends string> =
       readonly mapped: Mapped;
       readonly verified_by: Verifier;
     }
-  | AmbiguousMapping<Mapped>
+  | {
+      readonly status: "ambiguous";
+      readonly reason:
+        | "multiple-records"
+        | "descriptor-mismatch"
+        | "type-mismatch"
+        | "ambiguous-class"
+        | "residual-signature-conflict";
+      readonly candidate_count: number;
+      readonly candidates: readonly Mapped[];
+    }
   | { readonly status: "unmapped" };
 
 const HEADER =
@@ -182,11 +194,18 @@ interface ParseState {
   readonly projectionBytes: Map<string, number>;
   failure: ProguardMappingFailure | undefined;
   line: number;
-  readonly reported: MappingReport["reported"];
+  readonly reported: {
+    -readonly [Key in keyof ProguardMapping["reported"]]: string | null;
+  };
   readonly classes: Map<string, ClassRecord[]>;
   readonly residualAliases: Map<string, string | null>;
-  readonly records: MappingReport["records"];
-  readonly malformed: MappingReport["malformed"];
+  readonly records: {
+    classes: number;
+    fields: number;
+    methods: number;
+    malformed: number;
+  };
+  readonly malformed: { line: number; reason: ProguardMalformedReason }[];
   /** undefined before any class; null after a malformed class line. */
   current: ClassRecord | null | undefined;
   group: MethodGroup | undefined;
@@ -831,17 +850,6 @@ const matchesResidualDescriptor = (
   );
 };
 
-const ambiguous = <Mapped>(
-  reason: AmbiguousMapping<Mapped>["reason"],
-  candidate_count: number,
-  candidates: readonly Mapped[],
-): AmbiguousMapping<Mapped> => ({
-  status: "ambiguous",
-  reason,
-  candidate_count,
-  candidates,
-});
-
 /** Resolve an observed raw class name; several records are ambiguous. */
 export const resolveProguardClass = (
   mapping: ProguardMapping,
@@ -857,13 +865,14 @@ export const resolveProguardClass = (
       mapped: { name: only.name },
       verified_by: "class",
     };
-  return ambiguous(
-    "multiple-records",
-    records.length,
-    records
+  return {
+    status: "ambiguous",
+    reason: "multiple-records",
+    candidate_count: records.length,
+    candidates: records
       .slice(0, limits.candidates ?? PROGUARD_MAPPING_LIMITS.candidates)
       .map(({ name }) => ({ name })),
-  );
+  };
 };
 
 /** One observed member and the residual identity its candidates must match. */
@@ -904,14 +913,34 @@ const resolveMember = <Mapped, Verifier extends string>(
   }
   if (count === 0) return { status: "unmapped" };
   if (query.records.length > 1)
-    return ambiguous("ambiguous-class", count, candidates);
+    return {
+      status: "ambiguous",
+      reason: "ambiguous-class",
+      candidate_count: count,
+      candidates,
+    };
   if (conflict)
-    return ambiguous("residual-signature-conflict", count, candidates);
+    return {
+      status: "ambiguous",
+      reason: "residual-signature-conflict",
+      candidate_count: count,
+      candidates,
+    };
   if (only !== undefined && verifiedCount === 1)
     return { status: "mapped", mapped: only, verified_by: verifier };
   return verifiedCount > 1
-    ? ambiguous("multiple-records", verifiedCount, verified)
-    : ambiguous(query.mismatch, count, candidates);
+    ? {
+        status: "ambiguous",
+        reason: "multiple-records",
+        candidate_count: verifiedCount,
+        candidates: verified,
+      }
+    : {
+        status: "ambiguous",
+        reason: query.mismatch,
+        candidate_count: count,
+        candidates,
+      };
 };
 
 /** Resolve an observed raw method by its DEX prototype; names alone never map. */

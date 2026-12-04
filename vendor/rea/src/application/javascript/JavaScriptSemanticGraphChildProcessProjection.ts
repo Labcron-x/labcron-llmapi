@@ -62,7 +62,10 @@ const addChildProcessNode = (
     roleKey: spawn.processId,
     location: spawn.location,
     label: spawn.command ?? spawn.method,
-    functionNodeId: context.callableNodeId(spawn.ownerCallableId),
+    functionNodeId:
+      spawn.ownerCallableId === null
+        ? null
+        : (context.callableNodes.get(spawn.ownerCallableId)?.node_id ?? null),
     ...builtinSemanticNode(context.file, spawn, {
       argv_count: spawn.argvCount,
       command: spawn.command,
@@ -78,7 +81,11 @@ const projectSpawn = (
   child: JavaScriptSemanticGraphNode,
 ): void => {
   const callSite = context.callSiteAt(spawn.location);
-  const authority = builtinSemanticRelation(context.file, spawn);
+  const authority = builtinSemanticRelation(
+    context.file,
+    spawn,
+    spawn.resolution === "complete" ? "resolved" : "candidate",
+  );
   const candidateEvidence = authority.evidence;
   addSemanticGraphRelation(context.state, {
     source: callSite,
@@ -181,7 +188,11 @@ const projectInteraction = (
   interaction: JavaScriptSemanticChildProcessInteraction,
   processNodes: ReadonlyMap<string, JavaScriptSemanticGraphNode>,
 ): void => {
-  const authority = builtinSemanticRelation(context.file, interaction);
+  const authority = builtinSemanticRelation(
+    context.file,
+    interaction,
+    interaction.resolution === "complete" ? "resolved" : "candidate",
+  );
   const candidateEvidence = authority.evidence;
   const children = interaction.linkedProcessIds.flatMap((identifier) => {
     const child = processNodes.get(identifier);
@@ -234,7 +245,11 @@ const addChildListenerNode = (
     roleKey: interaction.interactionId,
     location: interaction.listenerLocation ?? interaction.location,
     label: interaction.eventName,
-    functionNodeId: context.callableNodeId(interaction.ownerCallableId),
+    functionNodeId:
+      interaction.ownerCallableId === null
+        ? null
+        : (context.callableNodes.get(interaction.ownerCallableId)?.node_id ??
+          null),
     ...builtinSemanticNode(context.file, interaction, {
       event_name: interaction.eventName,
       method: interaction.method,
@@ -250,7 +265,11 @@ const addSignalNode = (
     roleKey: interaction.interactionId,
     location: interaction.location,
     label: interaction.signalName,
-    functionNodeId: context.callableNodeId(interaction.ownerCallableId),
+    functionNodeId:
+      interaction.ownerCallableId === null
+        ? null
+        : (context.callableNodes.get(interaction.ownerCallableId)?.node_id ??
+          null),
     ...builtinSemanticNode(context.file, interaction, {
       signal_name: interaction.signalName,
     }),

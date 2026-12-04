@@ -711,10 +711,6 @@ export const requiredRuntimeLimitFailure = (
   return { code: "required_runtime_limit_not_analysis_setting", name };
 };
 
-const isNamedAssignment = (property) =>
-  ts.isPropertyAssignment(property) &&
-  (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name));
-
 /** Parse the registry as TypeScript so provenance is owned by its entry. */
 export const parseNumericLimitRegistry = (source) => {
   const file = ts.createSourceFile(
@@ -742,7 +738,10 @@ export const parseNumericLimitRegistry = (source) => {
       throw new Error("Numeric limit registry entry must be an object literal");
     const result = new Map();
     for (const property of node.properties) {
-      if (!isNamedAssignment(property))
+      if (
+        !ts.isPropertyAssignment(property) ||
+        (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name))
+      )
         throw new Error(
           "Numeric limit registry properties must be named assignments",
         );
@@ -841,16 +840,12 @@ export const parseRuntimeSettingEnvironments = (source) => {
     )
       throw new Error("Analysis setting must be a static object assignment");
     const definition = unwrapExpression(setting.initializer);
-    const modes = [];
-    const environments = [];
     if (
       definition.properties.some((field) => {
-        if (isNamedAssignment(field)) {
-          if (field.name.text === "updateMode") modes.push(field.initializer);
-          else if (field.name.text === "environment")
-            environments.push(field.initializer);
-          return false;
-        }
+        if (ts.isPropertyAssignment(field))
+          return (
+            !ts.isIdentifier(field.name) && !ts.isStringLiteral(field.name)
+          );
         if (!ts.isSpreadAssignment(field) || !ts.isIdentifier(field.expression))
           return true;
         const name = field.expression.text;
@@ -885,7 +880,9 @@ export const parseRuntimeSettingEnvironments = (source) => {
         if (escaped) return true;
         return spread.properties.some(
           (property) =>
-            !isNamedAssignment(property) ||
+            !ts.isPropertyAssignment(property) ||
+            (!ts.isIdentifier(property.name) &&
+              !ts.isStringLiteral(property.name)) ||
             ["environment", "updateMode"].includes(property.name.text),
         );
       })
@@ -893,15 +890,29 @@ export const parseRuntimeSettingEnvironments = (source) => {
       throw new Error(
         "Analysis setting fields must be static named assignments",
       );
+    const modes = definition.properties.filter(
+      (field) =>
+        ts.isPropertyAssignment(field) &&
+        (ts.isIdentifier(field.name) || ts.isStringLiteral(field.name)) &&
+        field.name.text === "updateMode",
+    );
     if (
       modes.length !== 1 ||
-      !["runtime", "restart"].includes(literalText(unwrapExpression(modes[0])))
+      !["runtime", "restart"].includes(
+        literalText(unwrapExpression(modes[0].initializer)),
+      )
     )
       throw new Error("Analysis setting must declare a static updateMode");
-    if (environments.length > 1)
+    const fields = definition.properties.filter(
+      (field) =>
+        ts.isPropertyAssignment(field) &&
+        (ts.isIdentifier(field.name) || ts.isStringLiteral(field.name)) &&
+        field.name.text === "environment",
+    );
+    if (fields.length > 1)
       throw new Error("Duplicate analysis setting environment");
-    if (environments.length === 0) continue;
-    const name = literalText(unwrapExpression(environments[0]));
+    if (fields.length === 0) continue;
+    const name = literalText(unwrapExpression(fields[0].initializer));
     if (name === undefined || !/^REA_[A-Z0-9_]+$/u.test(name))
       throw new Error(
         "Analysis setting environment must be a static REA_ name",
@@ -1246,7 +1257,7 @@ const restartOnlyBounds = (owners) => {
     bound(
       "REA_MCP_MAX_RESPONSE_BYTES",
       exportedNumber(owners.sdk, "STDIO_DEFAULT_MAX_BUFFER_SIZE"),
-      exportedNumber(owners.limits, "MINIMUM_RESPONSE_BYTES"),
+      exportedNumber(owners.mcpResponse, "MINIMUM_RESPONSE_BYTES"),
       exportedNumber(owners.mcpResponse, "MAXIMUM_RESPONSE_BYTES"),
     ),
     phaseBound(phases.toolsList),

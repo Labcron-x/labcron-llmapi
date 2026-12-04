@@ -1,5 +1,4 @@
 import {
-  noProviderEffects,
   availableFixtureProvider,
   supportedFixtureTarget,
 } from "../../../tests/fixtures/analysisExecution.js";
@@ -385,7 +384,15 @@ const capability = (
   operation,
   available: true,
   reason: null,
-  effects: noProviderEffects(),
+  effects: {
+    mutatesArtifact: false,
+    launchesProcess: false,
+    mayShowUi: false,
+    mayAccessNetwork: false,
+    mayWriteFilesystem: false,
+    changesPermissions: false,
+    requiresRoot: false,
+  },
   limitations: [],
 });
 

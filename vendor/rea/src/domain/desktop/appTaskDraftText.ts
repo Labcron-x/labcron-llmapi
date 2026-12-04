@@ -204,14 +204,10 @@ const tagOf = (pointer: string) =>
 const withoutRuns = (
   chain: readonly string[],
   noisy: (element: string) => boolean,
-): Candidate[] => {
+): string[] => {
   const clean = chain.filter((element) => !noisy(element));
   const content = clean.filter((element) => !RUN_TAG.test(tagOf(element)));
-  return (content.length > 0 ? content : clean).map((element) => ({
-    element,
-    pointer: element,
-    identifier: false,
-  }));
+  return content.length > 0 ? content : clean;
 };
 
 /** Whether an element's text, or a descendant's, is a time or a value the app makes anew. */
@@ -249,8 +245,6 @@ export const holdsNoisyText = (
  * only one its tag names, with no step by position.
  */
 const outsideRuns = (pointer: string, ends: Ends): readonly Candidate[] => {
-  const noisy = (element: string) =>
-    holdsNoisyText(resolvePointer(ends.final, element, "xml"));
   let current = pointer;
   // A paragraph may be the document's root.
   for (
@@ -272,9 +266,19 @@ const outsideRuns = (pointer: string, ends: Ends): readonly Candidate[] => {
         (element, index, all) => all.indexOf(element) === index,
       );
       // A record directly under the document can still hold a save time. Leave a formatting run out when the paragraph remains.
-      if (stopped !== undefined && noisy(stopped)) {
-        const narrower = withoutRuns(chain, noisy);
-        if (narrower.length > 0) return narrower;
+      if (
+        stopped !== undefined &&
+        holdsNoisyText(resolvePointer(ends.final, stopped, "xml"))
+      ) {
+        const narrower = withoutRuns(chain, (element) =>
+          holdsNoisyText(resolvePointer(ends.final, element, "xml")),
+        );
+        if (narrower.length > 0)
+          return narrower.map((element) => ({
+            element,
+            pointer: element,
+            identifier: false,
+          }));
       }
       // generation-cap: ancestor tags climbed to name an element
       return [current, ...[...passed.slice(1), named].slice(0, MAX_TAG_CLIMB)]
@@ -285,6 +289,8 @@ const outsideRuns = (pointer: string, ends: Ends): readonly Candidate[] => {
     named = parent;
     conditions = lastSelectorOf(named);
   }
+  const noisy = (element: string) =>
+    holdsNoisyText(resolvePointer(ends.final, element, "xml"));
   // An ancestor whose text joins a timestamp fails a later save that only restamps it.
   if (noisy(named)) {
     const narrower = withoutRuns(
@@ -294,7 +300,12 @@ const outsideRuns = (pointer: string, ends: Ends): readonly Candidate[] => {
       ),
       noisy,
     );
-    if (narrower.length > 0) return narrower;
+    if (narrower.length > 0)
+      return narrower.map((element) => ({
+        element,
+        pointer: element,
+        identifier: false,
+      }));
   }
   const ranked = [
     {
@@ -391,16 +402,6 @@ export const holdsFields = (value: JsonValue | undefined): boolean =>
     // A space, not a line break the app lays out, at either edge splits a sentence.
     return /^[ \t]+\S|\S[ \t]+$/u.test(text);
   });
-
-/** Whether the children are records of one tag, ignoring text siblings. */
-export const isFieldRecordList = (children: readonly JsonValue[]): boolean => {
-  const records = children.filter(isXmlElement);
-  const first = records[0];
-  return (
-    first !== undefined &&
-    records.every((record) => record.name === first.name && holdsFields(record))
-  );
-};
 
 /** Whether an element at a pointer sits in a paragraph or other text, an ancestor's tag naming one (`TEXT_TAG`), as Word's `<w:r>` run in its `<w:p>`. */
 const inText = (view: JsonValue | null, pointer: string): boolean => {

@@ -23,13 +23,14 @@ import {
 /** @typedef {import("#dist/resources/ArtifactResourceScope.js").ArtifactResourceScope} ArtifactResourceScope */
 /** @typedef {import("#dist/domain/evidence.js").Evidence} Evidence */
 /** @typedef {ReturnType<typeof inspectManagedArtifactBytes>} ManagedArtifactInspection */
+/** @typedef {ReturnType<typeof inspectManagedMembersBytes>["methods"][number]} ManagedMethod */
 /** @typedef {import("./manifest-parser.mjs").ManagedAppManifest} ManagedAppManifest */
 /** @typedef {import("./manifest-parser.mjs").ManagedAppManifestMethod} ManagedAppManifestMethod */
 /** @typedef {import("./manifest-parser.mjs").ManagedAppManifestGraph} ManagedAppManifestGraph */
 /**
  * One manifest method's application graph projection.
  * @typedef {{
- *   readonly methodToken: string;
+ *   readonly method: ManagedMethod;
  *   readonly evidence: Evidence;
  *   readonly nodeKinds: readonly string[];
  *   readonly summary: import("zod").output<typeof managedApplicationGraphResultSchema>["summary"];
@@ -39,7 +40,7 @@ import {
  * Inputs shared by the graph projections of one verified target.
  * @typedef {{
  *   readonly graphByToken: Map<string, ManifestMethodProjection>;
- *   readonly verifiedTokens: ReadonlySet<string>;
+ *   readonly inspectedMethods: ReadonlyMap<string, ManagedMethod>;
  *   readonly bytes: Buffer;
  *   readonly target: BinaryTarget;
  *   readonly artifact: ManagedArtifactInspection;
@@ -99,7 +100,7 @@ async function verifyManifestSnapshot(rawManifest, manifestPath, resources) {
   const artifact = inspectManagedArtifactBytes(bytes, target);
   verifyManifestTarget(manifest, artifact);
   const methodVerification = verifyManifestMethods(manifest, bytes, target);
-  const { methods } = methodVerification;
+  const { methods, inspectedMethods } = methodVerification;
   let assertions = 1 + methodVerification.assertions;
   const applicationGraph =
     manifest.application_graph === undefined
@@ -110,7 +111,7 @@ async function verifyManifestSnapshot(rawManifest, manifestPath, resources) {
           target,
           artifact,
           manifestMethods: manifest.methods,
-          verifiedTokens: new Set(methods.map(({ token }) => token)),
+          inspectedMethods,
         });
   if (applicationGraph !== undefined) assertions += applicationGraph.assertions;
   return {
@@ -171,6 +172,8 @@ function verifyManifestTarget(manifest, artifact) {
 function verifyManifestMethods(manifest, bytes, target) {
   const methods = [];
   let assertions = 0;
+  /** @type {Map<string, ManagedMethod>} */
+  const inspectedMethods = new Map();
   for (const expectedMethod of manifest.methods) {
     const method = inspectManagedMethodByToken(bytes, target, expectedMethod);
     ensure(
@@ -191,6 +194,7 @@ function verifyManifestMethods(manifest, bytes, target) {
       `method ${expectedMethod.token} normalized IL sha256 mismatch: expected ${expectedMethod.normalized_il_sha256}, observed ${method.body.normalized_il_sha256 ?? "null"}`,
     );
     assertions += expectedMethod.il_sha256 === undefined ? 4 : 5;
+    inspectedMethods.set(expectedMethod.token, method);
     methods.push({
       label: expectedMethod.label ?? null,
       token: method.token,
@@ -202,7 +206,7 @@ function verifyManifestMethods(manifest, bytes, target) {
       normalized_il_sha256: method.body.normalized_il_sha256,
     });
   }
-  return { methods, assertions };
+  return { methods, inspectedMethods, assertions };
 }
 
 /**
@@ -212,7 +216,7 @@ function verifyManifestMethods(manifest, bytes, target) {
  *   readonly target: BinaryTarget;
  *   readonly artifact: ManagedArtifactInspection;
  *   readonly manifestMethods: readonly ManagedAppManifestMethod[];
- *   readonly verifiedTokens: ReadonlySet<string>;
+ *   readonly inspectedMethods: ReadonlyMap<string, ManagedMethod>;
  * }} options
  */
 function verifyManagedAppManifestApplicationGraph({
@@ -221,13 +225,13 @@ function verifyManagedAppManifestApplicationGraph({
   target,
   artifact,
   manifestMethods,
-  verifiedTokens,
+  inspectedMethods,
 }) {
   /** @type {Map<string, ManifestMethodProjection>} */
   const graphByToken = new Map();
   const projectionState = {
     graphByToken,
-    verifiedTokens,
+    inspectedMethods,
     bytes,
     target,
     artifact,
@@ -287,7 +291,7 @@ function verifyManagedAppManifestApplicationGraph({
     assertions,
     summary: {
       projections: [...graphByToken.values()].map((projection) => ({
-        method_token: projection.methodToken,
+        method_token: projection.method.token,
         graph_evidence_id: projection.evidence.evidence_id,
         node_kinds: projection.nodeKinds,
         summary: projection.summary,
@@ -306,8 +310,9 @@ function verifyManagedAppManifestApplicationGraph({
 const projectManifestMethod = (state, token) => {
   const existing = state.graphByToken.get(token);
   if (existing !== undefined) return existing;
+  const method = state.inspectedMethods.get(token);
   ensure(
-    state.verifiedTokens.has(token),
+    method !== undefined,
     `application graph method ${token} must also be declared in manifest.methods`,
   );
   const members = inspectManagedMethodPageByToken(
@@ -351,7 +356,7 @@ const projectManifestMethod = (state, token) => {
     projected.value.normalized_result,
   );
   const projection = {
-    methodToken: token,
+    method,
     evidence: projected.value,
     nodeKinds: [...new Set(graph.graph.nodes.map(({ kind }) => kind))].sort(),
     summary: graph.summary,

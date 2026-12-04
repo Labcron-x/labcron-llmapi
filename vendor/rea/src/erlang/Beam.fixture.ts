@@ -14,17 +14,24 @@ const pad4 = (bytes: Buffer): Buffer => {
 const chunk = (name: string, payload: Buffer): Buffer =>
   concat(Buffer.from(name, "latin1"), u32(payload.length), pad4(payload));
 
-const encodeAtoms = (names: readonly string[], utf8 = true): Buffer =>
-  concat(
+const atoms = (names: readonly string[], utf8 = true): Buffer => {
+  const body = concat(
     u32(names.length),
     ...names.map((name) => {
       const encoded = Buffer.from(name, utf8 ? "utf8" : "latin1");
       return concat(Buffer.from([encoded.length]), encoded);
     }),
   );
+  return chunk(utf8 ? "AtU8" : "Atom", body);
+};
 
-const encodeRows = (rows: readonly (readonly number[])[]): Buffer =>
-  concat(u32(rows.length), ...rows.flatMap((row) => row.map(u32)));
+const table = (name: string, rows: readonly (readonly number[])[]): Buffer => {
+  const payload = concat(
+    u32(rows.length),
+    ...rows.flatMap((row) => row.map(u32)),
+  );
+  return chunk(name, payload);
+};
 
 /** Inert structural container with exact chunk payloads, not executable code. */
 export const erlangBeamChunksFixture = (
@@ -39,11 +46,13 @@ export const erlangBeamChunksFixture = (
 
 /** Legacy atom/export container, with an optional exact AtU8 alternate payload. */
 export const erlangBeamLegacyAtomsFixture = (utf8Payload?: Buffer): Buffer => {
-  return erlangBeamChunksFixture([
-    ["Atom", encodeAtoms(["demo", "ÿ"], false)],
-    ...(utf8Payload === undefined ? [] : [["AtU8", utf8Payload] as const]),
-    ["ExpT", encodeRows([[2, 0, 1]])],
-  ]);
+  const chunks = concat(
+    atoms(["demo", "ÿ"], false),
+    utf8Payload === undefined ? Buffer.alloc(0) : chunk("AtU8", utf8Payload),
+    table("ExpT", [[2, 0, 1]]),
+  );
+  const form = concat(Buffer.from("BEAM", "latin1"), chunks);
+  return concat(Buffer.from("FOR1", "latin1"), u32(form.length), form);
 };
 
 /** Hand-authored BEAM IFF with AtU8, Code, ExpT, ImpT and FunT chunks. */
@@ -63,27 +72,31 @@ export const erlangBeamFixture = (module = "beam_fixture"): Buffer => {
     u32(2),
     Buffer.from("code"),
   );
-  return erlangBeamChunksFixture([
-    ["AtU8", encodeAtoms(atomNames)],
-    ["Code", codeHeader],
-    [
-      "ExpT",
-      encodeRows([
-        [3, 0, 2],
-        [2, 0, 1],
-        [2, 1, 3],
-      ]),
-    ],
-    ["ImpT", encodeRows([[4, 5, 1]])],
-    ["FunT", encodeRows([[3, 1, 4, 0, 0, 42]])],
-  ]);
+  const chunks = concat(
+    atoms(atomNames),
+    chunk("Code", codeHeader),
+    table("ExpT", [
+      [3, 0, 2],
+      [2, 0, 1],
+      [2, 1, 3],
+    ]),
+    table("ImpT", [[4, 5, 1]]),
+    table("FunT", [[3, 1, 4, 0, 0, 42]]),
+  );
+  const form = concat(Buffer.from("BEAM", "latin1"), chunks);
+  return concat(Buffer.from("FOR1", "latin1"), u32(form.length), form);
 };
 
 /** BEAM form that declares table counts and does not store row bodies. */
 export const erlangBeamDeclaredRowsFixture = (
   counts: readonly (readonly [string, number])[],
-): Buffer =>
-  erlangBeamChunksFixture(counts.map(([name, count]) => [name, u32(count)]));
+): Buffer => {
+  const chunks = concat(
+    ...counts.map(([name, count]) => chunk(name, u32(count))),
+  );
+  const form = concat(Buffer.from("BEAM", "latin1"), chunks);
+  return concat(Buffer.from("FOR1", "latin1"), u32(form.length), form);
+};
 
 /** BEAM table frames with all declared fixed-width row bytes present. */
 export const erlangBeamRowsFixture = (

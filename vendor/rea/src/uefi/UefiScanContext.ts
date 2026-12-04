@@ -295,7 +295,7 @@ export class UefiScanContext {
         logicalPath,
         payload,
         "depth-limited",
-        `max_depth ${this.limits.maxDepth} reached at a compressed stream under ${logicalPath}.`,
+        `Decode depth limit reached under ${logicalPath}.`,
       );
     if (maxOutputBytes <= 0)
       return this.noteCarrierGap(

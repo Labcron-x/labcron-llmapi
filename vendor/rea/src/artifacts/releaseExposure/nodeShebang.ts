@@ -28,8 +28,6 @@ interface EnvField {
 
 /** `env` options whose argument is the next field, as in `-u NODE_OPTIONS`. */
 const ENV_OPTION_WITH_ARGUMENT = new Set([
-  "-a",
-  "--argv0",
   "-u",
   "--unset",
   "-C",
@@ -52,24 +50,16 @@ const envProgram = (operands: string): EnvField | undefined => {
     rest = after;
     return field === undefined ? undefined : { text: field, expands: false };
   };
-  let options = true;
   for (let entry = next(); entry !== undefined; entry = next()) {
     const field = entry.text;
-    // Both `--` and the first assignment end option parsing. Later fields can
-    // still be assignments, but a dash-prefixed program is no longer an option.
-    if (!options) {
-      if (!field.includes("=")) return entry;
-      continue;
-    }
+    // Past `--` nothing is an option, but settings still come first.
     if (field === "--") {
-      options = false;
-      continue;
+      for (let word = next(); word !== undefined; word = next())
+        if (!word.text.includes("=")) return word;
+      return undefined;
     }
-    // Short options can be grouped, and an argument-taking option owns either
-    // the rest of that field or the next one (for example `-iu NODE_OPTIONS`).
-    const shortArgument = /^-[0iv]*[auCP](.*)$/su.exec(field);
-    if (ENV_OPTION_WITH_ARGUMENT.has(field) || shortArgument !== null) {
-      if ((shortArgument?.[1] ?? "") === "") next();
+    if (ENV_OPTION_WITH_ARGUMENT.has(field)) {
+      next();
       continue;
     }
     const attached =
@@ -87,11 +77,7 @@ const envProgram = (operands: string): EnvField | undefined => {
       fields.unshift(...words);
       continue;
     }
-    if (field.startsWith("-")) continue;
-    if (field.includes("=")) {
-      options = false;
-      continue;
-    }
+    if (field.startsWith("-") || field.includes("=")) continue;
     return entry;
   }
   return undefined;

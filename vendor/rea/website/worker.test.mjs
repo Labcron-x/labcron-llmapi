@@ -36,12 +36,6 @@ function assets({ markdownStatus = 200 } = {}) {
   };
 }
 
-const fetchAsset = (path, init, assetOptions) =>
-  worker.fetch(
-    new Request(`https://rea.tools${path}`, init),
-    assets(assetOptions),
-  );
-
 await test("HTML is the default and explicit Accept preferences select Markdown", async () => {
   for (const [accept, markdown] of [
     [null, false],
@@ -56,9 +50,12 @@ await test("HTML is the default and explicit Accept preferences select Markdown"
     ["text/markdown;q=bad", false],
     ["text/markdown;q=0,*/*;q=1", false],
   ]) {
-    const response = await fetchAsset("/guide/", {
-      headers: accept === null ? {} : { Accept: accept },
-    });
+    const response = await worker.fetch(
+      new Request("https://rea.tools/guide/", {
+        headers: accept === null ? {} : { Accept: accept },
+      }),
+      assets(),
+    );
     assert.equal(
       response.headers.get("Content-Type"),
       markdown ? "text/markdown; charset=utf-8" : "text/html",
@@ -80,10 +77,13 @@ await test("HTML is the default and explicit Accept preferences select Markdown"
 
 await test("HEAD and validators use the selected representation", async () => {
   for (const method of ["GET", "HEAD"]) {
-    const response = await fetchAsset("/guide/", {
-      method,
-      headers: { Accept: "text/markdown", "If-None-Match": '"html"' },
-    });
+    const response = await worker.fetch(
+      new Request("https://rea.tools/guide/", {
+        method,
+        headers: { Accept: "text/markdown", "If-None-Match": '"html"' },
+      }),
+      assets(),
+    );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("ETag"), '"markdown"');
     assert.equal(await response.text(), method === "HEAD" ? "" : "# Guide");
@@ -92,9 +92,12 @@ await test("HEAD and validators use the selected representation", async () => {
     ["text/html", '"html"'],
     ["text/markdown", '"markdown"'],
   ]) {
-    const response = await fetchAsset("/guide/", {
-      headers: { Accept: accept, "If-None-Match": tag },
-    });
+    const response = await worker.fetch(
+      new Request("https://rea.tools/guide/", {
+        headers: { Accept: accept, "If-None-Match": tag },
+      }),
+      assets(),
+    );
     assert.equal(response.status, 304);
     assert.equal(await response.text(), "");
     assert.match(response.headers.get("Vary"), /Accept/);
@@ -102,12 +105,11 @@ await test("HEAD and validators use the selected representation", async () => {
 });
 
 await test("missing Markdown keeps HTML, and asset redirects and missing routes survive", async () => {
-  const html = await fetchAsset(
-    "/guide/",
-    {
+  const html = await worker.fetch(
+    new Request("https://rea.tools/guide/", {
       headers: { Accept: "text/markdown" },
-    },
-    { markdownStatus: 404 },
+    }),
+    assets({ markdownStatus: 404 }),
   );
   assert.equal(html.status, 200);
   assert.equal(html.headers.get("Content-Type"), "text/html");
@@ -117,20 +119,22 @@ await test("missing Markdown keeps HTML, and asset redirects and missing routes 
     ["/guide", 307],
     ["/missing/", 404],
   ]) {
-    const response = await fetchAsset(path, {
-      headers: { Accept: "text/markdown" },
-    });
+    const response = await worker.fetch(
+      new Request(`https://rea.tools${path}`, {
+        headers: { Accept: "text/markdown" },
+      }),
+      assets(),
+    );
     assert.equal(response.status, status);
   }
 });
 
 await test("a Markdown-preferring client keeps the HTML validator when the sidecar is missing", async () => {
-  const response = await fetchAsset(
-    "/guide/",
-    {
+  const response = await worker.fetch(
+    new Request("https://rea.tools/guide/", {
       headers: { Accept: "text/markdown", "If-None-Match": '"html"' },
-    },
-    { markdownStatus: 404 },
+    }),
+    assets({ markdownStatus: 404 }),
   );
   assert.equal(response.status, 304);
   assert.equal(response.headers.get("ETag"), '"html"');
@@ -184,14 +188,20 @@ await test("a Markdown preference keeps validators on responses without a Markdo
   // The probe drops validators for the Markdown representation. A response
   // that never reaches Markdown negotiation must still honor them.
   for (const path of ["/guide/page", "/assets/site.webmanifest"]) {
-    const response = await fetchAsset(path, {
-      headers: { Accept: "text/markdown", "If-None-Match": '"html"' },
-    });
+    const response = await worker.fetch(
+      new Request(`https://rea.tools${path}`, {
+        headers: { Accept: "text/markdown", "If-None-Match": '"html"' },
+      }),
+      assets(),
+    );
     assert.equal(response.status, 304, path);
   }
-  const fresh = await fetchAsset("/guide/page", {
-    headers: { Accept: "text/markdown" },
-  });
+  const fresh = await worker.fetch(
+    new Request("https://rea.tools/guide/page", {
+      headers: { Accept: "text/markdown" },
+    }),
+    assets(),
+  );
   assert.equal(fresh.status, 200);
   assert.equal(await fresh.text(), "<h1>Guide</h1>");
 });

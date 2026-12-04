@@ -70,10 +70,7 @@ it.each(cases)(
           module: new Module("assignment-loader.cjs"),
           flag: index === 1,
         });
-      if (expected === "throw")
-        expect(execute).toThrow(
-          "Cannot read properties of null (reading 'require')",
-        );
+      if (expected === "throw") expect(execute).toThrow();
       else {
         const result = execute();
         expect(result.join === path.join).toBe(expected === "host");

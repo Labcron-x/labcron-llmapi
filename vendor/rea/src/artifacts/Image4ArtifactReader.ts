@@ -67,47 +67,54 @@ export class Image4ArtifactReader extends PositionalArtifactReader<Image4Metadat
     } catch (cause: unknown) {
       if (cause instanceof ParseFailureError) {
         if (cause.failure.kind === "limit") {
-          const { name, maximum: limit } = cause.failure.limit;
-          const allowance = { kind: "parser", limit } as const;
-          const options = { cause };
-          const capacity = [cause.message, "capacity", options] as const;
+          const { name, maximum } = cause.failure.limit;
           if (name === IMAGE4_DER_DEPTH_LIMIT)
             throw artifactFixedLimitFailure(
               {
                 name: "The Image4 DER depth allowance",
-                ...allowance,
+                kind: "parser",
+                limit: maximum,
                 unit: "levels",
               },
-              ...capacity,
+              cause.message,
+              "capacity",
+              { cause },
             );
           if (name === IMAGE4_DER_ELEMENTS_LIMIT)
             throw artifactFixedLimitFailure(
               {
                 name: "The Image4 DER element allowance",
-                ...allowance,
+                kind: "parser",
+                limit: maximum,
                 unit: "elements",
               },
-              ...capacity,
+              cause.message,
+              "capacity",
+              { cause },
             );
           if (name === IMAGE4_PROPERTIES_LIMIT)
             throw artifactFixedLimitFailure(
               {
                 name: "The Image4 property allowance",
-                ...allowance,
+                kind: "parser",
+                limit: maximum,
                 unit: "properties",
               },
-              ...capacity,
+              cause.message,
+              "capacity",
+              { cause },
             );
           if (name === IMAGE4_STRING_BYTES_LIMIT)
             throw artifactFixedLimitFailure(
               {
                 name: "The Image4 string allowance",
-                ...allowance,
+                kind: "parser",
+                limit: maximum,
                 unit: "bytes",
               },
               cause.message,
               "memory",
-              options,
+              { cause },
             );
         }
         throw artifactParseFailure(cause, signal);

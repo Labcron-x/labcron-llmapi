@@ -1,11 +1,3 @@
-import {
-  fitRegions,
-  malformed,
-  type AssetExtent,
-  type AssetLayout,
-  type AssetRead,
-  type AssetRegion,
-} from "../AssetLayout.js";
 import type {
   Bink2Metadata,
   MediaAssetRegionMetadata,
@@ -18,7 +10,11 @@ import { decodeStrictUtf8 } from "../../domain/strictUtf8.js";
 import type { MediaAssetReaderLimits } from "../../domain/artifactReaderLimits.js";
 import { artifactReaderLimitFailure } from "../../resources/index.js";
 import { byteToHex } from "../../kernel/byteToHex.js";
-import { truncatedInput } from "../../domain/parseFailure.js";
+import {
+  malformedInput,
+  truncatedInput,
+  type ParseFailureError,
+} from "../../domain/parseFailure.js";
 import {
   OPUS_HEAD,
   VK_PIPELINE_CACHE_HEADER_SIZE,
@@ -26,11 +22,29 @@ import {
   WAVE_FORMAT_XMA2,
 } from "../../domain/mediaAssetFormats.js";
 
-export type MediaAssetRegion = AssetRegion<MediaAssetRegionMetadata["role"]>;
-export type MediaAssetLayout<Metadata> = AssetLayout<
-  Metadata,
-  MediaAssetRegion
->;
+/** One declared byte region a media asset header names. */
+export interface MediaAssetRegion {
+  readonly path: string;
+  readonly role: MediaAssetRegionMetadata["role"];
+  readonly index: number;
+  readonly offset: number;
+  readonly length: number;
+}
+
+export interface MediaAssetLayout<Metadata> {
+  readonly metadata: Metadata;
+  readonly regions: readonly MediaAssetRegion[];
+  readonly limitations: readonly string[];
+  readonly regionsExamined: "complete" | "unknown";
+}
+
+/** Bounded positional reads of the carrier. Short reads return fewer bytes. */
+export type MediaAssetRead = (
+  offset: number,
+  length: number,
+) => Promise<Buffer>;
+
+type Extent = "consistent" | "truncated" | "trailing-bytes";
 
 /**
  * Admit one more listed region against `artifact_limits.media_asset.
@@ -66,10 +80,54 @@ const XMA2WAVEFORMATEX_EXTRA_BYTES = 34;
 /** WAVEFORMATEX through cbSize. */
 const WAVEFORMATEX_BYTES = 18;
 
+/**
+ * Keep regions that fit the file and name each one that does not. A region
+ * past the end is dropped, never clipped, so a listed region always holds
+ * exactly its declared bytes.
+ */
+const fitRegions = (
+  format: string,
+  regions: readonly MediaAssetRegion[],
+  fileSize: number,
+  declaredEnd: number,
+): {
+  readonly regions: MediaAssetRegion[];
+  readonly limitations: string[];
+  readonly extent: Extent;
+} => {
+  const kept: MediaAssetRegion[] = [];
+  const limitations: string[] = [];
+  for (const region of regions)
+    if (region.offset + region.length <= fileSize) kept.push(region);
+    else
+      limitations.push(
+        `${format} ${region.role} ${String(region.index)} declares bytes ${String(region.offset)}..${String(region.offset + region.length)} but the file ends at ${String(fileSize)}; the file is truncated and the region was not listed.`,
+      );
+  if (limitations.length === 0 && declaredEnd > fileSize)
+    limitations.push(
+      `${format} declares ${String(declaredEnd)} bytes but the file holds ${String(fileSize)}; the file is truncated.`,
+    );
+  const extent: Extent =
+    limitations.length > 0
+      ? "truncated"
+      : declaredEnd < fileSize
+        ? "trailing-bytes"
+        : "consistent";
+  if (extent === "trailing-bytes")
+    limitations.push(
+      `${String(fileSize - declaredEnd)} byte(s) follow the last declared ${format} region at offset ${String(declaredEnd)}; they were not interpreted.`,
+    );
+  return { regions: kept, limitations, extent };
+};
+
+const malformed = (
+  format: string,
+  detail: string,
+  offset: number,
+): ParseFailureError<"malformed"> => malformedInput(format, detail, { offset });
+
 const OPUS_TAGS = Buffer.from("OpusTags", "latin1");
 const OPUS_HEAD_BYTES = 19;
-// Two stream counts and at most one index per output channel (an octet).
-const MAX_INDEXED_OPUS_HEAD_BYTES = OPUS_HEAD_BYTES + 2 + 0xff;
 const TAGS_PREFIX_LIMIT = 12 + MAX_VENDOR_BYTES;
 
 /** RFC 3533 header_type bits. */
@@ -157,37 +215,11 @@ const readOggPage = async (
   };
 };
 
-/** RFC 7845 and RFC 8486: only these families store one index per output channel. */
-const opusIndexedRouting = (
-  packet: Buffer,
-  packetOffset: number,
-  channelCount: number,
-  mappingFamily: number,
-): Pick<OggOpusMetadata, "channel_mapping_table"> => {
-  if (mappingFamily !== 1 && mappingFamily !== 2 && mappingFamily !== 255)
-    return {};
-  const mapStart = OPUS_HEAD_BYTES + 2;
-  const mapEnd = mapStart + channelCount;
-  if (packet.length < mapEnd)
-    throw malformed(
-      "ogg-opus",
-      "the OpusHead packet ends before its channel mapping table is complete",
-      packetOffset + packet.length,
-    );
-  return {
-    channel_mapping_table: {
-      stream_count: packet[OPUS_HEAD_BYTES]!,
-      coupled_stream_count: packet[OPUS_HEAD_BYTES + 1]!,
-      output_channel_map: [...packet.subarray(mapStart, mapEnd)],
-    },
-  };
-};
-
 /** Ogg Opus: OpusHead / OpusTags pages and remaining examined pages. */
 export const oggOpusLayout = async (
   header: Buffer,
   fileSize: number,
-  read: AssetRead,
+  read: MediaAssetRead,
   limits: MediaAssetReaderLimits,
 ): Promise<MediaAssetLayout<OggOpusMetadata>> => {
   /** Read a bounded range by position without growing a prefix buffer across pages. */
@@ -201,6 +233,8 @@ export const oggOpusLayout = async (
   };
 
   const pages: OggPageRecord[] = [];
+  /** Pages of the Opus stream that carry the OpusTags packet, in order. */
+  const tagsPages: OggPageRecord[] = [];
   const tagsPrefixChunks: Buffer[] = [];
   let tagsPrefixBytes = 0;
   let headPacket: Buffer | undefined;
@@ -230,7 +264,7 @@ export const oggOpusLayout = async (
     if (pages.length === 0) {
       const headBytes = await readRange(
         page.packetOffset,
-        Math.min(page.packetLength, MAX_INDEXED_OPUS_HEAD_BYTES),
+        Math.min(page.packetLength, OPUS_HEAD_BYTES),
       );
       if (headBytes === "truncated") {
         cutOff = { kind: "truncated", requiredEnd: page.offset + page.length };
@@ -271,6 +305,7 @@ export const oggOpusLayout = async (
       ) {
         tagsPacketOpen = true;
         pages.push(page);
+        tagsPages.push(page);
         tagsPrefixChunks.push(probe);
         tagsPrefixBytes += probe.length;
         at = page.offset + page.length;
@@ -305,6 +340,7 @@ export const oggOpusLayout = async (
         `The OpusTags packet continues onto the page at offset ${String(page.offset)}, but that page does not set the continued-packet flag.`,
       );
     pages.push(page);
+    tagsPages.push(page);
     at = page.offset + page.length;
     if (!page.continues) {
       tagsComplete = true;
@@ -324,18 +360,17 @@ export const oggOpusLayout = async (
   // RFC 7845 section 3: OpusHead is alone on its page, and the audio data
   // begins on a fresh page after OpusTags. Bytes that break this are not read
   // as header fields; they are named here.
-  const headPage = pages[0]!;
-  if (headPage.continues || headPage.bytesAfterFirstPacket > 0)
+  const headPageRecord = pages[0]!;
+  if (headPageRecord.continues || headPageRecord.bytesAfterFirstPacket > 0)
     limitations.push(
       "The OpusHead page carries more than the single OpusHead packet RFC 7845 allows; only the OpusHead packet was read.",
     );
-  // Completing OpusTags ends the walk immediately after retaining that page.
-  const lastTagsPage = tagsComplete ? pages.at(-1) : undefined;
+  const lastTagsPage = tagsComplete ? tagsPages.at(-1) : undefined;
   if (lastTagsPage !== undefined && lastTagsPage.bytesAfterFirstPacket > 0)
     limitations.push(
       `The page at offset ${String(lastTagsPage.offset)} that ends OpusTags also starts another packet; RFC 7845 requires audio to begin on a fresh page.`,
     );
-  if ((headPage.headerType & OGG_BEGINNING_OF_STREAM) === 0)
+  if ((pages[0]!.headerType & OGG_BEGINNING_OF_STREAM) === 0)
     limitations.push(
       "The OpusHead page does not set the beginning-of-stream flag that RFC 7845 requires.",
     );
@@ -348,6 +383,7 @@ export const oggOpusLayout = async (
     // A finished page still declared packet continuation past EOF.
     truncated = true;
 
+  const headPage = pages[0]!;
   if (
     headPacket === undefined ||
     headPacket.length < OPUS_HEAD_BYTES ||
@@ -358,11 +394,10 @@ export const oggOpusLayout = async (
       "the first Ogg packet is not OpusHead",
       headPage.offset,
     );
-  // RFC 7845 section 5.1 reserves the upper four version bits for incompatible changes.
-  if ((headPacket[8]! & 0xf0) !== 0)
+  if (headPacket[8] !== 1)
     throw malformed(
       "ogg-opus",
-      "OpusHead version is not supported",
+      "OpusHead version is not 1",
       headPage.offset + 8,
     );
 
@@ -374,7 +409,7 @@ export const oggOpusLayout = async (
   const mappingFamily = head.u8(18);
 
   let vendor: string | null = null;
-  if (tagsPacketOpen) {
+  if (tagsPages.length > 0) {
     // Only the packet prefix that holds the vendor is assembled; comment
     // payloads, which may be large pictures, stay in their page regions.
     const tagsPrefix = Buffer.concat(tagsPrefixChunks, tagsPrefixBytes);
@@ -408,7 +443,10 @@ export const oggOpusLayout = async (
     }
   }
 
-  const pageEnd = at;
+  const pageEnd = pages.reduce(
+    (end, page) => Math.max(end, page.offset + page.length),
+    0,
+  );
   const regions: MediaAssetRegion[] = pages.map((page, index) => ({
     path: `pages/${String(index)}.bin`,
     role: "ogg-page" as const,
@@ -438,8 +476,6 @@ export const oggOpusLayout = async (
     limitations.push(
       `OpusTags still continues at offset ${String(pageEnd)}; later bytes were not classified as audio.`,
     );
-  } else if (!tagsComplete) {
-    regionsExamined = "unknown";
   } else if (pageEnd < fileSize) {
     // Bytes after the identification/comment pages are the opaque audio stream.
     regions.push({
@@ -468,12 +504,6 @@ export const oggOpusLayout = async (
       input_sample_rate: inputSampleRate,
       output_gain: outputGain,
       mapping_family: mappingFamily,
-      ...opusIndexedRouting(
-        headPacket,
-        headPage.packetOffset,
-        channelCount,
-        mappingFamily,
-      ),
       vendor,
       pages_read: pages.length,
       extent_check: extent,
@@ -502,7 +532,7 @@ const chunkLabel = (id: string): string =>
 export const riffXma2Layout = async (
   header: Buffer,
   fileSize: number,
-  read: AssetRead,
+  read: MediaAssetRead,
   limits: MediaAssetReaderLimits,
 ): Promise<MediaAssetLayout<RiffXma2Metadata>> => {
   let buffer = header;
@@ -552,15 +582,17 @@ export const riffXma2Layout = async (
 
   const declaredEnd = 8 + riffDeclaredSize;
   const containerEnd = Math.min(fileSize, declaredEnd);
-  const chunks: RiffXma2Metadata["chunks"] = [];
-  const completeChunks: RiffXma2Metadata["chunks"] = [];
+  const chunks: { id: string; offset: number; length: number }[] = [];
+  const completeChunks: { id: string; offset: number; length: number }[] = [];
   let at = 12;
+  let stopped = false;
   let incompleteFraming = false;
   const limitations: string[] = [];
   while (at + 8 <= containerEnd) {
     admitMediaAssetRegions(chunks.length + 1, limits);
     const headerBytes = await readRange(at, 8);
     if (headerBytes === "truncated") {
+      stopped = true;
       incompleteFraming = true;
       break;
     }
@@ -582,6 +614,7 @@ export const riffXma2Layout = async (
       break;
     }
     if (payloadEnd > containerEnd) {
+      stopped = true;
       incompleteFraming = true;
       limitations.push(
         `RIFF chunk ${chunkLabel(id)} at offset ${String(at)} declares ${String(size)} byte(s) extending past the RIFF form end at ${String(containerEnd)}; its declared range is kept in metadata but omitted from extractable regions.`,
@@ -592,6 +625,7 @@ export const riffXma2Layout = async (
     at = alignedEnd;
   }
   if (at < containerEnd && at + 8 > containerEnd) {
+    stopped = true;
     incompleteFraming = true;
     limitations.push(
       `A partial RIFF chunk header remains at offset ${String(at)} before the RIFF form end at ${String(declaredEnd)}; framing is incomplete.`,
@@ -686,13 +720,19 @@ export const riffXma2Layout = async (
   }));
   const fitted = fitRegions("riff-xma2", regions, fileSize, declaredEnd);
   const allLimitations = [...limitations, ...fitted.limitations];
-  const extent: AssetExtent = incompleteFraming ? "truncated" : fitted.extent;
+  const extent: Extent = incompleteFraming ? "truncated" : fitted.extent;
+  let regionsExamined: "complete" | "unknown" = "complete";
+  if (stopped || incompleteFraming) regionsExamined = "unknown";
 
   return {
     metadata: {
       kind: "riff-xma2",
       riff_declared_size: riffDeclaredSize,
-      chunks,
+      chunks: chunks.map((chunk) => ({
+        id: chunk.id,
+        offset: chunk.offset,
+        length: chunk.length,
+      })),
       format_tag: formatTag,
       channels,
       samples_per_sec: samplesPerSec,
@@ -705,7 +745,7 @@ export const riffXma2Layout = async (
     },
     regions: fitted.regions,
     limitations: allLimitations,
-    regionsExamined: incompleteFraming ? "unknown" : "complete",
+    regionsExamined,
   };
 };
 
@@ -791,6 +831,28 @@ export const bink2Layout = (
     audio_track_count: audioTrackCount,
     declared_size_field: declaredSizeField,
   };
+  if (unplaced !== undefined) {
+    // Without the revision's layout the track and frame tables cannot be
+    // placed; nothing after the fixed header is listed or interpreted.
+    const fitted = fitRegions("bink2", [], fileSize, declaredEnd);
+    return {
+      metadata: {
+        ...metadataBase,
+        audio_tracks: null,
+        frame_offset_table_offset: null,
+        frame_offset_table_bytes: null,
+        extent_check: fitted.extent,
+      },
+      regions: [],
+      limitations: [
+        unplaced,
+        ...fitted.limitations.filter(
+          (line) => !line.includes("follow the last declared"),
+        ),
+      ],
+      regionsExamined: "unknown",
+    };
+  }
   const tracksOffset =
     BINK2_FIXED_HEADER_BYTES +
     (revisionChar !== null && BINK2_EXTRA_WORD_REVISIONS.has(revisionChar)
@@ -799,7 +861,7 @@ export const bink2Layout = (
   // Per track: max decoded size words, then (sample rate, flags) pairs, then
   // track IDs, each as one 32-bit word per track.
   const tracksEnd = tracksOffset + 12 * audioTrackCount;
-  if (unplaced !== undefined || tracksEnd > declaredEnd) {
+  if (tracksEnd > declaredEnd) {
     const fitted = fitRegions("bink2", [], fileSize, declaredEnd);
     return {
       metadata: {
@@ -808,14 +870,11 @@ export const bink2Layout = (
         frame_offset_table_offset: null,
         frame_offset_table_bytes: null,
         extent_check:
-          unplaced === undefined && fitted.extent === "consistent"
-            ? "truncated"
-            : fitted.extent,
+          fitted.extent === "consistent" ? "truncated" : fitted.extent,
       },
       regions: [],
       limitations: [
-        unplaced ??
-          `Bink 2 audio track tables end at offset ${String(tracksEnd)} but the file declares only ${String(declaredEnd)} bytes; the audio track tables, frame-offset table and frames were not listed.`,
+        `Bink 2 audio track tables end at offset ${String(tracksEnd)} but the file declares only ${String(declaredEnd)} bytes; the audio track tables, frame-offset table and frames were not listed.`,
         ...fitted.limitations.filter(
           (line) => !line.includes("follow the last declared"),
         ),
@@ -838,7 +897,41 @@ export const bink2Layout = (
   // frame_count + 1 offsets; a u32 count keeps this a safe integer.
   const tableBytes = (frameCount + 1) * 4;
   const framesOffset = tableOffset + tableBytes;
-  const tableBeyondDeclaredEnd = framesOffset > declaredEnd;
+  if (framesOffset > declaredEnd) {
+    const fitted = fitRegions(
+      "bink2",
+      [
+        {
+          path: "frame-offsets.bin",
+          role: "frame-offset-table",
+          index: 0,
+          offset: tableOffset,
+          length: tableBytes,
+        },
+      ],
+      fileSize,
+      declaredEnd,
+    );
+    return {
+      metadata: {
+        ...metadataBase,
+        audio_tracks: audioTracks,
+        frame_offset_table_offset: tableOffset,
+        frame_offset_table_bytes: tableBytes,
+        extent_check: fitted.extent,
+      },
+      regions: [],
+      limitations: [
+        `Bink 2 header tables end at offset ${String(framesOffset)} but the file declares only ${String(declaredEnd)} bytes; the frame-offset table and frames were not listed.`,
+        ...fitted.limitations.filter(
+          (line) =>
+            !line.includes("follow the last declared") &&
+            !line.includes("was not listed"),
+        ),
+      ],
+      regionsExamined: "unknown",
+    };
+  }
   const regions: MediaAssetRegion[] = [
     {
       path: "frame-offsets.bin",
@@ -865,18 +958,9 @@ export const bink2Layout = (
       frame_offset_table_bytes: tableBytes,
       extent_check: fitted.extent,
     },
-    regions: tableBeyondDeclaredEnd ? [] : fitted.regions,
-    limitations: tableBeyondDeclaredEnd
-      ? [
-          `Bink 2 header tables end at offset ${String(framesOffset)} but the file declares only ${String(declaredEnd)} bytes; the frame-offset table and frames were not listed.`,
-          ...fitted.limitations.filter(
-            (line) =>
-              !line.includes("follow the last declared") &&
-              !line.includes("was not listed"),
-          ),
-        ]
-      : fitted.limitations,
-    regionsExamined: tableBeyondDeclaredEnd ? "unknown" : "complete",
+    regions: fitted.regions,
+    limitations: fitted.limitations,
+    regionsExamined: "complete",
   };
 };
 

@@ -1,4 +1,8 @@
-import { metadataReportSubjectFacts } from "../apple/machoTargetSelection.js";
+import {
+  metadataReportSubjectFormat,
+  type MachoTargetSelection,
+} from "../apple/machoTargetSelection.js";
+import { binaryMetadataArchitecture } from "../binaryMetadataArchitecture.js";
 import { evidenceFileTarget } from "../evidence.js";
 import type { AnalysisError } from "../analysisErrorBase.js";
 import { ok, type Result } from "../result.js";
@@ -11,18 +15,21 @@ import type { AnalysisViewParent } from "./analysisViewParent.js";
  */
 export const requireMetadataReportSubject = (
   parent: AnalysisViewParent,
-  report: Parameters<typeof metadataReportSubjectFacts>[0] & {
+  report: {
+    readonly format: "elf" | "pe" | "macho" | "wasm";
+    readonly architecture: string;
     readonly artifact: { readonly sha256: string };
+    readonly selected_slice?: MachoTargetSelection;
   },
   message: string,
 ): Result<void, AnalysisError> => {
   const subject = evidenceFileTarget(parent);
-  const { format, architecture } = metadataReportSubjectFacts(report);
   if (
     subject == null ||
     subject.sha256 !== report.artifact.sha256 ||
-    subject.format !== format ||
-    subject.architecture !== (architecture ?? null)
+    subject.format !== metadataReportSubjectFormat(report) ||
+    subject.architecture !==
+      (binaryMetadataArchitecture(report.architecture) ?? null)
   )
     return invalidAnalysisViewSubject(message);
   return ok(undefined);

@@ -47,6 +47,52 @@ const allowanceText = (node, source) => {
     : normalized(name.initializer, source);
 };
 
+const parse = (content, path) =>
+  ts.createSourceFile(path, content, ts.ScriptTarget.Latest, true);
+
+/**
+ * Each fixed-ceiling declaration in one file, keyed by the allowance text it
+ * names: a call to one of `FIXED_CEILING_HELPERS`, or an inline `fixedAllowance: { ... }`
+ * object. Forwarding an existing allowance (`fixedAllowance: cause.fixedAllowance`)
+ * declares nothing and is not listed.
+ *
+ * @param {string} content
+ * @param {string} path
+ * @returns {Map<string, number>} allowance text to its declaration line
+ */
+export const fixedCeilingDeclarations = (content, path) => {
+  const source = parse(content, path);
+  const found = new Map();
+  const record = (allowance, node) => {
+    const text = allowanceText(allowance, source);
+    if (!found.has(text))
+      found.set(
+        text,
+        source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+      );
+  };
+  const visit = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      FIXED_CEILING_HELPERS.has(node.expression.text)
+    ) {
+      const allowance =
+        node.arguments[FIXED_CEILING_HELPERS.get(node.expression.text)];
+      if (allowance !== undefined) record(allowance, node);
+    }
+    if (
+      ts.isPropertyAssignment(node) &&
+      propertyName(node) === "fixedAllowance" &&
+      ts.isObjectLiteralExpression(node.initializer)
+    )
+      record(node.initializer, node);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+};
+
 /**
  * How many visible option literals author recovery without naming an owner.
  * A conditional chooses between option objects, so each branch counts.
@@ -71,57 +117,39 @@ const authoredOnly = (options) => {
 };
 
 /**
- * Collect fixed-ceiling declaration lines and refusals whose only recovery
- * is an authored remediationAction. Forwarded or inferred options keep
- * their existing treatment.
+ * Count refusals whose only recovery is an authored `remediationAction`: a
+ * `new AnalysisResourceConstraintError(...)` (options are the fifth argument)
+ * or `parseLimitConstraint(...)` (options are the fourth). Options built by a
+ * helper, a variable or a spread are trusted, as the typed-refusal lint rule
+ * trusts them.
  *
  * @param {string} content
  * @param {string} path
+ * @returns {number}
  */
-export const fixedCeilingFacts = (content, path) => {
-  const source = ts.createSourceFile(
-    path,
-    content,
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const countAuthored =
-    content.includes("AnalysisResourceConstraintError") ||
-    content.includes("parseLimitConstraint");
-  const declarations = new Map();
-  let authoredOnlyRefusals = 0;
-  const record = (allowance, node) => {
-    const text = allowanceText(allowance, source);
-    if (!declarations.has(text))
-      declarations.set(
-        text,
-        source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-      );
-  };
+export const authoredOnlyRefusalCount = (content, path) => {
+  if (
+    !content.includes("AnalysisResourceConstraintError") &&
+    !content.includes("parseLimitConstraint")
+  )
+    return 0;
+  const source = parse(content, path);
+  let count = 0;
   const visit = (node) => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      const name = node.expression.text;
-      const index = FIXED_CEILING_HELPERS.get(name);
-      if (index !== undefined && node.arguments[index] !== undefined)
-        record(node.arguments[index], node);
-      if (countAuthored && name === "parseLimitConstraint")
-        authoredOnlyRefusals += authoredOnly(node.arguments[3]);
-    } else if (
-      countAuthored &&
+    if (
       ts.isNewExpression(node) &&
       ts.isIdentifier(node.expression) &&
       node.expression.text === "AnalysisResourceConstraintError"
-    ) {
-      authoredOnlyRefusals += authoredOnly(node.arguments?.[4]);
-    } else if (
-      ts.isPropertyAssignment(node) &&
-      propertyName(node) === "fixedAllowance" &&
-      ts.isObjectLiteralExpression(node.initializer)
-    ) {
-      record(node.initializer, node);
-    }
+    )
+      count += authoredOnly(node.arguments?.[4]);
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "parseLimitConstraint"
+    )
+      count += authoredOnly(node.arguments[3]);
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { declarations, authoredOnlyRefusals };
+  return count;
 };

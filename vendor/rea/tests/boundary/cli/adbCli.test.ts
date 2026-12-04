@@ -811,9 +811,7 @@ exit 0
     expect(JSON.parse(result.stdout)).toMatchObject({
       code: "invalid_request",
     });
-    await expect(readFile(workspace.path("invoked"))).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(readFile(workspace.path("invoked"))).rejects.toThrow();
     await expect(lstat(output)).rejects.toMatchObject({ code: "ENOENT" });
   },
 );

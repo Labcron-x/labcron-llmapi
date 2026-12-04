@@ -242,6 +242,15 @@ const decodeVersion = (content: Uint8Array): string | null => {
   return `${String(majorHigh * 10 + majorLow)}.${String(minor)}`;
 };
 
+/** The LabVIEW version recorded by the first decodable `vers` record. */
+const versionOf = (sections: readonly Uint8Array[]): string | null => {
+  for (const section of sections) {
+    const version = decodeVersion(section);
+    if (version !== null) return version;
+  }
+  return null;
+};
+
 /**
  * Parse one complete RSRC container: header, block-info list, and every block
  * section. Every declared range is checked against the section that owns it,
@@ -358,11 +367,8 @@ export const parseLabviewRsrc = (
       );
 
     const blocks: LabviewBlock[] = [];
-    let labviewVersion: string | null = null;
+    const versionSections: Uint8Array[] = [];
     let sawVersionSection = false;
-    let blockDiagram: LabviewPresence = "absent";
-    let frontPanel: LabviewPresence = "absent";
-    let programTree = false;
     const budget: DecodeBudget = {
       decodedRemaining: MAX_DECODED_BYTES,
       inputRemaining: MAX_COMPRESSED_BYTES,
@@ -471,7 +477,7 @@ export const parseLabviewRsrc = (
         if (identifier === "vers") {
           sawVersionSection = true;
           if (decoded.coding === "none" || decoded.coding === "zlib")
-            labviewVersion ??= decodeVersion(decoded.decoded ?? stored);
+            versionSections.push(decoded.decoded ?? stored);
         }
         sections.push({
           index: declaredIndex,
@@ -484,6 +490,14 @@ export const parseLabviewRsrc = (
         });
       }
       blocks.push({ identifier, sections });
+    }
+
+    const labviewVersion = versionOf(versionSections);
+    // One pass derives every block fact the caller and report need.
+    let blockDiagram: LabviewPresence = "absent";
+    let frontPanel: LabviewPresence = "absent";
+    let programTree = false;
+    for (const { identifier } of blocks) {
       if (identifier.startsWith("BDH")) blockDiagram = "present";
       else if (identifier.startsWith("FPH")) frontPanel = "present";
       if (identifier === "LVzp") programTree = true;

@@ -20,22 +20,6 @@ interface ReassembledBlobSummary {
   readonly chunksCrcValid: boolean;
 }
 
-const entrySource = ({
-  page_index,
-  entry_index,
-  file_offset,
-  namespace_id,
-  key,
-  keyId,
-}: RawBlobChunk | RawBlobIndex) => ({
-  page_index,
-  entry_index,
-  file_offset,
-  namespace_id,
-  key,
-  keyId,
-});
-
 /** Reassemble v2 multi-chunk `BLOB_IDX` + `BLOB_DATA` items and surface orphan chunks. */
 export const reassembleNvsV2Blobs = async (
   indices: readonly RawBlobIndex[],
@@ -52,10 +36,10 @@ export const reassembleNvsV2Blobs = async (
       onCheckpoint?.();
     }
     const ch = chunks[i]!;
-    let byKey = bestByNsKey.get(ch.namespace_id);
+    let byKey = bestByNsKey.get(ch.nsIndex);
     if (byKey === undefined) {
       byKey = new Map<string, Map<number, RawBlobChunk>>();
-      bestByNsKey.set(ch.namespace_id, byKey);
+      bestByNsKey.set(ch.nsIndex, byKey);
     }
     let byChunkIndex = byKey.get(ch.keyId);
     if (byChunkIndex === undefined) {
@@ -67,7 +51,7 @@ export const reassembleNvsV2Blobs = async (
       existing === undefined ||
       ch.pageSeqNo > existing.pageSeqNo ||
       (ch.pageSeqNo === existing.pageSeqNo &&
-        ch.entry_index > existing.entry_index)
+        ch.entryIndex > existing.entryIndex)
     ) {
       byChunkIndex.set(ch.chunkIndex, ch);
     }
@@ -85,7 +69,21 @@ export const reassembleNvsV2Blobs = async (
     sortedByNsKey.set(nsIndex, sortedByKey);
   }
 
-  const claimedChunks = new Set<RawBlobChunk>();
+  const claimedChunks = new Map<number, Map<string, Set<number>>>();
+  const markChunkClaimed = (ch: RawBlobChunk): void => {
+    let byKey = claimedChunks.get(ch.nsIndex);
+    if (byKey === undefined) {
+      byKey = new Map<string, Set<number>>();
+      claimedChunks.set(ch.nsIndex, byKey);
+    }
+    let indicesSet = byKey.get(ch.keyId);
+    if (indicesSet === undefined) {
+      indicesSet = new Set<number>([ch.chunkIndex]);
+      byKey.set(ch.keyId, indicesSet);
+    } else {
+      indicesSet.add(ch.chunkIndex);
+    }
+  };
   const reassemblyCache = new Map<
     number,
     Map<string, Map<number, ReassembledBlobSummary>>
@@ -99,10 +97,10 @@ export const reassembleNvsV2Blobs = async (
     }
     const idx = indices[i]!;
     const rangeKey = ((idx.chunkStart & 0xff) << 8) | (idx.chunkCount & 0xff);
-    let cacheByKey = reassemblyCache.get(idx.namespace_id);
+    let cacheByKey = reassemblyCache.get(idx.nsIndex);
     if (cacheByKey === undefined) {
       cacheByKey = new Map<string, Map<number, ReassembledBlobSummary>>();
-      reassemblyCache.set(idx.namespace_id, cacheByKey);
+      reassemblyCache.set(idx.nsIndex, cacheByKey);
     }
     let cacheByRange = cacheByKey.get(idx.keyId);
     if (cacheByRange === undefined) {
@@ -111,7 +109,7 @@ export const reassembleNvsV2Blobs = async (
     }
     let summary = cacheByRange.get(rangeKey);
     if (summary === undefined) {
-      const seriesChunks = sortedByNsKey.get(idx.namespace_id)?.get(idx.keyId);
+      const seriesChunks = sortedByNsKey.get(idx.nsIndex)?.get(idx.keyId);
       if (seriesChunks === undefined || idx.chunkCount === 0) {
         summary = {
           joinedLength: 0,
@@ -135,7 +133,7 @@ export const reassembleNvsV2Blobs = async (
         for (const ch of seriesChunks) {
           if (ch.chunkIndex < idx.chunkStart) continue;
           if (ch.chunkIndex >= endChunk) break;
-          claimedChunks.add(ch);
+          markChunkClaimed(ch);
           matchedCount += 1;
           if (!ch.crcValid) chunksCrcValid = false;
           joinedLength += ch.payload.length;
@@ -169,7 +167,12 @@ export const reassembleNvsV2Blobs = async (
       512 + idx.key.length * 2 + summary.previewHex.length * 2,
     );
     out.push({
-      ...entrySource(idx),
+      page_index: idx.pageIndex,
+      entry_index: idx.entryIndex,
+      file_offset: idx.fileOffset,
+      namespace_id: idx.nsIndex,
+      key: idx.key,
+      keyId: idx.keyId,
       data_type: "blob_v2",
       raw_type_code: ITEM_TYPE.BLOB_IDX,
       span: 1,
@@ -191,11 +194,12 @@ export const reassembleNvsV2Blobs = async (
       onCheckpoint?.();
     }
     const ch = chunks[i]!;
+    const claimed =
+      claimedChunks.get(ch.nsIndex)?.get(ch.keyId)?.has(ch.chunkIndex) === true;
     const winner = bestByNsKey
-      .get(ch.namespace_id)
+      .get(ch.nsIndex)
       ?.get(ch.keyId)
       ?.get(ch.chunkIndex);
-    const claimed = winner !== undefined && claimedChunks.has(winner);
     // The copy a recovered blob used is part of that blob. An older copy of
     // the same chunk, which an interrupted page move leaves, is reported as a
     // superseded copy only when the newer replacement passed payload CRC.
@@ -206,7 +210,12 @@ export const reassembleNvsV2Blobs = async (
         Math.min(ch.payload.length, MAX_BLOB_PREVIEW_BYTES) * 4,
     );
     out.push({
-      ...entrySource(ch),
+      page_index: ch.pageIndex,
+      entry_index: ch.entryIndex,
+      file_offset: ch.fileOffset,
+      namespace_id: ch.nsIndex,
+      key: ch.key,
+      keyId: ch.keyId,
       data_type: claimed ? "blob_data_copy" : "blob_data_orphan",
       raw_type_code: ITEM_TYPE.BLOB_DATA,
       span: ch.span,

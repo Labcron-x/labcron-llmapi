@@ -14,6 +14,7 @@ import { managedReconstructionImportResultSchema } from "#dist/domain/managed/ma
 import { verifyManagedAppManifest } from "./manifest.mjs";
 
 /** @typedef {import("#dist/domain/binaryTargetTypes.js").BinaryTarget} BinaryTarget */
+/** @typedef {import("#dist/domain/evidence.js").Evidence} Evidence */
 /** @typedef {ReturnType<typeof inspectManagedMembersBytes>} ManagedMemberInspection */
 /** @typedef {ManagedMemberInspection["methods"][number]} ManagedMethod */
 
@@ -286,7 +287,7 @@ async function runOptionalIlspyOracle(context) {
     csharp.length <= 65_536,
     "ilspycmd C# output exceeded the managed reconstruction import bound",
   );
-  const { evidenceId, imported } = importIlspyReconstruction({
+  const reconstruction = importIlspyReconstruction({
     sample,
     method,
     members,
@@ -294,6 +295,9 @@ async function runOptionalIlspyOracle(context) {
     executableSha256,
     csharp,
   });
+  const imported = managedReconstructionImportResultSchema.parse(
+    reconstruction.normalized_result,
+  );
   return {
     env: "REA_ILSPY_CMD_PATH",
     configured: true,
@@ -317,7 +321,7 @@ async function runOptionalIlspyOracle(context) {
       class_listing_sha256: context.sha256(Buffer.from(listOutput)),
       decompiled_csharp_sha256: context.sha256(Buffer.from(csharp)),
       decompiled_csharp_bytes: Buffer.byteLength(csharp),
-      imported_evidence_id: evidenceId,
+      imported_evidence_id: reconstruction.evidence_id,
       reconstruction_id: imported.reconstruction_id,
       canonical_observation:
         imported.methods[0]?.validation.canonical_observation ?? null,
@@ -337,6 +341,7 @@ async function runOptionalIlspyOracle(context) {
  *   readonly executableSha256: string;
  *   readonly csharp: string;
  * }} input
+ * @returns {Evidence}
  */
 function importIlspyReconstruction({
   sample,
@@ -391,7 +396,7 @@ function importIlspyReconstruction({
     imported.summary.decompiled_csharp_methods === 1,
     "managed reconstruction import did not record one decompiled C# method",
   );
-  return { evidenceId: reconstructionImport.value.evidence_id, imported };
+  return reconstructionImport.value;
 }
 
 /** @param {string} path */

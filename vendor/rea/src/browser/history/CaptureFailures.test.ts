@@ -1,4 +1,3 @@
-import { v8HeapExhaustionFailure } from "../../../tests/fixtures/providerProcess.js";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -67,9 +66,24 @@ it.each([
     });
     const stderr =
       "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\r\n";
-    const cause = v8HeapExhaustionFailure("Decoder failed", stderr, {
+    const cause = new OwnedCommandFailure("process", "Decoder failed", {
+      stdout: { text: "", bytes: 0, observedBytes: 0 },
+      stderr: {
+        text: stderr,
+        bytes: Buffer.byteLength(stderr),
+        observedBytes: Buffer.byteLength(stderr),
+      },
       exitCode,
       signal,
+      runtimeExhaustion: {
+        runtime: "v8",
+        area: "heap",
+        stream: "stderr",
+        line: stderr.trim(),
+        lineComplete: true,
+        truncated: false,
+        invalidUtf8: false,
+      },
     });
     const projected = analysisErrorProjectionSchema.parse(
       projectAnalysisError(historicalCaptureFailure(input, cause, "decoder")),

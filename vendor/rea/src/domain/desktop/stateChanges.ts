@@ -5,7 +5,7 @@ import { holdsTagOnly, pairMembers } from "./memberPairing.js";
 import { memberLookup } from "./viewPointer.js";
 import { zipEntryAt, zipLeavesOut } from "./zipView.js";
 import { isRecord } from "../../kernel/isRecord.js";
-import { boundedList } from "../boundedList.js";
+import { boundedList, type BoundedList } from "../boundedList.js";
 
 const MAX_LISTED = 100;
 
@@ -39,14 +39,11 @@ interface PointerPath {
 
 const found = (): Found => ({ listed: [], count: 0 });
 
-const pointerOf = (path: PointerPath): string =>
-  path.segments.map((segment) => `/${segment}`).join("");
-
 /** Count a value, building its pointer only when it is listed. */
 const note = (into: Found, path: PointerPath): void => {
   into.count += 1;
   if (into.listed.length < MAX_LISTED && path.length <= MAX_LISTED_POINTER)
-    into.listed.push(pointerOf(path));
+    into.listed.push(path.segments.map((segment) => `/${segment}`).join(""));
 };
 
 /**
@@ -143,31 +140,46 @@ const walk = (
     path.length -= segment.length + 1;
   };
   if (Array.isArray(from) && into.keyed === true) {
-    const list = pointerOf(path);
     const members = keyedMembers(from, other, {
       older: into.older === true,
-      list,
-      format: into.format?.(list, into.older === true),
-      otherFormat: into.format?.(list, into.older !== true),
+      list: path.segments.map((segment) => `/${segment}`).join(""),
+      format: into.format?.(
+        path.segments.map((segment) => `/${segment}`).join(""),
+        into.older === true,
+      ),
+      otherFormat: into.format?.(
+        path.segments.map((segment) => `/${segment}`).join(""),
+        into.older !== true,
+      ),
     });
     from.forEach((item, index) => {
       const member = members[index];
       if (member !== undefined) visit(member.key, item, member.counterpart);
     });
-  } else if (Array.isArray(from) || isRecord(from)) {
-    // Give object keys to the lookup together so an array is searched once.
+  } else if (Array.isArray(from)) {
     const lookup = memberLookup(
       other,
-      Array.isArray(from) ? [] : Object.keys(from),
-      into.format?.(pointerOf(path), into.older !== true),
+      [],
+      into.format?.(
+        path.segments.map((segment) => `/${segment}`).join(""),
+        into.older !== true,
+      ),
     );
-    if (Array.isArray(from))
-      from.forEach((item, index) =>
-        visit(String(index), item, lookup(String(index))),
-      );
-    else
-      for (const [key, item] of Object.entries(from))
-        visit(key, item, lookup(key));
+    from.forEach((item, index) =>
+      visit(String(index), item, lookup(String(index))),
+    );
+  } else if (isRecord(from)) {
+    // The keys go to the lookup together, so an array compared with an object is searched once per field set.
+    const lookup = memberLookup(
+      other,
+      Object.keys(from),
+      into.format?.(
+        path.segments.map((segment) => `/${segment}`).join(""),
+        into.older !== true,
+      ),
+    );
+    for (const [key, item] of Object.entries(from))
+      visit(key, item, lookup(key));
   }
 };
 
@@ -198,21 +210,25 @@ const compareTrees = (
 };
 
 /** Each list bounded to `MAX_LISTED`, with how many it held in all. */
-const listedDifference = (
-  kind: DesktopStateDifference["kind"],
+const listed = (
   added: readonly string[],
   removed: readonly string[],
   changed: readonly string[],
-): DesktopStateDifference => ({
-  kind,
-  added: boundedList(added, MAX_LISTED).items,
-  removed: boundedList(removed, MAX_LISTED).items,
-  changed: boundedList(changed, MAX_LISTED).items,
-  added_count: added.length,
-  removed_count: removed.length,
-  changed_count: changed.length,
-  complete: true,
-});
+) => {
+  const total = ({ items, omitted }: BoundedList<string>) =>
+    items.length + omitted;
+  const a = boundedList(added, MAX_LISTED);
+  const r = boundedList(removed, MAX_LISTED);
+  const c = boundedList(changed, MAX_LISTED);
+  return {
+    added: a.items,
+    removed: r.items,
+    changed: c.items,
+    added_count: total(a),
+    removed_count: total(r),
+    changed_count: total(c),
+  };
+};
 
 const compareMaps = (
   kind: DesktopStateDifference["kind"],
@@ -228,7 +244,11 @@ const compareMaps = (
     else if (previous !== value) changed.push(key);
   }
   for (const key of before.keys()) if (!after.has(key)) removed.push(key);
-  return listedDifference(kind, added, removed, changed);
+  return {
+    kind,
+    ...listed(added, removed, changed),
+    complete: true,
+  };
 };
 
 /** Lines whose count differs between versions, as a multiset difference. */
@@ -251,7 +271,11 @@ const lineDifference = (
     for (let index = 0; index < count; index += 1) added.push(line);
     for (let index = 0; index > count; index -= 1) removed.push(line);
   }
-  return listedDifference("lines", added, removed, []);
+  return {
+    kind: "lines",
+    ...listed(added, removed, []),
+    complete: true,
+  };
 };
 
 /**
@@ -270,13 +294,6 @@ const keyEntries = (view: JsonValue): Map<string, string> => {
           JSON.stringify(value),
         );
   return entries;
-};
-
-/** Convert a keyEntries identifier into a pointer into the key file view. */
-export const keyEntryPointer = (entry: string): string => {
-  const separator = entry.lastIndexOf("/");
-  const group = escapeJsonPointerToken(entry.slice(0, separator));
-  return `/groups/${group}${entry.slice(separator)}`;
 };
 
 const tablesOf = (view: JsonValue): Record<string, JsonValue> =>

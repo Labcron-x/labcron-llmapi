@@ -6,12 +6,11 @@ import type { JsonValue } from "../jsonValue.js";
 import {
   createJavaScriptApplicationEdge,
   createJavaScriptApplicationGraph,
+  createJavaScriptApplicationNode,
   type JavaScriptApplicationGraph,
 } from "./javascriptApplicationGraph.js";
 import {
-  graphComparisonInput,
   artifactEvidence,
-  fixtureNode,
   completeCoverage,
 } from "./javascriptApplicationGraph.fixture.js";
 import { compareJavaScriptApplicationVersions } from "./javascriptApplicationVersionComparison.js";
@@ -28,27 +27,31 @@ const buildGraph = (
   version: number,
 ): JavaScriptApplicationGraph => {
   const nodes = ["a", "b", "c"].map((name) =>
-    fixtureNode(
-      "javascript-module",
-      {
+    createJavaScriptApplicationNode({
+      kind: "javascript-module",
+      identity: {
         strategy: "canonical-path",
         stability: "artifact-version",
         artifact_sha256: artifactSha,
         path: `${name}.js`,
       },
-      `${name}.js`,
-      {
-        structural_fingerprint_sha256: name
-          .charCodeAt(0)
-          .toString(16)
-          .padStart(64, "0"),
-        structural_fingerprint_algorithm: "fixture",
-        source_sha256: (name === "b" ? version : 0)
-          .toString(16)
-          .padStart(64, "0"),
-      },
-      artifactEvidence(artifactSha, `${name}.js`),
-    ),
+      observations: [
+        {
+          label: `${name}.js`,
+          properties: {
+            structural_fingerprint_sha256: name
+              .charCodeAt(0)
+              .toString(16)
+              .padStart(64, "0"),
+            structural_fingerprint_algorithm: "fixture",
+            source_sha256: (name === "b" ? version : 0)
+              .toString(16)
+              .padStart(64, "0"),
+          },
+          evidence: artifactEvidence(artifactSha, `${name}.js`),
+        },
+      ],
+    }),
   );
   const [a, b, c] = nodes;
   if (a === undefined || b === undefined || c === undefined)
@@ -79,23 +82,38 @@ const buildGraph = (
 };
 
 const compare = () =>
-  compareJavaScriptApplicationVersions(
-    graphComparisonInput(buildGraph(LEFT_SHA, 1), buildGraph(RIGHT_SHA, 2)),
-  );
+  compareJavaScriptApplicationVersions({
+    left: {
+      evidenceId: `ev_${"1".repeat(64)}`,
+      rootArtifactSha256: LEFT_SHA,
+      graph: buildGraph(LEFT_SHA, 1),
+    },
+    right: {
+      evidenceId: `ev_${"2".repeat(64)}`,
+      rootArtifactSha256: RIGHT_SHA,
+      graph: buildGraph(RIGHT_SHA, 2),
+    },
+    leftNativeEvidence: [],
+    rightNativeEvidence: [],
+  });
 
 const unrelatedNode = (artifactSha: string) =>
-  fixtureNode(
-    "javascript-chunk",
-    {
+  createJavaScriptApplicationNode({
+    kind: "javascript-chunk",
+    identity: {
       strategy: "canonical-path",
       stability: "artifact-version",
       artifact_sha256: artifactSha,
       path: "unrelated.js",
     },
-    "unrelated.js",
-    {},
-    artifactEvidence(artifactSha, "unrelated.js"),
-  );
+    observations: [
+      {
+        label: "unrelated.js",
+        properties: {},
+        evidence: artifactEvidence(artifactSha, "unrelated.js"),
+      },
+    ],
+  });
 
 const nativeEvidence = (sha256: string | undefined, ordinal: number) =>
   createEvidence(
@@ -121,23 +139,27 @@ const occurrenceGraph = (
   occurrence: JsonValue,
 ): JavaScriptApplicationGraph => {
   const sourceSha256 = "c".repeat(64);
-  const module = fixtureNode(
-    "javascript-module",
-    {
+  const module = createJavaScriptApplicationNode({
+    kind: "javascript-module",
+    identity: {
       strategy: "artifact-local-key",
       stability: "artifact-version",
       artifact_sha256: sourceSha256,
       namespace: "source-module",
       key: `${rootSha256}:main.js`,
     },
-    "main.js",
-    {
-      semantic_role: "source-module",
-      source_sha256: sourceSha256,
-      file_occurrence: occurrence,
-    },
-    artifactEvidence(sourceSha256, "main.js"),
-  );
+    observations: [
+      {
+        label: "main.js",
+        properties: {
+          semantic_role: "source-module",
+          source_sha256: sourceSha256,
+          file_occurrence: occurrence,
+        },
+        evidence: artifactEvidence(sourceSha256, "main.js"),
+      },
+    ],
+  });
   return createJavaScriptApplicationGraph({
     schema: "JavaScriptApplicationGraph",
     root_node_ids: [module.node_id],
@@ -192,9 +214,20 @@ it.each(occurrenceDifferences)(
     const left = occurrenceGraph(LEFT_SHA, leftOccurrence);
     const right = occurrenceGraph(RIGHT_SHA, rightOccurrence);
     const original = JSON.stringify([left, right]);
-    const result = compareJavaScriptApplicationVersions(
-      graphComparisonInput(left, right),
-    );
+    const result = compareJavaScriptApplicationVersions({
+      left: {
+        evidenceId: `ev_${"1".repeat(64)}`,
+        rootArtifactSha256: LEFT_SHA,
+        graph: left,
+      },
+      right: {
+        evidenceId: `ev_${"2".repeat(64)}`,
+        rootArtifactSha256: RIGHT_SHA,
+        graph: right,
+      },
+      leftNativeEvidence: [],
+      rightNativeEvidence: [],
+    });
 
     expect(result.items).toMatchObject([
       {
@@ -321,12 +354,20 @@ describe("application version comparison graph ownership", () => {
         coverage: { ...graph.coverage, limits },
       });
     };
-    const result = compareJavaScriptApplicationVersions(
-      graphComparisonInput(
-        withLimits(buildGraph(LEFT_SHA, 1), leftLimits),
-        withLimits(buildGraph(RIGHT_SHA, 2), rightLimits),
-      ),
-    );
+    const result = compareJavaScriptApplicationVersions({
+      left: {
+        evidenceId: `ev_${"1".repeat(64)}`,
+        rootArtifactSha256: LEFT_SHA,
+        graph: withLimits(buildGraph(LEFT_SHA, 1), leftLimits),
+      },
+      right: {
+        evidenceId: `ev_${"2".repeat(64)}`,
+        rootArtifactSha256: RIGHT_SHA,
+        graph: withLimits(buildGraph(RIGHT_SHA, 2), rightLimits),
+      },
+      leftNativeEvidence: [],
+      rightNativeEvidence: [],
+    });
     const expectedLimits = [leftLimits[0]!, rightLimits[0]!];
     const changed = result.graph.edges.find(
       ({ relation }) => relation === "changed_from",
@@ -406,12 +447,20 @@ describe("version comparison coverage", () => {
     left: JavaScriptApplicationGraph["coverage"],
     right: JavaScriptApplicationGraph["coverage"],
   ) =>
-    compareJavaScriptApplicationVersions(
-      graphComparisonInput(
-        withCoverage(buildGraph(LEFT_SHA, 1), left),
-        withCoverage(buildGraph(RIGHT_SHA, 2), right),
-      ),
-    );
+    compareJavaScriptApplicationVersions({
+      left: {
+        evidenceId: `ev_${"1".repeat(64)}`,
+        rootArtifactSha256: LEFT_SHA,
+        graph: withCoverage(buildGraph(LEFT_SHA, 1), left),
+      },
+      right: {
+        evidenceId: `ev_${"2".repeat(64)}`,
+        rootArtifactSha256: RIGHT_SHA,
+        graph: withCoverage(buildGraph(RIGHT_SHA, 2), right),
+      },
+      leftNativeEvidence: [],
+      rightNativeEvidence: [],
+    });
   type Coverage = JavaScriptApplicationGraph["coverage"];
   const unknown = (status: "unknown" | "unavailable"): Coverage => ({
     status,

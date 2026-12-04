@@ -1,4 +1,3 @@
-import type { EvidenceInspectionRecords } from "../../domain/evidenceRecordSummary.js";
 import { bindSnapshotReplayExecution } from "./SessionEvidenceReuse.js";
 import type { AnalysisProfileCommitment } from "../../domain/analysisProfile.js";
 import { analysisProfilesEqual } from "../../domain/analysisProfile.js";
@@ -43,7 +42,6 @@ import {
   replaysOnlyFromImportedSnapshot,
 } from "./AnalysisSnapshotCache.js";
 import { InvestigationRecords } from "../investigation/InvestigationRecords.js";
-import { overwriteExceptOpenTarget } from "./openTargetOverwrite.js";
 import {
   ArtifactResourceScope,
   ArtifactReaderFailure,
@@ -153,10 +151,6 @@ export abstract class BinarySessionRecords {
     return this.#records.admitRecoveryObservation(input, operation, additional);
   }
 
-  retainedEvidenceCount(): number {
-    return this.#records.statistics().evidenceRecords;
-  }
-
   hasEvidence(evidenceId: string): boolean {
     return this.#records.hasEvidence(evidenceId);
   }
@@ -170,16 +164,8 @@ export abstract class BinarySessionRecords {
     return this.#records.evidenceForAnalysis(evidenceId);
   }
 
-  recordsForAnalysis(): readonly Evidence[] {
-    return this.#records.recordsForAnalysis();
-  }
-
   exportEvidenceBundle(): EvidenceBundle {
     return this.#records.exportEvidenceBundle();
-  }
-
-  evidenceInspectionRecords(): EvidenceInspectionRecords {
-    return this.#records.evidenceInspectionRecords();
   }
 
   /** Borrow the record owner's immutable bundle for read-only workflows. */
@@ -200,15 +186,7 @@ export abstract class BinarySessionRecords {
   ): Promise<
     Result<{ readonly path: string; readonly bytes: number }, AnalysisError>
   > {
-    return writeSnapshotFile(
-      snapshot,
-      path,
-      overwriteExceptOpenTarget(
-        overwrite,
-        this.activeAnalysisBinding()?.target,
-      ),
-      this.fileResources,
-    );
+    return writeSnapshotFile(snapshot, path, overwrite, this.fileResources);
   }
 
   /** Retry retained target reads and snapshot files at the owning session shutdown. */

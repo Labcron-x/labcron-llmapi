@@ -91,12 +91,6 @@ export const projectNibViewHierarchy = (
   ) =>
     object.repeated_values?.[key] ??
     (Object.hasOwn(object.values, key) ? [object.values[key]!] : []);
-  const collectionMembersForReference = (value: JsonValue | undefined) => {
-    const reference = nibObjectReference(value);
-    return nibCollectionMembers(
-      reference === null ? undefined : byId.get(reference),
-    );
-  };
   const addReference = (value: JsonValue, parent: number) => {
     if (value === null) return;
     const child = nibObjectReference(value);
@@ -119,7 +113,10 @@ export const projectNibViewHierarchy = (
       if (childCollections.has(key)) {
         for (const value of fieldValues(object, key)) {
           if (value === null) continue;
-          const members = collectionMembersForReference(value);
+          const collection = nibObjectReference(value);
+          const members = nibCollectionMembers(
+            collection === null ? undefined : byId.get(collection),
+          );
           if (members === undefined) invalid += 1;
           else {
             involved.add(object.id);
@@ -166,12 +163,18 @@ export const projectNibViewHierarchy = (
         : null;
     if (rootValue !== undefined && rootValue !== null && owner === null)
       invalid += 1;
+    const keysRef = nibObjectReference(keysValue);
+    const valuesRef = nibObjectReference(valuesValue);
     if (keysValue === undefined && valuesValue === undefined) {
       if (rootValue !== undefined) ownerWithoutRegistry = true;
       continue;
     }
-    const keys = collectionMembersForReference(keysValue);
-    const values = collectionMembersForReference(valuesValue);
+    const keys = nibCollectionMembers(
+      keysRef === null ? undefined : byId.get(keysRef),
+    );
+    const values = nibCollectionMembers(
+      valuesRef === null ? undefined : byId.get(valuesRef),
+    );
     if (
       keys === undefined ||
       values === undefined ||

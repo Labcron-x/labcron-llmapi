@@ -81,9 +81,7 @@ describe("cooperative canonical JSON digest", () => {
     sparse.length = 2;
     const cycle: { [key: string]: JsonValue } = {};
     cycle.self = cycle;
-    expect(() => complete(canonicalJsonDigestSteps(sparse))).toThrow(
-      "Canonical JSON digest requires dense JSON arrays",
-    );
+    expect(() => complete(canonicalJsonDigestSteps(sparse))).toThrow();
     for (const [value, code] of [
       [Number.NaN, "nan"],
       [cycle, "circular"],

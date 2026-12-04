@@ -1,7 +1,6 @@
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import {
-  noProviderEffects,
   createFixtureProviderIdentity,
   observed,
 } from "../../../tests/fixtures/analysisExecution.js";
@@ -22,9 +21,8 @@ import { buildCapabilityInventory } from "../CapabilityInventory.js";
 import { offeredOperationAlternatives } from "../OperationAlternatives.js";
 
 const IDENTITY = createFixtureProviderIdentity();
-// A declared reason without its own recovery points to the session inventory.
-const DECLARED_UNAVAILABLE =
-  "Review details.reason, which names why the provider cannot run this operation. In a binary-analysis session, binary_session lists the operations available for the open target and provider; select one of those, or open a target that supports this analysis. Otherwise resolve the condition the reason names.";
+const GENERIC =
+  "This analysis is unavailable for the current target. Choose another analysis or target.";
 
 /** The owning formatter's remediation for exactly these offered tools. */
 const remediationFor = (operation: string, offered: readonly string[]) =>
@@ -45,7 +43,15 @@ const capability = (
         reason: `${operation} needs a loaded listing`,
       } as const)),
   cachePolicy: "live",
-  effects: noProviderEffects(),
+  effects: {
+    mutatesArtifact: false,
+    launchesProcess: false,
+    mayShowUi: false,
+    mayAccessNetwork: false,
+    mayWriteFilesystem: false,
+    changesPermissions: false,
+    requiresRoot: false,
+  },
   limitations: [],
 });
 
@@ -182,7 +188,7 @@ describe("undeclared navigation refusals", () => {
     const declared = await refusal(session, "next_address");
     expect(declared).toMatchObject({
       code: "capability_unavailable",
-      remediation: { action: DECLARED_UNAVAILABLE },
+      remediation: { action: GENERIC },
       details: { reason: "next_address needs a loaded listing" },
     });
     expect(declared.details).not.toHaveProperty("alternatives");

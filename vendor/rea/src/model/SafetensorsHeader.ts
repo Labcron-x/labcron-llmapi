@@ -1,4 +1,3 @@
-import { hasUnpairedSurrogate } from "../kernel/hasUnpairedSurrogate.js";
 import { BinaryReader } from "../domain/binaryContainer.js";
 import { decodeStrictUtf8 } from "../domain/strictUtf8.js";
 import { parseJsonStringLiteral } from "../domain/jsonDuplicateMember.js";
@@ -10,9 +9,7 @@ import type {
   ModelTensor,
 } from "../domain/model/modelArtifact.js";
 import { ModelHeaderReader } from "./ModelHeaderReader.js";
-import { unrecognizedInput } from "../domain/parseFailure.js";
 import {
-  MODEL_FORMAT,
   MODEL_HEADER_BYTES,
   MODEL_JSON_NESTING,
   modelCapacityFailure,
@@ -68,8 +65,21 @@ class HeaderJson {
             return rejectModel("Invalid JSON string");
           // `text` was decoded via strict UTF-8, so only `\u` escapes can
           // introduce unpaired UTF-16 surrogates.
-          if (raw.includes("\\u") && hasUnpairedSurrogate(value))
-            rejectModel("Safetensors JSON contains an unpaired surrogate");
+          if (raw.includes("\\u")) {
+            for (let i = 0; i < value.length; i++) {
+              const code = value.charCodeAt(i);
+              if (code >= 0xd800 && code <= 0xdbff) {
+                const next = value.charCodeAt(i + 1);
+                if (next >= 0xdc00 && next <= 0xdfff) i++;
+                else
+                  rejectModel(
+                    "Safetensors JSON contains an unpaired surrogate",
+                  );
+              } else if (code >= 0xdc00 && code <= 0xdfff) {
+                rejectModel("Safetensors JSON contains an unpaired surrogate");
+              }
+            }
+          }
           return value;
         } catch (cause) {
           if (cause instanceof SyntaxError)
@@ -80,15 +90,6 @@ class HeaderJson {
     }
     return rejectModel("Unterminated safetensors JSON string");
   }
-  #requireDigits(): void {
-    const start = this.#position;
-    while (this.#position < this.text.length) {
-      const digit = this.text.charCodeAt(this.#position);
-      if (digit < 0x30 || digit > 0x39) break;
-      this.#position++;
-    }
-    if (this.#position === start) rejectModel("Invalid safetensors JSON value");
-  }
   #number(): bigint | JsonNumber {
     const text = this.text;
     const len = text.length;
@@ -98,12 +99,33 @@ class HeaderJson {
       this.#position++;
       isNonNegativeInt = false;
     }
-    if (text.charCodeAt(this.#position) === 0x30) this.#position++;
-    else this.#requireDigits();
+    const integerStart = this.#position;
+    if (this.#position < len) {
+      const firstDigit = text.charCodeAt(this.#position);
+      if (firstDigit === 0x30) {
+        this.#position++;
+      } else if (firstDigit >= 0x31 && firstDigit <= 0x39) {
+        this.#position++;
+        while (this.#position < len) {
+          const d = text.charCodeAt(this.#position);
+          if (d >= 0x30 && d <= 0x39) this.#position++;
+          else break;
+        }
+      }
+    }
+    if (this.#position === integerStart)
+      return rejectModel("Invalid safetensors JSON value");
     if (this.#position < len && text.charCodeAt(this.#position) === 0x2e) {
       isNonNegativeInt = false;
       this.#position++;
-      this.#requireDigits();
+      const fractionStart = this.#position;
+      while (this.#position < len) {
+        const d = text.charCodeAt(this.#position);
+        if (d >= 0x30 && d <= 0x39) this.#position++;
+        else break;
+      }
+      if (this.#position === fractionStart)
+        return rejectModel("Invalid safetensors JSON value");
     }
     if (this.#position < len) {
       const exp = text.charCodeAt(this.#position);
@@ -114,7 +136,14 @@ class HeaderJson {
           const sign = text.charCodeAt(this.#position);
           if (sign === 0x2b || sign === 0x2d) this.#position++;
         }
-        this.#requireDigits();
+        const exponentStart = this.#position;
+        while (this.#position < len) {
+          const d = text.charCodeAt(this.#position);
+          if (d >= 0x30 && d <= 0x39) this.#position++;
+          else break;
+        }
+        if (this.#position === exponentStart)
+          return rejectModel("Invalid safetensors JSON value");
       }
     }
     const numeric = text.slice(start, this.#position);
@@ -287,12 +316,8 @@ export const readSafetensorsHeader = async (
     (brace !== 0x7b || length > BigInt(MODEL_HEADER_BYTES))
   )
     rejectPickle();
-  // Neither GGUF magic nor a safetensors JSON header: another format's bytes, not a damaged model.
   if (brace !== 0x7b)
-    throw unrecognizedInput(
-      MODEL_FORMAT,
-      "File does not contain a GGUF or safetensors header",
-    );
+    rejectModel("File does not contain a GGUF or safetensors header");
   reader.requireFileExtent(8, length);
   const size = Number(length);
   reader.guarantee(size - 1);

@@ -75,16 +75,23 @@ const normal = table(
   ]),
   [3, 4, 5],
 );
-const isColdDefaultDiscovery = (row) =>
-  row.phase === "discovery" &&
-  row.cache === "cold" &&
-  row.profile === "default";
-const discovery = data.summary.find(isColdDefaultDiscovery);
+const discovery = data.summary.find(
+  (item) =>
+    item.phase === "discovery" &&
+    item.cache === "cold" &&
+    item.profile === "default",
+);
 assert.ok(discovery);
 const audit = (role) =>
   median(
     data.records
-      .filter((row) => isColdDefaultDiscovery(row) && row.role === role)
+      .filter(
+        (row) =>
+          row.phase === "discovery" &&
+          row.cache === "cold" &&
+          row.profile === "default" &&
+          row.role === role,
+      )
       .map(
         (row) =>
           (row.runtime_audit_ms.before + row.runtime_audit_ms.after) / 1000,

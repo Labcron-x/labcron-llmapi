@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isGitHubId, normalizeWorkflowRun } from "./workflow-run.mjs";
+import { normalizeWorkflowRun } from "./workflow-run.mjs";
 
 const TIER_EVENTS = ["push", "schedule", "workflow_dispatch"];
 const TIER_PROFILES = {
@@ -15,6 +15,10 @@ const SUCCESSFUL_RUN_PAGE_SIZE = 100;
 const MAX_SUCCESSFUL_RUN_PAGES = 3;
 const COMMIT_SHA = /^[0-9a-f]{40}$/u;
 const EMPTY_SELECTION = { runId: "", artifactName: "" };
+const positiveId = (value) =>
+  (typeof value === "string" || typeof value === "number") &&
+  /^[1-9]\d*$/.test(String(value)) &&
+  Number.isSafeInteger(Number(value));
 
 function findTimingRun({
   repository,
@@ -26,7 +30,7 @@ function findTimingRun({
   if (
     !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository ?? "") ||
     !branch ||
-    !isGitHubId(repositoryId)
+    !positiveId(repositoryId)
   )
     return EMPTY_SELECTION;
   const profile = Object.hasOwn(TIER_PROFILES, tier)
@@ -70,9 +74,9 @@ function findTimingRun({
           Number.isFinite(age) &&
           age >= 0 &&
           age < MAX_AGE_MS &&
-          isGitHubId(lineage?.id) &&
-          isGitHubId(lineage?.repository_id) &&
-          isGitHubId(lineage?.head_repository_id) &&
+          positiveId(lineage?.id) &&
+          positiveId(lineage?.repository_id) &&
+          positiveId(lineage?.head_repository_id) &&
           lineage.repository_id === lineage.head_repository_id &&
           lineage.repository_id === Number(repositoryId) &&
           typeof lineage.head_sha === "string" &&
@@ -134,7 +138,7 @@ function findTimingRun({
           throw new Error("Missing successful CI run inventory");
         const byId = new Map(
           runs
-            .filter((run) => isGitHubId(run?.id))
+            .filter((run) => positiveId(run?.id))
             .map((run) => [run.id, normalizeWorkflowRun(run)]),
         );
         for (const artifact of candidates) {

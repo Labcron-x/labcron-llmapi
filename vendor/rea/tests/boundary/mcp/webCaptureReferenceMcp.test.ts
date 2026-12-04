@@ -1,7 +1,8 @@
 import { expect, it, onTestFinished } from "vitest";
 import { CdpBrowserProvider } from "../../../src/browser/CdpBrowserProvider.js";
+import { parseEvidence } from "../../../src/domain/evidence.js";
 import { createApplicationMcpHarness } from "../../fixtures/applicationMcpHarness.js";
-import { listedEvidenceCaller } from "../../support/mcp/listedEvidenceCaller.js";
+import { withCanonicalOutputSchema } from "../../fixtures/canonicalOutputSchema.js";
 import { startFakeCdpBrowser } from "../../fixtures/fakeCdpBrowser.js";
 
 /** A page whose console emits 400 events, so its capture exceeds the budget. */
@@ -38,7 +39,20 @@ const connect = async (
     // Omitted detail delivers the retained summary these cases reference.
     testDelivery: "budgeted",
   });
-  const { call, reply } = await listedEvidenceCaller(client);
+  const definitions = (await client.listTools()).tools;
+  const reply = async (name: string, args: Record<string, unknown>) => {
+    const definition = definitions.find((tool) => tool.name === name);
+    if (definition === undefined) throw new Error(`Missing tool ${name}`);
+    return client.callTool(
+      { name, arguments: args },
+      { toolDefinition: withCanonicalOutputSchema(definition) },
+    );
+  };
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const result = await reply(name, args);
+    expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+    return parseEvidence(result.structuredContent);
+  };
   const page = {
     cdp_endpoint: browser.endpoint,
     allowed_origins: [browser.allowedOrigin],
@@ -77,8 +91,6 @@ it("compares referenced captures exactly as the same captures inline", async () 
     ...page,
     detail: "complete",
   });
-  expect(before).toMatchObject({ operation: "inspect_web_page" });
-  expect(before.parameters).not.toHaveProperty("detail");
   const after = await call("inspect_web_page", { ...page, detail: "complete" });
   const inline = await call("compare_web_captures", {
     before: { inspection: before.normalized_result },

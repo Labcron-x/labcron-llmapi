@@ -283,10 +283,11 @@ it("preserves native relationship coverage through inline and retained MCP views
   }
 });
 
-it("directs unsupported parent views to the evidence-json view", async () => {
+it("directs unsupported parent views to the original Evidence", async () => {
   const { client, session } = await connect();
   const root = await createTestTempDirectory("rea-unsupported-view-mcp-");
   const file = join(root, "evidence.json");
+  const bundle = join(root, "bundle.json");
   const parent = createEvidence(
     { path: "/fixtures/native.exe", format: "pe", sha256: "a".repeat(64) },
     { id: "fixture", name: "Fixture", version: "1" },
@@ -313,30 +314,32 @@ it("directs unsupported parent views to the evidence-json view", async () => {
     const { error } = parseMcpToolError(response);
     expect(schemaValidation.assertions.validate(errorSchema, error)).toBe(true);
     expect(error).toMatchObject({
-      code: "invalid_request",
-      retry_class: "change_first",
-      message:
-        'Parent Evidence operation "inspect_recorded_crash" does not support the "summary" analysis view.',
-      remediation: {
-        action: expect.stringContaining('view {"kind": "evidence-json"}'),
-      },
+      code: "unsupported_target",
+      retryable: false,
+      retry: "none",
       details: {
-        issues: [{ path: ["view", "kind"], reason: "invalid_value" }],
+        operation: "inspect_analysis_view",
+        failure_kind: "unsupported",
+        format: "evidence",
+        related_operations: ["get_evidence_bundle", "export_evidence_bundle"],
       },
     });
-    expect(error).not.toHaveProperty("recovery");
-    const page = await client.callTool({
-      name: "inspect_analysis_view",
-      arguments: { source, view: { kind: "evidence-json" } },
-    });
-    expect(page.isError, JSON.stringify(page.content)).not.toBe(true);
-    const { normalized_result: view } = parseEvidence(page.structuredContent);
-    expect(view).toMatchObject({
-      kind: "evidence-json",
-      coverage: { exhausted: true },
-    });
-    expect(JSON.parse((view as { text: string }).text)).toEqual(parent);
   }
+  const complete = await client.callTool({
+    name: "get_evidence_bundle",
+    arguments: { detail: "complete" },
+  });
+  expect(complete.isError).not.toBe(true);
+  expect(complete.structuredContent).toMatchObject({
+    result: { records: expect.arrayContaining([parent]) },
+  });
+  const exported = await client.callTool({
+    name: "export_evidence_bundle",
+    arguments: { path: bundle },
+  });
+  expect(exported.isError).not.toBe(true);
+  const saved = JSON.parse(await readFile(bundle, "utf8"));
+  expect(saved.records).toContainEqual(parent);
 });
 
 it("advertises typed module references and preserves portable/retained Evidence parity", async () => {
@@ -1801,7 +1804,20 @@ it("extracts an environment state identically from retained, portable and file M
   }
   expect(outputs[0]).toEqual(outputs[1]);
   expect(outputs[2]).toEqual(outputs[0]);
-  const hidden = analysisViewCaptureEvidence(capture, 1);
+  const hidden = createEvidence(
+    {
+      path: capture.artifact.path,
+      sha256: capture.artifact.sha256!,
+      format: "file",
+    },
+    { id: "fixture", name: "fixture", version: "1" },
+    {
+      operation: "inspect_web_network_capture",
+      parameters: { sensitive_value_count: 1 },
+      result: capture,
+      confidence: "observed",
+    },
+  );
   const refused = await client.callTool({
     name: "inspect_analysis_view",
     arguments: { source: { kind: "inline", evidence: hidden }, view },
@@ -1809,7 +1825,7 @@ it("extracts an environment state identically from retained, portable and file M
   const hiddenError = parseMcpToolError(refused).error;
   expect(hiddenError).toMatchObject({
     code: "unsupported_target",
-    retry_class: "never",
+    retry: "none",
     details: {
       failure_kind: "unsupported",
       format: "evidence",
@@ -2052,7 +2068,20 @@ it("projects an environment manifest identically from retained, portable and fil
       ]),
     },
   });
-  const hidden = analysisViewCaptureEvidence(capture, 1);
+  const hidden = createEvidence(
+    {
+      path: capture.artifact.path,
+      sha256: capture.artifact.sha256!,
+      format: "file",
+    },
+    { id: "fixture", name: "fixture", version: "1" },
+    {
+      operation: "inspect_web_network_capture",
+      parameters: { sensitive_value_count: 1 },
+      result: capture,
+      confidence: "observed",
+    },
+  );
   const refused = await client.callTool({
     name: "inspect_analysis_view",
     arguments: { source: { kind: "inline", evidence: hidden }, view },
@@ -2060,7 +2089,7 @@ it("projects an environment manifest identically from retained, portable and fil
   const hiddenError = parseMcpToolError(refused).error;
   expect(hiddenError).toMatchObject({
     code: "unsupported_target",
-    retry_class: "never",
+    retry: "none",
     details: {
       failure_kind: "unsupported",
       format: "evidence",

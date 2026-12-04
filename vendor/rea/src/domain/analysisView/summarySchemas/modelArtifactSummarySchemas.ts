@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { modelArtifactViewRequestSchema } from "../../model/modelArtifactQuery.js";
 import {
-  producerSummarySchema,
+  summaryViewResultBase,
   viewResultBaseFields,
 } from "../analysisViewBase.js";
 import {
@@ -10,10 +10,11 @@ import {
   modelArtifactViewItemsSchema,
 } from "../modelArtifactView.js";
 
-export const modelArtifactSummaryViewResultSchema = producerSummarySchema(
-  "inspect_model_artifact",
-  modelArtifactSummarySchema,
-);
+export const modelArtifactSummaryViewResultSchema = z.strictObject({
+  ...summaryViewResultBase,
+  parent_operation: z.literal("inspect_model_artifact"),
+  summary: modelArtifactSummarySchema,
+});
 
 export const modelArtifactPageViewResultSchema = z.strictObject({
   kind: z.literal("model-artifact"),

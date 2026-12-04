@@ -36,17 +36,6 @@ const piPath = (
 // that differs from Pi's public getAgentDir()/normalizePath boundary.
 const command = currentClientRegistrationCommand();
 
-const writePiRegistration = (
-  path: string,
-  argv: readonly string[],
-): Promise<void> =>
-  writeFile(
-    path,
-    JSON.stringify({
-      mcpServers: { rea: { command: argv[0], args: argv.slice(1) } },
-    }),
-  );
-
 describe("Pi user configuration paths", () => {
   it.each([
     [undefined, "/home/a/.pi/agent"],
@@ -378,7 +367,17 @@ describe("Pi project-scoped discovery and overrides", () => {
     const projectConfigDir = join(projectDir, ".pi");
     await mkdir(projectConfigDir, { recursive: true });
     const projectConfigPath = resolve(projectConfigDir, "mcp.json");
-    await writePiRegistration(projectConfigPath, command);
+    await writeFile(
+      projectConfigPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: command[0],
+            args: command.slice(1),
+          },
+        },
+      }),
+    );
 
     const statuses = await readClientRegistrationStatuses(home, undefined, {
       platform: HOST_PLATFORM.platform,
@@ -415,7 +414,17 @@ describe("Pi project-scoped discovery and overrides", () => {
     const projectConfigDir = join(projectDir, ".pi");
     await mkdir(projectConfigDir, { recursive: true });
     const projectConfigPath = resolve(projectConfigDir, "mcp.json");
-    await writePiRegistration(projectConfigPath, command);
+    await writeFile(
+      projectConfigPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: command[0],
+            args: command.slice(1),
+          },
+        },
+      }),
+    );
 
     const statuses = await readClientRegistrationStatuses(home, undefined, {
       platform: HOST_PLATFORM.platform,
@@ -456,7 +465,17 @@ describe("Pi project-scoped discovery and overrides", () => {
     const projectConfigDir = join(projectDir, ".pi");
     await mkdir(projectConfigDir, { recursive: true });
     const projectConfigPath = resolve(projectConfigDir, "mcp.json");
-    await writePiRegistration(projectConfigPath, command);
+    await writeFile(
+      projectConfigPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: command[0],
+            args: command.slice(1),
+          },
+        },
+      }),
+    );
 
     const statuses = await readClientRegistrationStatuses(home, undefined, {
       platform: HOST_PLATFORM.platform,
@@ -480,7 +499,12 @@ it.runIf(process.platform === "win32")(
     const projectConfigDir = join(projectDirectory, ".pi");
     await mkdir(projectConfigDir, { recursive: true });
     const configPath = join(projectConfigDir, "mcp.json");
-    await writePiRegistration(configPath, command);
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        mcpServers: { rea: { command: command[0], args: command.slice(1) } },
+      }),
+    );
     const matchingPi = piPath(home, "win32", {
       PI_CODING_AGENT_DIR: join(projectDirectory.toLowerCase(), ".pi"),
     });
@@ -506,7 +530,17 @@ describe("Pi project-scoped partial overrides", () => {
     vi.spyOn(process, "cwd").mockReturnValue(projectDir);
     await trustPiProject(home, projectDir);
 
-    await writePiRegistration(client.configPath, command);
+    await writeFile(
+      client.configPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: command[0],
+            args: command.slice(1),
+          },
+        },
+      }),
+    );
 
     const projectConfigDir = join(projectDir, ".pi");
     await mkdir(projectConfigDir, { recursive: true });
@@ -753,7 +787,12 @@ it("attributes a Pi replacement with a missing launcher to the project file", as
   const project = await createTestTempDirectory("rea-pi-replacement-source-");
   vi.spyOn(process, "cwd").mockReturnValue(project);
   await trustPiProject(home, project);
-  await writePiRegistration(client.configPath, command);
+  await writeFile(
+    client.configPath,
+    JSON.stringify({
+      mcpServers: { rea: { command: command[0], args: command.slice(1) } },
+    }),
+  );
   const configPath = join(project, ".pi", "mcp.json");
   await mkdir(dirname(configPath), { recursive: true });
   await writeFile(
@@ -822,7 +861,17 @@ describe("Pi project-scoped launcher provenance and fallback", () => {
 
     const staleCommand = ["npx", "-y", "rea-agents@1.0.0", "mcp"];
 
-    await writePiRegistration(client.configPath, staleCommand);
+    await writeFile(
+      client.configPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: staleCommand[0],
+            args: staleCommand.slice(1),
+          },
+        },
+      }),
+    );
 
     const projectConfigDir = join(projectDir, ".pi");
     await mkdir(projectConfigDir, { recursive: true });
@@ -870,7 +919,17 @@ describe("Pi project-scoped launcher provenance and fallback", () => {
 
       const staleCommand = ["npx", "-y", reference, "mcp"];
 
-      await writePiRegistration(client.configPath, staleCommand);
+      await writeFile(
+        client.configPath,
+        JSON.stringify({
+          mcpServers: {
+            rea: {
+              command: staleCommand[0],
+              args: staleCommand.slice(1),
+            },
+          },
+        }),
+      );
 
       const projectConfigDir = join(projectDir, ".pi");
       await mkdir(projectConfigDir, { recursive: true });
@@ -1031,7 +1090,17 @@ describe("Pi project trust enforcement", () => {
     vi.spyOn(process, "cwd").mockReturnValue(projectDir);
 
     const alignedCommand = command;
-    await writePiRegistration(client.configPath, alignedCommand);
+    await writeFile(
+      client.configPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: alignedCommand[0],
+            args: alignedCommand.slice(1),
+          },
+        },
+      }),
+    );
 
     const projectConfigDir = join(projectDir, ".pi");
     await mkdir(projectConfigDir, { recursive: true });
@@ -1081,13 +1150,33 @@ describe("Pi project trust error handling", () => {
     const { home, client } = await piClient();
     const alignedCommand = command;
     await mkdir(join(home, ".pi", "agent"), { recursive: true });
-    await writePiRegistration(client.configPath, alignedCommand);
+    await writeFile(
+      client.configPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: alignedCommand[0],
+            args: alignedCommand.slice(1),
+          },
+        },
+      }),
+    );
 
     const projectDir = await createTestTempDirectory("rea-pi-malformed-trust-");
     const projectConfigDir = join(projectDir, ".pi");
     await mkdir(projectConfigDir, { recursive: true });
     const projectConfigPath = resolve(projectConfigDir, "mcp.json");
-    await writePiRegistration(projectConfigPath, alignedCommand);
+    await writeFile(
+      projectConfigPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: alignedCommand[0],
+            args: alignedCommand.slice(1),
+          },
+        },
+      }),
+    );
 
     const trustPath = join(home, ".pi", "agent", "trust.json");
     await writeFile(trustPath, "{ malformed_json");
@@ -1112,7 +1201,17 @@ describe("Pi project trust error handling", () => {
     const { home, client } = await piClient();
     const alignedCommand = command;
     await mkdir(join(home, ".pi", "agent"), { recursive: true });
-    await writePiRegistration(client.configPath, alignedCommand);
+    await writeFile(
+      client.configPath,
+      JSON.stringify({
+        mcpServers: {
+          rea: {
+            command: alignedCommand[0],
+            args: alignedCommand.slice(1),
+          },
+        },
+      }),
+    );
 
     const projectDir = await createTestTempDirectory(
       "rea-pi-malformed-settings-",

@@ -147,18 +147,11 @@ cliTest(
 );
 
 cliTest.for([
-  // Bytes of another format are unrecognized; a damaged ZIP is malformed.
-  {
-    kind: "non-ZIP",
-    bytes: Buffer.from("not a zip"),
-    reason: "not a ZIP",
-    failureKind: "unrecognized",
-  },
+  { kind: "non-ZIP", bytes: Buffer.from("not a zip"), reason: "not a ZIP" },
   {
     kind: "ZIP with no central directory",
     bytes: Buffer.from([0x50, 0x4b, 0x03, 0x04]),
     reason: "ZIP archive is malformed",
-    failureKind: "malformed",
   },
 ])("refuses a $kind file through the public CLI", async (input, { cli }) => {
   const root = await createTestTempDirectory("rea-vsix-cli-invalid-");
@@ -173,7 +166,7 @@ cliTest.for([
     category: "unsupported_target",
     details: {
       operation: "inspect_vsix_package",
-      failure_kind: input.failureKind,
+      failure_kind: "malformed",
       reason: expect.stringContaining(input.reason),
     },
   });

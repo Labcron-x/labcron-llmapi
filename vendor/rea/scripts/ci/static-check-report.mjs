@@ -26,19 +26,29 @@ const lintReport = z.object({
     }),
   ),
 });
-const cloneFile = z.looseObject({ name: z.string() });
-const duplicateReport = z.looseObject({
-  duplicates: z.array(
-    z.looseObject({ firstFile: cloneFile, secondFile: cloneFile }),
-  ),
-  statistics: z.looseObject({
-    total: z.looseObject({
-      sources: z.number(),
-      clones: z.number(),
-      percentage: z.number(),
-    }),
-  }),
-});
+const duplicateReport = z
+  .object({
+    duplicates: z.array(
+      z
+        .object({
+          firstFile: z.object({ name: z.string() }).passthrough(),
+          secondFile: z.object({ name: z.string() }).passthrough(),
+        })
+        .passthrough(),
+    ),
+    statistics: z
+      .object({
+        total: z
+          .object({
+            sources: z.number(),
+            clones: z.number(),
+            percentage: z.number(),
+          })
+          .passthrough(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
 
 const run = (
   packageName,

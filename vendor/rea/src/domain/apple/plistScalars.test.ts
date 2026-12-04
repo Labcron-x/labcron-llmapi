@@ -39,28 +39,52 @@ const integerPayloadContainingDate = (): Buffer => {
 
 const integerPayloadContainingReal = (): Buffer => {
   const bytes = Buffer.alloc(57);
+  Buffer.from("bplist00", "ascii").copy(bytes);
   bytes.set([0xa2, 1, 2, 0x13], 8);
   bytes[12] = 0x23; // Reachable real marker aliases the int64 payload.
   bytes.writeDoubleBE(1, 13);
-  return binaryPlistObjectTable(bytes, [8, 11, 12], 22);
+  bytes.set([8, 11, 12], 22);
+  const trailer = bytes.length - 32;
+  bytes[trailer + 6] = 1;
+  bytes[trailer + 7] = 1;
+  bytes.writeBigUInt64BE(3n, trailer + 8);
+  bytes.writeBigUInt64BE(0n, trailer + 16);
+  bytes.writeBigUInt64BE(22n, trailer + 24);
+  return bytes;
 };
 
 const roundedIntegerAndReal = (): Buffer => {
   const bytes = Buffer.alloc(64);
+  Buffer.from("bplist00", "ascii").copy(bytes);
   bytes.set([0xa2, 1, 2, 0x13], 8);
   bytes.writeBigInt64BE(9007199254740993n, 12);
   bytes[20] = 0x23;
   bytes.writeDoubleBE(9007199254740992, 21);
-  return binaryPlistObjectTable(bytes, [8, 11, 20], 29);
+  bytes.set([8, 11, 20], 29);
+  const trailer = bytes.length - 32;
+  bytes[trailer + 6] = 1;
+  bytes[trailer + 7] = 1;
+  bytes.writeBigUInt64BE(3n, trailer + 8);
+  bytes.writeBigUInt64BE(0n, trailer + 16);
+  bytes.writeBigUInt64BE(29n, trailer + 24);
+  return bytes;
 };
 
 const unreachableOverlappingIntegerAndReal = (): Buffer => {
   const bytes = Buffer.alloc(78);
+  Buffer.from("bplist00", "ascii").copy(bytes);
   bytes.set([0xa2, 1, 3, 0x4f, 0x10, 18, 0x13], 8);
   bytes.writeBigInt64BE(9007199254740993n, 15);
   bytes[32] = 0x23;
   bytes.writeDoubleBE(9007199254740992, 33);
-  return binaryPlistObjectTable(bytes, [8, 11, 14, 32], 42);
+  bytes.set([8, 11, 14, 32], 42);
+  const trailer = bytes.length - 32;
+  bytes[trailer + 6] = 1;
+  bytes[trailer + 7] = 1;
+  bytes.writeBigUInt64BE(4n, trailer + 8);
+  bytes.writeBigUInt64BE(0n, trailer + 16);
+  bytes.writeBigUInt64BE(42n, trailer + 24);
+  return bytes;
 };
 
 const dateInsideDataWithLargeOffsetTable = (): Buffer => {
@@ -75,9 +99,16 @@ const scalarCrossingOffsetTable = (marker: number, payload: Buffer): Buffer => {
   const offsetTable = 14;
   const trailer = offsetTable + 1;
   const bytes = Buffer.alloc(trailer + 32);
+  Buffer.from("bplist00", "ascii").copy(bytes);
   bytes[8] = marker;
   payload.copy(bytes, 9);
-  return binaryPlistObjectTable(bytes, [8], offsetTable);
+  bytes[offsetTable] = 8;
+  bytes[trailer + 6] = 1;
+  bytes[trailer + 7] = 1;
+  bytes.writeBigUInt64BE(1n, trailer + 8);
+  bytes.writeBigUInt64BE(0n, trailer + 16);
+  bytes.writeBigUInt64BE(BigInt(offsetTable), trailer + 24);
+  return bytes;
 };
 
 const scalarStartingAtBoundary = (
@@ -88,12 +119,15 @@ const scalarStartingAtBoundary = (
   const offsetTable =
     boundary === "offset table" ? scalarOffset : scalarOffset - 1;
   const trailer = offsetTable + 1;
-  const bytes = binaryPlistObjectTable(
-    Buffer.alloc(trailer + 32),
-    [scalarOffset],
-    offsetTable,
-  );
+  const bytes = Buffer.alloc(trailer + 32);
+  Buffer.from("bplist00", "ascii").copy(bytes);
+  bytes[offsetTable] = scalarOffset;
   bytes[scalarOffset] = marker;
+  bytes[trailer + 6] = 1;
+  bytes[trailer + 7] = 1;
+  bytes.writeBigUInt64BE(1n, trailer + 8);
+  bytes.writeBigUInt64BE(0n, trailer + 16);
+  bytes.writeBigUInt64BE(BigInt(offsetTable), trailer + 24);
   return bytes;
 };
 
@@ -638,9 +672,16 @@ it("preserves exact pre-table integer precision when a string follows the offset
   const stringOffset = tableOffset + 2;
   const trailerOffset = stringOffset + stringRecord.length;
   const bytes = Buffer.alloc(trailerOffset + 32);
+  Buffer.from("bplist00", "ascii").copy(bytes, 0);
   intRecord.copy(bytes, intOffset);
   stringRecord.copy(bytes, stringOffset);
-  binaryPlistObjectTable(bytes, [intOffset, stringOffset], tableOffset);
+  bytes[tableOffset] = intOffset;
+  bytes[tableOffset + 1] = stringOffset;
+  bytes[trailerOffset + 6] = 1;
+  bytes[trailerOffset + 7] = 1;
+  bytes.writeBigUInt64BE(2n, trailerOffset + 8);
+  bytes.writeBigUInt64BE(0n, trailerOffset + 16);
+  bytes.writeBigUInt64BE(BigInt(tableOffset), trailerOffset + 24);
 
   const metadata = scanBinaryPlistScalars(bytes);
   expect(metadata.literals.incomplete).toBe(false);
@@ -658,9 +699,16 @@ it("marks literals incomplete when a numeric scalar follows the offset table", (
   const postOffset = tableOffset + 2;
   const trailerOffset = postOffset + postInt.length;
   const bytes = Buffer.alloc(trailerOffset + 32);
+  Buffer.from("bplist00", "ascii").copy(bytes, 0);
   intRecord.copy(bytes, intOffset);
   postInt.copy(bytes, postOffset);
-  binaryPlistObjectTable(bytes, [intOffset, postOffset], tableOffset);
+  bytes[tableOffset] = intOffset;
+  bytes[tableOffset + 1] = postOffset;
+  bytes[trailerOffset + 6] = 1;
+  bytes[trailerOffset + 7] = 1;
+  bytes.writeBigUInt64BE(2n, trailerOffset + 8);
+  bytes.writeBigUInt64BE(0n, trailerOffset + 16);
+  bytes.writeBigUInt64BE(BigInt(tableOffset), trailerOffset + 24);
 
   const metadata = scanBinaryPlistScalars(bytes);
   expect(metadata.literals.incomplete).toBe(true);

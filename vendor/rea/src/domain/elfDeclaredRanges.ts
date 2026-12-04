@@ -314,10 +314,15 @@ function* inspectTableRanges(
   sectionRanges: ElfSectionRangePolicy = "strict",
 ): Generator<
   ElfDeclarationRead,
-  Result<ElfDeclaredRangeFacts, string>,
+  Result<
+    {
+      readonly hasInterpreter: boolean;
+      readonly sectionTruncation?: ElfSectionTruncation;
+    },
+    string
+  >,
   Buffer
 > {
-  if (table.count === 0) return ok({ hasInterpreter: false });
   let hasInterpreter = false;
   const perRead = Math.max(1, Math.floor((64 * 1024) / table.width));
   for (let index = 0; index < table.count; index += perRead) {
@@ -402,28 +407,36 @@ export function* validateElfDeclaredRanges(
   );
   if (!resolved.ok) return resolved;
   const { header, programs, sections } = resolved.value.declarations;
-  const programFacts = yield* inspectTableRanges(
-    "program",
-    programs,
-    header,
-    fileSize,
-  );
-  if (!programFacts.ok) return programFacts;
+  let hasInterpreter = false;
+  let sectionTruncation = resolved.value.sectionTruncation;
+  if (programs.count > 0) {
+    const inspected = yield* inspectTableRanges(
+      "program",
+      programs,
+      header,
+      fileSize,
+      "strict",
+    );
+    if (!inspected.ok) return inspected;
+    hasInterpreter = inspected.value.hasInterpreter;
+  }
   // Inspect every complete captured section header even when the table is
   // truncated so an out-of-file section payload still overrides table-only
   // truncation and prevents admission.
-  const sectionFacts = yield* inspectTableRanges(
-    "section",
-    sections,
-    header,
-    fileSize,
-    sectionRanges,
-  );
-  if (!sectionFacts.ok) return sectionFacts;
-  const sectionTruncation =
-    sectionFacts.value.sectionTruncation ?? resolved.value.sectionTruncation;
+  if (sections.count > 0) {
+    const inspected = yield* inspectTableRanges(
+      "section",
+      sections,
+      header,
+      fileSize,
+      sectionRanges,
+    );
+    if (!inspected.ok) return inspected;
+    if (inspected.value.sectionTruncation !== undefined)
+      sectionTruncation = inspected.value.sectionTruncation;
+  }
   return ok({
-    hasInterpreter: programFacts.value.hasInterpreter,
+    hasInterpreter,
     ...(sectionTruncation === undefined ? {} : { sectionTruncation }),
   });
 }

@@ -7,7 +7,9 @@ import { expect } from "vitest";
 
 import { sqliteDatabaseCapability } from "../../../src/application/sqlite/SqliteDatabaseCapability.js";
 import { toolContract } from "../../../src/contracts/toolContracts.js";
+import { analysisErrorRemediationAction } from "../../../src/domain/analysisErrorPresentation.js";
 import { parseEvidence } from "../../../src/domain/evidence.js";
+import { ResourceSnapshotMismatchError } from "../../../src/domain/evidenceErrors.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { connectLocalToolsMcp } from "../../fixtures/localToolsMcp.js";
 import { cliTest } from "../../support/cli/cliFixture.js";
@@ -198,12 +200,13 @@ cliTest.skipIf(process.platform !== "darwin")(
     expect(refusedSnapshot.isError).toBe(true);
     expect(errorBody(refusedSnapshot)).toMatchObject({
       error: {
-        code: "invalid_request",
-        category: "invalid_input",
+        code: "evidence_integrity_mismatch",
+        category: "integrity_mismatch",
         retryable: false,
         remediation: {
-          action:
-            "Call close_binary without snapshot_path to close this resource-only session.",
+          action: analysisErrorRemediationAction(
+            new ResourceSnapshotMismatchError("export"),
+          ),
         },
       },
     });

@@ -1,4 +1,3 @@
-import { noProviderEffects } from "../../fixtures/analysisExecution.js";
 import { connectFixtureClient } from "../../support/mcp/mcpFixture.js";
 import { unknownTarget } from "../../../src/domain/targetIdentity.js";
 import { writeFile } from "node:fs/promises";
@@ -254,7 +253,15 @@ const openSession = async (port: AnalysisOperationPort) => {
           reason: null,
           cachePolicy: "live",
           limitations: [],
-          effects: noProviderEffects(),
+          effects: {
+            mutatesArtifact: false,
+            launchesProcess: false,
+            mayShowUi: false,
+            mayAccessNetwork: false,
+            mayWriteFilesystem: false,
+            changesPermissions: false,
+            requiresRoot: false,
+          },
         }),
       ),
     // A committed profile lets the session retain each admitted read.

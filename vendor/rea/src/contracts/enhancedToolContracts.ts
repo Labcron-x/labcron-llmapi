@@ -41,7 +41,7 @@ const enhanced = <
     description,
     kind: "enhanced",
     ...(ENHANCED_CLI_CONTRACTS.has(name) ? { cli: true as const } : {}),
-    availability: "active-target",
+    requiresActiveTarget: true,
     inputSchema,
     outputSchema: requireOutputSchema(enhancedOutputSchemas, name),
     examples: examplesFor(name, inputSchema),

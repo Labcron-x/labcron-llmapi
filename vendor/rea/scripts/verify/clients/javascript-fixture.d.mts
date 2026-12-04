@@ -18,7 +18,4 @@ export const CLIENT_JAVASCRIPT_FIXTURE_SOURCE: string;
 export function assertClientJavaScriptFixtureEvidence(
   value: unknown,
   inputPath: string,
-  readContract?: (
-    name: "analyze_javascript_application",
-  ) => Pick<FixtureContract, "outputSchema">,
 ): Promise<{ evidence: FixtureEvidence; shapes: FixtureProperties[] }>;

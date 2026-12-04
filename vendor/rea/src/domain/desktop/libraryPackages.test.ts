@@ -15,13 +15,6 @@ import {
   parseLinkerCache,
 } from "./libraryPackages.js";
 
-const expectedLibrary = (soname: string, path: string) => ({
-  soname,
-  path,
-  ownershipPath: path,
-  resolvedPath: path,
-});
-
 /** `ldconfig -p` lines from Ubuntu 24.04 arm64, plus an amd64 libc as a multiarch host lists it. */
 const LINKER_CACHE = [
   "427 libs found in cache `/etc/ld.so.cache'",
@@ -245,10 +238,30 @@ describe("libraryClosure", () => {
 
     expect(closure).toEqual({
       libraries: [
-        expectedLibrary("libnss3.so", "/lib/aarch64-linux-gnu/libnss3.so"),
-        expectedLibrary("libc.so.6", "/lib/aarch64-linux-gnu/libc.so.6"),
-        expectedLibrary("ld-linux-aarch64.so.1", "/lib/ld-linux-aarch64.so.1"),
-        expectedLibrary("libnspr4.so", "/lib/aarch64-linux-gnu/libnspr4.so"),
+        {
+          soname: "libnss3.so",
+          path: "/lib/aarch64-linux-gnu/libnss3.so",
+          ownershipPath: "/lib/aarch64-linux-gnu/libnss3.so",
+          resolvedPath: "/lib/aarch64-linux-gnu/libnss3.so",
+        },
+        {
+          soname: "libc.so.6",
+          path: "/lib/aarch64-linux-gnu/libc.so.6",
+          ownershipPath: "/lib/aarch64-linux-gnu/libc.so.6",
+          resolvedPath: "/lib/aarch64-linux-gnu/libc.so.6",
+        },
+        {
+          soname: "ld-linux-aarch64.so.1",
+          path: "/lib/ld-linux-aarch64.so.1",
+          ownershipPath: "/lib/ld-linux-aarch64.so.1",
+          resolvedPath: "/lib/ld-linux-aarch64.so.1",
+        },
+        {
+          soname: "libnspr4.so",
+          path: "/lib/aarch64-linux-gnu/libnspr4.so",
+          ownershipPath: "/lib/aarch64-linux-gnu/libnspr4.so",
+          resolvedPath: "/lib/aarch64-linux-gnu/libnspr4.so",
+        },
       ],
       missing: ["libsecret-1.so.0"],
       unreadable: [],
@@ -305,8 +318,18 @@ describe("libraryClosure candidate identity", () => {
       );
       expect(closure).toEqual({
         libraries: [
-          expectedLibrary("libcore.so", "/native/libcore.so"),
-          expectedLibrary("libhelper.so", "/native/libhelper.so"),
+          {
+            soname: "libcore.so",
+            path: "/native/libcore.so",
+            ownershipPath: "/native/libcore.so",
+            resolvedPath: "/native/libcore.so",
+          },
+          {
+            soname: "libhelper.so",
+            path: "/native/libhelper.so",
+            ownershipPath: "/native/libhelper.so",
+            resolvedPath: "/native/libhelper.so",
+          },
         ],
         missing: [],
         unreadable: [],
@@ -336,7 +359,14 @@ describe("libraryClosure candidate identity", () => {
       10,
     );
     expect(closure).toEqual({
-      libraries: [expectedLibrary("libcore.so", "/cached/libcore.so")],
+      libraries: [
+        {
+          soname: "libcore.so",
+          path: "/cached/libcore.so",
+          ownershipPath: "/cached/libcore.so",
+          resolvedPath: "/cached/libcore.so",
+        },
+      ],
       missing: [],
       unreadable: [],
       requiredAliases: [],
@@ -404,7 +434,14 @@ describe("libraryClosure unresolved candidates", () => {
       10,
     );
     expect(closure).toMatchObject({
-      libraries: [expectedLibrary("libcore.so", "/valid/libcore.so")],
+      libraries: [
+        {
+          soname: "libcore.so",
+          path: "/valid/libcore.so",
+          ownershipPath: "/valid/libcore.so",
+          resolvedPath: "/valid/libcore.so",
+        },
+      ],
       missing: [],
     });
   });
@@ -478,7 +515,12 @@ describe("libraryClosure search paths", () => {
     );
     expect(closure).toEqual({
       libraries: [
-        expectedLibrary("liborigin.so", "/opt/$build-$&/lib/liborigin.so"),
+        {
+          soname: "liborigin.so",
+          path: "/opt/$build-$&/lib/liborigin.so",
+          ownershipPath: "/opt/$build-$&/lib/liborigin.so",
+          resolvedPath: "/opt/$build-$&/lib/liborigin.so",
+        },
       ],
       missing: ["libunsupported.so"],
       unreadable: [],
@@ -516,7 +558,12 @@ describe("libraryClosure search paths", () => {
     );
 
     expect(closure.libraries).toEqual([
-      expectedLibrary("libtool.so.1", "/usr/lib/libtool.so.1"),
+      {
+        soname: "libtool.so.1",
+        path: "/usr/lib/libtool.so.1",
+        ownershipPath: "/usr/lib/libtool.so.1",
+        resolvedPath: "/usr/lib/libtool.so.1",
+      },
     ]);
   });
 
@@ -549,8 +596,18 @@ describe("libraryClosure search paths", () => {
 
     expect(inherited).toMatchObject({
       libraries: [
-        expectedLibrary("libcore.so", "/opt/app/lib/libcore.so"),
-        expectedLibrary("libhelper.so", "/opt/app/lib/libhelper.so"),
+        {
+          soname: "libcore.so",
+          path: "/opt/app/lib/libcore.so",
+          ownershipPath: "/opt/app/lib/libcore.so",
+          resolvedPath: "/opt/app/lib/libcore.so",
+        },
+        {
+          soname: "libhelper.so",
+          path: "/opt/app/lib/libhelper.so",
+          ownershipPath: "/opt/app/lib/libhelper.so",
+          resolvedPath: "/opt/app/lib/libhelper.so",
+        },
       ],
       missing: [],
     });

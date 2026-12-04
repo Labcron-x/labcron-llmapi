@@ -70,23 +70,21 @@ export async function requireCompleteReleaseHistory(run) {
     );
 }
 
-export async function resolveReleaseCommit(run, ref) {
-  return sha.parse(
-    (
-      await run("git", [
-        "rev-parse",
-        "--verify",
-        "--end-of-options",
-        `${ref}^{commit}`,
-      ])
-    ).trim(),
-  );
-}
-
 export async function readReleaseHistory(run, base, target) {
   await requireCompleteReleaseHistory(run);
-  const baseSha = await resolveReleaseCommit(run, base);
-  const targetSha = await resolveReleaseCommit(run, target);
+  const resolve = async (ref) =>
+    sha.parse(
+      (
+        await run("git", [
+          "rev-parse",
+          "--verify",
+          "--end-of-options",
+          `${ref}^{commit}`,
+        ])
+      ).trim(),
+    );
+  const baseSha = await resolve(base);
+  const targetSha = await resolve(target);
   await run("git", ["merge-base", "--is-ancestor", baseSha, targetSha]);
   const text = await run("git", [
     "log",
@@ -265,14 +263,18 @@ function requiredCredits(inventory, { references, links, prose }) {
 }
 
 function verifyEditorialCredits(inventory, bullets) {
-  const referencesInRelease = new Set();
-  const repository = inventory.repository.toLowerCase();
-  for (const pr of inventory.pullRequests) {
-    referencesInRelease.add(pr.number);
-    for (const issue of pr.issues)
-      if (issue.repository.nameWithOwner.toLowerCase() === repository)
-        referencesInRelease.add(issue.number);
-  }
+  const known = new Set(inventory.pullRequests.map((pr) => pr.number));
+  const issues = new Set(
+    inventory.pullRequests.flatMap((pr) =>
+      pr.issues
+        .filter(
+          (item) =>
+            item.repository.nameWithOwner.toLowerCase() ===
+            inventory.repository.toLowerCase(),
+        )
+        .map((item) => item.number),
+    ),
+  );
   const eligible = new Set(
     unique([
       ...inventory.pullRequests.flatMap((pr) => prCredits(inventory, pr)),
@@ -288,7 +290,7 @@ function verifyEditorialCredits(inventory, bullets) {
     const bullet = bulletCredits(parts, inventory.repository);
     const { references, thanked } = bullet;
     for (const number of references)
-      if (!referencesInRelease.has(number))
+      if (!known.has(number) && !issues.has(number))
         errors.push(`Unknown release reference #${number}`);
     for (const { handle, context } of requiredCredits(inventory, bullet)) {
       const required = requiredByContext.get(context) ?? new Set();
@@ -310,14 +312,16 @@ function verifyEditorialCredits(inventory, bullets) {
 }
 
 function editorialReleaseBlocks(notes, blocks, inventory) {
+  const record = contributionRecord(inventory).trim();
   const summary = contributionSummary(inventory).trim();
-  const compact = notes.endsWith(summary);
-  const expected = compact ? summary : contributionRecord(inventory).trim();
-  const contributionStart = compact
-    ? blocks.find(({ offset }) => offset === notes.length - summary.length)
-    : blocks.find(
-        ({ heading }) => heading === "### Complete contribution record",
-      );
+  const summaryOffset = notes.length - summary.length;
+  const expected = notes.endsWith(summary) ? summary : record;
+  const contributionStart =
+    expected === summary
+      ? blocks.find(({ offset }) => offset === summaryOffset)
+      : blocks.find(
+          ({ heading }) => heading === "### Complete contribution record",
+        );
   const start = contributionStart?.offset;
   if (start === undefined || notes.slice(start).trim() !== expected)
     throw new Error(
@@ -468,7 +472,16 @@ export async function verifyInventoryHistory(run, raw, source) {
       if (!numbers.has(number))
         throw new Error(`Commit refers to missing PR #${number}`);
   if (source !== undefined) {
-    const resolved = await resolveReleaseCommit(run, source);
+    const resolved = sha.parse(
+      (
+        await run("git", [
+          "rev-parse",
+          "--verify",
+          "--end-of-options",
+          `${source}^{commit}`,
+        ])
+      ).trim(),
+    );
     const parent = (await run("git", ["rev-parse", `${resolved}^1`])).trim();
     if (parent !== inventory.target)
       throw new Error(

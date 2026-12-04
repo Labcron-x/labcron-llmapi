@@ -28,7 +28,6 @@ import {
   readMachoImage,
   type ReadAt,
 } from "../domain/apple/machoLoadCommandReader.js";
-import { fatUnaccountedBytes } from "../domain/apple/machoContainer.js";
 import type { StableRegularFileDescriptor } from "../filesystem/RegularFile.js";
 import { readFileHandleRange } from "../filesystem/readFileHandleRange.js";
 import type { ArtifactIntegrityPolicyName } from "../domain/artifactIntegrityPolicy.js";
@@ -38,15 +37,6 @@ import {
   LipoFieldRetentionError,
   type LipoArchitecture,
 } from "../domain/apple/lipo.js";
-
-type FatPlacedSlice = Parameters<typeof fatUnaccountedBytes>[2][number];
-
-/** lipo reports alignment in bytes; a FAT row declares its power of two. */
-const alignmentExponent = (alignment: number | null): number | null => {
-  if (alignment === null || alignment <= 0) return null;
-  const exponent = Math.log2(alignment);
-  return Number.isInteger(exponent) ? exponent : null;
-};
 
 /** Read-only universal Mach-O slice reader backed by native lipo metadata. */
 export class MachOSliceArtifactReader implements ArtifactReader {
@@ -229,7 +219,6 @@ export class MachOSliceArtifactReader implements ArtifactReader {
         "Apple hidden ARM64 slice could not be verified against the FAT table",
       );
     const slices = structural.status === "parsed" ? structural.slices : null;
-    const tableEnd = structural.fatTableEnd;
     const hiddenSlices =
       structural.status === "parsed" ? (structural.hiddenSlices ?? []) : [];
     const matchingSlices = new Map<LipoArchitecture, MachoSlice>();
@@ -303,15 +292,6 @@ export class MachOSliceArtifactReader implements ArtifactReader {
           reported === undefined ? [] : lipoRowEvidence(reported),
         );
       }
-      this.#recordUnaccountedBytes(
-        tableEnd,
-        fileSize,
-        [...slices, ...hiddenSlices].map((slice) => ({
-          offset: slice.slice_offset,
-          size: slice.slice_size,
-          alignmentExponent: slice.fat_alignment_exponent,
-        })),
-      );
       return;
     }
     // Without a FAT parse, lipo's rows are the only slice list; a count
@@ -323,7 +303,6 @@ export class MachOSliceArtifactReader implements ArtifactReader {
           `Integrity limitation: lipo's architecture counts disagree with its own records (${disagreements.join("; ")}). No structural FAT parse was available, so slice ranges are based on lipo's records and the slice list may be incomplete.`,
         ],
       };
-    const placed: FatPlacedSlice[] = [];
     for (const architecture of architectures) {
       this.#assertOpen(signal);
       const structuralSlice = matchingSlices.get(architecture);
@@ -335,13 +314,6 @@ export class MachOSliceArtifactReader implements ArtifactReader {
           "lipo omitted a universal slice byte range",
           { integrityCheck: "layout-consistency" },
         );
-      placed.push({
-        offset,
-        size: sliceSize,
-        alignmentExponent:
-          structuralSlice?.fat_alignment_exponent ??
-          alignmentExponent(architecture.alignment),
-      });
       yield this.#sliceEntry(architecture.name, offset, sliceSize, fileSize, [
         ...architecture.limitations,
         ...(structural.status === "not-mach-o"
@@ -364,27 +336,6 @@ export class MachOSliceArtifactReader implements ArtifactReader {
         ...lipoCpuSourceLimitations(architecture),
       ]);
     }
-    this.#recordUnaccountedBytes(tableEnd, fileSize, placed);
-  }
-
-  /** Keep coverage unknown when bytes lie outside the FAT table and every slice. */
-  #recordUnaccountedBytes(
-    tableEnd: number | undefined,
-    fileSize: number,
-    slices: readonly FatPlacedSlice[],
-  ): void {
-    const unaccounted = fatUnaccountedBytes(tableEnd, fileSize, slices);
-    if (tableEnd !== undefined && unaccounted.firstOffset === null) return;
-    const limitations = [...this.#coverage.limitations];
-    if (tableEnd === undefined)
-      limitations.push(
-        "The FAT table extent is unknown; bytes before the first slice could not be accounted for.",
-      );
-    if (unaccounted.firstOffset !== null)
-      limitations.push(
-        `${String(unaccounted.bytes)} byte(s) in ${String(unaccounted.ranges)} range(s), the first at offset ${String(unaccounted.firstOffset)}, lie outside the FAT table, every slice and its alignment padding and were not exposed as entries.`,
-      );
-    this.#coverage = { status: "unknown", limitations };
   }
 
   /** Inventory one slice range after checking it lies within the artifact. */

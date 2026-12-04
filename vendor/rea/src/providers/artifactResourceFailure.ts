@@ -1,7 +1,7 @@
 import {
   ArtifactReaderFailure,
   type readStableArtifact,
-  stableArtifactInputOptions,
+  stableArtifactInputRecovery,
 } from "../resources/index.js";
 import { AnalysisInputError } from "../domain/analysisErrorCore.js";
 import type { JsonValue } from "../domain/jsonValue.js";
@@ -59,7 +59,13 @@ export const artifactResourceDialect = (
         unclassified: (cause, details) =>
           new AnalysisInputError(
             operation,
-            stableArtifactInputOptions(cause, details),
+            {
+              ...details,
+              cause,
+              ...(cause instanceof ArtifactReaderFailure
+                ? stableArtifactInputRecovery(cause)
+                : {}),
+            },
             [
               {
                 path: ["path"],

@@ -11,7 +11,6 @@ import { EvmoleInterfaceProvider } from "../../../src/evm/EvmoleInterfaceProvide
 import { spawnOwnedProviderProcess } from "../../../src/process/ProviderProcess.js";
 import { cleanupOwnedProcessGroup } from "../../../src/process/ProcessOwnership.js";
 import { waitForProviderProcessReady } from "../../fixtures/providerProcess.js";
-import { processHasStopped } from "../../support/process/observePosixProcess.js";
 import { PrivateRuntimeRoot } from "../../../src/process/PrivateRuntimeRoot.js";
 import { parseEvidence } from "../../../src/domain/evidence.js";
 import { EvmInterfaceService } from "../../../src/application/evm/EvmInterfaceService.js";
@@ -669,7 +668,7 @@ it.runIf(!unsupportedHost).each(["cancelled", "output-limit", "process"])(
     });
     if (pid === undefined) throw new Error("worker not acquired");
     const acquiredPid = pid;
-    expect(await processHasStopped(acquiredPid)).toBe(true);
+    expect(() => process.kill(acquiredPid, 0)).toThrow();
     await expect(access(ownedRoot)).rejects.toMatchObject({ code: "ENOENT" });
   },
 );

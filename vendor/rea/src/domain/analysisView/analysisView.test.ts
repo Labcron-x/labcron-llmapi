@@ -991,10 +991,14 @@ it("counts retained range observations including repeats and skips unavailable l
   const parent = javascriptParent(
     analysisViewBindJavaScriptGraphs(analysis, graph),
   );
-  const references = projectAnalysisView(
-    parent,
-    moduleReferencesPage({}, 0, 1),
-  );
+  const references = projectAnalysisView(parent, {
+    kind: "javascript",
+    collection: "modules",
+    projection: "references",
+    where: {},
+    offset: 0,
+    limit: 1,
+  });
   const item = projectAnalysisView(parent, {
     kind: "item",
     collection: "modules",
@@ -1085,7 +1089,14 @@ it("keeps mixed observation support distinct instead of promoting a module to ob
   });
   const result = projectAnalysisView(
     javascriptParent(analysisViewBindJavaScriptGraphs(analysis, graph)),
-    moduleReferencesPage({}, 0, 1),
+    {
+      kind: "javascript",
+      collection: "modules",
+      projection: "references",
+      where: {},
+      offset: 0,
+      limit: 1,
+    },
   );
   if (!result.ok) throw result.error;
   if (result.value.kind !== "javascript")
@@ -1156,7 +1167,14 @@ it("rejects ambiguous JavaScript module paths with candidate node ids", () => {
       },
     ],
   });
-  const view = moduleReferencesPage({ path: "renderer.js" }, 0, 1);
+  const view = {
+    kind: "javascript",
+    collection: "modules",
+    projection: "references",
+    where: { path: "renderer.js" },
+    offset: 0,
+    limit: 1,
+  } as const;
   const ids: string[] = [];
   for (const offset of [0, 1, 2, Number.MAX_SAFE_INTEGER]) {
     const page = projectAnalysisView(parent, { ...view, offset });
@@ -1362,10 +1380,14 @@ it("pages actual modules, including unknown and empty paths, without unrelated r
     [null, "javascript-module"],
     ["", "source-module"],
   ] as const) {
-    const references = projectAnalysisView(
-      parent,
-      moduleReferencesPage({ path }, 0, 1),
-    );
+    const references = projectAnalysisView(parent, {
+      kind: "javascript",
+      collection: "modules",
+      projection: "references",
+      where: { path },
+      offset: 0,
+      limit: 1,
+    });
     if (!references.ok) throw references.error;
     expect(references.value).toMatchObject({
       rows: [{ path, kind }],
@@ -1611,8 +1633,22 @@ it.each(["partial", "unknown"] as const)(
     });
     for (const view of [
       { kind: "page", collection: "modules", offset: 0, limit: 10 },
-      moduleReferencesPage({}, 0, 10),
-      moduleReferencesPage({ path: "not-retained.js" }, 0, 10),
+      {
+        kind: "javascript",
+        collection: "modules",
+        projection: "references",
+        where: {},
+        offset: 0,
+        limit: 10,
+      },
+      {
+        kind: "javascript",
+        collection: "modules",
+        projection: "references",
+        where: { path: "not-retained.js" },
+        offset: 0,
+        limit: 10,
+      },
       {
         kind: "item",
         collection: "modules",
@@ -1695,7 +1731,7 @@ it("rejects unsupported parent operations and incompatible collections", () => {
   );
   expect(unsupported).toMatchObject({
     ok: false,
-    error: { _tag: "AnalysisInputError", conformsToInputContract: true },
+    error: { _tag: "AnalysisTargetFailureError" },
   });
   const modulesOnLayout = projectAnalysisView(layoutParent(), {
     kind: "page",
@@ -2061,10 +2097,38 @@ it("preserves exact parity and WeakMap reuse for indexed JavaScript module and f
       { kind: "item", collection: "modules", selector: { path: "a.js" } },
       { kind: "item", collection: "modules", selector: { path: "none.js" } },
       { kind: "page", collection: "modules", offset: 1, limit: 2 },
-      moduleReferencesPage({}, 1, 2),
-      moduleReferencesPage({ path: "b.js" }, 0, 10),
-      moduleReferencesPage({ kind: "javascript-module" }, 0, 10),
-      moduleReferencesPage({ kind: "javascript-asset", path: "b.js" }, 0, 10),
+      {
+        kind: "javascript",
+        collection: "modules",
+        projection: "references",
+        where: {},
+        offset: 1,
+        limit: 2,
+      },
+      {
+        kind: "javascript",
+        collection: "modules",
+        projection: "references",
+        where: { path: "b.js" },
+        offset: 0,
+        limit: 10,
+      },
+      {
+        kind: "javascript",
+        collection: "modules",
+        projection: "references",
+        where: { kind: "javascript-module" },
+        offset: 0,
+        limit: 10,
+      },
+      {
+        kind: "javascript",
+        collection: "modules",
+        projection: "references",
+        where: { kind: "javascript-asset", path: "b.js" },
+        offset: 0,
+        limit: 10,
+      },
       {
         kind: "javascript-facts",
         where: {},
@@ -2073,15 +2137,25 @@ it("preserves exact parity and WeakMap reuse for indexed JavaScript module and f
         offset: 1,
         limit: 5,
       },
-      tagFactsPage({ kinds: ["javascript-asset"], paths: ["a.js"] }, 0, 10),
-      tagFactsPage(
-        {
+      {
+        kind: "javascript-facts",
+        where: { kinds: ["javascript-asset"], paths: ["a.js"] },
+        property_keys: ["tag"],
+        include_available_property_keys: false,
+        offset: 0,
+        limit: 10,
+      },
+      {
+        kind: "javascript-facts",
+        where: {
           kinds: ["javascript-module", "javascript-asset"],
           paths: ["b.js", "a.js"],
         },
-        1,
-        4,
-      ),
+        property_keys: ["tag"],
+        include_available_property_keys: false,
+        offset: 1,
+        limit: 4,
+      },
       {
         kind: "javascript-facts",
         where: { kinds: [] },
@@ -2129,37 +2203,6 @@ it("preserves exact parity and WeakMap reuse for indexed JavaScript module and f
   } finally {
     parseSpy.mockRestore();
   }
-});
-
-const moduleReferencesPage = (
-  where: NonNullable<
-    Extract<
-      AnalysisViewRequest,
-      { kind: "javascript"; projection: "references" }
-    >["where"]
-  >,
-  offset: number,
-  limit: number,
-) => ({
-  kind: "javascript" as const,
-  collection: "modules" as const,
-  projection: "references" as const,
-  where,
-  offset,
-  limit,
-});
-
-const tagFactsPage = (
-  where: NonNullable<Parameters<typeof projectJavaScriptFacts>[1]["where"]>,
-  offset: number,
-  limit: number,
-) => ({
-  kind: "javascript-facts" as const,
-  where,
-  property_keys: ["tag"],
-  include_available_property_keys: false,
-  offset,
-  limit,
 });
 
 const interleavedFactsJavaScriptAnalysis = () => {
@@ -2399,14 +2442,17 @@ it("paginates multi-bucket JavaScript facts with exact parity across kinds, path
       const collected: typeof baseline.rows = [];
       let cursor = 0;
       while (true) {
-        const view: AnalysisViewRequest = tagFactsPage(
-          {
+        const view: AnalysisViewRequest = {
+          kind: "javascript-facts",
+          where: {
             ...(where.paths ? { paths: [...where.paths] } : {}),
             ...(where.kinds ? { kinds: [...where.kinds] } : {}),
           },
-          cursor,
-          pageLimit,
-        );
+          property_keys: ["tag"],
+          include_available_property_keys: false,
+          offset: cursor,
+          limit: pageLimit,
+        };
         const sealedRes = projectAnalysisView(sealed, view);
         const unsealedRes = projectAnalysisView(unsealed, view);
         expect(sealedRes).toEqual(unsealedRes);
@@ -2527,50 +2573,79 @@ it("handles missing buckets, deduplicated filters, and single-bucket fallback", 
 
   const edgeViews: readonly AnalysisViewRequest[] = [
     // Missing filter values mixed with populated multi-bucket filters
-    tagFactsPage(
-      {
+    {
+      kind: "javascript-facts",
+      where: {
         kinds: ["javascript-asset", "unknown", "javascript-module"],
         paths: ["a.js", "missing.js", "b.js"],
       },
-      1,
-      6,
-    ),
-    tagFactsPage({ paths: ["missing.js", "a.js", "b.js"] }, 2, 5),
+      property_keys: ["tag"],
+      include_available_property_keys: false,
+      offset: 1,
+      limit: 6,
+    },
+    {
+      kind: "javascript-facts",
+      where: { paths: ["missing.js", "a.js", "b.js"] },
+      property_keys: ["tag"],
+      include_available_property_keys: false,
+      offset: 2,
+      limit: 5,
+    },
     // All-missing buckets (buckets.length === 0)
-    tagFactsPage({ kinds: ["unknown"], paths: ["missing.js"] }, 0, 5),
+    {
+      kind: "javascript-facts",
+      where: { kinds: ["unknown"], paths: ["missing.js"] },
+      property_keys: ["tag"],
+      include_available_property_keys: false,
+      offset: 0,
+      limit: 5,
+    },
     // Single matching bucket alongside missing entries (buckets.length === 1)
-    tagFactsPage(
-      {
+    {
+      kind: "javascript-facts",
+      where: {
         kinds: ["javascript-asset", "unknown"],
         paths: ["a.js", "missing.js"],
       },
-      3,
-      4,
-    ),
-    tagFactsPage(
-      {
+      property_keys: ["tag"],
+      include_available_property_keys: false,
+      offset: 3,
+      limit: 4,
+    },
+    {
+      kind: "javascript-facts",
+      where: {
         kinds: ["javascript-asset", "unknown"],
         paths: ["a.js", "missing.js"],
       },
-      999,
-      4,
-    ),
+      property_keys: ["tag"],
+      include_available_property_keys: false,
+      offset: 999,
+      limit: 4,
+    },
     // Duplicate entries collapsing to single bucket vs multi-bucket
-    tagFactsPage(
-      {
+    {
+      kind: "javascript-facts",
+      where: {
         kinds: ["javascript-asset", "javascript-asset"],
         paths: ["a.js", "a.js"],
       },
-      0,
-      50,
-    ),
-    tagFactsPage(
-      {
+      property_keys: ["tag"],
+      include_available_property_keys: false,
+      offset: 0,
+      limit: 50,
+    },
+    {
+      kind: "javascript-facts",
+      where: {
         kinds: ["javascript-asset", "javascript-asset", "javascript-module"],
       },
-      1,
-      8,
-    ),
+      property_keys: ["tag"],
+      include_available_property_keys: false,
+      offset: 1,
+      limit: 8,
+    },
   ];
 
   for (const view of edgeViews) {
@@ -2619,7 +2694,14 @@ it("enforces limit boundaries and filter-order determinism across cold and warm 
       paths: ["a.js", "b.js"],
     },
   ]) {
-    const directZeroLimit = tagFactsPage(where, 0, 0);
+    const directZeroLimit = {
+      kind: "javascript-facts" as const,
+      where,
+      property_keys: ["tag"],
+      include_available_property_keys: false,
+      offset: 0,
+      limit: 0,
+    };
     const indexedZero = projectJavaScriptFacts(
       sealedNodes,
       directZeroLimit,
@@ -2641,14 +2723,17 @@ it("enforces limit boundaries and filter-order determinism across cold and warm 
     sealedResult: true,
     normalizedResult: freshColdResult,
   };
-  const forwardView = tagFactsPage(
-    {
+  const forwardView = {
+    kind: "javascript-facts" as const,
+    where: {
       kinds: ["javascript-asset" as const, "javascript-module" as const],
       paths: ["a.js", "b.js", "d.js"],
     },
-    2,
-    6,
-  );
+    property_keys: ["tag"],
+    include_available_property_keys: false,
+    offset: 2,
+    limit: 6,
+  };
   const reversedView = {
     ...forwardView,
     where: {

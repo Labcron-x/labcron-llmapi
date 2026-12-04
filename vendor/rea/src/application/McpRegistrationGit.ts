@@ -1,5 +1,5 @@
 import { lstat, realpath } from "node:fs/promises";
-import { dirname, sep } from "node:path";
+import { dirname, isAbsolute, relative, sep } from "node:path";
 
 import {
   AnalysisCancelledError,
@@ -9,7 +9,6 @@ import {
 } from "../domain/analysisErrorCore.js";
 import { analysisErrorWithCancellation } from "../domain/analysisErrorCancellation.js";
 import { ConfigurationError } from "../domain/configurationErrors.js";
-import { isPathWithinRoot } from "../domain/localPath.js";
 import { err, ok, type Result } from "../domain/result.js";
 import { decodeStrictUtf8 } from "../domain/strictUtf8.js";
 import { absoluteCallerPath } from "../filesystem/callerPath.js";
@@ -33,6 +32,11 @@ type GitQueryContext = Pick<
   McpRegistrationLocationContext,
   "environment" | "platform" | "signal"
 >;
+
+export const pathWithin = (root: string, path: string): boolean => {
+  const part = relative(root, path);
+  return part !== ".." && !part.startsWith(`..${sep}`) && !isAbsolute(part);
+};
 
 /** Git metadata replies are paths and porcelain records, never bulk data. */
 const GIT_METADATA_BYTES = 1024 * 1024;
@@ -238,7 +242,7 @@ export const resolveKiloRegistrationWorktree = async (
     const commonDirectory = await directoryPath(rawCommonDir.value);
     if (!commonDirectory.ok)
       return failWithCancellation(context, commonDirectory.error);
-    if (!isPathWithinRoot(root.value, activeDirectory.value))
+    if (!pathWithin(root.value, activeDirectory.value))
       return failWithCancellation(
         context,
         new ConfigurationError(

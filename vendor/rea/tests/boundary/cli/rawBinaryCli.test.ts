@@ -72,14 +72,8 @@ cliTest(
         XDG_CACHE_HOME: root,
       },
     });
-    // Detection never assumes raw-binary; the refusal names the explicit load.
     expect(before.exitCode).not.toBe(0);
-    expect(before.json).toMatchObject({
-      details: { constraint: "file_format_rejected" },
-      remediation: {
-        action: expect.stringContaining('format "raw-binary", architecture'),
-      },
-    });
+    expect(JSON.stringify(before.json)).not.toContain("raw-binary");
     const missing = await cli.run({
       arguments: ["inspect", path, "--target-format", "raw-binary", "--json"],
       environment: {

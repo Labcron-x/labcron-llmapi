@@ -53,19 +53,18 @@ it("reports the decoder JVM's heap exhaustion as memory, not a target refusal", 
 });
 
 it.each([
-  ["Metaspace", "metaspace", "memory", false],
-  ["Requested array size exceeds VM limit", "array-size", "memory", false],
-  // Native threads free as other host work ends, so the same call may succeed.
-  ["unable to create native thread", "native-thread", "capacity", true],
-] as const)(
+  ["Metaspace", "metaspace", "memory"],
+  ["Requested array size exceeds VM limit", "array-size", "memory"],
+  ["unable to create native thread", "native-thread", "capacity"],
+])(
   "names the memory area a %s report exhausted",
-  async (detail, area, resource, retryable) => {
+  async (detail, area, resource) => {
     const projected = await failingDecode(
       `printf 'Exception in thread "main" java.lang.OutOfMemoryError: ${detail}\\n' >&2`,
     );
     expect(projected).toMatchObject({
       code: "resource_constraint",
-      retryable,
+      retryable: false,
       details: {
         resource,
         diagnostics: {

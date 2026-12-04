@@ -957,7 +957,7 @@ const expectNotADatabaseRefusal = (error: unknown, selected: string): void => {
   // The selected file's bytes are at fault, not the request.
   expect(error).toMatchObject({
     code: "unsupported_target",
-    retry_class: "never",
+    retry: "none",
     details: {
       path: selected,
       failure_kind: "malformed",
@@ -1593,7 +1593,7 @@ cliTest.runIf(SQLITE_NATIVE_LIMITS_AVAILABLE)(
       row_limit: 1,
     });
     expect(cliResult.exitCode, cliResult.stdout + cliResult.stderr).toBe(0);
-    const expected = {
+    expect(cliResult.json).toMatchObject({
       normalized_result: {
         schema: {
           tables: [
@@ -1611,10 +1611,27 @@ cliTest.runIf(SQLITE_NATIVE_LIMITS_AVAILABLE)(
           values: [[{ type: "text", value: "selected" }]],
         },
       },
-    };
-    expect(cliResult.json).toMatchObject(expected);
+    });
     expect(mcpResult.isError).not.toBe(true);
-    expect(mcpResult.structuredContent).toMatchObject(expected);
+    expect(mcpResult.structuredContent).toMatchObject({
+      normalized_result: {
+        schema: {
+          tables: [
+            expect.objectContaining({
+              name: "�ol",
+              without_rowid: false,
+              strict: false,
+              column_count: 1,
+              columns_completeness: "complete",
+            }),
+          ],
+        },
+        rows: {
+          table: "�ol",
+          values: [[{ type: "text", value: "selected" }]],
+        },
+      },
+    });
   },
 );
 

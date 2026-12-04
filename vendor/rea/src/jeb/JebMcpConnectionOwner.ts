@@ -10,8 +10,7 @@ import { withDelegatedCleanupOwner } from "../domain/analysisErrorCleanup.js";
 import { SharedStartupAttempt } from "../process/SharedStartupAttempt.js";
 import type { Result } from "../domain/result.js";
 import {
-  MCP_HTTP_MAX_MESSAGE_BYTES,
-  type McpHttpResponseFailure,
+  McpHttpUtf8Error,
   validateMcpHttpResponse,
 } from "../providers/Utf8McpResponse.js";
 import { errorMessage } from "../kernel/errorMessage.js";
@@ -75,21 +74,17 @@ export class JebMcpConnectionOwner {
   #clientClosed = false;
   #transportClosed = false;
   #disposal: Promise<void> | undefined;
-  #httpResponseFailure: McpHttpResponseFailure | undefined;
+  #httpUtf8Failure: McpHttpUtf8Error | undefined;
 
   constructor(endpoint: URL) {
     this.transport = new StreamableHTTPClientTransport(endpoint, {
       requestInit: { redirect: "error" },
       fetch: async (input, init) =>
-        validateMcpHttpResponse(
-          await fetch(input, init),
-          (failure) => {
-            this.#httpResponseFailure ??= failure;
-            this.tools = undefined;
-            void this.transport.close().catch(() => undefined);
-          },
-          { label: "JEB MCP", maxMessageBytes: MCP_HTTP_MAX_MESSAGE_BYTES },
-        ),
+        validateMcpHttpResponse(await fetch(input, init), (failure) => {
+          this.#httpUtf8Failure ??= failure;
+          this.tools = undefined;
+          void this.transport.close().catch(() => undefined);
+        }),
     });
     this.#clientResource = `${endpoint} (JEB MCP client)`;
     this.#transportResource = `${endpoint} (JEB MCP transport)`;
@@ -103,12 +98,12 @@ export class JebMcpConnectionOwner {
     return this.#disposal !== undefined;
   }
 
-  /** Attribute only the actual transport close caused by a refused response body. */
+  /** Attribute only the actual transport close caused by malformed response bytes. */
   responseFailure(cause: unknown): unknown {
-    return this.#httpResponseFailure !== undefined &&
+    return this.#httpUtf8Failure !== undefined &&
       cause instanceof SdkError &&
       cause.code === SdkErrorCode.ConnectionClosed
-      ? this.#httpResponseFailure
+      ? this.#httpUtf8Failure
       : cause;
   }
 

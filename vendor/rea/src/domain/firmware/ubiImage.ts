@@ -1,6 +1,5 @@
 import { crc32 } from "node:zlib";
 
-import { readUint32At, readUint64At } from "../binaryContainer.js";
 import {
   decodeLimit,
   malformedInput,
@@ -45,11 +44,6 @@ export const UBI_MAX_PEBS = 262_144;
  * stream without retaining offsets.
  */
 export const UBI_MAX_CACHED_EC_HEADERS = 65_536;
-/**
- * Internal memoization bound, sized like the EC header cache. Uncached
- * positions are read again, so this does not limit accepted images.
- */
-export const UBI_MAX_CACHED_GRID_POSITIONS = 65_536;
 /** Names of the parser limits that carry these ceilings into refusals. */
 export const UBI_PEB_SIZE_LIMIT = "UBI eraseblock size";
 export const UBI_PEB_COUNT_LIMIT = "UBI eraseblock count";
@@ -123,6 +117,16 @@ export type UbiImageParseError =
 const malformed = (detail: string, offset?: number): UbiImageParseError =>
   malformedInput(UBI_FORMAT, detail, offset === undefined ? {} : { offset });
 
+const u32 = (bytes: Uint8Array, at: number): number =>
+  (((bytes[at] ?? 0) << 24) |
+    ((bytes[at + 1] ?? 0) << 16) |
+    ((bytes[at + 2] ?? 0) << 8) |
+    (bytes[at + 3] ?? 0)) >>>
+  0;
+
+const u64 = (bytes: Uint8Array, at: number): bigint =>
+  (BigInt(u32(bytes, at)) << 32n) | BigInt(u32(bytes, at + 4));
+
 const ubiCrc = (bytes: Uint8Array): number => ~crc32(bytes) >>> 0;
 
 const hasMagic = (bytes: Uint8Array, at: number, magic: string): boolean =>
@@ -149,7 +153,7 @@ type EcHeaderRead =
 const readEcHeader = (bytes: Uint8Array): EcHeaderRead => {
   if (bytes.length < UBI_HEADER_BYTES || !hasMagic(bytes, 0, UBI_EC_MAGIC))
     return { state: "invalid", reason: "erase-counter header magic is absent" };
-  const declared = readUint32At(bytes, HEADER_CRC_BYTES, false);
+  const declared = u32(bytes, HEADER_CRC_BYTES);
   const computed = ubiCrc(bytes.subarray(0, HEADER_CRC_BYTES));
   if (declared !== computed)
     return {
@@ -160,10 +164,10 @@ const readEcHeader = (bytes: Uint8Array): EcHeaderRead => {
     state: "valid",
     header: {
       version: bytes[4] ?? 0,
-      eraseCounter: readUint64At(bytes, 8, false),
-      vidHeaderOffset: readUint32At(bytes, 16, false),
-      dataOffset: readUint32At(bytes, 20, false),
-      imageSeq: readUint32At(bytes, 24, false),
+      eraseCounter: u64(bytes, 8),
+      vidHeaderOffset: u32(bytes, 16),
+      dataOffset: u32(bytes, 20),
+      imageSeq: u32(bytes, 24),
     },
   };
 };
@@ -636,7 +640,7 @@ const readVidHeader = (vidBytes: Uint8Array): VidHeaderRead => {
     !hasMagic(vidBytes, 0, UBI_VID_MAGIC)
   )
     return { state: "invalid", reason: "VID header magic is absent" };
-  const declared = readUint32At(vidBytes, HEADER_CRC_BYTES, false);
+  const declared = u32(vidBytes, HEADER_CRC_BYTES);
   const computed = ubiCrc(vidBytes.subarray(0, HEADER_CRC_BYTES));
   if (declared !== computed)
     return {
@@ -651,13 +655,13 @@ const readVidHeader = (vidBytes: Uint8Array): VidHeaderRead => {
       volType: vidBytes[5] ?? 0,
       copyFlag: vidBytes[6] ?? 0,
       compat: vidBytes[7] ?? 0,
-      volId: readUint32At(vidBytes, 8, false),
-      lnum: readUint32At(vidBytes, 12, false),
-      dataSize: readUint32At(vidBytes, 20, false),
-      usedEbs: readUint32At(vidBytes, 24, false),
-      dataPad: readUint32At(vidBytes, 28, false),
-      dataCrc: readUint32At(vidBytes, 32, false),
-      sqnum: readUint64At(vidBytes, 40, false),
+      volId: u32(vidBytes, 8),
+      lnum: u32(vidBytes, 12),
+      dataSize: u32(vidBytes, 20),
+      usedEbs: u32(vidBytes, 24),
+      dataPad: u32(vidBytes, 28),
+      dataCrc: u32(vidBytes, 32),
+      sqnum: u64(vidBytes, 40),
     },
   };
 };
@@ -844,10 +848,10 @@ const parseVolumeTableCopy = (
     );
     if (record.length < UBI_VTBL_RECORD_BYTES)
       return { valid: false, reason: `record ${String(id)} is truncated` };
-    const crc = readUint32At(record, VTBL_CRC_BYTES, false);
+    const crc = u32(record, VTBL_CRC_BYTES);
     if (crc !== ubiCrc(record.subarray(0, VTBL_CRC_BYTES)))
       return { valid: false, reason: `record ${String(id)} CRC mismatch` };
-    const reservedPebs = readUint32At(record, 0, false);
+    const reservedPebs = u32(record, 0);
     if (reservedPebs === 0) {
       if (
         crc !== emptyCrc ||
@@ -859,8 +863,8 @@ const parseVolumeTableCopy = (
         };
       continue;
     }
-    const alignment = readUint32At(record, 4, false);
-    const dataPad = readUint32At(record, 8, false);
+    const alignment = u32(record, 4);
+    const dataPad = u32(record, 8);
     const volType = record[12] ?? 0;
     const updateMarker = record[13] ?? 0;
     const nameLength = ((record[14] ?? 0) << 8) | (record[15] ?? 0);
@@ -1503,10 +1507,6 @@ export interface UbiEcHeaderCacheStats {
   readonly cacheCapped: boolean;
 }
 
-export interface UbiSmallerGridCacheStats {
-  readonly cachedPositionCount: number;
-}
-
 export interface ParseUbiImageOptions {
   /**
    * Called before scan chunks and header-probe batches. When `yieldControl` is
@@ -1525,8 +1525,6 @@ export interface ParseUbiImageOptions {
    * retention statistics.
    */
   readonly onEcHeaderCacheStats?: (stats: UbiEcHeaderCacheStats) => void;
-  /** Observe retained smaller-grid results after parsing finishes. */
-  readonly onSmallerGridCacheStats?: (stats: UbiSmallerGridCacheStats) => void;
 }
 
 interface UbiErasedRange {
@@ -1574,9 +1572,6 @@ interface UbiParseContext {
     | undefined;
   readonly onEcHeaderCacheStats:
     | ((stats: UbiEcHeaderCacheStats) => void)
-    | undefined;
-  readonly onSmallerGridCacheStats:
-    | ((stats: UbiSmallerGridCacheStats) => void)
     | undefined;
 }
 
@@ -1849,11 +1844,7 @@ const findSmallerGridError = async (
           await ctx.read(offset, measured.headerReadBytes),
           measured,
         );
-        // This memoization must not grow with every 512-byte slot in a dump.
-        // Missing entries are still checked above; the cap never admits a
-        // geometry by skipping its remaining probes.
-        if (ctx.smallerGridPositions.size < UBI_MAX_CACHED_GRID_POSITIONS)
-          ctx.smallerGridPositions.set(offset, fits);
+        ctx.smallerGridPositions.set(offset, fits);
       }
     }
     if (fits) return ok(ubiAmbiguousPebSize(measured, smaller));
@@ -1880,50 +1871,59 @@ const appendErasedRange = (
   ranges.push({ start, end });
 };
 
-const mergeSorted = <Item>(
-  left: readonly Item[],
-  right: readonly Item[],
-  key: (item: Item) => number,
-  append: (merged: Item[], item: Item) => void,
-): Item[] => {
+const mergeErasedRanges = (
+  left: readonly UbiErasedRange[],
+  right: readonly UbiErasedRange[],
+): UbiErasedRange[] => {
   if (left.length === 0) return [...right];
   if (right.length === 0) return [...left];
-  const merged: Item[] = [];
+  const merged: UbiErasedRange[] = [];
   let leftIndex = 0;
   let rightIndex = 0;
-  while (leftIndex < left.length || rightIndex < right.length) {
-    const takeLeft =
-      rightIndex === right.length ||
-      (leftIndex < left.length &&
-        key(left[leftIndex]!) <= key(right[rightIndex]!));
-    append(merged, takeLeft ? left[leftIndex++]! : right[rightIndex++]!);
+  while (leftIndex < left.length && rightIndex < right.length) {
+    const next =
+      left[leftIndex]!.start <= right[rightIndex]!.start
+        ? left[leftIndex++]!
+        : right[rightIndex++]!;
+    appendErasedRange(merged, next.start, next.end);
+  }
+  while (leftIndex < left.length) {
+    const next = left[leftIndex++]!;
+    appendErasedRange(merged, next.start, next.end);
+  }
+  while (rightIndex < right.length) {
+    const next = right[rightIndex++]!;
+    appendErasedRange(merged, next.start, next.end);
   }
   return merged;
 };
 
-const mergeErasedRanges = (
-  left: readonly UbiErasedRange[],
-  right: readonly UbiErasedRange[],
-): UbiErasedRange[] =>
-  mergeSorted(
-    left,
-    right,
-    ({ start }) => start,
-    (merged, { start, end }) => appendErasedRange(merged, start, end),
-  );
-
 const mergeSortedNumbers = (
   left: readonly number[],
   right: readonly number[],
-): number[] =>
-  mergeSorted(
-    left,
-    right,
-    (offset) => offset,
-    (merged, offset) => {
-      if (merged.at(-1) !== offset) merged.push(offset);
-    },
-  );
+): number[] => {
+  if (left.length === 0) return [...right];
+  if (right.length === 0) return [...left];
+  const merged: number[] = [];
+  let leftIndex = 0;
+  let rightIndex = 0;
+  while (leftIndex < left.length && rightIndex < right.length) {
+    const next =
+      left[leftIndex]! <= right[rightIndex]!
+        ? left[leftIndex++]!
+        : right[rightIndex++]!;
+    if (merged.at(-1) !== next) merged.push(next);
+  }
+  while (leftIndex < left.length) {
+    const next = left[leftIndex++]!;
+    if (merged.at(-1) !== next) merged.push(next);
+  }
+  while (rightIndex < right.length) {
+    const next = right[rightIndex++]!;
+    if (merged.at(-1) !== next) merged.push(next);
+  }
+  return merged;
+};
 
 const verifyErasedPebBodies = async (
   ctx: UbiParseContext,
@@ -2222,7 +2222,6 @@ export const parseUbiImage = async (
     checkpoint: options?.checkpoint,
     onErasedBodyVerification: options?.onErasedBodyVerification,
     onEcHeaderCacheStats: options?.onEcHeaderCacheStats,
-    onSmallerGridCacheStats: options?.onSmallerGridCacheStats,
   };
   let fallback: UbiImage | null = null;
   let anyNext: number | null = null;
@@ -2282,9 +2281,6 @@ export const parseUbiImage = async (
       ? ok(fallback)
       : await resolveUnacceptedUbiImage(ctx, firstFailure, anyNext);
   } finally {
-    ctx.onSmallerGridCacheStats?.({
-      cachedPositionCount: ctx.smallerGridPositions.size,
-    });
     ctx.onEcHeaderCacheStats?.({
       cachedHeaderCount: ctx.validEcHeaderOffsets.length,
       ecHeaderScanEnd: ctx.ecHeaderScanEnd,

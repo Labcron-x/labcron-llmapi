@@ -3,7 +3,6 @@ import {
   withCanonicalOutputSchema,
 } from "../../fixtures/canonicalOutputSchema.js";
 import { parseMcpToolError } from "../../fixtures/mcpToolError.js";
-import { pngChunk } from "../../fixtures/pngChunk.js";
 import { crc32, deflateSync } from "node:zlib";
 import { parseEvidence } from "../../../src/domain/evidence.js";
 import { err, ok as resultOk } from "../../../src/domain/result.js";
@@ -334,11 +333,7 @@ it("closes the browser and retains failed MCP and session cleanup for retry", as
         errors: expect.arrayContaining([sdkFailure, sessionFailure]),
       }),
     });
-    await expect(
-      fetch(`${browser.endpoint}/json/version`),
-    ).rejects.toMatchObject({
-      cause: { code: "ECONNREFUSED" },
-    });
+    await expect(fetch(`${browser.endpoint}/json/version`)).rejects.toThrow();
     expect(clientClose).toHaveBeenCalledTimes(1);
     expect(sessionClose).toHaveBeenCalledTimes(1);
     await resources.retryCleanup();
@@ -671,6 +666,18 @@ const verifyScreenshotTools = async (
   await assertScreenshotPngFailures(client);
 };
 
+const pngChunk = (type: string, data: Buffer): Buffer => {
+  const chunk = Buffer.alloc(12 + data.length);
+  chunk.writeUInt32BE(data.length, 0);
+  chunk.write(type, 4, 4, "ascii");
+  data.copy(chunk, 8);
+  chunk.writeUInt32BE(
+    crc32(chunk.subarray(4, 8 + data.length)),
+    8 + data.length,
+  );
+  return chunk;
+};
+
 const singlePixelScreenshot = (rgb: readonly [number, number, number]) => {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(1, 0);
@@ -986,7 +993,7 @@ it("projects legal oversized PNG dimensions as a memory constraint", async () =>
         resource: "memory",
         reported_limits: {
           maximum_working_memory_bytes: 256 * 1024 * 1024,
-          estimated_working_memory_bytes: "25769803911",
+          estimated_working_memory_bytes: "34359738499",
           before_dimensions: { width: 0x7fffffff, height: 1 },
           after_dimensions: { width: 0x7fffffff, height: 1 },
         },

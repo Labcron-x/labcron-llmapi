@@ -5,13 +5,12 @@ const scopedFamilies = ["electron", "javascript-runtime"];
 
 /** Only setup receives the family selection. The native client must load it
  * from its registration and forward exactly that catalog to the model. */
-export function clientCatalogFixture(
-  mode,
-  readContracts = contractsForToolFamilies,
-) {
+export function clientCatalogFixture(mode) {
   const scoped = mode === "scoped-chat";
-  const all = readContracts(undefined);
-  const expected = scoped ? readContracts(new Set(scopedFamilies)) : all;
+  const all = contractsForToolFamilies(undefined);
+  const expected = scoped
+    ? contractsForToolFamilies(new Set(scopedFamilies))
+    : all;
   const assertNames = (names, prefix = "") => {
     assert.deepEqual(
       [...names].sort(),

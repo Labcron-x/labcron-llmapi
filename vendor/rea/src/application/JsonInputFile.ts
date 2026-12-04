@@ -40,9 +40,7 @@ import {
 import {
   AnalysisInputError,
   AnalysisResourceConstraintError,
-  measuredHeapConstraint,
 } from "../domain/analysisErrorCore.js";
-import { fixedAllowanceOptions } from "../domain/fixedAllowanceRemediation.js";
 import { hostRangeErrorKind } from "../domain/parseFailure.js";
 import { err, ok, type Result } from "../domain/result.js";
 
@@ -94,32 +92,13 @@ const readPhysicalJsonInput = async <Value>(
 
 const withJsonInputFile = <Value>(
   path: string,
-  operation: string,
-  read: (
-    handle: FileHandle,
-    stats: Stats,
-    physicalRead: JsonInputPhysicalReadObservation,
-  ) => Promise<Result<Value, JsonInputFileFailure>>,
+  read: (handle: FileHandle, stats: Stats) => Promise<Value>,
   options: Pick<RegularFileReadOptions, "signal" | "resources">,
-): Promise<Result<Value, JsonInputFileFailure>> =>
-  withRegularFile(
-    path,
-    async (handle, stats) => {
-      const physicalRead: JsonInputPhysicalReadObservation = {};
-      try {
-        return await read(handle, stats, physicalRead);
-      } catch (cause: unknown) {
-        if (physicalRead.failure !== undefined) throw physicalRead.failure;
-        const failure = jsonReadFailure(cause, operation, stats.size, path);
-        if (failure !== undefined) return err(failure);
-        throw cause;
-      }
-    },
-    {
-      ...options,
-      cancellationFailure: (reason) => new JsonInputCancellationFailure(reason),
-    },
-  ).catch((cause: unknown) => {
+): Promise<Value> =>
+  withRegularFile(path, read, {
+    ...options,
+    cancellationFailure: (reason) => new JsonInputCancellationFailure(reason),
+  }).catch((cause: unknown) => {
     if (cause instanceof RegularFileReadFailure) throw cause.operationCause;
     throw cause;
   });
@@ -198,25 +177,11 @@ export const nativeJsonParseRequiredBytes = (
   // whose individual container allocations cannot be intercepted.
   (inputBytes * 72 + READ_CHUNK_BYTES) * (snapshot ? 2 : 1);
 
-type JsonInputHeapSample = Pick<
-  ReturnType<typeof getHeapStatistics>,
-  "total_available_size" | "heap_size_limit"
->;
-
-export interface JsonInputRuntimeProbes {
-  readonly getHeapStatistics?: () => JsonInputHeapSample;
-  readonly maxStringCodeUnits?: number;
-}
-
 /** Snapshot mode also reserves one projection for cooperative sealing bookkeeping. */
-const nativeParseFits = (
-  inputBytes: number,
-  snapshot = false,
-  readHeap: () => JsonInputHeapSample = getHeapStatistics,
-): boolean =>
+const nativeParseFits = (inputBytes: number, snapshot = false): boolean =>
   inputBytes <= NATIVE_PARSE_READ_BUDGET &&
   nativeJsonParseRequiredBytes(inputBytes, snapshot) <=
-    readHeap().total_available_size;
+    getHeapStatistics().total_available_size;
 
 /** One selected root member; repeated keys begin again with last-value semantics. */
 export interface JsonObjectMemberReader {
@@ -236,136 +201,150 @@ export const readJsonObjectFile = (
 ): Promise<Result<void, JsonInputFileFailure>> =>
   withJsonInputFile(
     path,
-    operation,
-    async (handle, stats, physicalRead) => {
+    async (handle, stats) => {
       let previousDigest: string | undefined;
-      const native = await readNativeJson(
-        handle,
-        stats.size,
-        path,
-        operation,
-        signal,
-        false,
-        physicalRead,
-      );
-      if (native !== undefined) {
-        if (!native.ok) return native;
-        const value = native.value;
-        if (typeof value !== "object" || value === null || Array.isArray(value))
-          return err(
-            invalidJson(operation, "JSON document root must be an object"),
-          );
-        for (const members of scans)
-          for (const [key, member] of members) {
-            if (!Object.hasOwn(value, key)) continue;
-            assertRegularFileActive(signal);
-            member.begin();
-            const selected: unknown = Reflect.get(value, key);
-            if (member.mode === "array" && !Array.isArray(selected)) {
-              member.reject(
-                new TypeError(`JSON member ${key} must be an array`),
-              );
-              continue;
-            }
-            for (const item of member.mode === "array" &&
-            Array.isArray(selected)
-              ? selected
-              : [selected]) {
+      const physicalRead: JsonInputPhysicalReadObservation = {};
+      try {
+        const native = await readNativeJson(
+          handle,
+          stats.size,
+          path,
+          operation,
+          signal,
+          false,
+          physicalRead,
+        );
+        if (native !== undefined) {
+          if (!native.ok) return native;
+          const value = native.value;
+          if (
+            typeof value !== "object" ||
+            value === null ||
+            Array.isArray(value)
+          )
+            return err(
+              invalidJson(operation, "JSON document root must be an object"),
+            );
+          for (const members of scans)
+            for (const [key, member] of members) {
+              if (!Object.hasOwn(value, key)) continue;
               assertRegularFileActive(signal);
-              try {
-                await member.accept(item);
-              } catch (cause: unknown) {
-                member.reject(cause);
+              member.begin();
+              const selected: unknown = Reflect.get(value, key);
+              if (member.mode === "array" && !Array.isArray(selected)) {
+                member.reject(
+                  new TypeError(`JSON member ${key} must be an array`),
+                );
+                continue;
+              }
+              for (const item of member.mode === "array" &&
+              Array.isArray(selected)
+                ? selected
+                : [selected]) {
+                assertRegularFileActive(signal);
+                try {
+                  await member.accept(item);
+                } catch (cause: unknown) {
+                  member.reject(cause);
+                }
               }
             }
-          }
-        return ok(undefined);
-      }
-      for (const members of scans) {
-        const hash = createHash("sha256");
-        let rootObject = false;
-        let depth = 0;
-        let key: string | undefined;
-        let consume:
-          | ((token: parser.Token) => typeof none | Promise<typeof none>)
-          | undefined;
-        await withJsonInputPipeline(signal, (pipelineSignal) =>
-          pipeline(
-            decodedChunks(
-              handle,
-              stats.size,
-              path,
-              operation,
-              signal,
-              (bytes) => {
-                hash.update(bytes);
-              },
-              physicalRead,
-            ),
-            asStream(
-              fun(
-                jsonTokenizers(operation, stats.size, path),
-                packJsonScalars(operation, stats.size, path),
-                (token: parser.Token): typeof none | Promise<typeof none> => {
-                  const opens =
-                    token.name === "startObject" || token.name === "startArray";
-                  const closes =
-                    token.name === "endObject" || token.name === "endArray";
-                  if (depth === 0) {
-                    rootObject = token.name === "startObject";
-                  } else if (
-                    rootObject &&
-                    depth === 1 &&
-                    token.name === "keyValue"
-                  ) {
-                    key = token.value;
-                  } else if (rootObject && depth === 1 && !closes) {
-                    const member =
-                      key === undefined ? undefined : members.get(key);
-                    consume = undefined;
-                    if (member !== undefined) {
-                      member.begin();
-                      if (
-                        member.mode === "array" &&
-                        token.name !== "startArray"
-                      ) {
-                        member.reject(
-                          new TypeError(`JSON member ${key} must be an array`),
-                        );
-                      } else {
-                        consume = memberConsumer(
-                          member,
-                          operation,
-                          stats.size,
-                          path,
-                        );
-                      }
-                    }
-                    key = undefined;
-                  }
-                  const selected = consume;
-                  if (opens) depth += 1;
-                  if (closes) depth -= 1;
-                  if (rootObject && depth === 1 && token.name !== "keyValue")
-                    consume = undefined;
-                  if (selected === undefined) return none;
-                  return selected(token);
+          return ok(undefined);
+        }
+        for (const members of scans) {
+          const hash = createHash("sha256");
+          let rootObject = false;
+          let depth = 0;
+          let key: string | undefined;
+          let consume:
+            | ((token: parser.Token) => typeof none | Promise<typeof none>)
+            | undefined;
+          await withJsonInputPipeline(signal, (pipelineSignal) =>
+            pipeline(
+              decodedChunks(
+                handle,
+                stats.size,
+                path,
+                operation,
+                signal,
+                (bytes) => {
+                  hash.update(bytes);
                 },
+                physicalRead,
               ),
+              asStream(
+                fun(
+                  jsonTokenizers(operation, stats.size, path),
+                  packJsonScalars(operation, stats.size, path),
+                  (token: parser.Token): typeof none | Promise<typeof none> => {
+                    const opens =
+                      token.name === "startObject" ||
+                      token.name === "startArray";
+                    const closes =
+                      token.name === "endObject" || token.name === "endArray";
+                    if (depth === 0) {
+                      rootObject = token.name === "startObject";
+                    } else if (
+                      rootObject &&
+                      depth === 1 &&
+                      token.name === "keyValue"
+                    ) {
+                      key = token.value;
+                    } else if (rootObject && depth === 1 && !closes) {
+                      const member =
+                        key === undefined ? undefined : members.get(key);
+                      consume = undefined;
+                      if (member !== undefined) {
+                        member.begin();
+                        if (
+                          member.mode === "array" &&
+                          token.name !== "startArray"
+                        ) {
+                          member.reject(
+                            new TypeError(
+                              `JSON member ${key} must be an array`,
+                            ),
+                          );
+                        } else {
+                          consume = memberConsumer(
+                            member,
+                            operation,
+                            stats.size,
+                            path,
+                          );
+                        }
+                      }
+                      key = undefined;
+                    }
+                    const selected = consume;
+                    if (opens) depth += 1;
+                    if (closes) depth -= 1;
+                    if (rootObject && depth === 1 && token.name !== "keyValue")
+                      consume = undefined;
+                    if (selected === undefined) return none;
+                    return selected(token);
+                  },
+                ),
+              ),
+              pipelineSignal === undefined ? {} : { signal: pipelineSignal },
             ),
-            pipelineSignal === undefined ? {} : { signal: pipelineSignal },
-          ),
-        );
-        if (!rootObject)
-          return err(
-            invalidJson(operation, "JSON document root must be an object"),
           );
-        const digest = hash.digest("hex");
-        if (previousDigest !== undefined && digest !== previousDigest)
-          throw new RegularFileChangedError(path);
-        previousDigest = digest;
+          if (!rootObject)
+            return err(
+              invalidJson(operation, "JSON document root must be an object"),
+            );
+          const digest = hash.digest("hex");
+          if (previousDigest !== undefined && digest !== previousDigest)
+            throw new RegularFileChangedError(path);
+          previousDigest = digest;
+        }
+        return ok(undefined);
+      } catch (cause: unknown) {
+        if (physicalRead.failure !== undefined) throw physicalRead.failure;
+        const failure = jsonReadFailure(cause, operation, stats.size, path);
+        if (failure !== undefined) return err(failure);
+        throw cause;
       }
-      return ok(undefined);
     },
     {
       signal,
@@ -420,90 +399,87 @@ export const readJsonInputFile = (
   signal?: AbortSignal,
   resources?: ArtifactResourceScope,
   snapshot = false,
-  runtime?: JsonInputRuntimeProbes,
-): Promise<Result<unknown, JsonInputFileFailure>> => {
-  const readHeap = runtime?.getHeapStatistics ?? getHeapStatistics;
-  const maxStringCodeUnits =
-    runtime?.maxStringCodeUnits ?? constants.MAX_STRING_LENGTH;
-  return withJsonInputFile(
+): Promise<Result<unknown, JsonInputFileFailure>> =>
+  withJsonInputFile(
     path,
-    operation,
-    async (handle, stats, physicalRead) => {
+    async (handle, stats) => {
       let found = false;
       let value: unknown;
-      const native = await readNativeJson(
-        handle,
-        stats.size,
-        path,
-        operation,
-        signal,
-        snapshot,
-        physicalRead,
-        readHeap,
-      );
-      if (native !== undefined)
-        return native.ok && snapshot
-          ? await sealOwnedJsonInput(native.value, operation, signal)
-          : native;
-      await withJsonInputPipeline(signal, (pipelineSignal) =>
-        pipeline(
-          decodedChunks(
-            handle,
-            stats.size,
-            path,
-            operation,
-            signal,
-            undefined,
-            physicalRead,
-          ),
-          // Fuse synchronous token stages so only file chunks cross the async
-          // stream boundary. Admission still precedes scalar/value assembly.
-          asStream(
-            fun(
-              jsonTokenizers(operation, stats.size, path),
-              packJsonScalars(operation, stats.size, path, {
-                readHeap,
-                maxStringCodeUnits,
-              }),
-              admitJsonAssembly(
-                operation,
-                stats.size,
-                path,
-                snapshot ? 2 : 1,
-                readHeap,
-              ),
-              streamValues(),
-              (row: unknown): typeof none => {
-                if (
-                  found ||
-                  typeof row !== "object" ||
-                  row === null ||
-                  !("key" in row) ||
-                  row.key !== 0 ||
-                  !("value" in row)
-                )
-                  throw new Error("Unexpected JSON parser result");
-                found = true;
-                value = row.value;
-                return none;
-              },
+      const physicalRead: JsonInputPhysicalReadObservation = {};
+      try {
+        const native = await readNativeJson(
+          handle,
+          stats.size,
+          path,
+          operation,
+          signal,
+          snapshot,
+          physicalRead,
+        );
+        if (native !== undefined)
+          return native.ok && snapshot
+            ? await sealOwnedJsonInput(native.value, operation, signal)
+            : native;
+        await withJsonInputPipeline(signal, (pipelineSignal) =>
+          pipeline(
+            decodedChunks(
+              handle,
+              stats.size,
+              path,
+              operation,
+              signal,
+              undefined,
+              physicalRead,
             ),
+            // Fuse synchronous token stages so only file chunks cross the async
+            // stream boundary. Admission still precedes scalar/value assembly.
+            asStream(
+              fun(
+                jsonTokenizers(operation, stats.size, path),
+                packJsonScalars(operation, stats.size, path),
+                admitJsonAssembly(
+                  operation,
+                  stats.size,
+                  path,
+                  snapshot ? 2 : 1,
+                ),
+                streamValues(),
+                (row: unknown): typeof none => {
+                  if (
+                    found ||
+                    typeof row !== "object" ||
+                    row === null ||
+                    !("key" in row) ||
+                    row.key !== 0 ||
+                    !("value" in row)
+                  )
+                    throw new Error("Unexpected JSON parser result");
+                  found = true;
+                  value = row.value;
+                  return none;
+                },
+              ),
+            ),
+            pipelineSignal === undefined ? {} : { signal: pipelineSignal },
           ),
-          pipelineSignal === undefined ? {} : { signal: pipelineSignal },
-        ),
-      );
-      return found
-        ? snapshot
-          ? await sealOwnedJsonInput(value, operation, signal)
-          : ok(value)
-        : err(invalidJson(operation, "JSON document is empty"));
+        );
+        return found
+          ? snapshot
+            ? await sealOwnedJsonInput(value, operation, signal)
+            : ok(value)
+          : err(invalidJson(operation, "JSON document is empty"));
+      } catch (cause: unknown) {
+        if (physicalRead.failure !== undefined) throw physicalRead.failure;
+        const failure = jsonReadFailure(cause, operation, stats.size, path);
+        if (failure !== undefined) return err(failure);
+        throw cause;
+      }
     },
     {
       signal,
       ...(resources === undefined ? {} : { resources }),
     },
   );
-};
 
 /** Keep parser failures inside the tokenizer while retaining synchronous stage fusion. */
 const jsonTokenizers = (
@@ -568,16 +544,7 @@ const jsonReadFailure = (
       },
       {
         cause,
-        ...fixedAllowanceOptions(
-          "The JavaScript runtime single-string length limit",
-          "parser",
-          {
-            limit: constants.MAX_STRING_LENGTH,
-            unit: "code_units",
-            narrowing:
-              "For Evidence workflows, re-analyze a smaller selection of the original target and use its complete Evidence instead of splitting JSON text or trimming fields.",
-          },
-        ),
+        remediationAction: JSON_INPUT_RESOURCE_REMEDIATION,
       },
     );
   return undefined;
@@ -587,14 +554,7 @@ const packJsonScalars = (
   operation: string,
   inputFileBytes: number,
   path: string,
-  options: {
-    readonly readHeap?: () => JsonInputHeapSample;
-    readonly maxStringCodeUnits?: number;
-  } = {},
 ) => {
-  const readHeap = options.readHeap ?? getHeapStatistics;
-  const maxStringCodeUnits =
-    options.maxStringCodeUnits ?? constants.MAX_STRING_LENGTH;
   let kind: "keyValue" | "stringValue" | "numberValue" | undefined;
   let length = 0;
   let value = "";
@@ -620,7 +580,7 @@ const packJsonScalars = (
         )
           throw new Error("Unexpected JSON scalar fragment");
         length += token.value.length;
-        if (length > maxStringCodeUnits)
+        if (length > constants.MAX_STRING_LENGTH)
           throw new RangeError("Invalid string length");
         parts.push(token.value);
         partLength += token.value.length;
@@ -633,7 +593,6 @@ const packJsonScalars = (
             inputFileBytes,
             path,
             length,
-            readHeap,
           );
           value += parts.join("");
           parts = [];
@@ -644,13 +603,7 @@ const packJsonScalars = (
       case "endString":
       case "endNumber": {
         if (kind === undefined) throw new Error("Unexpected JSON scalar end");
-        requireStringAssemblyHeadroom(
-          operation,
-          inputFileBytes,
-          path,
-          length,
-          readHeap,
-        );
+        requireStringAssemblyHeadroom(operation, inputFileBytes, path, length);
         const packed = { name: kind, value: value + parts.join("") };
         kind = undefined;
         length = 0;
@@ -672,7 +625,6 @@ const admitJsonAssembly = (
   inputFileBytes: number,
   path: string,
   retainedMultiplier = 1,
-  readHeap: () => JsonInputHeapSample = getHeapStatistics,
 ) => {
   let projectedBytes = 0;
   let nextCheck = 0;
@@ -694,7 +646,7 @@ const admitJsonAssembly = (
       projectedBytes += 64;
     }
     if (projectedBytes >= nextCheck) {
-      const heap = readHeap();
+      const heap = getHeapStatistics();
       // Conservative capacity for containers, property/array slots and UTF-16
       // values. Keep another whole projection available for container growth,
       // plus the next chunk of estimates between samples. This is admission
@@ -702,8 +654,9 @@ const admitJsonAssembly = (
       const requiredBytes =
         projectedBytes * retainedMultiplier + READ_CHUNK_BYTES;
       if (requiredBytes > heap.total_available_size)
-        throw measuredHeapConstraint(
+        throw new AnalysisResourceConstraintError(
           operation,
+          "memory",
           "Insufficient heap headroom to materialize the complete JSON value",
           {
             input_path: path,
@@ -713,7 +666,7 @@ const admitJsonAssembly = (
             available_heap_bytes: heap.total_available_size,
             heap_size_limit_bytes: heap.heap_size_limit,
           },
-          JSON_INPUT_RESOURCE_REMEDIATION,
+          { remediationAction: JSON_INPUT_RESOURCE_REMEDIATION },
         );
       nextCheck = projectedBytes + READ_CHUNK_BYTES;
     }
@@ -726,16 +679,16 @@ const requireStringAssemblyHeadroom = (
   inputFileBytes: number,
   path: string,
   stringCodeUnits: number,
-  readHeap: () => JsonInputHeapSample = getHeapStatistics,
 ): void => {
   if (stringCodeUnits < PACKED_TOKEN_PART_CODE_UNITS) return;
-  const heap = readHeap();
+  const heap = getHeapStatistics();
   // Concatenation or key interning may flatten the retained rope. Reserve its
   // UTF-16 representation and the next coalesced part before that allocation.
   const requiredBytes = 2 * (stringCodeUnits + PACKED_TOKEN_PART_CODE_UNITS);
   if (requiredBytes > heap.total_available_size)
-    throw measuredHeapConstraint(
+    throw new AnalysisResourceConstraintError(
       operation,
+      "memory",
       "Insufficient heap headroom to assemble a complete JSON string",
       {
         input_path: path,
@@ -745,7 +698,9 @@ const requireStringAssemblyHeadroom = (
         available_heap_bytes: heap.total_available_size,
         heap_size_limit_bytes: heap.heap_size_limit,
       },
-      JSON_INPUT_RESOURCE_REMEDIATION,
+      {
+        remediationAction: JSON_INPUT_RESOURCE_REMEDIATION,
+      },
     );
 };
 
@@ -842,9 +797,8 @@ const readNativeJson = async (
   signal?: AbortSignal,
   snapshot = false,
   physicalRead: JsonInputPhysicalReadObservation = {},
-  readHeap: () => JsonInputHeapSample = getHeapStatistics,
 ): Promise<Result<unknown, JsonInputFileFailure> | undefined> => {
-  if (!nativeParseFits(size, snapshot, readHeap)) return undefined;
+  if (!nativeParseFits(size, snapshot)) return undefined;
   const prefix = await readPrefix(handle, size + 1, signal, physicalRead);
   if (!prefix.complete || prefix.bytes.length !== size)
     throw new RegularFileChangedError(path);

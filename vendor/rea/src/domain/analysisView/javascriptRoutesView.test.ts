@@ -38,23 +38,17 @@ const parent = (): AnalysisViewParent => ({
     route_inventory: inventory(),
   },
 });
-const projectRoutes = (
+const query = (
   source: AnalysisViewParent,
   selection: Record<string, unknown>,
-) =>
-  projectAnalysisView(
+) => {
+  const result = projectAnalysisView(
     source,
     analysisViewRequestSchema.parse({
       kind: "javascript-routes",
       ...selection,
     }),
   );
-
-const query = (
-  source: AnalysisViewParent,
-  selection: Record<string, unknown>,
-) => {
-  const result = projectRoutes(source, selection);
   if (!result.ok) throw result.error;
   if (result.value.kind !== "javascript-routes") throw new Error("Wrong view");
   return result.value;
@@ -181,7 +175,7 @@ it("checks subject identity again after warming an immutable parent", () => {
     }),
   };
   query(sealed, { collection: "summary" });
-  const result = projectRoutes(
+  const result = projectAnalysisView(
     {
       ...sealed,
       subject: evidenceSubject({
@@ -191,12 +185,15 @@ it("checks subject identity again after warming an immutable parent", () => {
         format: "javascript-bundle",
       }),
     },
-    { collection: "summary" },
+    analysisViewRequestSchema.parse({
+      kind: "javascript-routes",
+      collection: "summary",
+    }),
   );
   expect(result.ok).toBe(false);
 });
 it("distinguishes historical unmeasured routes from an empty measured inventory", () => {
-  const result = projectRoutes(
+  const result = projectAnalysisView(
     {
       ...parent(),
       normalizedResult: {
@@ -204,7 +201,10 @@ it("distinguishes historical unmeasured routes from an empty measured inventory"
         root_artifact_sha256: "c".repeat(64),
       },
     },
-    { collection: "routes" },
+    analysisViewRequestSchema.parse({
+      kind: "javascript-routes",
+      collection: "routes",
+    }),
   );
   expect(result.ok).toBe(false);
   expect(
@@ -258,7 +258,13 @@ it("returns a typed retained-parent resource error when even a summary identity 
       route_inventory: inventory(),
     },
   };
-  const result = projectRoutes(source, { collection: "summary" });
+  const result = projectAnalysisView(
+    source,
+    analysisViewRequestSchema.parse({
+      kind: "javascript-routes",
+      collection: "summary",
+    }),
+  );
   if (result.ok) throw new Error("Expected a resource error");
   expect(result.error.message).toContain("cannot fit");
 });
@@ -273,7 +279,13 @@ it("explains how to recover an oversized route row without changing the parent",
     },
   };
   const selection = { collection: "routes", limit: 1 };
-  const result = projectRoutes(source, selection);
+  const result = projectAnalysisView(
+    source,
+    analysisViewRequestSchema.parse({
+      kind: "javascript-routes",
+      ...selection,
+    }),
+  );
   if (result.ok) throw new Error("Expected an oversized-row refusal");
   const projected = projectAnalysisError(result.error);
   expect(projected).toMatchObject({
@@ -315,7 +327,13 @@ it.each(["summary", "routes"] as const)(
     source.normalizedResult.capture.target_url += "a".repeat(
       1024 * 1024 - bytes + 1,
     );
-    const result = projectRoutes(source, selection);
+    const result = projectAnalysisView(
+      source,
+      analysisViewRequestSchema.parse({
+        kind: "javascript-routes",
+        ...selection,
+      }),
+    );
     if (result.ok) throw new Error("Expected a sealed-page resource error");
     expect(result.error.message).toContain("cannot fit");
   },

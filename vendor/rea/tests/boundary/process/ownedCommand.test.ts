@@ -10,10 +10,6 @@ import { PassThrough, Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { beforeAll, expect, it, vi } from "vitest";
 import {
-  processHasStopped,
-  expectProcessRunning,
-} from "../../support/process/observePosixProcess.js";
-import {
   OwnedCommandFailure,
   OwnedCommandStdoutBytes,
   runOwnedCommand,
@@ -618,7 +614,7 @@ it.skipIf(process.platform === "win32")(
         if (remainsLive) await delay(25);
       }
       expect(remainsLive).toBe(false);
-      await expectProcessRunning(unrelated.process.pid);
+      expect(() => process.kill(unrelated.process.pid!, 0)).not.toThrow();
     } finally {
       const descendant = descendantOwner;
       const results = await Promise.allSettled([
@@ -696,7 +692,7 @@ it.each([5_000, null])(
     });
     if (pid === undefined) throw new Error("Process was not acquired");
     const acquiredPid = pid;
-    expect(await processHasStopped(acquiredPid)).toBe(true);
+    expect(() => process.kill(acquiredPid, 0)).toThrow();
   },
 );
 
@@ -787,10 +783,10 @@ it.skipIf(process.platform === "win32").each(["cancelled", "timeout"] as const)(
       ]);
       // An unresolved member does not grant authority to signal the shared group.
       const acquiredPid = launched.ownership.leaderPid;
-      await expectProcessRunning(acquiredPid);
+      expect(() => process.kill(acquiredPid, 0)).not.toThrow();
       if (cleanup?.cleaned === false) {
         for (const member of cleanup.failures ?? []) {
-          await expectProcessRunning(member.pid);
+          expect(() => process.kill(member.pid, 0)).not.toThrow();
           expect(failure.cleanupFailure).toContain(String(member.pid));
         }
       }

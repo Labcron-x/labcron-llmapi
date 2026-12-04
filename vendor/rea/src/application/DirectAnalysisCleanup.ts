@@ -3,7 +3,6 @@ import {
   type AnalysisError,
 } from "../domain/analysisErrorBase.js";
 import {
-  analysisErrorRetry,
   childFailureDiagnostics,
   projectAnalysisError,
 } from "../domain/analysisErrorProjection.js";
@@ -113,15 +112,6 @@ export const withSessionCleanup = async <Value>(
 };
 
 /** Project typed one-shot outcomes only after execution and cleanup settle. */
-/**
- * The retry class of a reply that reports `cleanup_incomplete`, read from the
- * typed failure it reports: work may repeat only after cleanup settles.
- */
-const cleanupIncompleteRetry = (failure: AnalysisError) => {
-  const retry = analysisErrorRetry(failure);
-  return retry === "same_call" ? "change_first" : retry;
-};
-
 export const directAnalysisCleanupFailure = (
   result: Result<JsonValue, AnalysisError>,
   error: AnalysisError,
@@ -140,7 +130,6 @@ export const directAnalysisCleanupFailure = (
       ...primary,
       code: "cleanup_incomplete",
       retryable: false,
-      retry_class: cleanupIncompleteRetry(combined),
       remediation: cleanup.remediation,
       details: {
         ...primary.details,
@@ -158,7 +147,6 @@ export const directAnalysisCleanupFailure = (
     ...cleanup,
     code: "cleanup_incomplete",
     retryable: false,
-    retry_class: cleanupIncompleteRetry(error),
     details: {
       ...cleanup.details,
       cleanup: "incomplete",

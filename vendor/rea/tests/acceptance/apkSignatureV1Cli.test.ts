@@ -730,12 +730,17 @@ cliTest(
         "malformed",
         malformed,
         {
-          code: "unsupported_target",
+          code: "invalid_request",
           details: {
-            failure_kind: "malformed",
-            reason: expect.stringContaining(
-              "central-directory file name runs past the directory",
-            ),
+            issues: [
+              {
+                path: ["path"],
+                reason: "invalid_value",
+                message: expect.stringContaining(
+                  "central-directory file name runs past the directory",
+                ),
+              },
+            ],
           },
         },
       ],

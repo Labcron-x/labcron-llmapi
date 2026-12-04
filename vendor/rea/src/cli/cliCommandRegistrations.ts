@@ -29,7 +29,6 @@ export const CLI_COMMAND_REGISTRATIONS = {
         context.logger,
         context.analysis.runDirectAnalysis,
         context.environment,
-        context.javascriptAnalysis,
       ),
   ),
   reverseEngineering: cliRegistrarWithEnvironment(
@@ -222,20 +221,6 @@ export const CLI_COMMAND_REGISTRATIONS = {
     () => import("./electronCommands.js"),
     "registerElectronCommands",
   ),
-  javaScriptApplication: plain(
-    () => import("./javascriptApplicationAnalysis.js"),
-    (module, context) =>
-      module.registerJavaScriptApplicationCommand(
-        context.cli,
-        context.logger,
-        context.environment,
-        context.javascriptAnalysis,
-      ),
-  ),
-  javaScriptRuntimeReconciliation: cliRegistrar(
-    () => import("./electronCommands.js"),
-    "registerJavaScriptRuntimeReconciliationCommand",
-  ),
   javaScriptRuntimeObservation: cliRegistrarWithEnvironment(
     () => import("./javascriptRuntimeCommands.js"),
     "registerJavaScriptRuntimeObservationCommands",
@@ -368,11 +353,7 @@ const CLI_FAMILY_REGISTRATIONS: {
     "advancedBrowser",
     "browserScenario",
   ],
-  electron: [
-    "electron",
-    "javaScriptApplication",
-    "javaScriptRuntimeReconciliation",
-  ],
+  electron: ["electron"],
   "javascript-runtime": ["javaScriptRuntimeObservation"],
   application: [
     "guidance",

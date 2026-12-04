@@ -178,15 +178,6 @@ class Differ {
     this.differences.push(difference);
   }
 
-  addValues(
-    pointer: string,
-    live: JsonValue | undefined,
-    env: JsonValue | undefined,
-    category: "value" | "clock-format" = "value",
-  ): void {
-    this.add({ category, pointer, live: shown(live), env: shown(env) });
-  }
-
   /** One answer's generated identities must rename consistently in both directions. */
   #pairGenerated(
     live: string | number,
@@ -267,7 +258,12 @@ class Differ {
         : undefined;
     if (live === env) {
       if (generatedMatch === false || this.#reassigned(live, pointer, at))
-        this.addValues(pointer, live, env);
+        this.add({
+          category: "value",
+          pointer,
+          live: shown(live),
+          env: shown(env),
+        });
       return;
     }
     const field = at.key;
@@ -303,7 +299,13 @@ class Differ {
               matchesClockFormat(format, envClock)
             : formatKey(liveClock.format) === formatKey(envClock.format);
         if (matches) this.normalised.clocks += 1;
-        else this.addValues(pointer, live, env, "clock-format");
+        else
+          this.add({
+            category: "clock-format",
+            pointer,
+            live: shown(live),
+            env: shown(env),
+          });
         return;
       }
       if (generatedMatch === true) {
@@ -311,7 +313,12 @@ class Differ {
         return;
       }
     }
-    this.addValues(pointer, live, env);
+    this.add({
+      category: "value",
+      pointer,
+      live: shown(live),
+      env: shown(env),
+    });
   }
 
   array(
@@ -378,7 +385,12 @@ class Differ {
         continue;
       }
       if (ids?.replacements.has(left) && ids.hasMapping.has(left)) {
-        this.addValues(atItem, liveValue, envValue);
+        this.add({
+          category: "value",
+          pointer: atItem,
+          live: shown(liveValue),
+          env: shown(envValue),
+        });
         continue;
       }
       this.value(
@@ -510,11 +522,12 @@ class Differ {
           composed.agreed.add(rule.field);
           if (live[rule.field] !== env[other]) this.normalised.generated += 1;
         } else
-          this.addValues(
-            `${pointer}/${escapeJsonPointerToken(rule.field)}`,
-            live[rule.field],
-            env[other],
-          );
+          this.add({
+            category: "value",
+            pointer: `${pointer}/${escapeJsonPointerToken(rule.field)}`,
+            live: shown(live[rule.field]),
+            env: shown(env[other]),
+          });
       }
     }
     for (const [key, value] of Object.entries(env))
@@ -555,7 +568,12 @@ class Differ {
       isRecord(live) ||
       isRecord(env)
     )
-      this.addValues(pointer, live, env);
+      this.add({
+        category: "value",
+        pointer,
+        live: shown(live),
+        env: shown(env),
+      });
     else this.scalar(live, env, pointer, at, generation);
   }
 }
@@ -622,9 +640,19 @@ export const compareAnswers = (
       envBytes === undefined ||
       !liveBytes.equals(envBytes)
     )
-      differ.addValues("", live.body, env.body);
+      differ.add({
+        category: "value",
+        pointer: "",
+        live: shown(live.body),
+        env: shown(env.body),
+      });
   } else if (live.body.kind !== env.body.kind)
-    differ.addValues("", live.body, env.body);
+    differ.add({
+      category: "value",
+      pointer: "",
+      live: shown(live.body),
+      env: shown(env.body),
+    });
   else if (live.body.kind === "json" && env.body.kind === "json")
     differ.value(live.body.value, env.body.value, "");
   else if (live.body.kind === "text" && env.body.kind === "text")

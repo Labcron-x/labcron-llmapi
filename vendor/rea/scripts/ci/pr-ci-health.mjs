@@ -178,11 +178,11 @@ async function resolveMergeability({ candidates, requestGet, identity }) {
       continue;
     }
     const identityChanged =
-      detail.head.sha !== pull.head.sha ||
-      detail.head.ref !== pull.head.ref ||
-      detail.head.repositoryId !== pull.head.repositoryId ||
-      detail.base.ref !== pull.base.ref ||
-      detail.base.repositoryId !== pull.base.repositoryId;
+      detail.headSha !== pull.head.sha ||
+      detail.headRef !== pull.head.ref ||
+      detail.headRepositoryId !== pull.head.repositoryId ||
+      detail.baseRef !== pull.base.ref ||
+      detail.baseRepositoryId !== pull.base.repositoryId;
     if (identityChanged) {
       pull.identityValid = false;
       pull.identityChangedDuringScan = true;
@@ -399,7 +399,10 @@ function normalizeHead(raw) {
     repository:
       typeof raw?.repo?.full_name === "string" ? raw.repo.full_name : null,
     ref: typeof raw?.ref === "string" ? raw.ref : null,
-    sha: isSha(raw?.sha) ? raw.sha.toLowerCase() : null,
+    sha:
+      typeof raw?.sha === "string" && isSha(raw.sha)
+        ? raw.sha.toLowerCase()
+        : null,
   };
 }
 
@@ -495,62 +498,66 @@ function result(category, reason, runs) {
   };
 }
 
-async function listPages(limit, readRows, parseRows) {
+async function listOpenPullRequests({ requestGet, identity }) {
   const items = [];
+  let complete = false;
   let pages = 0;
-  for (let page = 1; page <= limit; page += 1) {
+  let error = null;
+  for (let page = 1; page <= MAX_PULL_REQUEST_PAGES; page += 1) {
     try {
-      const rows = await readRows(page);
-      pages += 1;
-      items.push(...parseRows(rows));
-      if (rows.length < PAGE_SIZE)
-        return { items, pages, complete: true, error: null };
-    } catch (cause) {
-      return { items, pages, complete: false, error: safeErrorCode(cause) };
-    }
-  }
-  return { items, pages, complete: false, error: null };
-}
-
-function listOpenPullRequests({ requestGet, identity }) {
-  return listPages(
-    MAX_PULL_REQUEST_PAGES,
-    async (page) => {
-      const response = await requestGet(
-        `repos/${identity.repository}/pulls?state=open&sort=created&direction=desc&per_page=${PAGE_SIZE}&page=${page}`,
-      );
+      const endpoint = `repos/${identity.repository}/pulls?state=open&sort=created&direction=desc&per_page=${PAGE_SIZE}&page=${page}`;
+      const response = await requestGet(endpoint);
       if (!Array.isArray(response))
         throw new Error("pull_request_page_malformed");
-      return response;
-    },
-    (rows) => {
-      const pulls = rows.map((raw) => normalizePullRequest(raw, identity));
+      pages += 1;
+      const normalized = response.map((raw) =>
+        normalizePullRequest(raw, identity),
+      );
       if (
-        pulls.some((pull) => !Number.isFinite(Date.parse(pull.createdAt ?? "")))
+        normalized.some(
+          (pull) => !Number.isFinite(Date.parse(pull.createdAt ?? "")),
+        )
       )
         throw new Error("pull_request_page_malformed");
-      return pulls;
-    },
-  );
+      items.push(...normalized);
+      if (response.length < PAGE_SIZE) {
+        complete = true;
+        break;
+      }
+    } catch (cause) {
+      error = safeErrorCode(cause);
+      break;
+    }
+  }
+  return { items, pages, complete, error };
 }
 
-function listRecentWorkflowRuns({ requestGet, identity, cutoff }) {
-  return listPages(
-    MAX_WORKFLOW_RUN_PAGES,
-    async (page) => {
+async function listRecentWorkflowRuns({ requestGet, identity, cutoff }) {
+  const items = [];
+  let complete = false;
+  let pages = 0;
+  let error = null;
+  for (let page = 1; page <= MAX_WORKFLOW_RUN_PAGES; page += 1) {
+    try {
       const cutoffIso = new Date(cutoff).toISOString();
-      const response = await requestGet(
-        `repos/${identity.repository}/actions/workflows/ci.yml/runs?event=pull_request&created=%3E%3D${encodeURIComponent(cutoffIso)}&per_page=${PAGE_SIZE}&page=${page}`,
-      );
+      const endpoint = `repos/${identity.repository}/actions/workflows/ci.yml/runs?event=pull_request&created=%3E%3D${encodeURIComponent(cutoffIso)}&per_page=${PAGE_SIZE}&page=${page}`;
+      const response = await requestGet(endpoint);
       if (!isRecord(response) || !Array.isArray(response.workflow_runs))
         throw new Error("workflow_run_page_malformed");
-      return response.workflow_runs;
-    },
-    (rows) => {
-      if (!rows.every(isRecord)) throw new Error("workflow_run_page_malformed");
-      return rows;
-    },
-  );
+      pages += 1;
+      if (!response.workflow_runs.every(isRecord))
+        throw new Error("workflow_run_page_malformed");
+      items.push(...response.workflow_runs);
+      if (response.workflow_runs.length < PAGE_SIZE) {
+        complete = true;
+        break;
+      }
+    } catch (cause) {
+      error = safeErrorCode(cause);
+      break;
+    }
+  }
+  return { items, pages, complete, error };
 }
 
 async function getPullRequestDetails({ requestGet, identity, pull }) {
@@ -570,8 +577,15 @@ async function getPullRequestDetails({ requestGet, identity, pull }) {
           typeof response.mergeable === "boolean"
             ? response.mergeable
             : undefined,
-        head: normalizeHead(response.head),
-        base: normalizeBase(response.base),
+        headSha: isSha(response.head?.sha)
+          ? response.head.sha.toLowerCase()
+          : null,
+        headRef:
+          typeof response.head?.ref === "string" ? response.head.ref : null,
+        headRepositoryId: positiveInteger(response.head?.repo?.id),
+        baseRef:
+          typeof response.base?.ref === "string" ? response.base.ref : null,
+        baseRepositoryId: positiveInteger(response.base?.repo?.id),
       },
       error: null,
     };
@@ -595,26 +609,35 @@ function validateInputs({
     /[\r\n]/u.test(defaultBranch)
   )
     throw new Error("CI_DEFAULT_BRANCH must be a nonempty branch name");
-  let parsedRepositoryId = null;
+  const parsedRepositoryId =
+    repositoryId === undefined || repositoryId === null || repositoryId === ""
+      ? null
+      : positiveInteger(repositoryId);
   if (
     repositoryId !== undefined &&
     repositoryId !== null &&
-    repositoryId !== ""
-  ) {
-    parsedRepositoryId = positiveInteger(repositoryId);
-    if (parsedRepositoryId === null)
-      throw new Error("CI_REPOSITORY_ID must be a positive safe integer");
-  }
-  for (const [name, value, max] of [
-    ["lookbackDays", lookbackDays, MAX_LOOKBACK_DAYS],
-    ["lookbackHours", lookbackHours, MAX_LOOKBACK_HOURS],
-  ]) {
-    if (
-      value !== undefined &&
-      (!Number.isInteger(value) || value < 1 || value > max)
-    )
-      throw new Error(`${name} must be an integer from 1 to ${String(max)}`);
-  }
+    repositoryId !== "" &&
+    parsedRepositoryId === null
+  )
+    throw new Error("CI_REPOSITORY_ID must be a positive safe integer");
+  if (
+    lookbackDays !== undefined &&
+    (!Number.isInteger(lookbackDays) ||
+      lookbackDays < 1 ||
+      lookbackDays > MAX_LOOKBACK_DAYS)
+  )
+    throw new Error(
+      `lookbackDays must be an integer from 1 to ${String(MAX_LOOKBACK_DAYS)}`,
+    );
+  if (
+    lookbackHours !== undefined &&
+    (!Number.isInteger(lookbackHours) ||
+      lookbackHours < 1 ||
+      lookbackHours > MAX_LOOKBACK_HOURS)
+  )
+    throw new Error(
+      `lookbackHours must be an integer from 1 to ${String(MAX_LOOKBACK_HOURS)}`,
+    );
   const resolvedHours =
     lookbackHours ??
     (lookbackDays !== undefined ? lookbackDays * 24 : LOOKBACK_HOURS);

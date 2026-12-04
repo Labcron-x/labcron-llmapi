@@ -1,17 +1,15 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { z } from "zod";
 
 import { androidResultSchemas } from "../android/androidAnalysis.js";
 import { androidReferencesViewSchema } from "../android/androidReferencesQuery.js";
 import { evidenceSubjectTarget } from "../evidence.js";
 import { boundedList } from "../boundedList.js";
-import { ok, type Result } from "../result.js";
-import type { AnalysisResourceConstraintError } from "../analysisErrorCore.js";
+import type { JsonValue } from "../jsonValue.js";
+import { ok } from "../result.js";
 import {
-  byteBoundedItemsPageOwner,
+  PLACEHOLDER_COVERAGE,
   selectByteBoundedViewRows,
   type ByteBoundedPageOwner,
-  type ByteBoundedRows,
 } from "./byteBoundedViewRows.js";
 import { filterSet, pickFields } from "./selectViewRows.js";
 import {
@@ -28,7 +26,7 @@ import {
   pageViewCoverage,
 } from "./analysisViewCoverage.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type SummaryAnalysisView,
 } from "./analysisViewShape.js";
@@ -201,7 +199,7 @@ const topClassesPage = (
   const { kinds, packages, tops } = filtersOf(view);
   const filtered =
     kinds !== undefined || packages !== undefined || tops !== undefined;
-  return selectByteBoundedViewRows(
+  const page = selectByteBoundedViewRows(
     topClassGroups(trace),
     view,
     {
@@ -219,6 +217,15 @@ const topClassesPage = (
     },
     owner,
   );
+  return page.ok
+    ? ok({
+        facet: "top-classes" as const,
+        view,
+        items: page.value.rows,
+        byte_limited: page.value.byte_limited,
+        total: page.value.total,
+      })
+    : page;
 };
 
 /** One page of using nodes with only the selected fields. */
@@ -228,7 +235,7 @@ const referencesPage = (
   owner: ByteBoundedPageOwner,
 ) => {
   const fields = filterSet(view.fields);
-  return selectByteBoundedViewRows(
+  const page = selectByteBoundedViewRows(
     references,
     view,
     {
@@ -240,23 +247,32 @@ const referencesPage = (
     },
     owner,
   );
+  return page.ok
+    ? ok({
+        facet: "references" as const,
+        view,
+        items: page.value.rows,
+        byte_limited: page.value.byte_limited,
+        total: page.value.total,
+      })
+    : page;
 };
 
 /** Project a retained reference trace's summary, using nodes or top classes. */
 export const projectAndroidReferencesView = (
   parent: AnalysisViewParent,
-  request: AdmittedView,
+  admitted: AdmittedView,
 ) => {
-  const admitted = ownedView<SummaryAnalysisView | ReferencesView>(
-    request,
-    "summary",
-    "android-references",
-  );
-  if (admitted === undefined)
+  if (admitted.kind !== "android-references" && admitted.kind !== "summary")
     return invalidAnalysisView(
       "Select an android-references or summary view.",
       "kind",
     );
+  assertOwnedView<SummaryAnalysisView | ReferencesView>(
+    admitted,
+    "summary",
+    "android-references",
+  );
   const parsed = readTrace(parent);
   if (!parsed.ok) return parsed;
   // The engine digest identifies the JAR, never the APK subject.
@@ -267,7 +283,9 @@ export const projectAndroidReferencesView = (
     );
   const trace = parsed.value;
   const shared = {
-    ...viewParentIdentity(parent, TRACE_ANDROID_REFERENCES_OPERATION),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: TRACE_ANDROID_REFERENCES_OPERATION,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: subject.path, sha256: subject.sha256 },
     limitations: boundedViewLimitations(parent),
     unknowns: [
@@ -290,34 +308,26 @@ export const projectAndroidReferencesView = (
     view,
     target,
   };
-  const owner = byteBoundedItemsPageOwner(parent.evidenceId, view.facet, {
-    ...context,
-    facet: view.facet,
-  });
-  const finish = <
-    const Header extends {
-      facet: ReferencesView["facet"];
-      view: ReferencesView;
-    },
-    Row,
-  >(
-    header: Header,
-    page: Result<ByteBoundedRows<Row>, AnalysisResourceConstraintError>,
-  ) => {
-    if (!page.ok) return page;
-    const { rows: items, byte_limited, total } = page.value;
-    return ok({
+  const owner = {
+    parentEvidenceId: parent.evidenceId,
+    envelope: {
       ...context,
-      ...header,
-      items,
-      byte_limited,
-      coverage: pageViewCoverage(view.offset, items.length, total),
-    });
+      facet: view.facet,
+      items: [],
+      byte_limited: false,
+      coverage: PLACEHOLDER_COVERAGE,
+    } as unknown as JsonValue,
+    facet: view.facet,
   };
-  return view.facet === "top-classes"
-    ? finish({ facet: view.facet, view }, topClassesPage(trace, view, owner))
-    : finish(
-        { facet: view.facet, view },
-        referencesPage(references, view, owner),
-      );
+  const page =
+    view.facet === "top-classes"
+      ? topClassesPage(trace, view, owner)
+      : referencesPage(references, view, owner);
+  if (!page.ok) return page;
+  const { total, ...rows } = page.value;
+  return ok({
+    ...context,
+    ...rows,
+    coverage: pageViewCoverage(view.offset, rows.items.length, total),
+  });
 };

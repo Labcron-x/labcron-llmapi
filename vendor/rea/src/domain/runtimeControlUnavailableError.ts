@@ -33,7 +33,7 @@ export const runtimeControlCapabilityError = (
 ): AnalysisCapabilityUnavailableError =>
   new AnalysisCapabilityUnavailableError(providerId, operation, cause.message, {
     cause,
-    ...(cause.retryable ? { retry: "same_call" as const } : {}),
+    retryable: cause.retryable,
     ...(cause.remediationAction === undefined
       ? {}
       : {

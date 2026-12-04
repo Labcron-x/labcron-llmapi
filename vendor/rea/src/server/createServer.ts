@@ -63,7 +63,6 @@ import type { AvailabilityPolicy } from "../application/CapabilityInventory.js";
 import { sessionAvailabilityPolicy } from "./sessionAvailabilityPolicy.js";
 import {
   withAdmittedAnalysis,
-  toolAdmission,
   type ServerAnalysisSource,
 } from "./analysisAdmission.js";
 import {
@@ -136,17 +135,6 @@ const createMcpServer = (
   );
 };
 
-/** A scoped connection without session tools cannot open a target itself. */
-const scopedNoTargetRecovery = (
-  hasSession: boolean,
-  advertisedToolFamilies: ReadonlySet<string> | undefined,
-): string | undefined =>
-  hasSession &&
-  advertisedToolFamilies !== undefined &&
-  !advertisedToolFamilies.has("session")
-    ? SCOPED_NO_TARGET_RECOVERY
-    : undefined;
-
 /**
  * Construct one MCP server without acquiring subprocess resources.
  * Supplying a session adds target lifecycle tools; omitting it retains the
@@ -178,14 +166,12 @@ export const createServer = (
     host.platform,
   );
   const baseDelivery = selectToolResultDelivery(environment, options.delivery);
-  const noTargetRecovery = scopedNoTargetRecovery(
-    session !== undefined,
-    advertisedToolFamilies,
-  );
   const delivery =
-    noTargetRecovery === undefined
-      ? baseDelivery
-      : baseDelivery.withNoTargetRecovery(noTargetRecovery);
+    session !== undefined &&
+    advertisedToolFamilies !== undefined &&
+    !advertisedToolFamilies.has("session")
+      ? baseDelivery.withNoTargetRecovery(SCOPED_NO_TARGET_RECOVERY)
+      : baseDelivery;
   const capabilities = createCapabilityServices({
     environment,
     providerEnvironment,
@@ -215,7 +201,6 @@ export const createServer = (
     nativeExports,
     devicetree,
     espNvs,
-    firmwareMmio,
     firmwareVectorTable,
     elfNotes,
     elfDebugLink,
@@ -232,7 +217,6 @@ export const createServer = (
     peCertificates,
     peImports,
     windowsShortcut,
-    firmwareArchitectureCandidates,
     electronFuses,
     releaseExposure,
     nugetNupkg,
@@ -354,7 +338,6 @@ export const createServer = (
   if (evidenceById !== undefined) server.serveRetainedEvidence(evidenceById);
   const analysisAdmission = withAdmittedAnalysis(source);
   server.withAdmittedAnalysis = analysisAdmission;
-  server.toolAdmission = toolAdmission(source, noTargetRecovery);
   server.registerTransportCloseHook(() => {
     void closeProviders().catch((cause: unknown) => {
       logger.error(
@@ -422,7 +405,6 @@ export const createServer = (
         nativeExports,
         devicetree,
         espNvs,
-        firmwareMmio,
         firmwareVectorTable,
         elfNotes,
         elfDebugLink,
@@ -440,7 +422,6 @@ export const createServer = (
         peCertificates,
         peImports,
         windowsShortcut,
-        firmwareArchitectureCandidates,
         recordedCrash,
         dwarfUnits,
         elfDependencies,
@@ -581,10 +562,7 @@ export const createServer = (
           settings: analysisSettings,
           delivery: server.delivery,
         },
-        analysisView: {
-          resources: artifactResources,
-          agentBudgetSeed: server.delivery.agentBudgetSeed,
-        },
+        analysisView: { resources: artifactResources },
         webScripts: artifactResources,
         guidance: artifactResources,
         webModuleTrace,

@@ -1,7 +1,7 @@
 import type { ExecutionOptions } from "../../ports/AnalysisProvider.js";
 import type { DebPackagePort } from "../../ports/deb/DebPackagePort.js";
 import type { AnalysisError } from "../../domain/analysisErrorBase.js";
-import type { Evidence } from "../../domain/evidence.js";
+import { createEvidence, type Evidence } from "../../domain/evidence.js";
 import {
   inspectDebPackageInputSchema,
   debPackageSchema,
@@ -9,7 +9,6 @@ import {
 import type { Result } from "../../domain/result.js";
 import { callerAnalysisParameters } from "../AnalysisInput.js";
 import { executeArtifactInspection } from "../ArtifactInspectionExecution.js";
-import { observedFileEvidence } from "../observedFileEvidence.js";
 
 const OPERATION = "inspect_deb_package";
 
@@ -41,18 +40,28 @@ export class DebPackageService {
           report.coverage.control_entries <= input.max_control_entries &&
           report.coverage.data_entries <= input.max_data_entries,
         buildEvidence: (value, identity, parameters) =>
-          observedFileEvidence(
-            value,
+          createEvidence(
+            {
+              path: value.artifact.path,
+              format: "file",
+              sha256: value.artifact.sha256,
+            },
             identity,
-            OPERATION,
-            callerAnalysisParameters(rawInput)(parameters),
-            [
-              {
-                kind: "file-offset-range",
-                start: 0,
-                end: value.artifact.bytes,
-              },
-            ],
+            {
+              operation: OPERATION,
+              parameters: callerAnalysisParameters(rawInput)(parameters),
+              result: value,
+              confidence: "observed",
+              limitations: value.limitations,
+              locations: [
+                { kind: "artifact-path", path: value.artifact.path },
+                {
+                  kind: "file-offset-range",
+                  start: 0,
+                  end: value.artifact.bytes,
+                },
+              ],
+            },
           ),
       },
       rawInput,

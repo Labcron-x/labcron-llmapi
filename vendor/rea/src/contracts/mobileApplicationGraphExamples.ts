@@ -11,14 +11,7 @@ import {
   occurrenceIdForLocation,
 } from "../domain/artifactIdentity.js";
 
-const provider = {
-  id: "rea-artifact-graph",
-  name: "REA safe artifact graph provider",
-  version: "1",
-} as const;
-
-const inventoryExample = (
-  path: string,
+const inventory = (
   format: "apk" | "ipa" | "directory" | "hap",
   digit: string,
 ) => {
@@ -66,7 +59,7 @@ const inventoryExample = (
     edges: [],
     contradictions: [],
   });
-  const result = artifactInventoryResultSchema.parse({
+  return artifactInventoryResultSchema.parse({
     manifest: {
       manifest_id: artifactManifestId(artifactId, graphSha256),
       root_artifact_id: artifactId,
@@ -85,45 +78,78 @@ const inventoryExample = (
     coverage: { scope: "root", status: "complete" },
     limitations: [],
   });
-
-  const evidence = createEvidence(
-    { path, sha256: result.manifest.root_sha256, format },
-    provider,
-    {
-      operation: "inventory_artifact",
-      parameters: {},
-      result,
-      confidence: "observed",
-      authority: "shipped-artifact",
-    },
-  );
-  return { inventory_evidence: [evidence] };
 };
 
+const provider = {
+  id: "rea-artifact-graph",
+  name: "REA safe artifact graph provider",
+  version: "1",
+} as const;
+
 /** Catalog example for Android application inventory projection. */
-export const ANDROID_APPLICATION_GRAPH_EXAMPLE = inventoryExample(
-  "Fixture.apk",
-  "apk",
-  "a",
-);
+export const ANDROID_APPLICATION_GRAPH_EXAMPLE = {
+  inventory_evidence: [
+    createEvidence(
+      { path: "Fixture.apk", sha256: "a".repeat(64), format: "apk" },
+      provider,
+      {
+        operation: "inventory_artifact",
+        parameters: {},
+        result: inventory("apk", "a"),
+        confidence: "observed",
+        authority: "shipped-artifact",
+      },
+    ),
+  ],
+};
 
 /** Catalog example for Apple application inventory projection. */
-export const APPLE_APPLICATION_GRAPH_EXAMPLE = inventoryExample(
-  "Fixture.ipa",
-  "ipa",
-  "b",
-);
+export const APPLE_APPLICATION_GRAPH_EXAMPLE = {
+  inventory_evidence: [
+    createEvidence(
+      { path: "Fixture.ipa", sha256: "b".repeat(64), format: "ipa" },
+      provider,
+      {
+        operation: "inventory_artifact",
+        parameters: {},
+        result: inventory("ipa", "b"),
+        confidence: "observed",
+        authority: "shipped-artifact",
+      },
+    ),
+  ],
+};
 
 /** Catalog example for a macOS application bundle inventoried as a directory. */
-export const MACOS_APPLICATION_GRAPH_EXAMPLE = inventoryExample(
-  "Fixture.app",
-  "directory",
-  "c",
-);
+export const MACOS_APPLICATION_GRAPH_EXAMPLE = {
+  inventory_evidence: [
+    createEvidence(
+      { path: "Fixture.app", sha256: "c".repeat(64), format: "directory" },
+      provider,
+      {
+        operation: "inventory_artifact",
+        parameters: {},
+        result: inventory("directory", "c"),
+        confidence: "observed",
+        authority: "shipped-artifact",
+      },
+    ),
+  ],
+};
 
 /** Catalog example for HarmonyOS application inventory projection. */
-export const HARMONY_APPLICATION_GRAPH_EXAMPLE = inventoryExample(
-  "Fixture.hap",
-  "hap",
-  "d",
-);
+export const HARMONY_APPLICATION_GRAPH_EXAMPLE = {
+  inventory_evidence: [
+    createEvidence(
+      { path: "Fixture.hap", sha256: "d".repeat(64), format: "hap" },
+      provider,
+      {
+        operation: "inventory_artifact",
+        parameters: {},
+        result: inventory("hap", "d"),
+        confidence: "observed",
+        authority: "shipped-artifact",
+      },
+    ),
+  ],
+};

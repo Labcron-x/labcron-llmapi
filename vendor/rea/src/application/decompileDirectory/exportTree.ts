@@ -88,7 +88,6 @@ export const classifyOutputPath = async (
         decompileInputError(
           "output_directory",
           "Resume requires an existing export directory. Omit resume to start a new export.",
-          "Omit resume to start a new export, or name the existing export directory.",
         ),
       );
     return missingOrRejected(stripped, listed);
@@ -98,7 +97,6 @@ export const classifyOutputPath = async (
       decompileInputError(
         "output_directory",
         "Output directory already exists. Pass resume to continue an export that matches this target and analysis profile.",
-        "Pass resume to continue the export, or choose a new output_directory.",
       ),
     );
   const root = await realpath(stripped).catch((cause: unknown) => cause);
@@ -447,7 +445,6 @@ const openResumedJournal = async (
       decompileInputError(
         "output_directory",
         "The decompile journal could not be repaired after an interrupted write.",
-        "Choose a new output_directory to start a fresh export.",
       ),
     );
   }
@@ -553,7 +550,6 @@ const missingOrRejected = async (
       decompileInputError(
         "output_directory",
         "The output directory must be a real directory, not a symlink.",
-        "Select the real directory instead of the symlink, or choose a new output_directory.",
       ),
     );
   if (isStat(listed))
@@ -561,7 +557,6 @@ const missingOrRejected = async (
       decompileInputError(
         "output_directory",
         "The output path exists and is not a directory.",
-        "Choose an output_directory that does not exist or is an export directory.",
       ),
     );
   if (reportedSystemCode(listed) !== "ENOENT")
@@ -569,7 +564,6 @@ const missingOrRejected = async (
       decompileInputError(
         "output_directory",
         "The output directory could not be inspected.",
-        "Check that this user can create, inspect and write the output directory on the host, then retry; or choose another output_directory.",
       ),
     );
   const parent = await realpath(dirname(stripped)).catch(
@@ -580,7 +574,6 @@ const missingOrRejected = async (
       decompileInputError(
         "output_directory",
         "The output directory's parent does not exist.",
-        "Create the parent directory, or choose an output_directory whose parent exists.",
       ),
     );
   return ok({ mode: "create", root: join(parent, basename(stripped)) });
@@ -598,12 +591,10 @@ const createPrivateDirectory = async (
         ? decompileInputError(
             "output_directory",
             "Output directory already exists. Pass resume to continue an export that matches this target and analysis profile.",
-            "Pass resume to continue the export, or choose a new output_directory.",
           )
         : decompileInputError(
             "output_directory",
             "The output directory could not be created.",
-            "Check that this user can create, inspect and write the output directory on the host, then retry; or choose another output_directory.",
           ),
     );
   // This call created the directory, so it owns removing it when the
@@ -623,10 +614,7 @@ const createPrivateDirectory = async (
       "output_directory",
       removed
         ? "The output directory could not be secured."
-        : "The output directory could not be secured, and the directory this call created could not be removed.",
-      removed
-        ? "Check that this user can make the output directory private on the host, then retry; or choose another output_directory."
-        : "Remove the directory this call created, then retry; or choose another output_directory.",
+        : "The output directory could not be secured, and the directory this call created could not be removed. Remove it before retrying.",
     ),
   );
 };
@@ -644,7 +632,6 @@ const prepareFunctionsDirectory = async (
       decompileInputError(
         "output_directory",
         "The functions directory could not be created.",
-        "Check that this user can create, inspect and write the output directory on the host, then retry; or choose another output_directory.",
       ),
     );
   const stat = await lstat(directory, { bigint: true }).catch(
@@ -655,7 +642,6 @@ const prepareFunctionsDirectory = async (
       decompileInputError(
         "output_directory",
         "The functions directory is not a real directory.",
-        "Choose a new output_directory to start a fresh export.",
       ),
     );
   resources.ownFunctionsDirectory(stat);
@@ -674,7 +660,6 @@ const prepareFunctionsDirectory = async (
       decompileInputError(
         "output_directory",
         "The functions directory could not be secured.",
-        "Check that this user can create, inspect and write the output directory on the host, then retry; or choose another output_directory.",
       ),
     );
   const repaired = await lstat(directory, { bigint: true }).catch(
@@ -689,7 +674,6 @@ const prepareFunctionsDirectory = async (
       decompileInputError(
         "output_directory",
         "The functions directory is not a real directory.",
-        "Choose a new output_directory to start a fresh export.",
       ),
     );
   resources.ownFunctionsDirectory(repaired);
@@ -736,7 +720,6 @@ const seedJournal = async (
     decompileInputError(
       "output_directory",
       "The decompile journal could not be created.",
-      "Check that this user can create, inspect and write the output directory on the host, then retry; or choose another output_directory.",
     ),
   );
 };
@@ -765,7 +748,6 @@ const openJournal = async (
         decompileInputError(
           "output_directory",
           "The decompile journal could not be opened.",
-          "Check that this user can create, inspect and write the output directory on the host, then retry; or choose another output_directory.",
         ),
       );
 };
@@ -787,12 +769,10 @@ const journalReadError = (cause: unknown): AnalysisInputError =>
     ? decompileInputError(
         "output_directory",
         "Resume requires decompile-journal.jsonl in the output directory. An export stopped before its journal was written has no functions to keep; choose a new output directory, or remove this one if it is yours.",
-        "Choose a new output_directory, or remove this one if it is yours, then retry.",
       )
     : decompileInputError(
         "output_directory",
         "The decompile journal could not be read.",
-        "Check that this user can create, inspect and write the output directory on the host, then retry; or choose another output_directory.",
       );
 
 const readJournal = async (
@@ -921,7 +901,6 @@ const unknownIdentity = (
     return decompileInputError(
       "output_directory",
       "Resume requires an observed target SHA-256 for both the journal and this target.",
-      "Choose a new output_directory to start a fresh export; the existing files were left unchanged.",
     );
   if (
     header.analysis_profile_digest === null ||
@@ -930,7 +909,6 @@ const unknownIdentity = (
     return decompileInputError(
       "output_directory",
       "Resume requires an analysis profile digest for both the journal and this provider.",
-      "Choose a new output_directory to start a fresh export; the existing files were left unchanged.",
     );
   return undefined;
 };
@@ -1091,7 +1069,6 @@ const acquireExportLease = async (
       decompileInputError(
         "output_directory",
         "The output directory could not be inspected.",
-        "Check that this user can create, inspect and write the output directory on the host, then retry; or choose another output_directory.",
       ),
     );
   const leaseResources = new ArtifactResourceScope();

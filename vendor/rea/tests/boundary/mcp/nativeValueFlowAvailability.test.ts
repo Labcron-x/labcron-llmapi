@@ -1,4 +1,3 @@
-import { noProviderEffects } from "../../fixtures/analysisExecution.js";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
@@ -51,7 +50,15 @@ it.each([
                     reason: "Fixture has no value flow.",
                   },
                 }),
-          effects: noProviderEffects(),
+          effects: {
+            mutatesArtifact: false,
+            launchesProcess: false,
+            mayShowUi: false,
+            mayAccessNetwork: false,
+            mayWriteFilesystem: false,
+            changesPermissions: false,
+            requiresRoot: false,
+          },
           limitations: [],
         },
       ],

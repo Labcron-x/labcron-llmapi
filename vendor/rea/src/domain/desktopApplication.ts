@@ -105,11 +105,6 @@ const desktopFactSchema = z.discriminatedUnion("kind", [
     value: z.string(),
   }),
   z.strictObject({
-    kind: z.literal("electron-app-directory-convention"),
-    offset: z.null(),
-    value: z.string(),
-  }),
-  z.strictObject({
     kind: z.literal("unreal-container-convention"),
     offset: byteOffset.nullable(),
     value: z.union([

@@ -76,7 +76,6 @@ import {
 } from "../boundary/providers/ghidra/ghidraClient.fixture.js";
 import { waitForExit } from "../support/process/processFixture.js";
 import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
-import { expectRemoved } from "../support/expectRemoved.js";
 
 const clients: GhidraClient[] = [];
 beforeEach(() => {
@@ -299,7 +298,9 @@ it
     if (child === undefined)
       throw new Error("Expected admitted fixture process");
     expect(await waitForExit(child, 5000)).toBe(true);
-    await expectRemoved(launcher.runtimeRoots[0]);
+    await expect(access(launcher.runtimeRoots[0] ?? "")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   },
 );
 

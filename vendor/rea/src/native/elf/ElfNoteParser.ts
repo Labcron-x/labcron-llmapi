@@ -648,9 +648,7 @@ const decodeCore = (
 };
 
 type ElfNoteEntry = Omit<ElfNotes["entries"][number], "index">;
-type ElfNoteTable = ElfNotes["tables"][number] & {
-  readonly alignment: ElfNoteAlignment;
-};
+type ElfNoteTable = ElfNotes["tables"][number];
 type ElfNoteScanInput = Pick<
   InspectElfNotesInput,
   "max_entries" | "max_file_bytes"
@@ -942,26 +940,6 @@ const parseElfNoteSteps = function* (
     compressedNoteSpans.length > 0
       ? elfNoteSpanOverlapIndex(compressedNoteSpans)
       : undefined;
-  const visitTable = function* (table: ElfNoteTable): ElfNoteSteps<void> {
-    const { offset, bytes } = table.location;
-    tables.push(table);
-    const noteTableBytes = yield* readElfStep(
-      fileSize,
-      offset,
-      bytes,
-      "note-table",
-    );
-    for (const note of parseNoteStreamFromTable(
-      noteTableBytes,
-      offset,
-      little,
-      table.alignment,
-      input.max_entries,
-      examined,
-      text,
-    ))
-      visitNote(note, table, header, text);
-  };
   if (phnum !== 0) {
     if (phoff < header.headerSize)
       return fail("ELF program header table overlaps the native header.");
@@ -998,13 +976,30 @@ const parseElfNoteSteps = function* (
         continue;
       }
       const alignment = noteAlignment(Number(program.alignment));
-      yield* visitTable({
+      const table: ElfNoteTable = {
         kind: "program",
         index,
         name: null,
         location: { offset: fileOffset, bytes: tableSize },
         alignment,
-      });
+      };
+      tables.push(table);
+      const noteTableBytes = yield* readElfStep(
+        fileSize,
+        fileOffset,
+        tableSize,
+        "note-table",
+      );
+      for (const note of parseNoteStreamFromTable(
+        noteTableBytes,
+        fileOffset,
+        little,
+        alignment,
+        input.max_entries,
+        examined,
+        text,
+      ))
+        visitNote(note, table, header, text);
     }
   }
   if (sectionTableOverlapsHeader)
@@ -1045,13 +1040,30 @@ const parseElfNoteSteps = function* (
         : readElfSectionName(shstrtab, nameOffset, text);
     if (sectionName.limitation !== null)
       sectionNameLimitations.add(sectionName.limitation);
-    yield* visitTable({
+    const table: ElfNoteTable = {
       kind: "section",
       index,
       name: sectionName.name,
       location: { offset: fileOffset, bytes: tableSize },
       alignment,
-    });
+    };
+    tables.push(table);
+    const noteTableBytes = yield* readElfStep(
+      fileSize,
+      fileOffset,
+      tableSize,
+      "note-table",
+    );
+    for (const note of parseNoteStreamFromTable(
+      noteTableBytes,
+      fileOffset,
+      little,
+      alignment,
+      input.max_entries,
+      examined,
+      text,
+    ))
+      visitNote(note, table, header, text);
   }
   return {
     header,

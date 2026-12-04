@@ -28,8 +28,7 @@ fileInspectionTest(
     });
     const root = await createTestTempDirectory("rea-dwarf-units-mcp-");
     const path = join(root, "program");
-    const unit = namedUnit({ name: "main.c" });
-    await writeFile(path, elfDebugImage(unit));
+    await writeFile(path, elfDebugImage(namedUnit({ name: "main.c" })));
     const response = await client.callTool({
       name: "inspect_dwarf_units",
       arguments: { path },
@@ -41,19 +40,6 @@ fileInspectionTest(
     expect(evidence.normalized_result.units[0]?.name.value).toBe("main.c");
     expect(evidence.normalized_result.coverage.status).toBe("complete");
     expect(evidence.parameters).toEqual({ path });
-    // The ELF64 fixture places section data after its header and four section headers.
-    const infoStart = 64 + 4 * 64;
-    const abbrevStart = infoStart + unit.info.length;
-    expect(evidence.locations).toEqual([
-      { kind: "artifact-path", path },
-      { kind: "file-offset-range", start: infoStart, end: abbrevStart },
-      {
-        kind: "file-offset-range",
-        start: abbrevStart,
-        end: abbrevStart + unit.abbrev.length,
-      },
-      { kind: "file-offset-range", start: infoStart, end: abbrevStart },
-    ]);
     const parameters = {
       path,
       offset: 0,

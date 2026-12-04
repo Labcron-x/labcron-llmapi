@@ -13,13 +13,6 @@ import {
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { fileInspectionTest } from "../../support/mcp/fileInspection.js";
 
-const parseRustReport = (content: unknown) => {
-  const evidence = toolContract("inspect_rust_binary").outputSchema.parse(
-    content,
-  );
-  return rustBinarySchema.parse(evidence.normalized_result);
-};
-
 fileInspectionTest(
   "advertises inspect_rust_binary and reads an embedded dependency list",
   async ({ client }) => {
@@ -38,8 +31,12 @@ fileInspectionTest(
       arguments: { path },
     });
     expect(response.isError, JSON.stringify(response.content)).not.toBe(true);
+    const evidence = toolContract("inspect_rust_binary").outputSchema.parse(
+      response.structuredContent,
+    );
     expect(
-      parseRustReport(response.structuredContent).auditable_metadata?.packages,
+      rustBinarySchema.parse(evidence.normalized_result).auditable_metadata
+        ?.packages,
     ).toEqual([
       expect.objectContaining({ name: "itoa", version: "1.0.18" }),
       expect.objectContaining({
@@ -58,8 +55,12 @@ fileInspectionTest(
       arguments: { path: missing },
     });
     expect(absent.isError).not.toBe(true);
+    const absentEvidence = toolContract(
+      "inspect_rust_binary",
+    ).outputSchema.parse(absent.structuredContent);
     expect(
-      parseRustReport(absent.structuredContent).auditable_metadata,
+      rustBinarySchema.parse(absentEvidence.normalized_result)
+        .auditable_metadata,
     ).toBeNull();
     // The listed tools let the client check WebAssembly's null word size
     // against the advertised output schema, not only the source contract.
@@ -70,7 +71,13 @@ fileInspectionTest(
       arguments: { path: module },
     });
     expect(wasm.isError, JSON.stringify(wasm.content)).not.toBe(true);
-    expect(parseRustReport(wasm.structuredContent)).toMatchObject({
+    expect(
+      rustBinarySchema.parse(
+        toolContract("inspect_rust_binary").outputSchema.parse(
+          wasm.structuredContent,
+        ).normalized_result,
+      ),
+    ).toMatchObject({
       format: "wasm",
       bits: null,
       auditable_metadata: { section_name: ".dep-v0", root_package_index: 1 },
@@ -89,7 +96,10 @@ fileInspectionTest(
       arguments: { path },
     });
     expect(response.isError).not.toBe(true);
-    const report = parseRustReport(response.structuredContent);
+    const evidence = toolContract("inspect_rust_binary").outputSchema.parse(
+      response.structuredContent,
+    );
+    const report = rustBinarySchema.parse(evidence.normalized_result);
     expect(report.auditable_metadata?.packages).toHaveLength(2);
     expect(report.rustc_commit?.coverage).toEqual({
       status: "partial",

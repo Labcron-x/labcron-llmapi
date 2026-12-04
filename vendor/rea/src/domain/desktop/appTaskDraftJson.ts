@@ -44,7 +44,7 @@ export const generatedRecordId = (
 ) => {
   const lists = new Map<
     string,
-    | { readonly field: string; readonly selectors: ReadonlySet<string> }
+    | { readonly field: string; readonly generated: ReadonlySet<string> }
     | undefined
   >();
   return (pointer: string): boolean => {
@@ -60,12 +60,24 @@ export const generatedRecordId = (
       const paired = Array.isArray(after)
         ? pairRecordsById(after, Array.isArray(before) ? before : [])
         : undefined;
-      lists.set(list, paired?.generatedIds);
+      lists.set(
+        list,
+        paired === undefined
+          ? undefined
+          : {
+              field: paired.idField,
+              generated: new Set(
+                paired.newer.keys.filter(
+                  (_, index) => paired.generated[index] === true,
+                ),
+              ),
+            },
+      );
     }
     const paired = lists.get(list);
     if (paired === undefined || field !== paired.field || member === undefined)
       return false;
-    return paired.selectors.has(member);
+    return paired.generated.has(member);
   };
 };
 
@@ -170,6 +182,14 @@ export const ownNamesUnreadOtherwise = (
   return kept;
 };
 
+/** The array a member pointer sits in, when its parent is one in a view. The empty pointer is the view itself, as a file whose top level is an array. */
+const arrayOf = (view: JsonValue | null, pointer: string) => {
+  const list = pointer.replace(/\/[^/]+$/u, "");
+  if (list === pointer) return undefined;
+  const items = list === "" ? view : resolvePointer(view, list);
+  return Array.isArray(items) ? list : undefined;
+};
+
 /** A counted array, and the kind field and value its counted members share, when they carry one. */
 interface Counted {
   readonly list: string;
@@ -189,24 +209,26 @@ const kindOf = (member: JsonValue | undefined, items: readonly JsonValue[]) => {
     : { key, value };
 };
 
-const memberCount = (items: readonly JsonValue[], kind?: Counted["kind"]) =>
-  items.filter(
+const membersOf = (view: JsonValue | null, { list, kind }: Counted) => {
+  const items = list === "" ? view : resolvePointer(view, list);
+  return (Array.isArray(items) ? items : []).filter(
     (item) =>
       kind === undefined || (isRecord(item) && item[kind.key] === kind.value),
-  ).length;
+  );
+};
 
 const countOf = (
   file: string,
-  { list, kind }: Counted,
-  equals: number,
+  counted: Counted,
+  view: JsonValue | null,
 ): Suggestion => ({
   kind: "member_count",
   file,
-  pointer: list,
-  ...(kind === undefined
+  pointer: counted.list,
+  ...(counted.kind === undefined
     ? {}
-    : { matching: spellCondition({ prefix: "", ...kind }) }),
-  equals,
+    : { matching: spellCondition({ prefix: "", ...counted.kind }) }),
+  equals: membersOf(view, counted).length,
 });
 
 /**
@@ -221,55 +243,50 @@ const countOf = (
 export const jsonCounts = (
   file: string,
   change: Pick<DesktopStateDifference, "added" | "changed" | "removed">,
-  ends: Ends,
+  ends: {
+    readonly baseline: JsonValue | null;
+    readonly final: JsonValue | null;
+  },
 ): { readonly checks: Suggestion[]; readonly guards: Suggestion[] } => {
-  const namedArrays = (list: string) => {
-    const seed = locatePointer(ends.baseline, list);
-    const end = locatePointer(ends.final, list);
+  const named = (list: string, view: JsonValue | null) =>
+    locatePointer(view, list).byPosition.length === 0;
+  const lists = new Map<string, Counted>();
+  const note = (pointer: string, view: JsonValue | null) => {
+    const list = arrayOf(view, pointer);
+    const items = list === undefined ? [] : resolvePointer(view, list);
+    const atEnd =
+      list === undefined
+        ? undefined
+        : list === ""
+          ? ends.final
+          : resolvePointer(ends.final, list);
     if (
-      seed.byPosition.length ||
-      end.byPosition.length ||
-      end.kind !== "value" ||
-      !Array.isArray(end.value)
+      list === undefined ||
+      !Array.isArray(atEnd) ||
+      !named(list, ends.baseline) ||
+      !named(list, ends.final)
     )
-      return undefined;
-    return {
-      seed:
-        seed.kind === "value" && Array.isArray(seed.value)
-          ? seed.value
-          : undefined,
-      end: end.value,
-    };
-  };
-  const lists = new Map<string, Counted & { seed: number; end: number }>();
-  const note = (pointer: string, removed: boolean) => {
-    const list = pointer.replace(/\/[^/]+$/u, "");
-    if (list === pointer) return;
-    const arrays = namedArrays(list);
-    if (arrays === undefined) return;
-    const items = removed ? arrays.seed : arrays.end;
-    if (items === undefined) return;
+      return;
     const kind = kindOf(
-      resolvePointer(removed ? ends.baseline : ends.final, pointer),
-      items,
+      resolvePointer(view, pointer),
+      Array.isArray(items) ? items : [],
     );
     const counted = { list, ...(kind && { kind }) };
-    const key = JSON.stringify(counted);
-    if (!lists.has(key))
-      lists.set(key, {
-        ...counted,
-        seed: memberCount(arrays.seed ?? [], kind),
-        end: memberCount(arrays.end, kind),
-      });
+    lists.set(JSON.stringify(counted), counted);
   };
-  for (const pointer of change.added) note(pointer, false);
-  for (const pointer of change.removed) note(pointer, true);
+  for (const pointer of change.added) note(pointer, ends.final);
+  for (const pointer of change.removed) note(pointer, ends.baseline);
   const depth = ({ list }: Counted) => list.split("/").length;
   const checks = [...lists.values()]
     .toSorted((left, right) => depth(left) - depth(right))
-    // A lone member makes no list.
-    .filter(({ seed, end }) => seed !== end && Math.max(seed, end) > 1)
-    .map((counted) => countOf(file, counted, counted.end))
+    .filter((counted) => {
+      const [seed, end] = [ends.baseline, ends.final].map(
+        (view) => membersOf(view, counted).length,
+      );
+      // A lone member makes no list.
+      return seed !== end && Math.max(seed ?? 0, end ?? 0) > 1;
+    })
+    .map((counted) => countOf(file, counted, ends.final))
     // generation-cap: suggested count checks
     .slice(0, MAX_COUNTS);
   // Edits stop at the first guard, and each list is read once, however many records they touch.
@@ -282,12 +299,17 @@ export const jsonCounts = (
       const counted = { list };
       if (tried.has(list)) continue;
       tried.add(list);
-      if (lists.has(JSON.stringify(counted))) continue;
-      const arrays = namedArrays(list);
-      if (arrays?.seed === undefined) continue;
-      const seed = memberCount(arrays.seed);
-      if (seed > 1 && seed === memberCount(arrays.end)) {
-        guards.push(countOf(file, counted, seed));
+      const items = list === "" ? ends.final : resolvePointer(ends.final, list);
+      if (
+        Array.isArray(items) &&
+        !lists.has(JSON.stringify(counted)) &&
+        named(list, ends.baseline) &&
+        named(list, ends.final) &&
+        membersOf(ends.baseline, counted).length > 1 &&
+        membersOf(ends.baseline, counted).length ===
+          membersOf(ends.final, counted).length
+      ) {
+        guards.push(countOf(file, counted, ends.baseline));
         break;
       }
     }

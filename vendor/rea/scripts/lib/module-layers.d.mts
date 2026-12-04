@@ -46,6 +46,10 @@ export interface ProviderBoundaryFacts {
   readonly entry: Readonly<Record<string, number>>;
 }
 
+export function providerBoundaryFacts(
+  imports: readonly { readonly file: string; readonly target: string }[],
+): ProviderBoundaryFacts;
+
 export interface LayerGraphFacts extends ProviderBoundaryFacts {
   readonly undeclared: readonly string[];
   readonly upward: Readonly<Record<string, number>>;

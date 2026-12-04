@@ -15,7 +15,6 @@ import { silentLogger } from "../../../src/logger.js";
 import { createApplicationMcpHarness } from "../../fixtures/applicationMcpHarness.js";
 import { createTestBinarySession } from "../../fixtures/binarySession.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
-import { callOk } from "../../support/mcp/toolResult.js";
 import { itWithCaptureCapability } from "./processCaptureCapability.js";
 
 const PROGRESS_INTERVAL_MS = 100;
@@ -586,7 +585,7 @@ itWithCaptureCapability(
 
     const cancelling = await connectProgressClient(true);
     // Prepare the SDK's full output-schema cache before timing capture control.
-    await callOk(cancelling.client, "binary_session");
+    await cancelling.client.callTool({ name: "binary_session", arguments: {} });
     const controller = new AbortController();
     const stall = setTimeout(() => controller.abort(), 5_000);
     onTestFinished(() => clearTimeout(stall));

@@ -1,4 +1,3 @@
-import { encodeUleb } from "../../../src/native/BinaryInteger.fixture.js";
 import { dosMz } from "../../../src/domain/binaryTarget.fixture.js";
 import { lstat, symlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -125,9 +124,9 @@ export const createGoBinaryFixture = (
   let versionOffset: number;
   let moduleOffset: number;
   if (encoding === "inline") {
-    const versionLength = encodeUleb(version.length);
+    const versionLength = encodeVarint(version.length);
     versionOffset = headerOffset + 32 + versionLength.length;
-    const moduleLength = encodeUleb(moduleBytes.length);
+    const moduleLength = encodeVarint(moduleBytes.length);
     moduleOffset = versionOffset + version.length + moduleLength.length;
     versionLength.copy(bytes, headerOffset + 32);
     version.copy(bytes, versionOffset);
@@ -254,8 +253,8 @@ export const createGoInlineAggregateFixture = (contentBytes: number) => {
   MODULE_START.copy(moduleBytes);
   MODULE_END.copy(moduleBytes, moduleBytes.length - MODULE_END.length);
   moduleBytes[moduleBytes.length - MODULE_END.length - 1] = 0x0a;
-  const versionLength = encodeUleb(version.length);
-  const moduleLength = encodeUleb(moduleBytes.length);
+  const versionLength = encodeVarint(version.length);
+  const moduleLength = encodeVarint(moduleBytes.length);
   const versionOffset = fixture.headerOffset + 32 + versionLength.length;
   const modulePrefixOffset = versionOffset + version.length;
   const moduleOffset = modulePrefixOffset + moduleLength.length;
@@ -479,6 +478,17 @@ export const createGoBinaryOneDirectoryFixture = () => {
   const fixture = createGoBinaryFixture({ format: "pe" });
   fixture.bytes.writeUInt32LE(1, 152 + 108);
   return fixture;
+};
+
+const encodeVarint = (input: number): Buffer => {
+  let value = BigInt(input);
+  const bytes: number[] = [];
+  while (value >= 128n) {
+    bytes.push(Number(value & 127n) | 128);
+    value >>= 7n;
+  }
+  bytes.push(Number(value));
+  return Buffer.from(bytes);
 };
 
 const writeFixtureContainer = (

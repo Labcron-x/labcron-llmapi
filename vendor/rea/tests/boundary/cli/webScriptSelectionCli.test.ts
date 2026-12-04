@@ -189,12 +189,9 @@ cliTest(
       expect(response.json).toMatchObject({
         code: "invalid_request",
         category: "invalid_input",
-        // A schema-valid path the filesystem refused: the fix is named,
-        // not the input schema.
-        remediation: {
-          action: expect.stringContaining(
-            "Choose a different destination path",
-          ),
+        recovery: {
+          kind: "inspect_input_contract",
+          operation: "export_web_scripts",
         },
         details: {
           operation: "export_web_scripts",

@@ -27,10 +27,7 @@ import {
   type HarmonyApplicationProjectionResult,
 } from "../../../../src/domain/harmony/harmonyApplication.js";
 import { artifactInventoryResultSchema } from "../../../../src/domain/artifactGraph.js";
-import {
-  createEvidence,
-  type Evidence,
-} from "../../../../src/domain/evidence.js";
+import { createEvidence } from "../../../../src/domain/evidence.js";
 import { AnalysisCancelledError } from "../../../../src/domain/analysisErrorCore.js";
 import { parseBinaryTarget } from "../../../../src/application/BinaryTargetResolver.js";
 import {
@@ -57,19 +54,16 @@ const unreadDeclarationLimitations = (
   limitations: readonly string[],
 ): string[] => limitations.filter((text) => text.includes(PKG_CONTEXT_NAME));
 
-const projectHarmonyInventory = (inventory: Evidence) =>
-  requireDeterministicProjection(
-    projectHarmonyApplicationEvidence,
-    inventory,
-    harmonyApplicationProjectionResultSchema,
-  );
-
 const projectStageHap = async (
   label: string,
   entries: readonly { path: string; content: string | Uint8Array }[],
 ): Promise<HarmonyApplicationProjectionResult> => {
   const path = await writeApplicationZip(label, "Fixture.hap", entries);
-  return projectHarmonyInventory(await inventoryApplicationPackage(path));
+  return requireDeterministicProjection(
+    projectHarmonyApplicationEvidence,
+    await inventoryApplicationPackage(path),
+    harmonyApplicationProjectionResultSchema,
+  );
 };
 
 const stageHapWithDeclaration = stageHapEntries.map(({ path, content }) => ({
@@ -116,7 +110,11 @@ describe("HarmonyOS unclassified inventory", () => {
     );
     const inventory = await inventoryApplicationPackage(path);
     const original = JSON.stringify(inventory);
-    const projection = projectHarmonyInventory(inventory);
+    const projection = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
+      inventory,
+      harmonyApplicationProjectionResultSchema,
+    );
     expect(projection.unclassified_components).toEqual([
       expect.objectContaining({
         path: ".pages.info",
@@ -167,8 +165,10 @@ it("retains inventoried certificate-block suffixes without claiming verified sig
       { path: "META-INF/CERT.SF", content: "signature file" },
     ],
   );
-  const graph = projectHarmonyInventory(
+  const graph = requireDeterministicProjection(
+    projectHarmonyApplicationEvidence,
     await inventoryApplicationPackage(path),
+    harmonyApplicationProjectionResultSchema,
   );
   expect(graph.components.signing.map(({ path }) => path).sort()).toEqual(
     names.map((name) => `META-INF/${name}`).sort(),
@@ -186,7 +186,11 @@ describe("HarmonyOS application projection", () => {
         [{ path: member, content: "export const value = 1;" }],
       );
       const inventory = await inventoryApplicationPackage(path);
-      const projection = projectHarmonyInventory(inventory);
+      const projection = requireDeterministicProjection(
+        projectHarmonyApplicationEvidence,
+        inventory,
+        harmonyApplicationProjectionResultSchema,
+      );
       expect(projection.components.javascript).toEqual([
         expect.objectContaining({ path: member, format: "javascript-bundle" }),
       ]);
@@ -205,7 +209,11 @@ describe("HarmonyOS application projection", () => {
       ],
     );
     const inventory = await inventoryApplicationPackage(path);
-    const projection = projectHarmonyInventory(inventory);
+    const projection = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
+      inventory,
+      harmonyApplicationProjectionResultSchema,
+    );
     expect(projection.components.javascript).toEqual([]);
     expect(projection.runtime_families).toEqual([]);
   });
@@ -218,7 +226,11 @@ describe("HarmonyOS application projection", () => {
     );
     const inventory = await inventoryApplicationPackage(path);
     expect(fileIdentity(inventory.subject).format).toBe("hap");
-    const left = projectHarmonyInventory(inventory);
+    const left = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
+      inventory,
+      harmonyApplicationProjectionResultSchema,
+    );
     expect(left).toMatchObject({
       root_format: "hap",
       packaging_model: "stage",
@@ -280,7 +292,11 @@ describe("HarmonyOS application projection", () => {
     ]);
     const inventory = await inventoryApplicationPackage(path);
     expect(fileIdentity(inventory.subject).format).toBe("app-pack");
-    const projection = projectHarmonyInventory(inventory);
+    const projection = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
+      inventory,
+      harmonyApplicationProjectionResultSchema,
+    );
     expect(projection.root_format).toBe("app-pack");
     expect(projection.components.manifests.map(({ path }) => path)).toEqual([
       "pack.info",
@@ -478,7 +494,11 @@ describe("HarmonyOS partial inventory classification", () => {
         authority: inventory.authority,
       },
     );
-    const projection = projectHarmonyInventory(partial);
+    const projection = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
+      partial,
+      harmonyApplicationProjectionResultSchema,
+    );
     expect(projection.unclassified_components).toEqual([]);
     // Coverage is the structured fact a partial inventory reports, and the two
     // independent causes of a partial projection stay empty, so `partial` is
@@ -524,7 +544,11 @@ describe("HarmonyOS inventory coverage", () => {
       coverage: { scope: "container-entries", status: "complete" },
     });
 
-    const projection = projectHarmonyInventory(inventory);
+    const projection = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
+      inventory,
+      harmonyApplicationProjectionResultSchema,
+    );
     expect(projection.coverage).toEqual({
       status: "complete-within-inventory",
       inventory_complete: true,
@@ -573,7 +597,11 @@ describe("HarmonyOS inventory coverage", () => {
     });
     await writeFile(path, await writer.close());
     const evidence = await inventoryApplicationPackage(path);
-    const projection = projectHarmonyInventory(evidence);
+    const projection = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
+      evidence,
+      harmonyApplicationProjectionResultSchema,
+    );
     expect(projection.components.bytecode).toEqual([]);
     expect(projection.unclassified_components).toEqual([]);
     expect(projection.unavailable_components).toEqual([
@@ -613,8 +641,10 @@ describe("HarmonyOS manifest path rules", () => {
         { path: "PACK.INFO", content: "{}" },
       ],
     );
-    const projection = projectHarmonyInventory(
+    const projection = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
       await inventoryApplicationPackage(path),
+      harmonyApplicationProjectionResultSchema,
     );
     expect(projection.packaging_model).toBe("unknown");
     expect(projection.components.manifests).toEqual([]);
@@ -658,8 +688,10 @@ describe("HarmonyOS manifest path rules", () => {
         "Both.hap",
         paths.map((path) => ({ path, content: "{}" })),
       );
-      const projection = projectHarmonyInventory(
+      const projection = requireDeterministicProjection(
+        projectHarmonyApplicationEvidence,
         await inventoryApplicationPackage(path),
+        harmonyApplicationProjectionResultSchema,
       );
       expect(projection.packaging_model).toBe(model);
       expect(
@@ -681,8 +713,10 @@ describe("HarmonyOS manifest path rules", () => {
     const writer = new ZipWriter(new Uint8ArrayWriter());
     await writer.add(name, new TextReader("{}"), { password: "fixture-only" });
     await writeFile(path, await writer.close());
-    const projection = projectHarmonyInventory(
+    const projection = requireDeterministicProjection(
+      projectHarmonyApplicationEvidence,
       await inventoryApplicationPackage(path),
+      harmonyApplicationProjectionResultSchema,
     );
     expect(projection.packaging_model).toBe(model);
     expect(projection.components.manifests).toEqual([]);

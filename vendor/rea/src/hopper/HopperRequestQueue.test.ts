@@ -3,9 +3,7 @@ import { getEventListeners } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HopperProtocolError } from "./HopperErrors.js";
-import { MAX_NODE_TIMER_DELAY_MS } from "../domain/analysisResourceLimits.js";
 import { ok } from "../domain/result.js";
-import { projectAnalysisError } from "../domain/analysisErrorProjection.js";
 import { HopperRequestQueue } from "./HopperRequestQueue.js";
 
 afterEach(() => {
@@ -51,9 +49,8 @@ describe("HopperRequestQueue deadlines", () => {
       },
     });
     expect(sent).toEqual([1]);
-    // The deadline elapsed before the abort, so the caller timed out.
     expect(queue.activity()).toMatchObject({
-      callerState: "timed_out",
+      callerState: "cancelled",
       queuedRequests: 1,
     });
     expect(vi.getTimerCount()).toBe(0);
@@ -98,24 +95,6 @@ describe("HopperRequestQueue deadlines", () => {
     if (result.ok) throw new Error("Expected cancellation");
     expect(result.error._tag).toBe("HopperCancelledError");
     expect(result.error.cause).toBe(reason);
-    // Hopper received the request and still runs it: the outcome is unknown.
-    expect(result.error.ownPresentation()).toMatchObject({
-      code: "cancelled",
-      details: { operation: "hopper", cleanup: "pending", outcome: "unknown" },
-    });
-    // The projected outcome every CLI and MCP caller reads says so too.
-    const projected = projectAnalysisError(result.error);
-    expect(projected.message).toMatch(
-      /after Hopper received it.*may still apply/u,
-    );
-    expect(projected.message).not.toMatch(/Start it again/u);
-    // Only a caller that keeps the session is sent to watch the request.
-    expect(projected.remediation.action).toMatch(
-      /binary_session\.analysis_activity.*read the current state/u,
-    );
-    const oneShot = projectAnalysisError(result.error, "invocation");
-    expect(oneShot.remediation.action).toMatch(/read the current state/iu);
-    expect(oneShot.remediation.action).not.toMatch(/binary_session/u);
     expect(queue.activity()?.callerState).toBe("cancelled");
     expect(vi.getTimerCount()).toBe(0);
     expect(queue.accept(1, ok("late"))).toBe(true);
@@ -143,13 +122,9 @@ describe("HopperRequestQueue deadlines", () => {
         },
       },
     );
-    const result = await pending;
-    if (result.ok) throw new Error("Expected cancellation");
-    expect(result.error.cause).toBe(reason);
-    // The slot was reserved but nothing was sent, so nothing reached Hopper.
-    expect(result.error.ownPresentation()?.details).toEqual({
-      operation: "hopper",
-      cleanup: "complete",
+    await expect(pending).resolves.toMatchObject({
+      ok: false,
+      error: { cause: reason },
     });
     expect(vi.getTimerCount()).toBe(0);
     expect(send).not.toHaveBeenCalled();
@@ -206,11 +181,6 @@ describe("HopperRequestQueue deadline admission and races", () => {
       if (result.ok) throw new Error("Expected cancellation");
       expect(result.error._tag).toBe("HopperCancelledError");
       expect(result.error.cause).toBe(reason);
-      // Never sent, so nothing reached Hopper and cleanup is complete.
-      expect(result.error.ownPresentation()?.details).toEqual({
-        operation: "hopper",
-        cleanup: "complete",
-      });
     }
     expect(queue.hasQueued(2)).toBe(false);
     expect(queue.hasQueued(3)).toBe(false);
@@ -253,52 +223,6 @@ describe("HopperRequestQueue deadline admission and races", () => {
       },
     });
     expect(send).not.toHaveBeenCalled();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("does not fail a request that has not been sent yet", async () => {
-    const send = vi.fn();
-    const queue = new HopperRequestQueue(send);
-    const failedBeforeSend: boolean[] = [];
-    const pending = queue.run(
-      1,
-      "echo",
-      {},
-      {
-        progress: {
-          report: () => {
-            // An unattributed bridge rejection during the "started" report
-            // cannot belong to a request that never reached Hopper.
-            failedBeforeSend.push(
-              queue.failActive(new HopperProtocolError("unattributed")),
-            );
-            return Promise.resolve();
-          },
-        },
-      },
-    );
-    expect(failedBeforeSend).toEqual([false]);
-    expect(send).toHaveBeenCalledOnce();
-    expect(queue.accept(1, ok("sent"))).toBe(true);
-    await expect(pending).resolves.toEqual(ok("sent"));
-  });
-
-  it("admits the largest Node timer delay as a deadline", async () => {
-    vi.useFakeTimers();
-    const sent: number[] = [];
-    const queue = new HopperRequestQueue(({ id }) => sent.push(id));
-    const running = queue.run(
-      1,
-      "echo",
-      {},
-      {
-        timeoutMs: MAX_NODE_TIMER_DELAY_MS,
-      },
-    );
-    expect(sent).toEqual([1]);
-    const teardown = new HopperProtocolError("test teardown");
-    queue.failAll(teardown);
-    await expect(running).resolves.toEqual({ ok: false, error: teardown });
     expect(vi.getTimerCount()).toBe(0);
   });
 });

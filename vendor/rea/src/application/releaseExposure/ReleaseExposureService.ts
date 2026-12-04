@@ -664,30 +664,26 @@ const failedMetadata = (reason: string, path?: string): MetadataImageFact => ({
 });
 
 /**
- * A file an Electron candidate rests on: its native path, and the Electron
- * application layout the desktop owner's slash-separated path for it names
- * (an ASAR archive or an unpacked app folder's `package.json`). A Windows
+ * A file an Electron candidate rests on: its native path, and whether the
+ * desktop owner's slash-separated path for it is an ASAR layout. A Windows
  * native path such as `C:\\ship\\App\\resources\\app.asar` does not split
  * on `/`, so the layout is read from the owner's path.
  */
 interface ArchiveBasis {
   readonly path: string;
-  readonly application: {
-    /** The native folder that holds this layout's `resources`. */
-    readonly folder: string;
-    /**
-     * The owner's slash-separated layout folder, relative to the read root.
-     * It names the layout without the caller's path spelling.
-     */
-    readonly layout: string;
-  } | null;
+  readonly electronArchive: boolean;
+  /**
+   * The owner's slash-separated layout folder for this archive, relative to
+   * the read root. It names the layout without the caller's path spelling.
+   */
+  readonly layout: string;
 }
 
 interface DesktopFamilyFact {
   readonly family: ReleaseExposureOwnerFacts["electron_family"];
   readonly reason: string | null;
   readonly archivePaths: readonly ArchiveBasis[];
-  /** False when discovery stopped before it listed every Electron layout. */
+  /** False when discovery stopped before it listed every ASAR layout. */
   readonly layoutsComplete?: boolean;
 }
 
@@ -720,10 +716,9 @@ const callerPath = (
 };
 
 /**
- * The desktop owner names Electron only from an ASAR or unpacked `resources/app`
- * layout, so a build with neither has no candidate. Having none leaves the
- * family undecided, except for an app bundle with no Electron Framework: the
- * fuses have nowhere to live.
+ * The desktop owner names Electron only from an ASAR layout, so an `asar: false`
+ * build has no candidate. Having none leaves the family undecided, except for an
+ * app bundle with no Electron Framework: the fuses have nowhere to live.
  */
 const desktopFamily = (
   evidence: Evidence,
@@ -752,27 +747,20 @@ const desktopFamily = (
       layoutsComplete: !partial,
       archivePaths: electron.basis_file_ids.flatMap((id) => {
         const file = files.get(id);
-        if (file === undefined) return [];
-        const path = callerPath(
-          file.local_path,
-          report.data.root.canonical_path,
-          selectedPath,
-        );
-        const application = desktopPathConventions(
-          file.path,
-        ).electronApplication;
-        let folder = path;
-        let layout = file.path;
-        for (let level = 0; level < (application?.depth ?? 0); level++) {
-          folder = nativeDirname(folder);
-          layout = posix.dirname(layout);
-        }
-        return [
-          {
-            path,
-            application: application === null ? null : { folder, layout },
-          },
-        ];
+        return file === undefined
+          ? []
+          : [
+              {
+                path: callerPath(
+                  file.local_path,
+                  report.data.root.canonical_path,
+                  selectedPath,
+                ),
+                electronArchive: desktopPathConventions(file.path)
+                  .electronArchive,
+                layout: posix.dirname(posix.dirname(file.path)),
+              },
+            ];
       }),
     };
   }
@@ -792,7 +780,7 @@ const desktopFamily = (
   return {
     family: "unknown",
     reason:
-      "No resources/app.asar or resources/app Electron layout was found, and no fuse read has ruled out Electron.",
+      "No ASAR layout was found, and no fuse read has ruled out an asar: false Electron build.",
     archivePaths: [],
   };
 };
@@ -884,12 +872,12 @@ const limitNativeSample = (
   const layoutSet = new Set<string>();
   const settledLayouts = new Set<string>();
   for (const basis of basisPaths) {
-    if (basis.application === null) continue;
-    const { folder, layout } = basis.application;
+    if (!basis.electronArchive) continue;
+    const folder = nativeDirname(nativeDirname(basis.path));
     layoutSet.add(folder);
     if (
-      (bundleRead && layout === "Contents") ||
-      (selectedRead && layout === ".")
+      (bundleRead && basis.layout === "Contents") ||
+      (selectedRead && basis.layout === ".")
     )
       settledLayouts.add(folder);
   }
@@ -1019,8 +1007,8 @@ const electronExecutableRank = (
   };
   for (const basis of basisPaths) {
     if (imagePaths.has(basis.path)) remember(basis.path, 0);
-    if (basis.application === null) continue;
-    const { folder } = basis.application;
+    if (!basis.electronArchive) continue;
+    const folder = nativeDirname(nativeDirname(basis.path));
     const bundle = macBundleName(folder);
     const folderName = (bundle ?? nativeBasename(folder)).toLowerCase();
     for (const image of images) {

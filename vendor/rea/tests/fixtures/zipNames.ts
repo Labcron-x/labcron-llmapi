@@ -10,16 +10,15 @@ export const createSingleEntryZip = async (
   return Buffer.from(await writer.close());
 };
 
-/** Rewrite a fixture member's name in both headers. */
-export const rewriteZipMemberName = (
+/** Rewrite both single-entry ZIP headers while preserving all other bytes. */
+export const rewriteSingleEntryZipName = (
   archive: Buffer,
   originalName: string,
-  name: Buffer | string,
-  options: { readonly entryIndex?: 0 | 1; readonly utf8Flag?: boolean } = {},
+  rawName: Buffer,
+  utf8Flag: boolean,
 ): Buffer => {
   const rewritten = Buffer.from(archive);
   const expectedName = Buffer.from(originalName, "utf8");
-  const rawName = typeof name === "string" ? Buffer.from(name, "utf8") : name;
   for (const { signature, nameOffset, flagsOffset, lengthOffset } of [
     {
       signature: Buffer.from([0x50, 0x4b, 0x03, 0x04]),
@@ -34,11 +33,7 @@ export const rewriteZipMemberName = (
       lengthOffset: 28,
     },
   ]) {
-    const first = rewritten.indexOf(signature);
-    const header =
-      first >= 0 && options.entryIndex === 1
-        ? rewritten.indexOf(signature, first + signature.length)
-        : first;
+    const header = rewritten.indexOf(signature);
     if (header < 0) throw new Error("Expected ZIP member header");
     const nameLength = rewritten.readUInt16LE(header + lengthOffset);
     if (
@@ -50,13 +45,11 @@ export const rewriteZipMemberName = (
     )
       throw new Error("Expected the original ZIP member name");
     rawName.copy(rewritten, header + nameOffset);
-    if (options.utf8Flag !== undefined) {
-      const flags = rewritten.readUInt16LE(header + flagsOffset);
-      rewritten.writeUInt16LE(
-        options.utf8Flag ? flags | 0x0800 : flags & ~0x0800,
-        header + flagsOffset,
-      );
-    }
+    const flags = rewritten.readUInt16LE(header + flagsOffset);
+    rewritten.writeUInt16LE(
+      utf8Flag ? flags | 0x0800 : flags & ~0x0800,
+      header + flagsOffset,
+    );
   }
   return rewritten;
 };

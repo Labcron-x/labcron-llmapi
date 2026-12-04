@@ -258,9 +258,8 @@ export const machoImageWithUnknownCommand = (
 };
 
 /**
- * A FAT container whose slices start on 4 KiB boundaries and that ends with
- * its last slice, as lipo writes it. Headers are big-endian unless
- * `littleEndian` selects the swapped FAT_CIGAM magics.
+ * A FAT container whose slices start on 4 KiB boundaries. Headers are
+ * big-endian unless `littleEndian` selects the swapped FAT_CIGAM magics.
  */
 export const fatImage = (
   slices: readonly {
@@ -272,12 +271,10 @@ export const fatImage = (
 ): Uint8Array => {
   const entrySize = wide ? 32 : 20;
   const offsets: number[] = [];
-  let next = 4096;
-  let end = next;
+  let end = 4096;
   for (const slice of slices) {
-    offsets.push(next);
-    end = next + slice.bytes.length;
-    next += Math.ceil(slice.bytes.length / 4096) * 4096;
+    offsets.push(end);
+    end += Math.ceil(slice.bytes.length / 4096) * 4096;
   }
   const bytes = new Uint8Array(end);
   const view = new DataView(bytes.buffer);

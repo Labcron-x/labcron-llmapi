@@ -42,19 +42,22 @@ export const completionHelpNote = (
       ))
   )
     return undefined;
-  const { flags } = global;
+  const values = new Set(global.outputValues.map(({ index }) => index));
+  const flags = global.arguments.filter((_, index) => !values.has(index));
   if (
-    [
-      "--schema",
-      "--llms",
-      "--llms-full",
-      "--mcp",
-      "--update",
-      "--version",
-    ].some((flag) => flags.has(flag))
+    flags.some((word) =>
+      [
+        "--schema",
+        "--llms",
+        "--llms-full",
+        "--mcp",
+        "--update",
+        "--version",
+      ].includes(word),
+    )
   )
     return undefined;
-  if (rest.length > 0 && !flags.has("--help") && !flags.has("-h"))
+  if (rest.length > 0 && !flags.includes("--help") && !flags.includes("-h"))
     return undefined;
   return "Zsh: initialize completion with `autoload -Uz compinit; compinit` before evaluating the zsh hook. If your shell already runs compinit, place the hook after it.\n";
 };
@@ -202,13 +205,17 @@ export const createCliCompletions = (
     )
       return false;
     // Help, manifests and server controls precede a completion script.
-    for (const flag of global.flags)
-      if (
-        CLI_BUILTIN_FLAGS.has(flag) &&
-        flag !== "--schema" &&
-        !OUTPUT_SWITCHES.has(flag)
+    const values = new Set(global.outputValues.map(({ index }) => index));
+    if (
+      global.arguments.some(
+        (token, index) =>
+          !values.has(index) &&
+          CLI_BUILTIN_FLAGS.has(token) &&
+          token !== "--schema" &&
+          !OUTPUT_SWITCHES.has(token),
       )
-        return false;
+    )
+      return false;
     if (!readCliOutputArguments(global).validation.ok) return false;
     writer(options)(`${script(selected)}\n`);
     return true;

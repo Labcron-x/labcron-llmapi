@@ -164,7 +164,11 @@ const addObjectOccurrence = (
       operation.propertyPath === null
         ? operation.kind
         : `${operation.kind}:${semanticPropertyPointer(operation.propertyPath)}`,
-    functionNodeId: context.callableNodeId(operation.ownerCallableId),
+    functionNodeId:
+      operation.ownerCallableId === null
+        ? null
+        : (context.callableNodes.get(operation.ownerCallableId)?.node_id ??
+          null),
     properties: {
       operation_kind: operation.kind,
       property_path:

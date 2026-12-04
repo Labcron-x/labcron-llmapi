@@ -1,10 +1,8 @@
 import { posix } from "node:path";
-import { isRecord } from "../kernel/isRecord.js";
 import { accountZipMemberRegion } from "../domain/zip/zipMemberRegion.js";
 import {
   decodeLimit,
   malformedInput,
-  unrecognizedInput,
   ParseFailureError,
 } from "../domain/parseFailure.js";
 import {
@@ -16,13 +14,12 @@ import {
 
 import {
   ArtifactReaderFailure,
-  zipDirectoryRecords,
+  decodeZipEntryText,
   zipEntryNameLimitations,
   throwZipPackageFailure,
   ZIP_READER_OPTIONS,
   zipEntryPath,
   zipListingCoverage,
-  zipLocalRecord,
   isZipFileEntry,
   readBoundedZipMember,
   zipMemberSize,
@@ -149,15 +146,11 @@ const readMemberBytes = async (
   label: string,
   limitName: "max_manifest_bytes" | "max_member_bytes",
 ): Promise<Uint8Array> => {
-  const exceeded = (required?: number) =>
+  const exceeded = (required: number) =>
     decodeLimit(
       VSIX_PACKAGE_FORMAT,
       `${label} exceeds the ${String(maximum)}-byte budget.`,
-      {
-        name: limitName,
-        maximum,
-        ...(required === undefined ? {} : { required }),
-      },
+      { name: limitName, maximum, required },
     );
   try {
     return await readBoundedZipMember(entry, signal, maximum, exceeded);
@@ -229,7 +222,8 @@ const capabilityValue = (
 
 const contributeCount = (value: unknown): number => {
   if (Array.isArray(value)) return value.length;
-  if (isRecord(value)) return Object.keys(value).length;
+  if (value !== null && typeof value === "object")
+    return Object.keys(value).length;
   return 1;
 };
 
@@ -381,8 +375,9 @@ const directoryManifestMain = (
   } catch {
     return { kind: "malformed" };
   }
-  if (!isRecord(record)) return { kind: "malformed" };
-  const main = record.main;
+  if (record === null || typeof record !== "object" || Array.isArray(record))
+    return { kind: "malformed" };
+  const main = (record as Record<string, unknown>).main;
   if (typeof main !== "string" || main === "") return { kind: "none" };
   // Node resolves this `main` with path.resolve(directory, main), so an
   // absolute path names a host file outside the package, never a member.
@@ -644,25 +639,34 @@ const parsePackageJsonDocument = (
     },
     enabledApiProposals: [],
   };
-  let record: unknown;
+  let value: unknown;
   try {
-    record = JSON.parse(text) as unknown;
+    value = JSON.parse(text) as unknown;
   } catch {
     limitations.push(VSIX_LIMITATIONS.malformedPackageJson);
     return empty;
   }
-  if (!isRecord(record)) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
     limitations.push(VSIX_LIMITATIONS.malformedPackageJson);
     return empty;
   }
-  const engines = isRecord(record.engines) ? record.engines : undefined;
+  const record = value as Record<string, unknown>;
+  const engines =
+    record.engines !== null &&
+    typeof record.engines === "object" &&
+    !Array.isArray(record.engines)
+      ? (record.engines as Record<string, unknown>)
+      : undefined;
   const engine =
     engines !== undefined && typeof engines.vscode === "string"
       ? nonempty(engines.vscode)
       : null;
-  const contributesRaw = isRecord(record.contributes)
-    ? record.contributes
-    : undefined;
+  const contributesRaw =
+    record.contributes !== null &&
+    typeof record.contributes === "object" &&
+    !Array.isArray(record.contributes)
+      ? (record.contributes as Record<string, unknown>)
+      : undefined;
   const entries =
     contributesRaw === undefined ? [] : Object.entries(contributesRaw);
   // A contribution point is named by its key; an empty key names none.
@@ -672,7 +676,7 @@ const parsePackageJsonDocument = (
   const commandsRaw = contributesRaw?.commands;
   const commandRows: readonly unknown[] = Array.isArray(commandsRaw)
     ? commandsRaw
-    : isRecord(commandsRaw)
+    : commandsRaw !== null && typeof commandsRaw === "object"
       ? [commandsRaw]
       : [];
   const keys = entries
@@ -682,8 +686,10 @@ const parsePackageJsonDocument = (
       count: name === "commands" ? commandRows.length : contributeCount(item),
     }));
   const listedCommands = boundedList(commandRows, VSIX_COMMANDS_CAP);
-  const commands = listedCommands.items.map((command) => {
-    if (!isRecord(command)) return { command: null, title: null };
+  const commands = listedCommands.items.map((item) => {
+    if (item === null || typeof item !== "object" || Array.isArray(item))
+      return { command: null, title: null };
+    const command = item as Record<string, unknown>;
     // VS Code registers and invokes a command by its exact identifier, as it
     // matches the onCommand activation event, so keep the declared text.
     return {
@@ -694,9 +700,6 @@ const parsePackageJsonDocument = (
       title: typeof command.title === "string" ? nonempty(command.title) : null,
     };
   });
-  const capabilities = isRecord(record.capabilities)
-    ? record.capabilities
-    : undefined;
   return {
     identity: {
       name: typeof record.name === "string" ? nonempty(record.name) : null,
@@ -722,8 +725,20 @@ const parsePackageJsonDocument = (
     extensionPack: parseExtensionList(record.extensionPack),
     extensionKind: parseExtensionList(record.extensionKind),
     capabilities: {
-      untrusted_workspaces: capabilityValue(capabilities?.untrustedWorkspaces),
-      virtual_workspaces: capabilityValue(capabilities?.virtualWorkspaces),
+      untrusted_workspaces: capabilityValue(
+        record.capabilities !== null &&
+          typeof record.capabilities === "object" &&
+          !Array.isArray(record.capabilities)
+          ? (record.capabilities as Record<string, unknown>).untrustedWorkspaces
+          : undefined,
+      ),
+      virtual_workspaces: capabilityValue(
+        record.capabilities !== null &&
+          typeof record.capabilities === "object" &&
+          !Array.isArray(record.capabilities)
+          ? (record.capabilities as Record<string, unknown>).virtualWorkspaces
+          : undefined,
+      ),
     },
     enabledApiProposals: asLiteralStringArray(record.enabledApiProposals),
   };
@@ -750,20 +765,26 @@ const identityDisagreements = (
       vsixmanifest: vsix.id,
       package_json: expectedId,
     });
-  for (const field of ["publisher", "version"] as const) {
-    const manifestValue = vsix[field];
-    const packageValue = pkg[field];
-    if (
-      manifestValue !== null &&
-      packageValue !== null &&
-      manifestValue !== packageValue
-    )
-      disagreements.push({
-        field,
-        vsixmanifest: manifestValue,
-        package_json: packageValue,
-      });
-  }
+  if (
+    vsix.publisher !== null &&
+    pkg.publisher !== null &&
+    vsix.publisher !== pkg.publisher
+  )
+    disagreements.push({
+      field: "publisher",
+      vsixmanifest: vsix.publisher,
+      package_json: pkg.publisher,
+    });
+  if (
+    vsix.version !== null &&
+    pkg.version !== null &&
+    vsix.version !== pkg.version
+  )
+    disagreements.push({
+      field: "version",
+      vsixmanifest: vsix.version,
+      package_json: pkg.version,
+    });
   return disagreements;
 };
 
@@ -801,9 +822,8 @@ export const parseVsixPackage = async (
       VSIX_PACKAGE_FORMAT,
       "Selected artifact length disagrees with the retained bytes.",
     );
-  // Bytes without a ZIP signature are another format, not a damaged package.
   if (!hasZipSignature(bytes))
-    throw unrecognizedInput(
+    throw malformedInput(
       VSIX_PACKAGE_FORMAT,
       "Selected file is not a ZIP archive (VS Code .vsix).",
     );
@@ -812,18 +832,18 @@ export const parseVsixPackage = async (
   try {
     const entries: Entry[] = [];
     try {
-      for await (const { entry, declaredEntries } of zipDirectoryRecords(
-        reader,
-        signal === undefined ? {} : { signal },
-      )) {
+      for await (const entry of reader.getEntriesGenerator({
+        decodeText: decodeZipEntryText,
+        ...(signal === undefined ? {} : { signal }),
+      })) {
         if (entries.length >= input.max_entries)
           throw decodeLimit(
             VSIX_PACKAGE_FORMAT,
-            `VS Code extension ZIP declares ${String(declaredEntries)} entries, above the ${String(input.max_entries)}-entry budget.`,
+            `VS Code extension ZIP exceeds the ${String(input.max_entries)}-entry budget.`,
             {
               name: "max_entries",
               maximum: input.max_entries,
-              required: declaredEntries,
+              required: entries.length + 1,
             },
           );
         entries.push(entry);
@@ -836,7 +856,14 @@ export const parseVsixPackage = async (
       directoryOffset === undefined
         ? undefined
         : await accountZipMemberRegion(
-            entries.map(zipLocalRecord),
+            entries.map((entry) => ({
+              offset: entry.offset,
+              compressedSize: entry.compressedSize,
+              uncompressedSize: entry.uncompressedSize,
+              crc32: entry.crc32,
+              zip64: entry.zip64,
+              dataDescriptor: entry.bitFlag?.dataDescriptor ?? false,
+            })),
             directoryOffset,
             (at, length) => Promise.resolve(bytes.subarray(at, at + length)),
           ),
@@ -906,77 +933,89 @@ export const parseVsixPackage = async (
     const vsixMember = uniqueByPath("extension.vsixmanifest");
     const packageMember = uniqueByPath("extension/package.json");
     let examined = 0;
-    const readManifest = async (
-      member: InventoriedMember | undefined,
-      missing: string,
-      textKind: "XML" | "JSON",
-    ) => {
-      if (member === undefined) {
-        limitations.push(missing);
-        return undefined;
-      }
-      let bytes: number | null = null;
-      let text: string | undefined;
-      if (member.traverses || member.encrypted) {
-        limitations.push(
-          member.encrypted
-            ? `Selected ${member.path} is encrypted and was not extracted.`
-            : VSIX_LIMITATIONS.traverses(member.sourceName),
-        );
-      } else {
-        const decoded = await readMemberBytes(
-          member.entry,
-          signal,
-          input.max_manifest_bytes,
-          `Selected ${member.path}`,
-          "max_manifest_bytes",
-        );
-        bytes = decoded.length;
-        examined += bytes;
-        try {
-          text = decodeXmlPlistText(decoded);
-        } catch {
-          limitations.push(
-            `The selected ${member.path} is not valid UTF-8 or BOM-marked UTF-16 ${textKind} text.`,
-          );
-        }
-      }
-      return { manifest: { path: member.path, bytes }, text };
-    };
-    const vsix = await readManifest(
-      vsixMember,
-      VSIX_LIMITATIONS.noVsixmanifest,
-      "XML",
-    );
-    const vsixParsed =
-      vsix?.text === undefined
-        ? undefined
-        : parseVsixManifestDocument(vsix.text, limitations, presentPaths);
-    const packageManifest = await readManifest(
-      packageMember,
-      VSIX_LIMITATIONS.noPackageJson,
-      "JSON",
-    );
-    const packageText = packageManifest?.text;
-    let packageParsed: ParsedPackageJson | undefined;
-    if (packageText !== undefined) {
-      // Count values in one scan first, so a compressed manifest of many tiny
-      // values is refused before JSON.parse allocates them.
-      const values = countJsonValues(
-        packageText,
-        MAX_INSPECT_VSIX_PACKAGE_MANIFEST_JSON_VALUES,
+    let vsixParsed: ParsedVsixManifest | undefined;
+    let vsixBytes: number | null = null;
+    if (vsixMember === undefined)
+      limitations.push(VSIX_LIMITATIONS.noVsixmanifest);
+    else if (vsixMember.traverses || vsixMember.encrypted) {
+      limitations.push(
+        vsixMember.encrypted
+          ? "Selected extension.vsixmanifest is encrypted and was not extracted."
+          : VSIX_LIMITATIONS.traverses(vsixMember.sourceName),
       );
-      if (values > MAX_INSPECT_VSIX_PACKAGE_MANIFEST_JSON_VALUES)
-        throw decodeLimit(
-          VSIX_PACKAGE_FORMAT,
-          `Selected extension/package.json holds more than ${String(MAX_INSPECT_VSIX_PACKAGE_MANIFEST_JSON_VALUES)} JSON values, above the value allowance for its parsed document.`,
-          {
-            name: "json_values",
-            maximum: MAX_INSPECT_VSIX_PACKAGE_MANIFEST_JSON_VALUES,
-            required: values,
-          },
+    } else {
+      const decoded = await readMemberBytes(
+        vsixMember.entry,
+        signal,
+        input.max_manifest_bytes,
+        "Selected extension.vsixmanifest",
+        "max_manifest_bytes",
+      );
+      vsixBytes = decoded.length;
+      examined += decoded.length;
+      let vsixText: string | undefined;
+      try {
+        vsixText = decodeXmlPlistText(decoded);
+      } catch {
+        limitations.push(
+          "The selected extension.vsixmanifest is not valid UTF-8 or BOM-marked UTF-16 XML text.",
         );
-      packageParsed = parsePackageJsonDocument(packageText, limitations);
+      }
+      if (vsixText !== undefined) {
+        vsixParsed = parseVsixManifestDocument(
+          vsixText,
+          limitations,
+          presentPaths,
+        );
+      }
+    }
+    let packageParsed: ParsedPackageJson | undefined;
+    let packageBytes: number | null = null;
+    if (packageMember === undefined)
+      limitations.push(VSIX_LIMITATIONS.noPackageJson);
+    else if (packageMember.traverses || packageMember.encrypted) {
+      limitations.push(
+        packageMember.encrypted
+          ? "Selected extension/package.json is encrypted and was not extracted."
+          : VSIX_LIMITATIONS.traverses(packageMember.sourceName),
+      );
+    } else {
+      const decoded = await readMemberBytes(
+        packageMember.entry,
+        signal,
+        input.max_manifest_bytes,
+        "Selected extension/package.json",
+        "max_manifest_bytes",
+      );
+      packageBytes = decoded.length;
+      examined += decoded.length;
+      let packageText: string | undefined;
+      try {
+        packageText = decodeXmlPlistText(decoded);
+      } catch {
+        limitations.push(
+          "The selected extension/package.json is not valid UTF-8 or BOM-marked UTF-16 JSON text.",
+        );
+      }
+      if (packageText !== undefined) {
+        // Count values in one scan first, so a compressed manifest of many tiny
+        // values is refused before JSON.parse allocates them.
+        const values = countJsonValues(
+          packageText,
+          MAX_INSPECT_VSIX_PACKAGE_MANIFEST_JSON_VALUES,
+        );
+        if (values > MAX_INSPECT_VSIX_PACKAGE_MANIFEST_JSON_VALUES)
+          throw decodeLimit(
+            VSIX_PACKAGE_FORMAT,
+            `Selected extension/package.json holds more than ${String(MAX_INSPECT_VSIX_PACKAGE_MANIFEST_JSON_VALUES)} JSON values, above the value allowance for its parsed document.`,
+            {
+              name: "json_values",
+              maximum: MAX_INSPECT_VSIX_PACKAGE_MANIFEST_JSON_VALUES,
+              required: values,
+            },
+          );
+        packageParsed = parsePackageJsonDocument(packageText, limitations);
+      }
     }
     const interestingMembers: VsixPackage["interesting_members"] = [];
     const kindCounts = emptyKindCounts();
@@ -1056,20 +1095,30 @@ export const parseVsixPackage = async (
         kind = resolved.kind;
         classification = resolved.classification;
         contents[index] = { ...contents[index]!, kind };
-      } else if (modeExecutable) {
+        if (isVsixInterestingMemberKind(kind))
+          interestingMembers.push({
+            path: file.path,
+            kind,
+            bytes: hashed.length,
+            sha256: sha256Hex(hashed),
+            classification,
+          });
+      } else {
         // Unread members keep the executable kind their Unix mode implies,
         // so oversize, encrypted, or traversing helpers stay inventoried.
-        kind = "executable";
-        contents[index] = { ...contents[index]!, kind };
+        if (modeExecutable) {
+          kind = "executable";
+          contents[index] = { ...contents[index]!, kind };
+        }
+        if (isVsixInterestingMemberKind(kind))
+          interestingMembers.push({
+            path: file.path,
+            kind,
+            bytes: zipMemberSize(file.entry.uncompressedSize),
+            sha256: null,
+            classification: "inferred",
+          });
       }
-      if (isVsixInterestingMemberKind(kind))
-        interestingMembers.push({
-          path: file.path,
-          kind,
-          bytes: hashed?.length ?? zipMemberSize(file.entry.uncompressedSize),
-          sha256: hashed === undefined ? null : sha256Hex(hashed),
-          classification,
-        });
       kindCounts[kind] += 1;
     }
     const vsixIdentity = vsixParsed?.identity ?? null;
@@ -1314,8 +1363,14 @@ export const parseVsixPackage = async (
       member_kind_counts: kindCounts,
       interesting_members: interestingMembers,
       duplicate_paths: duplicatePaths,
-      vsixmanifest: vsix?.manifest ?? null,
-      package_json: packageManifest?.manifest ?? null,
+      vsixmanifest:
+        vsixMember === undefined
+          ? null
+          : { path: vsixMember.path, bytes: vsixBytes },
+      package_json:
+        packageMember === undefined
+          ? null
+          : { path: packageMember.path, bytes: packageBytes },
       coverage: {
         status: listing.status,
         entries: contents.length,

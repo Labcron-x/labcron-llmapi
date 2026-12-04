@@ -4,7 +4,6 @@ import { expect, it } from "vitest";
 
 import { z } from "zod";
 
-import { validatorFor } from "./advertisedSchemaValidator.fixture.js";
 import { BROWSER_TOOL_CONTRACTS } from "./browserToolContracts.js";
 import { presentOutputJsonSchema } from "./outputSchemaPresentation.js";
 import {
@@ -82,17 +81,6 @@ it("advertises complete observations as opaque objects only on the wire", () => 
   ).not.toContain(COMPLETE_OBSERVATION_GUIDANCE);
 });
 
-const recursiveFlagSchema = (flag: Record<string, unknown>) => ({
-  definitions: {
-    node: {
-      type: "object",
-      properties: { flag, next: { $ref: "#/definitions/node" } },
-      required: ["flag"],
-    },
-  },
-  properties: { value: { not: { $ref: "#/definitions/node" } } },
-});
-
 const referenceWideningCases: readonly {
   name: string;
   schema: Record<string, unknown>;
@@ -138,7 +126,19 @@ const referenceWideningCases: readonly {
   },
   {
     name: "recursive affected",
-    schema: recursiveFlagSchema({ type: "string", pattern: "^😀$" }),
+    schema: {
+      definitions: {
+        node: {
+          type: "object",
+          properties: {
+            flag: { type: "string", pattern: "^😀$" },
+            next: { $ref: "#/definitions/node" },
+          },
+          required: ["flag"],
+        },
+      },
+      properties: { value: { not: { $ref: "#/definitions/node" } } },
+    },
     input: { value: { flag: "x" } },
   },
   {
@@ -168,7 +168,19 @@ const referenceWideningCases: readonly {
   },
   {
     name: "recursive unaffected",
-    schema: recursiveFlagSchema({ const: 7 }),
+    schema: {
+      definitions: {
+        node: {
+          type: "object",
+          properties: {
+            flag: { const: 7 },
+            next: { $ref: "#/definitions/node" },
+          },
+          required: ["flag"],
+        },
+      },
+      properties: { value: { not: { $ref: "#/definitions/node" } } },
+    },
     input: { value: { flag: 8 } },
     unchanged: true,
   },
@@ -193,7 +205,10 @@ it.each(
       ...schema,
     };
     const advertised = presentOutputJsonSchema(canonical);
-    const create = () => validatorFor(dialect);
+    const create = () =>
+      dialect === "draft-07"
+        ? new Ajv({ strict: false })
+        : new Ajv2020({ strict: false });
     expect(create().compile(canonical)(input), `${name} canonical`).toBe(true);
     expect(create().compile(advertised)(input), `${name} advertised`).toBe(
       true,
@@ -354,7 +369,10 @@ it.each(["draft-07", "draft-2020-12"] as const)(
       unevaluatedProperties: false,
     };
     const advertised = presentOutputJsonSchema(canonical);
-    const create = () => validatorFor(dialect);
+    const create = () =>
+      dialect === "draft-07"
+        ? new Ajv({ strict: false })
+        : new Ajv2020({ strict: false });
     const input = { value: true, stable: "kept" };
     expect(create().compile(canonical)(input)).toBe(true);
     const validate = create().compile(advertised);

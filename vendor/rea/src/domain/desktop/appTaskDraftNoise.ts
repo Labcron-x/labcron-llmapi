@@ -10,7 +10,7 @@ import {
 } from "./attributeRank.js";
 import { isMemberCount } from "./appTaskDraftMemberCount.js";
 import { idReferencesOf, mirrorsOf } from "./appTaskDraftMirrors.js";
-import { isPositionalKey, memberPositionKeys } from "./positionalKeys.js";
+import { isPositionalKey, positionalKeys } from "./positionalKeys.js";
 import type { DesktopStateDifference } from "./stateChanges.js";
 import { elementText, isXmlElement, resolvePointer } from "./viewPointer.js";
 import { isRecord } from "../../kernel/isRecord.js";
@@ -316,13 +316,6 @@ interface Ends {
   readonly final: JsonValue | null;
 }
 
-/** Use the final view when the pointer exists there, including a JSON null. */
-const viewAt = (ends: Ends, pointer: string): JsonValue | null =>
-  resolvePointer(ends.final, pointer, ends.format(ends.final, pointer)) ===
-  undefined
-    ? ends.baseline
-    : ends.final;
-
 /** Whether a duration or a count under a document's metadata, which the app keeps as it saves. */
 const metadataCount = (
   elements: readonly Element[],
@@ -368,7 +361,7 @@ const positionalRenumbering = (ends: Ends) => {
       );
       keys =
         Array.isArray(newer) && Array.isArray(older)
-          ? memberPositionKeys(newer, older).positional
+          ? positionalKeys(newer, older)
           : new Set();
       lists.set(list, keys);
     }
@@ -442,7 +435,11 @@ const upkeepOf = (
     });
   const styled = (pointer: string) => {
     const key = attributeKeyOf(pointer);
-    const view = viewAt(ends, pointer);
+    const view =
+      resolvePointer(ends.final, pointer, ends.format(ends.final, pointer)) ===
+      undefined
+        ? ends.baseline
+        : ends.final;
     return (
       ends.format(view, pointer) === "xml" &&
       (ENTRY_VIEW.exec(pointer)?.[0] === "/entries/[name=styles.xml]/view/" ||
@@ -472,7 +469,11 @@ const upkeepOf = (
       entry === undefined || key === undefined
         ? 0
         : (filled.get(entry)?.get(key) ?? 0);
-    const view = viewAt(ends, pointer);
+    const view =
+      resolvePointer(ends.final, pointer, ends.format(ends.final, pointer)) ===
+      undefined
+        ? ends.baseline
+        : ends.final;
     const inStyleArea = elementsAlong(
       view,
       pointer,
@@ -588,11 +589,16 @@ const drawingLayout = (
   ends: Ends,
   noise: (pointer: string) => NoiseReason | undefined,
 ) => {
+  const viewOf = (pointer: string) =>
+    resolvePointer(ends.final, pointer, ends.format(ends.final, pointer)) ===
+    undefined
+      ? ends.baseline
+      : ends.final;
   const drawn = (pointer: string) =>
     elementsAlong(
-      viewAt(ends, pointer),
+      viewOf(pointer),
       pointer,
-      ends.format(viewAt(ends, pointer), pointer),
+      ends.format(viewOf(pointer), pointer),
     ).some(({ name }) => DRAWING.test(name.split(":").at(-1) ?? name));
   // A model element added or removed can resize the drawing. A rename or
   // other edit outside it does not make a deliberate resize into layout.
@@ -604,9 +610,9 @@ const drawingLayout = (
   );
   return (pointer: string) => {
     const value = resolvePointer(
-      viewAt(ends, pointer),
+      viewOf(pointer),
       pointer,
-      ends.format(viewAt(ends, pointer), pointer),
+      ends.format(viewOf(pointer), pointer),
     );
     return (
       elsewhere &&
@@ -614,9 +620,7 @@ const drawingLayout = (
       isCoordinates(value) &&
       drawn(pointer) &&
       (/[,;]/u.test(value) ||
-        namesLayout(viewAt(ends, pointer), pointer, [
-          ownerOfAttribute(pointer),
-        ]))
+        namesLayout(viewOf(pointer), pointer, [ownerOfAttribute(pointer)]))
     );
   };
 };
@@ -683,7 +687,11 @@ export const changeNoise = (
 ): ((pointer: string) => NoiseReason | undefined) => {
   const ends: Ends = { ...input, format };
   const isXmlPointer = (pointer: string) => {
-    const view = viewAt(ends, pointer);
+    const view =
+      resolvePointer(ends.final, pointer, ends.format(ends.final, pointer)) ===
+      undefined
+        ? ends.baseline
+        : ends.final;
     return ends.format(view, pointer) === "xml";
   };
   const xmlChange = {
@@ -715,7 +723,11 @@ export const changeNoise = (
   const known = new Map<string, NoiseReason | undefined>();
   const base = (pointer: string): NoiseReason | undefined => {
     if (known.has(pointer)) return known.get(pointer);
-    const view = viewAt(ends, pointer);
+    const view =
+      resolvePointer(ends.final, pointer, ends.format(ends.final, pointer)) ===
+      undefined
+        ? ends.baseline
+        : ends.final;
     const isXml = ends.format(view, pointer) === "xml";
     const key = isXml ? attributeKeyOf(pointer) : undefined;
     const elements = elementsAlong(view, pointer, ends.format(view, pointer));

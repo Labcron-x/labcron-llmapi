@@ -1,4 +1,3 @@
-import { noProviderEffects } from "../../fixtures/analysisExecution.js";
 import { unknownTarget } from "../../../src/domain/targetIdentity.js";
 import { expect, it, vi } from "vitest";
 import { phaseGate } from "../../support/lifecycleHarness.js";
@@ -249,7 +248,15 @@ it("resolves nested unowned child cleanup errors after the client confirms retry
           operation,
           available: true,
           reason: null,
-          effects: noProviderEffects(),
+          effects: {
+            mutatesArtifact: false,
+            launchesProcess: false,
+            mayShowUi: false,
+            mayAccessNetwork: false,
+            mayWriteFilesystem: false,
+            changesPermissions: false,
+            requiresRoot: false,
+          },
           limitations: [],
         },
       ],

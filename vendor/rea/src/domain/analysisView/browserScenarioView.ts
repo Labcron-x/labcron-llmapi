@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { selectViewRows } from "./selectViewRows.js";
 import type { z } from "zod";
 import {
@@ -20,7 +19,7 @@ import { createAnalysisViewResultReader } from "./analysisViewParent.js";
 import { analysisTextPage } from "./analysisViewText.js";
 import type { AnalysisViewParent } from "./analysisViewParent.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type SummaryAnalysisView,
 } from "./analysisViewShape.js";
@@ -99,18 +98,21 @@ const focusAccessibility = (
   if (focus === undefined) throw new Error("Capture has no steps");
   const kind =
     unsuccessful === -1 ? ("last-step" as const) : "first-unsuccessful-step";
-  let index = focusIndex;
-  while (
-    index >= 0 &&
-    steps[index]?.artifacts.accessibility?.state !== "captured"
-  )
-    index -= 1;
-  const source = index < 0 ? undefined : steps[index];
+  for (let index = focusIndex; index >= 0; index -= 1) {
+    const accessibility = steps[index]?.artifacts.accessibility;
+    if (accessibility?.state === "captured")
+      return {
+        focus_step_index: focusIndex,
+        focus: kind,
+        step_index: index,
+        accessibility,
+      };
+  }
   return {
     focus_step_index: focusIndex,
     focus: kind,
-    step_index: source === undefined ? null : index,
-    accessibility: (source ?? focus).artifacts.accessibility,
+    step_index: null,
+    accessibility: focus.artifacts.accessibility,
   };
 };
 
@@ -163,21 +165,14 @@ const stepRow = (
 };
 
 /** Scan matching rows once and materialize only the requested page. */
-const selectedPage = <Collection extends string, Input, Row>(
+const selectedPage = <Input, Row>(
   source: readonly Input[],
-  view: {
-    readonly collection: Collection;
-    readonly offset: number;
-    readonly limit: number;
-  },
+  view: { readonly offset: number; readonly limit: number },
   matches: (item: Input, index: number) => boolean,
   project: (item: Input, index: number) => Row,
-) => {
+): { rows: Row[]; coverage: AnalysisViewCoverage } => {
   const { rows, total } = selectViewRows(source, view, matches, project);
-  return {
-    items: { collection: view.collection, rows },
-    coverage: pageViewCoverage(view.offset, rows.length, total),
-  };
+  return { rows, coverage: pageViewCoverage(view.offset, rows.length, total) };
 };
 
 /** Text offsets are UTF-16 positions in the exact digest-bound retained artifact. */
@@ -225,17 +220,21 @@ const pageRecords = (
   const stepSelected = selected(view.step_indices);
   if (view.collection === "steps") {
     const artifacts = new Set(view.artifacts);
-    return selectedPage(
+    const page = selectedPage(
       capture.steps,
       view,
       ({ step_index }) => stepSelected(step_index),
       (step) => stepRow(step, artifacts),
     );
+    return {
+      items: { collection: "steps", rows: page.rows },
+      coverage: page.coverage,
+    };
   }
   const kindSelected = selected(view.event_kinds);
   const transactionSelected = selected(view.transaction_ids);
   if (view.collection === "transactions") {
-    return selectedPage(
+    const page = selectedPage(
       browserScenarioTransactionGroups(capture),
       view,
       (group) =>
@@ -266,8 +265,12 @@ const pageRecords = (
         };
       },
     );
+    return {
+      items: { collection: "transactions", rows: page.rows },
+      coverage: page.coverage,
+    };
   }
-  return selectedPage(
+  const page = selectedPage(
     capture.events.items,
     view,
     (event) =>
@@ -278,27 +281,33 @@ const pageRecords = (
           transactionSelected(event.transaction_id))),
     (event, item_index) => ({ item_index, event }),
   );
+  return {
+    items: { collection: "events", rows: page.rows },
+    coverage: page.coverage,
+  };
 };
 
 /** Project retained scenario Evidence without relaunching the browser or replaying actions. */
 export const projectBrowserScenarioView = (
   parent: AnalysisViewParent,
-  admitted: AdmittedView,
+  view: AdmittedView,
 ) => {
-  const view = ownedView<SummaryAnalysisView | BrowserScenarioViewRequest>(
-    admitted,
-    "summary",
-    "browser-scenario",
-  );
-  if (view === undefined)
+  if (view.kind !== "summary" && view.kind !== "browser-scenario")
     return invalidAnalysisView(
       'Parent Evidence operation "capture_browser_scenario" supports summary and browser-scenario views, plus compatible environment views.',
     );
+  assertOwnedView<SummaryAnalysisView | BrowserScenarioViewRequest>(
+    view,
+    "summary",
+    "browser-scenario",
+  );
   const parsed = readCapture(parent);
   if (!parsed.ok) return parsed;
   const capture = parsed.value;
   const shared = {
-    ...viewParentIdentity(parent, OPERATION),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: OPERATION,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: null,
     limitations: [...parent.limitations],
     unknowns: [

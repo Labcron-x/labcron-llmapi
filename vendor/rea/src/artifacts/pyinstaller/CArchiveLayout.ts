@@ -8,7 +8,7 @@ import {
   pyInstallerLayoutFailure,
   type PyInstallerFailure,
 } from "./PyInstallerFailure.js";
-import { decodeUtf8PreservingBomOrNull } from "../../domain/strictUtf8.js";
+import { decodeStrictUtf8 } from "../../domain/strictUtf8.js";
 
 /** Magic at the start of a CArchive cookie. */
 const PYINSTALLER_COOKIE_MAGIC = Buffer.from("MEI\x0c\x0b\x0a\x0b\x0e");
@@ -199,7 +199,7 @@ export const parseCArchiveToc = (
       offset + TOC_HEADER_BYTES,
       offset + entryLength,
     );
-    const name = decodeCArchiveName(nameBytes, "entry name");
+    const name = tocName(nameBytes);
     if (!name.ok) return malformedEntry(name.error.message);
     const compressionFlag = bytes[offset + 16] ?? 0;
     if (compressionFlag !== 0 && compressionFlag !== 1)
@@ -283,9 +283,7 @@ const parseCookie = (
       ),
     );
   const library =
-    layout === "2.1"
-      ? decodeCArchiveName(view.subarray(24, 88), "Python library name")
-      : ok(null);
+    layout === "2.1" ? libraryName(view.subarray(24, 88)) : ok(null);
   if (!library.ok) return library;
   return ok({
     layout,
@@ -294,34 +292,51 @@ const parseCookie = (
     tocOffset,
     tocLength,
     pythonVersion,
-    pythonLibrary: library.value === "" ? null : library.value,
+    pythonLibrary: library.value,
     cookieOffset,
   });
 };
 
-const decodeCArchiveName = (
+const libraryName = (
   bytes: Buffer,
-  field: "entry name" | "Python library name",
-): Result<string, PyInstallerFailure> => {
-  const entry = field === "entry name";
+): Result<string | null, PyInstallerFailure> => {
   const end = bytes.indexOf(0);
-  if (
-    (end < 0 && entry) ||
-    (end >= 0 && bytes.subarray(end + 1).some((byte) => byte !== 0))
-  )
+  const text = end < 0 ? bytes : bytes.subarray(0, end);
+  if (end >= 0 && bytes.subarray(end).some((byte) => byte !== 0))
     return err(
-      pyInstallerFailure("malformed", `CArchive ${field} is not NUL-padded`),
+      pyInstallerFailure(
+        "malformed",
+        "CArchive Python library name is not NUL-padded",
+      ),
     );
-  if (end === 0 && entry)
+  if (text.length === 0) return ok(null);
+  try {
+    return ok(decodeStrictUtf8(text, "preserve"));
+  } catch {
+    return err(
+      pyInstallerFailure(
+        "malformed",
+        "CArchive Python library name is not valid UTF-8",
+      ),
+    );
+  }
+};
+
+const tocName = (bytes: Buffer): Result<string, PyInstallerFailure> => {
+  const end = bytes.indexOf(0);
+  if (end < 0 || bytes.subarray(end + 1).some((byte) => byte !== 0))
+    return err(
+      pyInstallerFailure("malformed", "CArchive entry name is not NUL-padded"),
+    );
+  if (end === 0)
     return err(pyInstallerFailure("malformed", "CArchive entry name is empty"));
-  const decoded = decodeUtf8PreservingBomOrNull(
-    end < 0 ? bytes : bytes.subarray(0, end),
-  );
-  return decoded === null
-    ? err(
-        pyInstallerFailure("malformed", `CArchive ${field} is not valid UTF-8`),
-      )
-    : ok(decoded);
+  try {
+    return ok(decodeStrictUtf8(bytes.subarray(0, end), "preserve"));
+  } catch {
+    return err(
+      pyInstallerFailure("malformed", "CArchive entry name is not valid UTF-8"),
+    );
+  }
 };
 
 const safeSum = (left: number, middle: number, right: number): boolean =>

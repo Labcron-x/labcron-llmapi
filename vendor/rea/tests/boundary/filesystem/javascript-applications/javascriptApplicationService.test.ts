@@ -316,7 +316,7 @@ describe("Selected JavaScript source failure diagnostics", () => {
       );
     expect(projectAnalysisError(result.error)).toMatchObject({
       code: "artifact_changed",
-      retry_class: "same_call",
+      retry: "backoff",
       details: { reason: "integrity", failure_kind: "changed" },
     });
   });
@@ -373,21 +373,6 @@ describe("Selected JavaScript source failure diagnostics", () => {
   });
 });
 
-const analyzeWithTerminalProgressFailure = (
-  inputPath: string,
-  cause: unknown,
-) =>
-  analyzeJavaScriptApplication(
-    { input_path: inputPath, format: "directory" },
-    {
-      progress: {
-        report: async (event) => {
-          if (event.terminal) throw cause;
-        },
-      },
-    },
-  );
-
 describe("JavaScript application failure diagnostics", () => {
   it("identifies the rejected result field in caller-visible diagnostics", async () => {
     const inputPath = await createTestTempDirectory("rea-js-schema-failure-");
@@ -399,7 +384,16 @@ describe("JavaScript application failure diagnostics", () => {
         message: "Semantic node references an absent application node",
       },
     ]);
-    const result = await analyzeWithTerminalProgressFailure(inputPath, cause);
+    const result = await analyzeJavaScriptApplication(
+      { input_path: inputPath, format: "directory" },
+      {
+        progress: {
+          report: async (event) => {
+            if (event.terminal) throw cause;
+          },
+        },
+      },
+    );
 
     if (result.ok) throw new Error("Expected analysis failure");
     expect(result.error.cause).toBe(cause);
@@ -420,7 +414,16 @@ describe("JavaScript application failure diagnostics", () => {
     const cause = new RangeError("Invalid string length");
     // Retain the original failure locally, but never serialize its object graph.
     cause.cause = cause;
-    const result = await analyzeWithTerminalProgressFailure(inputPath, cause);
+    const result = await analyzeJavaScriptApplication(
+      { input_path: inputPath, format: "directory" },
+      {
+        progress: {
+          report: async (event) => {
+            if (event.terminal) throw cause;
+          },
+        },
+      },
+    );
     if (result.ok) throw new Error("Expected analysis failure");
     expect(result.error.cause).toBe(cause);
     expect(projectAnalysisError(result.error)).toMatchObject({
@@ -460,7 +463,16 @@ describe("JavaScript application failure diagnostics", () => {
     async (cause) => {
       const inputPath = await createTestTempDirectory("rea-js-non-error-");
       await writeFile(join(inputPath, "main.js"), "export const value = 1;\n");
-      const result = await analyzeWithTerminalProgressFailure(inputPath, cause);
+      const result = await analyzeJavaScriptApplication(
+        { input_path: inputPath, format: "directory" },
+        {
+          progress: {
+            report: async (event) => {
+              if (event.terminal) throw cause;
+            },
+          },
+        },
+      );
       if (result.ok) throw new Error("Expected analysis failure");
       expect(projectAnalysisError(result.error)).toMatchObject({
         code: "execution_failure",
@@ -483,7 +495,16 @@ describe("JavaScript application failure diagnostics", () => {
       const inputPath = await createTestTempDirectory("rea-js-oversized-");
       await writeFile(join(inputPath, "main.js"), "export const value = 1;\n");
       const message = cause instanceof Error ? cause.message : cause;
-      const result = await analyzeWithTerminalProgressFailure(inputPath, cause);
+      const result = await analyzeJavaScriptApplication(
+        { input_path: inputPath, format: "directory" },
+        {
+          progress: {
+            report: async (event) => {
+              if (event.terminal) throw cause;
+            },
+          },
+        },
+      );
       if (result.ok) throw new Error("Expected analysis failure");
       expect(projectAnalysisError(result.error)).toMatchObject({
         code: "execution_failure",

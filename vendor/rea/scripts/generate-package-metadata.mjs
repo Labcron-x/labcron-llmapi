@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { checkOnly, ensureGeneratedFile } from "./lib/generated-file.mjs";
+import { ensureGeneratedFile } from "./lib/generated-file.mjs";
 import { importVerifierSource } from "./lib/verifier-source-loader.mjs";
 
 const { parseAuthoredSkillManifest } = await importVerifierSource(
@@ -10,7 +10,10 @@ const { parseAuthoredSkillManifest } = await importVerifierSource(
   import.meta.url,
 );
 
-const check = checkOnly("package metadata");
+const arguments_ = new Set(process.argv.slice(2));
+for (const argument of arguments_)
+  if (argument !== "--check")
+    throw new Error(`Unknown package metadata option: ${argument}`);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const packageJson = JSON.parse(
@@ -55,6 +58,6 @@ const outputPath = join(root, "src/generatedPackageMetadata.ts");
 await ensureGeneratedFile({
   path: outputPath,
   source,
-  check,
+  check: arguments_.has("--check"),
   generateCommand: "npm run metadata:generate",
 });

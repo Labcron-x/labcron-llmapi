@@ -1,7 +1,7 @@
-import { writeFixtureFiles } from "../../support/workspace/writeFixtureFiles.js";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import { expect } from "vitest";
@@ -149,7 +149,13 @@ const require = cases.map(({ directory, specifier }) =>
   createRequire(new URL(directory + "/main.cjs", import.meta.url))(specifier),
 );
 console.log(JSON.stringify({ esm, require }));`;
-  await writeFixtureFiles(root, files);
+  await Promise.all(
+    Object.entries(files).map(async ([path, content]) => {
+      const absolute = join(root, path);
+      await mkdir(dirname(absolute), { recursive: true });
+      await writeFile(absolute, content);
+    }),
+  );
   return root;
 };
 

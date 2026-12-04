@@ -180,19 +180,13 @@ if (!(await compiledRuntimeExists(packageRoot, runtimeFiles))) {
     } catch (cleanup) {
       // The exit callback reports this same shared failure and then exits.
       if (!exiting) {
-        if (dispatchFailure === undefined) {
-          // A handled command result already owns stdout and its exit status.
-          process.stderr.write(
-            `Failed to close CLI resources: ${cleanupFailureText(cleanup)}\n`,
-          );
-          if (process.exitCode === undefined || process.exitCode === 0)
-            process.exitCode = 1;
-        } else {
-          dispatchFailure = new AggregateError(
-            [dispatchFailure, cleanup],
-            "CLI dispatch failed and the JavaScript analysis worker remained owned",
-          );
-        }
+        dispatchFailure =
+          dispatchFailure === undefined
+            ? cleanup
+            : new AggregateError(
+                [dispatchFailure, cleanup],
+                "CLI dispatch failed and the JavaScript analysis worker remained owned",
+              );
       }
     }
   }

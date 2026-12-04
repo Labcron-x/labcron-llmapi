@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
 import { analyzeJavaScriptSemantics } from "./javascriptSemanticAnalysis.js";
-import { responseConsumers } from "./javascriptSemanticResponseConsumers.fixture.js";
 
 const consumers = (source: string) =>
-  responseConsumers(analyzeJavaScriptSemantics(source));
+  analyzeJavaScriptSemantics(source).requestOperations.filter(
+    ({ kind }) => kind === "response-consumer",
+  );
 
 it.each([
   'let response = await fetch("data:text/plain,original"); response = {text: () => "replacement"}; response.text();',

@@ -5,7 +5,6 @@ import { expect, it } from "vitest";
 
 import { TestReverseEngineeringService as ReverseEngineeringService } from "../support/reverseEngineeringService.js";
 import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
-import { processHasStopped } from "../support/process/observePosixProcess.js";
 
 type PromiseOutcome<Value> =
   | { readonly status: "fulfilled"; readonly value: Value }
@@ -35,16 +34,29 @@ const settleWithin = async <Value>(
   }
 };
 
+const processIsRunning = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (cause) {
+    return !(
+      cause instanceof Error &&
+      "code" in cause &&
+      cause.code === "ESRCH"
+    );
+  }
+};
+
 const waitForProcessExit = async (
   pid: number,
   timeoutMs: number,
 ): Promise<boolean> => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (await processHasStopped(pid)) return true;
+    if (!processIsRunning(pid)) return true;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
-  return processHasStopped(pid);
+  return !processIsRunning(pid);
 };
 
 const killProcessAndWait = async (
@@ -172,7 +184,7 @@ const cleanupCancellationScenario = async (options: {
       options.processIds.providerPid,
       options.processIds.descendantPid,
     ]) {
-      if (!(await processHasStopped(pid))) await killProcessAndWait(pid, 2_000);
+      if (processIsRunning(pid)) await killProcessAndWait(pid, 2_000);
     }
   }
 };

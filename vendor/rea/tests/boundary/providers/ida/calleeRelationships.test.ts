@@ -109,11 +109,9 @@ it("shows the callee edges of an ARM64 procedure in the call graph", async () =>
             address: "0x1000",
             status: "ok",
             calls: ["0x2000", "0x3000"],
-            relationship_coverage: expect.objectContaining({
-              diagnostics: [
-                "This relationship read does not establish calls to targets IDA does not recognize as functions; imports and other non-function call targets remain unknown.",
-              ],
-            }),
+            limitations: expect.arrayContaining([
+              "This relationship read does not establish calls to targets IDA does not recognize as functions; imports and other non-function call targets remain unknown.",
+            ]),
           },
         ],
         "1": [
@@ -121,21 +119,17 @@ it("shows the callee edges of an ARM64 procedure in the call graph", async () =>
             address: "0x2000",
             status: "ok",
             calls: [],
-            relationship_coverage: expect.objectContaining({
-              diagnostics: [
-                "This relationship read does not establish calls to targets IDA does not recognize as functions; imports and other non-function call targets remain unknown.",
-              ],
-            }),
+            limitations: expect.arrayContaining([
+              "This relationship read does not establish calls to targets IDA does not recognize as functions; imports and other non-function call targets remain unknown.",
+            ]),
           },
           {
             address: "0x3000",
             status: "ok",
             calls: [],
-            relationship_coverage: expect.objectContaining({
-              diagnostics: [
-                "This relationship read does not establish calls to targets IDA does not recognize as functions; imports and other non-function call targets remain unknown.",
-              ],
-            }),
+            limitations: expect.arrayContaining([
+              "This relationship read does not establish calls to targets IDA does not recognize as functions; imports and other non-function call targets remain unknown.",
+            ]),
           },
         ],
       },
@@ -292,10 +286,9 @@ it("preserves missing callgraph coverage through direct, graph, and trace workfl
           {
             status: "ok",
             calls: [],
-            relationship_coverage: expect.objectContaining({
-              status: "unknown",
-              reason: expect.stringContaining("callgraph was unavailable"),
-            }),
+            limitations: expect.arrayContaining([
+              expect.stringContaining("callgraph was unavailable"),
+            ]),
           },
         ],
       },
@@ -396,10 +389,7 @@ it("preserves an explicit root cap below the edge limit through every relationsh
         "0": [
           {
             calls: ["0x2000"],
-            relationship_coverage: expect.objectContaining({
-              status: "partial",
-              limitations: [limitation],
-            }),
+            limitations: expect.arrayContaining([limitation]),
           },
         ],
       },

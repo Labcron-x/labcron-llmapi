@@ -1,4 +1,14 @@
-import { readUint32At } from "./binaryContainer.js";
+import { BinaryReader } from "./binaryContainer.js";
+
+/** The little-endian word at `offset`, when the prefix holds it. */
+const leU32 = (prefix: Uint8Array, offset: number): number | undefined =>
+  prefix.length < offset + 4
+    ? undefined
+    : new BinaryReader(
+        Buffer.from(prefix.buffer, prefix.byteOffset, prefix.length),
+        true,
+        "gpu-asset",
+      ).u32(offset);
 
 /**
  * Leading signatures of GPU asset containers with public headers:
@@ -22,15 +32,11 @@ const startsWith = (prefix: Uint8Array, magic: Uint8Array): boolean =>
 
 /** `DDS ` followed by a DDS_HEADER whose dwSize is 124. */
 export const hasDdsHeader = (prefix: Uint8Array): boolean =>
-  prefix.length >= 8 &&
-  startsWith(prefix, DDS_MAGIC) &&
-  readUint32At(prefix, 4, true) === 124;
+  startsWith(prefix, DDS_MAGIC) && leU32(prefix, 4) === 124;
 
 /** `glTF` followed by container version 2. */
 export const hasGlbHeader = (prefix: Uint8Array): boolean =>
-  prefix.length >= 8 &&
-  startsWith(prefix, GLB_MAGIC) &&
-  readUint32At(prefix, 4, true) === 2;
+  startsWith(prefix, GLB_MAGIC) && leU32(prefix, 4) === 2;
 
 export const hasKtx1Identifier = (prefix: Uint8Array): boolean =>
   startsWith(prefix, KTX1_IDENTIFIER);

@@ -241,14 +241,12 @@ it("refuses a conflicting KILO_CONFIG_CONTENT launcher without mutating the inli
   const target = join(root, "project", "kilo.json");
   const inline = {
     origin: "KILO_CONFIG_CONTENT",
-    documents: [
-      expectResultValue(
-        parseClientConfiguration(
-          '{"mcp":{"rea":{"type":"local","command":["inline-server"]}}}',
-          "kilo",
-        ),
+    parsed: expectResultValue(
+      parseClientConfiguration(
+        '{"mcp":{"rea":{"type":"local","command":["inline-server"]}}}',
+        "kilo",
       ),
-    ],
+    ),
   } as const;
   const beforeInline = structuredClone(inline);
   const result = await registerMcpClientOnHost(
@@ -306,9 +304,7 @@ it("retains harmless higher file and inline metadata as read-only inherited fact
     '{"mcp":{"rea":{"environment":{"INLINE":"1"},"custom":{"inline":true}}}}';
   const inline = {
     origin: "KILO_CONFIG_CONTENT",
-    documents: [
-      expectResultValue(parseClientConfiguration(inlineText, "kilo")),
-    ],
+    parsed: expectResultValue(parseClientConfiguration(inlineText, "kilo")),
   } as const;
   const beforeInline = structuredClone(inline);
   const client = {

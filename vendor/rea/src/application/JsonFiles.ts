@@ -58,7 +58,12 @@ export const readJsonFile = async (
   signal?: AbortSignal,
   resources?: ArtifactResourceScope,
   operation = "read_evidence_file",
-): Promise<Result<unknown, JsonFileReadFailure>> => {
+): Promise<
+  Result<
+    unknown,
+    EvidenceFileError | AnalysisResourceConstraintError | AnalysisCancelledError
+  >
+> => {
   const read = await readJsonFileWithSource(path, signal, resources, operation);
   return read.ok ? ok(read.value.data) : read;
 };
@@ -70,7 +75,10 @@ export const readJsonFileWithSource = (
   resources?: ArtifactResourceScope,
   operation = "read_evidence_file",
 ): Promise<
-  Result<{ readonly data: unknown; readonly path: string }, JsonFileReadFailure>
+  Result<
+    { readonly data: unknown; readonly path: string },
+    EvidenceFileError | AnalysisResourceConstraintError | AnalysisCancelledError
+  >
 > =>
   readJsonFileInput(
     path,
@@ -94,7 +102,12 @@ export const readJsonObjectMembersFile = (
   signal?: AbortSignal,
   resources?: ArtifactResourceScope,
   operation = "read_evidence_file",
-): Promise<Result<void, JsonFileReadFailure>> =>
+): Promise<
+  Result<
+    void,
+    EvidenceFileError | AnalysisResourceConstraintError | AnalysisCancelledError
+  >
+> =>
   readJsonFileInput(
     path,
     (selected) =>

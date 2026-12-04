@@ -4,16 +4,18 @@ import {
   ArtifactReaderFailure,
   withArtifactRegularFile,
   bindArtifactFileCleanup,
-  withArtifactCleanupFailure,
   artifactFilePrimaryFacts,
   artifactFileCancellationError,
   artifactFileCompletion,
-  projectSelectedArtifactFileFailure,
+  selectedFileTargetError,
 } from "../resources/index.js";
 import { MODEL_ARTIFACT_PROVIDER_IDENTITY } from "./ModelArtifactProviderIdentity.js";
 import { lstat, type FileHandle } from "node:fs/promises";
 import type { ModelArtifactPort } from "../ports/model/ModelArtifactPort.js";
-import { createModelArtifactEvidence } from "../domain/model/modelArtifactEvidence.js";
+import {
+  createModelArtifactEvidence,
+  createModelArtifactPartialEvidence,
+} from "../domain/model/modelArtifactEvidence.js";
 import type { ExecutionOptions } from "../ports/AnalysisProvider.js";
 import type {
   ModelArtifact,
@@ -31,6 +33,7 @@ import {
 } from "../domain/analysisErrorCore.js";
 import { ProviderAdapterError } from "../domain/providerAdapterError.js";
 import { err, ok, type Result } from "../domain/result.js";
+import { analysisErrorWithCleanupFailure } from "../domain/analysisErrorCleanup.js";
 import { ModelHeaderReader } from "./ModelHeaderReader.js";
 import { GgufHeader } from "./GgufHeader.js";
 import { readSafetensorsHeader } from "./SafetensorsHeader.js";
@@ -47,7 +50,6 @@ import {
   sameRegularFileState,
 } from "../filesystem/RegularFile.js";
 import { errorMessage } from "../kernel/errorMessage.js";
-import { hostDescriptorPressure } from "../process/hostDescriptorPressure.js";
 
 const OPERATION = "inspect_model_artifact";
 /** One admitted descriptor and bounded report at a time; retained cleanup blocks new work. */
@@ -102,7 +104,6 @@ export class ModelArtifactProvider implements ModelArtifactPort {
         ),
       );
     } catch (cause) {
-      const providerId = this.identity.id;
       const { cause: primary, origin } = artifactFilePrimaryFacts(cause);
       const capacityError = modelCapacityConstraint(OPERATION, primary);
       const formatError = parseFailureAnalysisError(
@@ -110,14 +111,6 @@ export class ModelArtifactProvider implements ModelArtifactPort {
         input.path,
         primary,
       );
-      const selectedFile = isSelectedRegularFileError(primary)
-        ? projectSelectedArtifactFileFailure(
-            primary,
-            OPERATION,
-            input.path,
-            "model artifact",
-          )
-        : undefined;
       let error: AnalysisError;
       if (origin === "owned-or-classified" && primary instanceof AnalysisError)
         error = primary;
@@ -160,25 +153,27 @@ export class ModelArtifactProvider implements ModelArtifactPort {
           {},
           { cause: primary },
         );
-      else if (selectedFile !== undefined) error = selectedFile;
-      // Descriptor pressure is occupied host capacity, not a provider fault.
+      else if (isSelectedRegularFileError(primary))
+        error = selectedFileTargetError(input.path, primary, cause);
       else
-        error =
-          hostDescriptorPressure(OPERATION, primary, { path: input.path }) ??
-          new ProviderAdapterError(providerId, OPERATION, {
-            cause,
-            diagnostics: {
-              path: input.path,
-              reason: errorMessage(primary),
-            },
-          });
+        error = new ProviderAdapterError(this.identity.id, OPERATION, {
+          cause,
+          diagnostics: {
+            path: input.path,
+            reason: errorMessage(primary),
+          },
+        });
       if (
         cause instanceof ArtifactReaderFailure &&
         cause.cleanup !== undefined
       ) {
-        error = withArtifactCleanupFailure(cause, error, providerId, OPERATION);
-      } else {
-        bindArtifactFileCleanup(cause, error);
+        const cleanup = new ProviderCleanupError(
+          this.identity.id,
+          cause.cleanup.resources,
+          { reason: cause.cleanup.reason },
+          { cause, operation: OPERATION },
+        );
+        error = analysisErrorWithCleanupFailure(error, cleanup, OPERATION);
       }
       const completed = artifactFileCompletion(cause);
       if (completed !== undefined) {
@@ -202,9 +197,14 @@ export class ModelArtifactProvider implements ModelArtifactPort {
         const parsed = modelArtifactPartialSchema.safeParse(partialProgress);
         if (parsed.success)
           error.retainPartialObservation(
-            createModelArtifactEvidence(parsed.data, this.identity, input),
+            createModelArtifactPartialEvidence(
+              parsed.data,
+              this.identity,
+              input,
+            ),
           );
       }
+      bindArtifactFileCleanup(cause, error);
       return err(error);
     } finally {
       this.#busy = false;
@@ -259,8 +259,6 @@ export class ModelArtifactProvider implements ModelArtifactPort {
     const parsed =
       format === "gguf"
         ? await new GgufHeader(reader).read({
-            metadata: partial.metadata,
-            tensorDeclarations: partial.tensor_declarations,
             onHeader: (info) => {
               partial.version = info.version;
               partial.byte_order = info.byte_order;
@@ -268,13 +266,17 @@ export class ModelArtifactProvider implements ModelArtifactPort {
               partial.declared_tensor_count = info.declared_tensor_count;
               partial.coverage.metadata = "partial";
             },
+            onMetadata: (row) => partial.metadata.push(row),
             onAlignment: (alignment) => {
               partial.alignment = alignment;
             },
-            onTensorDirectoryStart: () => {
+            onMetadataComplete: () => {
               partial.coverage.metadata = "complete";
+            },
+            onTensorsStarted: () => {
               partial.coverage.tensors = "partial";
             },
+            onTensorDeclaration: (row) => partial.tensor_declarations.push(row),
             onLimitation: (message) => partial.limitations.push(message),
           })
         : await readSafetensorsHeader(reader, first);

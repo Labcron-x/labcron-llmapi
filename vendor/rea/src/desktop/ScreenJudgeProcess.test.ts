@@ -175,7 +175,7 @@ it("starts a later judge once retained cleanup succeeds", async () => {
   expect(await judge.close()).toMatchObject({ verified: true });
 });
 
-it.each([0, 1])("requires complete stdout (%i lost)", async (missing) => {
+it("reports a completed answer when process cleanup subsequently fails", async () => {
   const text = JSON.stringify({
     id: "x",
     result: true,
@@ -186,7 +186,7 @@ it.each([0, 1])("requires complete stdout (%i lost)", async (missing) => {
     stdout: {
       text,
       bytes: Buffer.byteLength(text),
-      observedBytes: Buffer.byteLength(text) + missing,
+      observedBytes: Buffer.byteLength(text),
     },
     stderr: { text: "", bytes: 0, observedBytes: 0 },
     signal: null,
@@ -218,16 +218,17 @@ it.each([0, 1])("requires complete stdout (%i lost)", async (missing) => {
     )
     .catch((cause: unknown) => cause);
   expect(failure).toBeInstanceOf(ProviderCleanupError);
-  const details = projectAnalysisError(failure as ProviderCleanupError).details;
-  if (missing === 0) {
-    expect(details).toHaveProperty("diagnostics.completed_judge_result", {
-      id: "x",
-      passed: true,
-      description: "observed",
-    });
-  } else {
-    expect(details).not.toHaveProperty("diagnostics.completed_judge_result");
-  }
+  expect(projectAnalysisError(failure as ProviderCleanupError)).toMatchObject({
+    details: {
+      diagnostics: {
+        completed_judge_result: {
+          id: "x",
+          passed: true,
+          description: "observed",
+        },
+      },
+    },
+  });
   expect(await judge.close()).toMatchObject({ verified: true });
 });
 

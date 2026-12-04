@@ -26,7 +26,6 @@ import { ARTIFACT_TOOL_CONTRACTS } from "../../src/contracts/artifactToolContrac
 
 import { err, ok as resultOk } from "../../src/domain/result.js";
 import {
-  noProviderEffects,
   createFixtureProviderIdentity,
   availableFixtureProvider,
   supportedFixtureTarget,
@@ -70,7 +69,15 @@ export const createTestProviderRouter = (
               available: true,
               reason: null,
               cachePolicy: "live",
-              effects: noProviderEffects(),
+              effects: {
+                mutatesArtifact: false,
+                launchesProcess: false,
+                mayShowUi: false,
+                mayAccessNetwork: false,
+                mayWriteFilesystem: false,
+                changesPermissions: false,
+                requiresRoot: false,
+              },
               limitations: [],
             })),
           createClient: provider,

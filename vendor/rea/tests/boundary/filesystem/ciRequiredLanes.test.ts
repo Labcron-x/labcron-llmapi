@@ -11,9 +11,6 @@ import {
   workflowFixtureEnvironment,
 } from "../../support/workflowGit.js";
 
-const readRepoFile = (path: string): Promise<string> =>
-  readFile(new URL(path, import.meta.url), "utf8");
-
 const workflow = async (filename = "ci.yml") =>
   z
     .object({
@@ -27,7 +24,14 @@ const workflow = async (filename = "ci.yml") =>
           .passthrough(),
       ),
     })
-    .parse(parse(await readRepoFile(`../../../.github/workflows/${filename}`)));
+    .parse(
+      parse(
+        await readFile(
+          new URL(`../../../.github/workflows/${filename}`, import.meta.url),
+          "utf8",
+        ),
+      ),
+    );
 
 const scopeFlags = async () =>
   z
@@ -48,7 +52,12 @@ it("opts only the Noble binary-layout toolchain into the Ubuntu Azure archive fa
     }),
   );
   const action = async (name: string) =>
-    parse(await readRepoFile(`../../../.github/actions/${name}/action.yml`));
+    parse(
+      await readFile(
+        new URL(`../../../.github/actions/${name}/action.yml`, import.meta.url),
+        "utf8",
+      ),
+    );
   const archiveSteps = z
     .object({
       runs: z.object({ steps: z.array(z.object({ run: z.string() })) }),
@@ -268,14 +277,23 @@ it("uses bounded APT provisioning before verifying packet captures", async () =>
 it("keeps every SQLite runtime selector inside the published package engine range", async () => {
   const { engines } = z
     .object({ engines: z.object({ node: z.string() }) })
-    .parse(JSON.parse(await readRepoFile("../../../package.json")));
+    .parse(
+      JSON.parse(
+        await readFile(
+          new URL("../../../package.json", import.meta.url),
+          "utf8",
+        ),
+      ),
+    );
   const { strategy } = z
     .object({
       strategy: z.object({ matrix: z.object({ node: z.array(z.string()) }) }),
     })
     .parse((await workflow("sqlite-runtime.yml")).jobs.sqlite);
   const selectors = strategy.matrix.node;
-  const pinned = (await readRepoFile("../../../.nvmrc")).trim();
+  const pinned = (
+    await readFile(new URL("../../../.nvmrc", import.meta.url), "utf8")
+  ).trim();
   expect(selectors).toContain(pinned);
   expect(
     new Set(selectors.map((selector) => minVersion(selector)?.major)),
@@ -316,7 +334,14 @@ it("binds SQLite compatibility jobs to the build's prepared runtime artifact and
 it("requires each named SQLite compatibility test while retaining both directory suites", async () => {
   const { scripts } = z
     .object({ scripts: z.record(z.string(), z.string()) })
-    .parse(JSON.parse(await readRepoFile("../../../package.json")));
+    .parse(
+      JSON.parse(
+        await readFile(
+          new URL("../../../package.json", import.meta.url),
+          "utf8",
+        ),
+      ),
+    );
   const commands = z
     .string()
     .parse(scripts["test:sqlite:run"])
@@ -346,14 +371,9 @@ it("requires each named SQLite compatibility test while retaining both directory
   const steps = z
     .array(z.object({ run: z.string().optional() }))
     .parse((await workflow("sqlite-runtime.yml")).jobs.sqlite?.steps);
-  const sqlite = steps.find((step) =>
-    step.run?.includes("npm run test:sqlite:run"),
+  expect(steps.some((step) => step.run === "npm run test:sqlite:run")).toBe(
+    true,
   );
-  expect(sqlite?.run?.trim().split("\n")).toEqual([
-    "npm run --ignore-scripts --if-present pretest:sqlite",
-    "npm run test:sqlite:run",
-    "npm run --ignore-scripts --if-present posttest:sqlite",
-  ]);
 });
 
 it("exports every canonical scope with read authority for admission and keeps telemetry outside the gate", async () => {
@@ -404,7 +424,12 @@ it("exports every canonical scope with read authority for admission and keeps te
       }),
     })
     .parse(
-      parse(await readRepoFile("../../../.github/workflows/ci-timings.yml")),
+      parse(
+        await readFile(
+          new URL("../../../.github/workflows/ci-timings.yml", import.meta.url),
+          "utf8",
+        ),
+      ),
     );
   expect(timings.on.workflow_run).toBeUndefined();
   expect(timings.on.schedule).toHaveLength(1);
@@ -561,7 +586,11 @@ async function assertProviderCacheCallers(
           }),
         ),
       })
-      .parse(parse(await readRepoFile(`../../../${path}`)));
+      .parse(
+        parse(
+          await readFile(new URL(`../../../${path}`, import.meta.url), "utf8"),
+        ),
+      );
     expect(called.on.workflow_call.inputs.build_cache_artifact).toMatchObject({
       type: "string",
       default: "",
@@ -619,19 +648,8 @@ it("binds provider build reuse to the current run while keeping standalone dispa
   expect(buildSteps[stage]?.run).toContain(
     "node scripts/ci/portable-build-cache.mjs snapshot .cache/ci-build-plan.json",
   );
-  const appleCondition = z.string().parse(jobs["apple-artifacts"]?.if);
-  expect(appleCondition).toBe(
-    "needs.changes.outputs.apple == 'true' && needs.build.outputs.apple_test_gate != 'false'",
-  );
-  expect(jobs.build?.outputs).toMatchObject({
-    apple_test_gate: "${{ steps.apple-tests.outputs.apple }}",
-  });
-  const appleCacheCondition = appleCondition.replace(
-    "needs.build.outputs.apple_test_gate",
-    "steps.apple-tests.outputs.apple",
-  );
   expect(buildSteps[stage]?.if).toBe(
-    `needs.changes.outputs.build_cache == 'true' || (${appleCacheCondition})`,
+    "needs.changes.outputs.build_cache == 'true'",
   );
   expect(buildSteps[stage]?.shell).toBe("bash");
   expect(buildSteps[stage]?.["continue-on-error"]).not.toBe(true);
@@ -683,19 +701,17 @@ it("binds provider build reuse to the current run while keeping standalone dispa
             step.with?.name === "rea-build-cache",
         ),
     );
-  const cacheConditions = cacheConsumers.map((job) => z.string().parse(job.if));
-  expect(cacheConditions).toContain(appleCondition);
-  const earlyCacheConditions = cacheConditions
-    .filter((condition) => condition !== appleCondition)
-    .map((condition) => condition.replace("needs.changes.", "steps.plan."));
+  const cacheConditions = cacheConsumers.map((job) =>
+    z.string().parse(job.if).replace("needs.changes.", "steps.plan."),
+  );
   expect(cacheOutput.startsWith("${{ ") && cacheOutput.endsWith(" }}")).toBe(
     true,
   );
   expect(new Set(cacheOutput.slice(4, -3).split(/\s*\|\|\s*/u))).toEqual(
-    new Set(earlyCacheConditions),
+    new Set(cacheConditions),
   );
   expect(jobs.build?.if).toBe(
-    "needs.changes.outputs.code == 'true' || needs.changes.outputs.build_cache == 'true' || needs.changes.outputs.apple == 'true'",
+    "needs.changes.outputs.code == 'true' || needs.changes.outputs.build_cache == 'true'",
   );
   for (const name of ["test-shard", "test-shard-broad"])
     expect(jobs[name]?.if).toBe(
@@ -723,8 +739,12 @@ it("binds provider build reuse to the current run while keeping standalone dispa
     })
     .parse(
       parse(
-        await readRepoFile(
-          "../../../.github/actions/portable-build-cache/action.yml",
+        await readFile(
+          new URL(
+            "../../../.github/actions/portable-build-cache/action.yml",
+            import.meta.url,
+          ),
+          "utf8",
         ),
       ),
     );
@@ -772,7 +792,11 @@ it("leaves cancellation ownership with CI so child lanes cannot cancel another t
   for (const path of children) {
     const child = z
       .object({ concurrency: z.unknown().optional() })
-      .parse(parse(await readRepoFile(`../../../${path}`)));
+      .parse(
+        parse(
+          await readFile(new URL(`../../../${path}`, import.meta.url), "utf8"),
+        ),
+      );
     expect(
       child.concurrency,
       `${path} must use caller scheduling`,
@@ -837,7 +861,14 @@ it("keeps fast feedback separate from complete qualification and release proof",
         }),
       ),
     })
-    .parse(parse(await readRepoFile("../../../.github/workflows/ci.yml")));
+    .parse(
+      parse(
+        await readFile(
+          new URL("../../../.github/workflows/ci.yml", import.meta.url),
+          "utf8",
+        ),
+      ),
+    );
   expect(ci.on.schedule).toEqual([
     { cron: "23 1,5,7,11,13,17,19,23 * * *" },
     { cron: "23 9,15,21 * * *" },
@@ -1059,10 +1090,7 @@ it("runs a selected PR subset in planner-owned groups and still gates it", async
   const flags = await scopeFlags();
   const gate = (
     outputs: Record<string, unknown>,
-    results: Record<
-      string,
-      string | { result: string; outputs: Record<string, string> }
-    >,
+    results: Record<string, string>,
     event = "pull_request",
   ) =>
     executeWorkflowFixture(
@@ -1093,7 +1121,7 @@ it("runs a selected PR subset in planner-owned groups and still gates it", async
             ...Object.fromEntries(
               Object.entries(results).map(([name, result]) => [
                 name,
-                typeof result === "string" ? { result } : result,
+                { result },
               ]),
             ),
           }),
@@ -1101,30 +1129,6 @@ it("runs a selected PR subset in planner-owned groups and still gates it", async
       },
     );
   const ran = { build: "success", "test-shard": "success" };
-  const applePlan = { apple: "true", confirm_apple_tests: "true" };
-  const portableBuild = {
-    result: "success",
-    outputs: { apple_test_gate: "false" },
-  };
-  const skippedApple = { ...ran, "apple-artifacts": "skipped" };
-  await expect(
-    gate(applePlan, { ...skippedApple, build: portableBuild }),
-  ).resolves.toMatchObject({ stderr: "" });
-  for (const build of [
-    "success",
-    { result: "success", outputs: { apple_test_gate: "true" } },
-    { result: "success", outputs: { apple_test_gate: "invalid" } },
-  ])
-    await expect(
-      gate(applePlan, { ...skippedApple, build }),
-    ).rejects.toMatchObject({
-      stderr: expect.stringContaining("apple-artifacts"),
-    });
-  await expect(
-    gate({ apple: "true" }, { ...skippedApple, build: portableBuild }),
-  ).rejects.toMatchObject({
-    stderr: expect.stringContaining("apple-artifacts"),
-  });
   // A selected subset skips the separate source job.
   await expect(gate({}, ran)).resolves.toMatchObject({ stderr: "" });
   for (const name of ["test-shard", "build", "test"])
@@ -1342,8 +1346,12 @@ it.skipIf(process.platform === "win32").each([
       })
       .parse(
         parse(
-          await readRepoFile(
-            "../../../.github/actions/host-apt-packages/action.yml",
+          await readFile(
+            new URL(
+              "../../../.github/actions/host-apt-packages/action.yml",
+              import.meta.url,
+            ),
+            "utf8",
           ),
         ),
       ).runs.steps[0];

@@ -23,13 +23,37 @@ const APPLICATION_NODE_POLICIES: Readonly<
     "negative",
     "teardown",
   ]),
-  "context-bridge-api": policy("electron", "context-bridge", "renderer"),
-  "ipc-channel": policy("electron", "ipc", "renderer"),
-  "ipc-handler": policy("electron", "ipc", "renderer"),
+  "context-bridge-api": policy("electron", "context-bridge", "renderer", [
+    "positive",
+    "negative",
+    "malformed",
+  ]),
+  "ipc-channel": policy("electron", "ipc", "renderer", [
+    "positive",
+    "negative",
+    "malformed",
+  ]),
+  "ipc-handler": policy("electron", "ipc", "renderer", [
+    "positive",
+    "negative",
+    "malformed",
+  ]),
   // Scheme links reach the running application through the OS or a session.
-  "url-scheme": policy("electron", "url-scheme", "packaged-process"),
-  endpoint: policy("protocol", "endpoint", "protocol"),
-  storage: policy("persistence", "persistence", "integration"),
+  "url-scheme": policy("electron", "url-scheme", "packaged-process", [
+    "positive",
+    "negative",
+    "malformed",
+  ]),
+  endpoint: policy("protocol", "endpoint", "protocol", [
+    "positive",
+    "negative",
+    "malformed",
+  ]),
+  storage: policy("persistence", "persistence", "integration", [
+    "positive",
+    "negative",
+    "malformed",
+  ]),
   worker: policy("process", "worker-lifecycle", "packaged-process", [
     "positive",
     "cancellation",
@@ -110,11 +134,7 @@ function policy(
   applicationLayer: ReconstructionObligationCandidatePolicy["applicationLayer"],
   family: string,
   authority: ReconstructionObligationCandidatePolicy["fixtureAuthority"],
-  cases: ReconstructionObligationCandidatePolicy["cases"] = [
-    "positive",
-    "negative",
-    "malformed",
-  ],
+  cases: ReconstructionObligationCandidatePolicy["cases"],
 ): ReconstructionObligationCandidatePolicy {
   return {
     applicationLayer,
@@ -133,7 +153,11 @@ function parserPolicy(
   authority: ReconstructionObligationCandidatePolicy["fixtureAuthority"],
 ): ReconstructionObligationCandidatePolicy {
   return {
-    ...policy(applicationLayer, family, authority),
+    ...policy(applicationLayer, family, authority, [
+      "positive",
+      "negative",
+      "malformed",
+    ]),
     requiresParserType: true,
   };
 }

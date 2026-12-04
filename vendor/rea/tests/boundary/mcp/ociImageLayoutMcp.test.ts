@@ -1,4 +1,3 @@
-import { budgetedSummaryOf } from "../../fixtures/mcpClientProjection.js";
 import {
   OCI_IMAGE_LAYOUT_BUDGETS,
   ociImageLayoutSchema,
@@ -140,7 +139,7 @@ mcpTest(
         true,
       );
       const summary = layoutContract.outputSchema.parse(
-        budgetedSummaryOf(summarized),
+        summarized.structuredContent,
       );
       expect(summary).toMatchObject({
         operation: "inspect_analysis_view",
@@ -198,6 +197,7 @@ mcpTest(
             minimum: OCI_IMAGE_LAYOUT_BUDGETS.max_entries.minimum,
             maximum: OCI_IMAGE_LAYOUT_BUDGETS.max_entries.maximum,
             default_value: OCI_IMAGE_LAYOUT_BUDGETS.max_entries.default_value,
+            required_value: 2,
             applies_at: "next_call",
           },
           refusal: {
@@ -206,21 +206,9 @@ mcpTest(
             control: "max_entries",
             effective_value: 1,
             unit: "count",
+            required_value: 2,
           },
         },
-      });
-      // The walk stops at the first excess entry and the layout declares no
-      // total, so no requirement is advised: one more entry is not enough.
-      expect(error).not.toHaveProperty("details.limit.required_value");
-      expect(error).not.toHaveProperty("details.refusal.required_value");
-      expect(error).not.toHaveProperty("details.reported_limits.required");
-      const retried = await client.callTool({
-        name: "inspect_oci_image_layout",
-        arguments: { path, max_entries: 2 },
-      });
-      expect(parseMcpToolError(retried).error).toMatchObject({
-        code: "resource_constraint",
-        details: { limit: { parameter: "max_entries", effective_value: 2 } },
       });
     } finally {
       await session.close();

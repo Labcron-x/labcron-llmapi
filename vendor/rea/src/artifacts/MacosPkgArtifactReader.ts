@@ -89,24 +89,6 @@ type StoredEntry = ArtifactEntry & {
     | { readonly kind: "memory"; readonly bytes: Buffer };
 };
 
-const xarEntryMetadata = (
-  file: XarTocFile,
-  data: XarTocFile["data"],
-): MacosPkgEntryMetadata => ({
-  kind: "macos-pkg-entry",
-  role: "xar-file",
-  encoding: data?.encoding ?? null,
-  data_offset: data?.offset ?? null,
-  archived_length: data?.length ?? null,
-  extracted_size: data?.size ?? null,
-  archived_checksum: data?.archivedChecksum ?? null,
-  extracted_checksum: data?.extractedChecksum ?? null,
-  mode: file.mode,
-  uid: null,
-  gid: null,
-  symlink_target: file.link,
-});
-
 const xarExpansionCharge = (entry: StoredEntry): number =>
   entry.origin.kind === "xar" &&
   entry.origin.archivedLength > 0 &&
@@ -257,7 +239,7 @@ export class MacosPkgArtifactReader implements ArtifactReader {
   readonly format = "pkg" as const;
   readonly #scope = new ArtifactResourceScope();
   readonly #entries = new Map<string, StoredEntry>();
-  /** Content failures discovered while preparing individual entries. */
+  /** Members whose stored bytes failed decoding during preparation. */
   readonly #refusedContent = new Map<string, string>();
   readonly #streams = new Set<Readable>();
   readonly #source: ArtifactFileSource;
@@ -450,10 +432,6 @@ export class MacosPkgArtifactReader implements ArtifactReader {
     this.#expansionBudgetBytes =
       this.#expandedBytes ?? artifactExpansionBudgetBytes(initial.size);
     const metadata = emptyMetadata();
-    const finishUnknown = (message: string): void => {
-      this.#metadata = metadata;
-      this.#coverage = { status: "unknown", limitations: [message] };
-    };
     const prefix = await readArtifactFileBytes(
       MACOS_PKG_FORMAT,
       handle,
@@ -475,13 +453,23 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         message: `XAR header is truncated: ${String(prefix.length)} bytes, expected ${String(XAR_HEADER_MIN_BYTES)}`,
         path: null,
       });
-      return finishUnknown(metadata.refusals[0]!.message);
+      this.#metadata = metadata;
+      this.#coverage = {
+        status: "unknown",
+        limitations: [metadata.refusals[0]!.message],
+      };
+      return;
     }
     const parsed = parseXarHeader(prefix);
     if (!parsed.ok) {
       metadata.refusals.push(refusalFromParse(parsed.error, null));
       if (parsed.error.kind === "limit") throw readerFailure(parsed.error);
-      return finishUnknown(parsed.error.message);
+      this.#metadata = metadata;
+      this.#coverage = {
+        status: "unknown",
+        limitations: [parsed.error.message],
+      };
+      return;
     }
     const header = parsed.value;
     metadata.xar = {
@@ -507,7 +495,12 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         message: `XAR TOC compressed length ${String(header.tocCompressedLength)} extends past the ${String(initial.size)}-byte file`,
         path: null,
       });
-      return finishUnknown(metadata.refusals.at(-1)!.message);
+      this.#metadata = metadata;
+      this.#coverage = {
+        status: "unknown",
+        limitations: [metadata.refusals.at(-1)!.message],
+      };
+      return;
     }
     const compressedToc = await readArtifactFileBytes(
       MACOS_PKG_FORMAT,
@@ -542,13 +535,23 @@ export class MacosPkgArtifactReader implements ArtifactReader {
             : "XAR TOC zlib inflate failed",
         path: null,
       });
-      return finishUnknown(metadata.refusals.at(-1)!.message);
+      this.#metadata = metadata;
+      this.#coverage = {
+        status: "unknown",
+        limitations: [metadata.refusals.at(-1)!.message],
+      };
+      return;
     }
     const toc = parseXarTocXml(tocXml);
     if (!toc.ok) {
       if (toc.error.kind === "limit") throw readerFailure(toc.error);
       metadata.refusals.push(refusalFromParse(toc.error, null));
-      return finishUnknown(toc.error.message);
+      this.#metadata = metadata;
+      this.#coverage = {
+        status: "unknown",
+        limitations: [toc.error.message],
+      };
+      return;
     }
     const heapLength = metadata.xar.heap_length ?? 0;
     const signatures = toc.value.signatures;
@@ -640,7 +643,6 @@ export class MacosPkgArtifactReader implements ArtifactReader {
     // that left content unread (heap range, encoding, decode, cpio, pbzx)
     // keeps coverage unknown. A version notice still reads every field.
     const unexamined =
-      this.#refusedContent.size > 0 ||
       skipped.length > 0 ||
       metadata.refusals.some((item) => item.code !== "header-version");
     this.#coverage = {
@@ -649,7 +651,6 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         ...new Set([
           ...limitations,
           ...skipped,
-          ...this.#refusedContent.values(),
           ...metadata.refusals.map((item) => item.message),
         ]),
       ],
@@ -663,6 +664,7 @@ export class MacosPkgArtifactReader implements ArtifactReader {
   ): string | undefined {
     const data = file.data;
     if (data === null) return undefined;
+    const role = "xar-file" as const;
     // Key by TOC occurrence: a later record at the same path is a distinct
     // occurrence, not a replacement of the earlier one.
     const adapterKey = `pkg:xar:${String(tocIndex)}:${file.path}`;
@@ -687,7 +689,20 @@ export class MacosPkgArtifactReader implements ArtifactReader {
       limitations: [],
       adapterKey,
       ...(linkTarget === undefined ? {} : { linkTarget }),
-      formatMetadata: xarEntryMetadata(file, data),
+      formatMetadata: {
+        kind: "macos-pkg-entry",
+        role,
+        encoding: data.encoding,
+        data_offset: data.offset,
+        archived_length: data.length,
+        extracted_size: data.size,
+        archived_checksum: data.archivedChecksum,
+        extracted_checksum: data.extractedChecksum,
+        mode: file.mode,
+        uid: null,
+        gid: null,
+        symlink_target: file.link,
+      },
       origin: {
         kind: "xar",
         heapOffset: heapStart + data.offset,
@@ -741,7 +756,20 @@ export class MacosPkgArtifactReader implements ArtifactReader {
           : [],
       adapterKey,
       ...(linkTarget === undefined ? {} : { linkTarget }),
-      formatMetadata: xarEntryMetadata(file, null),
+      formatMetadata: {
+        kind: "macos-pkg-entry",
+        role: "xar-file",
+        encoding: null,
+        data_offset: null,
+        archived_length: null,
+        extracted_size: null,
+        archived_checksum: null,
+        extracted_checksum: null,
+        mode: file.mode,
+        uid: null,
+        gid: null,
+        symlink_target: file.link,
+      },
       origin: { kind: "memory", bytes },
     });
   }
@@ -834,15 +862,28 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         });
         return undefined;
       }
+      const refusalCount = metadata.refusals.length;
       const bytes = await this.#readXarEntry(
         handle,
         entry,
         maxBytes,
         metadata,
-        "installer metadata",
         signal,
       );
-      if (bytes === undefined) return undefined;
+      if (bytes === undefined) {
+        const added = metadata.refusals[refusalCount];
+        if (
+          added !== undefined &&
+          added.code === "oversize" &&
+          !added.message.includes("artifact_limits.expanded_bytes")
+        ) {
+          metadata.refusals[refusalCount] = {
+            ...added,
+            message: `${added.message}; raise artifact_limits.expanded_bytes to admit larger installer metadata`,
+          };
+        }
+        return undefined;
+      }
       // Charge every metadata read — including TOC entries aliasing the same
       // stored heap range — against both the metadata allowance and the shared
       // artifact_limits.expanded_bytes budget.
@@ -865,11 +906,28 @@ export class MacosPkgArtifactReader implements ArtifactReader {
           metadataBudget.remainingRecords = Math.max(
             0,
             metadataBudget.remainingRecords -
-              (parsed.value.pkg_refs.length +
+              (parsed.value.pkgRefs.length +
                 parsed.value.choices.length +
-                parsed.value.allowed_os_versions.length),
+                parsed.value.allowedOsVersions.length),
           );
-          metadata.distribution = parsed.value;
+          metadata.distribution = {
+            title: parsed.value.title,
+            pkg_refs: parsed.value.pkgRefs.map((ref) => ({
+              id: ref.id,
+              version: ref.version,
+              install_kbytes: ref.installKBytes,
+            })),
+            choices: [...parsed.value.choices],
+            allowed_os_versions: parsed.value.allowedOsVersions.map(
+              (range) => ({
+                min: range.min,
+                max: range.max,
+              }),
+            ),
+            installation_check_script_bytes:
+              parsed.value.installationCheckScriptBytes,
+            volume_check_script_bytes: parsed.value.volumeCheckScriptBytes,
+          };
         } else
           metadata.refusals.push(
             refusalFromParse(parsed.error, distribution.path),
@@ -902,7 +960,22 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         0,
         metadataBudget.remainingRecords - (1 + parsed.value.bundles.length),
       );
-      metadata.packages.push({ path: pkg.path, ...parsed.value });
+      metadata.packages.push({
+        path: pkg.path,
+        identifier: parsed.value.identifier,
+        version: parsed.value.version,
+        install_location: parsed.value.installLocation,
+        auth: parsed.value.auth,
+        postinstall_action: parsed.value.postinstallAction,
+        bundles: parsed.value.bundles.map((bundle) => ({
+          id: bundle.id,
+          path: bundle.path,
+          cf_bundle_identifier: bundle.cfBundleIdentifier,
+          cf_bundle_version: bundle.cfBundleVersion,
+        })),
+        preinstall: parsed.value.preinstall,
+        postinstall: parsed.value.postinstall,
+      });
     }
     metadata.archive_kind =
       metadata.distribution !== null
@@ -998,15 +1071,28 @@ export class MacosPkgArtifactReader implements ArtifactReader {
       remainingBudget,
       cpioPolicy.maxArchiveBytes,
     );
+    const refusalCount = metadata.refusals.length;
     const bytes = await this.#readXarEntry(
       handle,
       entry,
       archiveByteLimit,
       metadata,
-      "Scripts/Payload archives",
       signal,
     );
-    if (bytes === undefined) return 0;
+    if (bytes === undefined) {
+      const added = metadata.refusals[refusalCount];
+      if (
+        added !== undefined &&
+        added.code === "oversize" &&
+        !added.message.includes("artifact_limits.expanded_bytes")
+      ) {
+        metadata.refusals[refusalCount] = {
+          ...added,
+          message: `${added.message}; raise artifact_limits.expanded_bytes to admit larger Scripts/Payload archives`,
+        };
+      }
+      return 0;
+    }
     const compression = detectPayloadCompression(bytes);
     const remainingMembers =
       cpioPolicy.maxMembers - expansionState.retainedMembers;
@@ -1026,13 +1112,22 @@ export class MacosPkgArtifactReader implements ArtifactReader {
     if (!parsed.ok) {
       const item = refusalFromParse(parsed.error, entry.path);
       metadata.refusals.push(item);
-      this.#mergeArchiveMetadata(metadata, role, compression, []);
+      if (role === "scripts")
+        this.#mergeScripts(metadata, {
+          present: true,
+          compression,
+          preinstall: false,
+          postinstall: false,
+          members: [],
+        });
+      else
+        this.#mergePayload(metadata, {
+          present: true,
+          compression,
+          members: [],
+        });
       return 0;
     }
-    // An alias shares a retained buffer, but reading or materializing it
-    // consumes its full content size from the package-wide budget.
-    const chargedBytes = parsed.value.decodedBytes + parsed.value.aliasBytes;
-    if (chargedBytes > remainingBudget) return "over-budget";
     // A damaged tail keeps the members read before it and records why the
     // rest of the archive could not be read.
     if (parsed.value.partialFailure !== null)
@@ -1064,13 +1159,22 @@ export class MacosPkgArtifactReader implements ArtifactReader {
       admittedMembers.push(member);
     }
     expansionState.retainedMembers += admittedMembers.length;
+    const names = admittedMembers.map((member) => basename(member.name));
     this.#keepStoredArchive(entry, parsed.value.compression);
-    this.#mergeArchiveMetadata(
-      metadata,
-      role,
-      parsed.value.compression,
-      admittedMembers,
-    );
+    if (role === "scripts")
+      this.#mergeScripts(metadata, {
+        present: true,
+        compression: parsed.value.compression,
+        preinstall: names.includes("preinstall"),
+        postinstall: names.includes("postinstall"),
+        members: cpioMetadataMembers(admittedMembers),
+      });
+    else
+      this.#mergePayload(metadata, {
+        present: true,
+        compression: parsed.value.compression,
+        members: cpioMetadataMembers(admittedMembers),
+      });
     for (const [index, member] of admittedMembers.entries()) {
       const stripped = cpioRelativePath(member.name);
       if (stripped === null) continue;
@@ -1091,12 +1195,6 @@ export class MacosPkgArtifactReader implements ArtifactReader {
       const linkTarget =
         kind === "symlink" ? observedSymlinkTarget(bytesForOpen) : undefined;
       const limitations: string[] = [];
-      const unresolved = member.kind === "file" && member.contents === null;
-      if (unresolved) {
-        const reason = `The cpio headers do not identify the hard-link contents of ${logical}.`;
-        limitations.push(reason);
-        this.#refusedContent.set(adapterKey, reason);
-      }
       if (role === "scripts" && isInstallScriptName(member.name))
         limitations.push("Installer script bytes are not executed.");
       if (special)
@@ -1107,7 +1205,8 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         path: logical,
         sourcePath: member.name,
         kind,
-        declaredSize: unresolved ? null : member.size,
+        declaredSize:
+          member.kind === "symlink" ? bytesForOpen.length : member.size,
         compressedSize: null,
         executable: !special && (member.mode & 0o111) !== 0,
         encrypted: false,
@@ -1123,7 +1222,7 @@ export class MacosPkgArtifactReader implements ArtifactReader {
           encoding: parsed.value.compression,
           data_offset: null,
           archived_length: null,
-          extracted_size: unresolved ? null : member.size,
+          extracted_size: member.size,
           archived_checksum: null,
           extracted_checksum: null,
           mode: member.mode,
@@ -1134,7 +1233,7 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         origin: { kind: "memory", bytes: bytesForOpen },
       });
     }
-    return chargedBytes;
+    return parsed.value.decodedBytes;
   }
 
   /**
@@ -1154,32 +1253,40 @@ export class MacosPkgArtifactReader implements ArtifactReader {
     this.#entries.set(entry.adapterKey, { ...entry, path });
   }
 
-  #mergeArchiveMetadata(
+  #mergeScripts(
     metadata: MacosPkgMetadata,
-    role: "scripts" | "payload",
-    compression: PayloadCompression,
-    admittedMembers: readonly CpioMember[],
+    next: MacosPkgMetadata["scripts"],
   ): void {
-    const current = metadata[role];
-    const archive = {
+    const current = metadata.scripts;
+    if (!current.present) {
+      metadata.scripts = next;
+      return;
+    }
+    metadata.scripts = {
       present: true,
       compression:
-        current.members.length > 0 ? current.compression : compression,
+        current.members.length > 0 ? current.compression : next.compression,
+      preinstall: current.preinstall || next.preinstall,
+      postinstall: current.postinstall || next.postinstall,
+      members: [...current.members, ...next.members],
     };
-    const members = [
-      ...current.members,
-      ...cpioMetadataMembers(admittedMembers),
-    ];
-    if (role === "scripts") {
-      const names = admittedMembers.map((member) => basename(member.name));
-      metadata.scripts = {
-        ...archive,
-        preinstall: metadata.scripts.preinstall || names.includes("preinstall"),
-        postinstall:
-          metadata.scripts.postinstall || names.includes("postinstall"),
-        members,
-      };
-    } else metadata.payload = { ...archive, members };
+  }
+
+  #mergePayload(
+    metadata: MacosPkgMetadata,
+    next: MacosPkgMetadata["payload"],
+  ): void {
+    const current = metadata.payload;
+    if (!current.present) {
+      metadata.payload = next;
+      return;
+    }
+    metadata.payload = {
+      present: true,
+      compression:
+        current.members.length > 0 ? current.compression : next.compression,
+      members: [...current.members, ...next.members],
+    };
   }
 
   async #readXarEntry(
@@ -1187,7 +1294,6 @@ export class MacosPkgArtifactReader implements ArtifactReader {
     entry: StoredEntry,
     maxBytes: number,
     metadata: MacosPkgMetadata,
-    larger: "installer metadata" | "Scripts/Payload archives",
     signal?: AbortSignal,
   ): Promise<Buffer | undefined> {
     if (
@@ -1195,20 +1301,9 @@ export class MacosPkgArtifactReader implements ArtifactReader {
       this.#refusedContent.has(entry.adapterKey)
     )
       return undefined;
-    const recordRefusal = (refusal: MacosPkgRefusal): void => {
-      metadata.refusals.push(
-        refusal.code === "oversize" &&
-          !refusal.message.includes("artifact_limits.expanded_bytes")
-          ? {
-              ...refusal,
-              message: `${refusal.message}; raise artifact_limits.expanded_bytes to admit larger ${larger}`,
-            }
-          : refusal,
-      );
-    };
     const declared = entry.declaredSize;
     if (declared !== null && extractedSizeExceedsBudget(declared, maxBytes)) {
-      recordRefusal(
+      metadata.refusals.push(
         refusalFromParse(
           extractedSizeLimitError(entry.path, declared, maxBytes),
           entry.path,
@@ -1220,7 +1315,7 @@ export class MacosPkgArtifactReader implements ArtifactReader {
     const supported =
       isXarStoredEncoding(encoding) || isXarZlibEncoding(encoding);
     if (supported && archivedLength > maxXarArchivedBytes(encoding, maxBytes)) {
-      recordRefusal({
+      metadata.refusals.push({
         code: "oversize",
         message: `${entry.path} exceeds the ${String(maxBytes)}-byte decode allowance`,
         path: entry.path,
@@ -1246,7 +1341,7 @@ export class MacosPkgArtifactReader implements ArtifactReader {
     );
     if (!decoded.ok) {
       const refusal = refusalFromParse(decoded.error, entry.path);
-      recordRefusal(refusal);
+      metadata.refusals.push(refusal);
       // A metadata allowance refusal leaves open() to its own expansion budget.
       if (decoded.error.kind !== "limit")
         this.#refusedContent.set(entry.adapterKey, refusal.message);
@@ -1257,7 +1352,7 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         extractedSizeMismatchError(entry.path, declared, decoded.value.length),
         entry.path,
       );
-      recordRefusal(refusal);
+      metadata.refusals.push(refusal);
       this.#refusedContent.set(entry.adapterKey, refusal.message);
       return undefined;
     }

@@ -1,10 +1,5 @@
 import { z } from "zod";
 
-import {
-  NON_BLANK_MESSAGE,
-  NON_BLANK_PATTERN,
-} from "../domain/stringPatterns.js";
-
 export const searchGuidanceLimitSchema = z.number().int().min(1).max(20);
 
 /** Pointers that locate scattered terms; one term per pointer is the worst case. */
@@ -13,11 +8,12 @@ export const MAX_SUBSECTION_POINTERS = 8;
 export const searchGuidanceInputSchema = z.strictObject({
   query: z
     .string()
-    .regex(NON_BLANK_PATTERN, NON_BLANK_MESSAGE)
+    .min(1)
     .max(2048)
     .describe(
       "Lexical query: every non-generic word must occur in the section or its subsections; generic-only queries return no matches.",
-    ),
+    )
+    .refine((value) => value.trim().length > 0),
   limit: searchGuidanceLimitSchema.default(8),
   cursor: z.string().min(1).max(4096).optional(),
 });

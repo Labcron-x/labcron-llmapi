@@ -13,7 +13,7 @@ import { inventoryArtifact } from "../../fixtures/artifactInventory.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import {
   createSingleEntryZip,
-  rewriteZipMemberName,
+  rewriteSingleEntryZipName,
 } from "../../fixtures/zipNames.js";
 import { cliTest } from "../../support/cli/cliFixture.js";
 
@@ -224,7 +224,7 @@ it.each([
     const archive = await readFile(path);
     await writeFile(
       path,
-      rewriteZipMemberName(archive, placeholderName, rawName, { utf8Flag }),
+      rewriteSingleEntryZipName(archive, placeholderName, rawName, utf8Flag),
     );
 
     const inventory = await inventoryArtifact(path);
@@ -261,7 +261,7 @@ it
     const archive = await readFile(path);
     await writeFile(
       path,
-      rewriteZipMemberName(archive, placeholderName, rawName, { utf8Flag }),
+      rewriteSingleEntryZipName(archive, placeholderName, rawName, utf8Flag),
     );
     const target = await parseBinaryTarget(path);
     if (!target.ok) throw target.error;
@@ -354,7 +354,7 @@ it("rejects malformed UTF-8 in flagged ZIP member names", async () => {
   const archive = await readFile(path);
   await writeFile(
     path,
-    rewriteZipMemberName(archive, "x.txt", malformedName, { utf8Flag: true }),
+    rewriteSingleEntryZipName(archive, "x.txt", malformedName, true),
   );
 
   await expect(inventoryArtifact(path)).rejects.toMatchObject({
@@ -475,10 +475,20 @@ cliTest(
     const bytes = Buffer.from(await writer.close());
     // zip.js refuses to produce duplicate names. Rename the second local and
     // central-directory records without changing their data, sizes, or CRCs.
-    await writeFile(
-      path,
-      rewriteZipMemberName(bytes, "y.txt", "x.txt", { entryIndex: 1 }),
-    );
+    for (const [signature, headerSize] of [
+      [Buffer.from([0x50, 0x4b, 0x03, 0x04]), 30],
+      [Buffer.from([0x50, 0x4b, 0x01, 0x02]), 46],
+    ] as const) {
+      const first = bytes.indexOf(signature);
+      const second = bytes.indexOf(signature, first + 4);
+      if (first < 0 || second <= first)
+        throw new Error("Expected both ZIP member headers");
+      expect(
+        bytes.subarray(second + headerSize, second + headerSize + 5).toString(),
+      ).toBe("y.txt");
+      bytes.write("x.txt", second + headerSize);
+    }
+    await writeFile(path, bytes);
 
     const reader = new ZipArtifactReader(path, "zip");
     try {
@@ -814,10 +824,10 @@ const zipWithUnicodePath = (
   centralExtra: Uint8Array,
 ): Buffer => {
   const placeholder = "x".repeat(rawName.length);
-  return rewriteZipMemberName(
+  return rewriteSingleEntryZipName(
     zipArchive([{ name: placeholder, data: "member bytes", centralExtra }]),
     placeholder,
     rawName,
-    { utf8Flag: false },
+    false,
   );
 };

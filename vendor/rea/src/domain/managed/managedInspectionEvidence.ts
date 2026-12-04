@@ -1,7 +1,7 @@
 import { evidenceFileTarget, type Evidence } from "../evidence.js";
 import { AnalysisInputError } from "../analysisErrorCore.js";
 import { EvidenceIntegrityError } from "../evidenceErrors.js";
-import { readEvidence, readEvidenceResult } from "../evidenceValidation.js";
+import { readEvidence, readEvidencePayload } from "../evidenceValidation.js";
 import { err, ok, type Result } from "../result.js";
 import type { z } from "zod";
 
@@ -59,7 +59,9 @@ export const readManagedInspectionEvidence = <
       ]),
     );
   }
-  const payload = readEvidenceResult(schema, evidence);
+  const payload = readEvidencePayload(schema, evidence.normalized_result, {
+    within: ["normalized_result"],
+  });
   if (!payload.ok) return payload;
   const result = payload.value;
   const artifactSha256 = result.artifact.sha256;

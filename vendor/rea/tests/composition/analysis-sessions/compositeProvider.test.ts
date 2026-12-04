@@ -18,7 +18,6 @@ import { err, ok } from "../../../src/domain/result.js";
 import { projectAnalysisError } from "../../../src/domain/analysisErrorProjection.js";
 import { ProviderCleanupError } from "../../../src/domain/providerCleanupError.js";
 import type { EngineCloseReport } from "../../../src/domain/engineCloseReport.js";
-import type { ProviderRequestCallerState } from "../../../src/domain/providerOperationHealth.js";
 import { createStubHopperProject } from "../../fixtures/hopperProjectFile.js";
 
 const target: BinaryTarget = {
@@ -108,12 +107,7 @@ describe("composite analysis provider", () => {
   it("retains lineage snapshots from two lazily started dynamic providers", async () => {
     const targetPath = await createStubHopperProject("rea-composite-lineage-");
     const first = dynamicProvider("first", "address_name", 100);
-    const second = dynamicProvider(
-      "second",
-      "analyze_function",
-      200,
-      "timed_out",
-    );
+    const second = dynamicProvider("second", "analyze_function", 200);
     const session = createTestBinarySession(
       new CompositeProvider([second, first]),
     );
@@ -165,7 +159,7 @@ describe("composite analysis provider", () => {
             provider: { id: "second" },
             active: {
               operation: "analyze_function",
-              caller_state: "timed_out",
+              caller_state: "cancelled",
             },
             queued_requests: 2,
           },
@@ -239,7 +233,6 @@ const dynamicProvider = (
   id: string,
   operation: Exclude<AnalysisOperation, "health">,
   launcherPid: number,
-  callerState: ProviderRequestCallerState = "cancelled",
 ): AnalysisProvider => {
   const identity: ProviderIdentity = { id, name: id, version: "1" };
   return {
@@ -282,7 +275,7 @@ const dynamicProvider = (
               requestId: 7,
               operation,
               elapsedMs: 31_000,
-              callerState,
+              callerState: "cancelled",
             },
             queuedRequests: 2,
           },

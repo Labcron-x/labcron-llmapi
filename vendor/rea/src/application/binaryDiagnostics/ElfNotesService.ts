@@ -1,9 +1,8 @@
-import { artifactRangeLocation, insideArtifact } from "./artifactRange.js";
+import { insideArtifact } from "./artifactRange.js";
 import type { ExecutionOptions } from "../../ports/AnalysisProvider.js";
 import type { ElfNotesPort } from "../../ports/binaryDiagnostics/ElfNotesPort.js";
 import type { AnalysisError } from "../../domain/analysisErrorBase.js";
-import type { Evidence } from "../../domain/evidence.js";
-import { observedFileEvidence } from "../observedFileEvidence.js";
+import { createEvidence, type Evidence } from "../../domain/evidence.js";
 import {
   inspectElfNotesInputSchema,
   elfNotesSchema,
@@ -42,15 +41,28 @@ export class ElfNotesService {
           validReport(report, input.max_entries, input.max_file_bytes),
         buildEvidence: (value, identity, parameters) => {
           const architecture = elfArchitecture(value.machine);
-          return observedFileEvidence(
-            value,
-            identity,
-            OPERATION,
-            parameters,
-            value.tables.map((table) => artifactRangeLocation(table.location)),
+          return createEvidence(
             {
+              path: value.artifact.path,
               format: "elf",
+              sha256: value.artifact.sha256,
               ...(architecture === undefined ? {} : { architecture }),
+            },
+            identity,
+            {
+              operation: OPERATION,
+              parameters,
+              result: value,
+              confidence: "observed",
+              limitations: value.limitations,
+              locations: [
+                { kind: "artifact-path" as const, path: value.artifact.path },
+                ...value.tables.map((table) => ({
+                  kind: "file-offset-range" as const,
+                  start: table.location.offset,
+                  end: table.location.offset + table.location.bytes,
+                })),
+              ],
             },
           );
         },

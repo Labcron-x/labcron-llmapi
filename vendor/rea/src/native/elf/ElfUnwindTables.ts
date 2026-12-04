@@ -23,7 +23,6 @@ import {
   observeElfStringTableEntry,
   type ElfStringTableObservation,
 } from "../../domain/elfStringTable.js";
-import type { ReadonlySchemaOutput } from "../../domain/formatMetadata/primitives.js";
 import { elfObjectTypeName } from "../../domain/native/elfNotes.js";
 import {
   ELF_UNWIND_LIMITATIONS,
@@ -32,7 +31,6 @@ import {
   MAX_ELF_UNWIND_SYMBOLS,
   type ElfUnwindLimitationCode,
   type ElfUnwindRanges,
-  type elfUnwindRangesSchema,
   type InspectElfUnwindRangesInput,
 } from "../../domain/native/elfUnwindRanges.js";
 import { buildIntervalIndex } from "./ElfIntervalIndex.js";
@@ -124,40 +122,75 @@ const unknownAugmentationLimitation = (count: number): string =>
     ? "1 FDE uses a CIE with an unrecognized augmentation letter and was not decoded."
     : `${String(count)} FDEs use a CIE with an unrecognized augmentation letter and were not decoded.`;
 
-type UnwindFacts = ReadonlySchemaOutput<typeof elfUnwindRangesSchema>;
-type Cie = UnwindFacts["cies"][number];
-type FileRange = Cie["location"];
-type Encoding = Cie["pointer_encoding"];
-type Personality = NonNullable<Cie["personality"]>;
+interface FileRange {
+  readonly offset: number;
+  readonly bytes: number;
+}
 
-interface CieRecord extends Omit<Cie, "augmentation"> {
+interface Encoding {
+  readonly raw: number;
+  readonly name: string;
+}
+
+interface Personality {
+  readonly address: string;
+  readonly encoding: Encoding;
+  readonly indirect: boolean;
+}
+
+interface CieRecord {
+  readonly index: number;
+  readonly version: 1 | 3;
   /** Augmentation bytes before their NUL, decoded only for returned CIEs. */
   readonly augmentation: Buffer;
+  readonly code_alignment: number;
+  readonly data_alignment: number;
+  readonly return_address_register: number;
+  readonly pointer_encoding: Encoding;
+  readonly lsda_encoding: Encoding | null;
+  readonly personality: Personality | null;
+  readonly signal_frame: boolean;
+  readonly b_key: boolean;
+  readonly instruction_bytes: number;
+  readonly location: FileRange;
   readonly hasZ: boolean;
 }
 
-type DecodedRange = Pick<
-  UnwindFacts["ranges"][number],
-  "index" | "cie_index" | "personality" | "location"
-> & {
+interface DecodedRange {
+  readonly index: number;
+  readonly cie_index: number;
   readonly lsda: {
     readonly addressValue: bigint;
     readonly indirect: boolean;
   } | null;
+  readonly personality: {
+    readonly address: string;
+    readonly indirect: boolean;
+  } | null;
+  readonly location: FileRange;
   readonly startValue: bigint;
   readonly sizeValue: bigint;
-};
+}
 
 interface HeaderRow {
   readonly startValue: bigint;
   readonly fdeFileOffset: number | null;
 }
 
-type HeaderDecode = UnwindFacts["eh_frame_hdr"] & {
+interface HeaderDecode {
+  readonly status: "present" | "absent" | "incomplete" | "unknown";
+  readonly location: FileRange | null;
+  readonly version: number | null;
+  readonly eh_frame_pointer_encoding: Encoding | null;
+  readonly fde_count_encoding: Encoding | null;
+  readonly table_encoding: Encoding | null;
+  readonly eh_frame_pointer: string | null;
   readonly ehFramePointer: bigint | null;
+  readonly fde_count: number | null;
+  readonly table_entries: number;
   readonly rows: readonly HeaderRow[];
   readonly decoded: boolean;
-};
+}
 
 interface DecodedPointer {
   readonly address: bigint;
@@ -1427,7 +1460,7 @@ const decodeHeader = (
   }
   if (version !== 1) {
     fail(`.eh_frame_hdr version ${String(version)} is not decoded.`);
-    return base;
+    return { ...base, version };
   }
   const pointer = readEncoded(location.offset + 4, end, ptrEnc, {
     datarel,
@@ -1437,31 +1470,24 @@ const decodeHeader = (
   });
   if (pointer === null || pointer === "omit") {
     fail(".eh_frame_hdr eh_frame_ptr could not be decoded.");
-    return base;
+    return { ...base, version };
   }
   // An indirect eh_frame_ptr names a pointer slot, not .eh_frame, and is not
   // followed, so it locates nothing.
   if (pointer.indirect) {
     fail(INDIRECT_FRAME_POINTER);
-    return base;
+    return { ...base, version };
   }
-  const withPointer = (
-    facts: Partial<
-      Pick<
-        HeaderDecode,
-        "status" | "fde_count" | "table_entries" | "rows" | "decoded"
-      >
-    > = {},
-  ): HeaderDecode => ({
-    ...base,
-    eh_frame_pointer: hex(pointer.address),
-    ehFramePointer: pointer.address,
-    ...facts,
-  });
-
   // GNU ld writes omitted count and table encodings when it cannot build the
   // binary-search table. That is a valid header with no table, not a failure.
-  if (countEnc === DW_EH_PE_OMIT) return withPointer({ status: "present" });
+  if (countEnc === DW_EH_PE_OMIT)
+    return {
+      ...base,
+      status: "present",
+      version,
+      eh_frame_pointer: hex(pointer.address),
+      ehFramePointer: pointer.address,
+    };
   const countValue = readEncoded(pointer.next, end, countEnc, {
     datarel,
     textrel,
@@ -1470,32 +1496,65 @@ const decodeHeader = (
   });
   if (countValue === null || countValue === "omit" || countValue.address < 0n) {
     fail(".eh_frame_hdr FDE count could not be decoded.");
-    return withPointer();
+    return {
+      ...base,
+      version,
+      eh_frame_pointer: hex(pointer.address),
+      ehFramePointer: pointer.address,
+    };
   }
   // A non-zero indirect count is the address of a slot holding the count. The
   // slot is not followed, so the count, and with it the table, is unknown.
   if ((countEnc & 0x80) !== 0 && countValue.address !== 0n) {
     fail(INDIRECT_COUNT);
-    return withPointer();
+    return {
+      ...base,
+      version,
+      eh_frame_pointer: hex(pointer.address),
+      ehFramePointer: pointer.address,
+    };
   }
   if (countValue.address > 0xffffffffn) {
     fail(".eh_frame_hdr FDE count does not fit in 32 bits.");
-    return withPointer();
+    return {
+      ...base,
+      version,
+      eh_frame_pointer: hex(pointer.address),
+      ehFramePointer: pointer.address,
+    };
   }
   const count = safeInt(countValue.address);
   if (count === null || count < 0) {
     fail(".eh_frame_hdr FDE count could not be decoded.");
-    return withPointer();
+    return {
+      ...base,
+      version,
+      eh_frame_pointer: hex(pointer.address),
+      ehFramePointer: pointer.address,
+    };
   }
   // An omitted table is a valid header without a binary-search table; libgcc
   // then searches linearly. Test the sentinel before the indirect bit it sets.
   if (tableEnc === DW_EH_PE_OMIT)
-    return withPointer({ status: "present", fde_count: count });
+    return {
+      ...base,
+      status: "present",
+      version,
+      eh_frame_pointer: hex(pointer.address),
+      ehFramePointer: pointer.address,
+      fde_count: count,
+    };
   // Indirect table entries name pointer slots, not starts or FDEs. They are
   // not followed, so the table is neither compared nor used as a scan bound.
   if ((tableEnc & 0x80) !== 0) {
     fail(INDIRECT_TABLE);
-    return withPointer({ fde_count: count });
+    return {
+      ...base,
+      version,
+      eh_frame_pointer: hex(pointer.address),
+      ehFramePointer: pointer.address,
+      fde_count: count,
+    };
   }
   // The declared count is target-controlled: bound rows by the caller's
   // max_ranges budget and by how many rows the section bytes can hold before
@@ -1523,7 +1582,15 @@ const decodeHeader = (
     });
     if (start === null || start === "omit") {
       fail(".eh_frame_hdr table is truncated.");
-      break;
+      return {
+        ...base,
+        version,
+        eh_frame_pointer: hex(pointer.address),
+        ehFramePointer: pointer.address,
+        fde_count: count,
+        table_entries: rows.length,
+        rows,
+      };
     }
     const fde = readEncoded(start.next, end, tableEnc, {
       datarel,
@@ -1533,7 +1600,15 @@ const decodeHeader = (
     });
     if (fde === null || fde === "omit") {
       fail(".eh_frame_hdr table is truncated.");
-      break;
+      return {
+        ...base,
+        version,
+        eh_frame_pointer: hex(pointer.address),
+        ehFramePointer: pointer.address,
+        fde_count: count,
+        table_entries: rows.length,
+        rows,
+      };
     }
     rows.push({
       startValue: start.address,
@@ -1541,14 +1616,30 @@ const decodeHeader = (
     });
     cursor = fde.next;
   }
-  const decoded = rows.length === count;
-  return withPointer({
-    status: decoded ? "present" : "incomplete",
+  if (readable < count)
+    return {
+      ...base,
+      version,
+      eh_frame_pointer: hex(pointer.address),
+      ehFramePointer: pointer.address,
+      fde_count: count,
+      table_entries: rows.length,
+      rows,
+    };
+  return {
+    status: "present",
+    location,
+    version,
+    eh_frame_pointer_encoding: base.eh_frame_pointer_encoding,
+    fde_count_encoding: base.fde_count_encoding,
+    table_encoding: base.table_encoding,
+    eh_frame_pointer: hex(pointer.address),
+    ehFramePointer: pointer.address,
     fde_count: count,
     table_entries: rows.length,
     rows,
-    decoded,
-  });
+    decoded: true,
+  };
 };
 
 /** Fewest bytes one DW_EH_PE value of this encoding can occupy. */

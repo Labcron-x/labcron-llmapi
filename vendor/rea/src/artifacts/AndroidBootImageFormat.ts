@@ -342,31 +342,35 @@ const commandFields = (
 };
 
 const decodeOsVersion = (
-  osVersionRaw: number,
-  limitations: string[],
-): Pick<
-  AndroidBootParse,
-  "osVersionRaw" | "osVersion" | "securityPatchLevel"
-> => {
-  const major = (osVersionRaw >>> 25) & 0x7f;
-  const minor = (osVersionRaw >>> 18) & 0x7f;
-  const patch = (osVersionRaw >>> 11) & 0x7f;
-  const year = (osVersionRaw >>> 4) & 0x7f;
-  const month = osVersionRaw & 0xf;
+  raw: number,
+): {
+  readonly osVersion: string | null;
+  readonly securityPatchLevel: string | null;
+  readonly limitation: string | null;
+} => {
+  const major = (raw >>> 25) & 0x7f;
+  const minor = (raw >>> 18) & 0x7f;
+  const patch = (raw >>> 11) & 0x7f;
+  const year = (raw >>> 4) & 0x7f;
+  const month = raw & 0xf;
   const osVersion =
     major === 0 && minor === 0 && patch === 0
       ? null
       : `${String(major)}.${String(minor)}.${String(patch)}`;
-  let securityPatchLevel: string | null = null;
-  if (year !== 0 || month !== 0) {
-    if (month < 1 || month > 12)
-      limitations.push(
-        `security patch month ${String(month)} is not a calendar month; the raw os_version field is retained`,
-      );
-    else
-      securityPatchLevel = `${String(2000 + year)}-${String(month).padStart(2, "0")}`;
-  }
-  return { osVersionRaw, osVersion, securityPatchLevel };
+  if (year === 0 && month === 0)
+    return { osVersion, securityPatchLevel: null, limitation: null };
+  if (month < 1 || month > 12)
+    return {
+      osVersion,
+      securityPatchLevel: null,
+      limitation: `security patch month ${String(month)} is not a calendar month; the raw os_version field is retained`,
+    };
+  const monthText = String(month).padStart(2, "0");
+  return {
+    osVersion,
+    securityPatchLevel: `${String(2000 + year)}-${monthText}`,
+    limitation: null,
+  };
 };
 
 const baseLimitations = (
@@ -411,21 +415,13 @@ const component = (
 
 const place = (
   components: AndroidBootComponentPlan[],
-  start: number,
+  cursor: number,
   page: number,
-  ...planned: readonly [
-    role: AndroidBootComponentPlan["role"],
-    size: number | null,
-    loadAddress: number | null,
-  ][]
+  planned: AndroidBootComponentPlan | null,
 ): number => {
-  let cursor = start;
-  for (const [role, size, loadAddress] of planned) {
-    if (size === null || size === 0) continue;
-    components.push(component(role, role, cursor, size, loadAddress));
-    cursor = alignUp(endOf(cursor, size), page);
-  }
-  return cursor;
+  if (planned === null || planned.size === 0) return cursor;
+  components.push(planned);
+  return alignUp(endOf(cursor, planned.size), page);
 };
 
 const bootParse = (
@@ -576,7 +572,12 @@ const layoutLegacyTail = (
   const dtbSize = u32(prefix, LEGACY_V1_SIZE);
   const dtbAddr = u64(prefix, LEGACY_V1_SIZE + 4, "dtb address");
   return {
-    cursor: place(components, next, page, ["dtb", dtbSize, dtbAddr]),
+    cursor: place(
+      components,
+      next,
+      page,
+      dtbSize === 0 ? null : component("dtb", "dtb", next, dtbSize, dtbAddr),
+    ),
     unexposedLayoutBytes: unexposed,
     recoveryDtboSize,
     recoveryDtboOffset,
@@ -606,7 +607,9 @@ const parseLegacyBoot = (
     limitations.push(
       `Header bytes after the v${String(headerVersion)} structure were not decoded.`,
     );
-  const os = decodeOsVersion(u32(prefix, 44), limitations);
+  const osRaw = u32(prefix, 44);
+  const os = decodeOsVersion(osRaw);
+  if (os.limitation !== null) limitations.push(os.limitation);
   const name = decodeField(prefix.subarray(48, 48 + NAME_SIZE));
   const commands = commandFields(
     prefix.subarray(64, 64 + BOOT_ARGS_SIZE),
@@ -619,13 +622,29 @@ const parseLegacyBoot = (
   const ramdiskAddr = u32(prefix, 20);
   const secondSize = u32(prefix, 24);
   const secondAddr = u32(prefix, 28);
-  const cursor = place(
+  let cursor = place(
     components,
     pageSize,
     pageSize,
-    ["kernel", kernelSize, kernelAddr],
-    ["ramdisk", ramdiskSize, ramdiskAddr],
-    ["second", secondSize, secondAddr],
+    kernelSize === 0
+      ? null
+      : component("kernel", "kernel", pageSize, kernelSize, kernelAddr),
+  );
+  cursor = place(
+    components,
+    cursor,
+    pageSize,
+    ramdiskSize === 0
+      ? null
+      : component("ramdisk", "ramdisk", cursor, ramdiskSize, ramdiskAddr),
+  );
+  cursor = place(
+    components,
+    cursor,
+    pageSize,
+    secondSize === 0
+      ? null
+      : component("second", "second", cursor, secondSize, secondAddr),
   );
   // The tail's facts are named as the parse fields they become.
   const { cursor: imageEnd, ...tail } = layoutLegacyTail(
@@ -644,7 +663,9 @@ const parseLegacyBoot = (
     pageSize,
     headerSize,
     headerOccupied: pageSize,
-    ...os,
+    osVersionRaw: osRaw,
+    osVersion: os.osVersion,
+    securityPatchLevel: os.securityPatchLevel,
     name: name.text,
     nameBytesHex: name.hex,
     ...commands,
@@ -681,7 +702,9 @@ const parseModernBoot = (
     limitations.push(
       `Header bytes after the v${String(headerVersion)} structure were not decoded.`,
     );
-  const os = decodeOsVersion(u32(prefix, 16), limitations);
+  const osRaw = u32(prefix, 16);
+  const os = decodeOsVersion(osRaw);
+  if (os.limitation !== null) limitations.push(os.limitation);
   const commands = commandFields(
     prefix.subarray(44, 44 + BOOT_ARGS_SIZE + BOOT_EXTRA_ARGS_SIZE),
     null,
@@ -691,13 +714,29 @@ const parseModernBoot = (
   const signatureSize =
     headerVersion === 4 ? u32(prefix, MODERN_V3_SIZE) : null;
   const components: AndroidBootComponentPlan[] = [];
-  const cursor = place(
+  let cursor = place(
     components,
     BOOT_V3_PAGE_SIZE,
     BOOT_V3_PAGE_SIZE,
-    ["kernel", kernelSize, null],
-    ["ramdisk", ramdiskSize, null],
-    ["signature", signatureSize, null],
+    kernelSize === 0
+      ? null
+      : component("kernel", "kernel", BOOT_V3_PAGE_SIZE, kernelSize, null),
+  );
+  cursor = place(
+    components,
+    cursor,
+    BOOT_V3_PAGE_SIZE,
+    ramdiskSize === 0
+      ? null
+      : component("ramdisk", "ramdisk", cursor, ramdiskSize, null),
+  );
+  cursor = place(
+    components,
+    cursor,
+    BOOT_V3_PAGE_SIZE,
+    signatureSize === null || signatureSize === 0
+      ? null
+      : component("signature", "signature", cursor, signatureSize, null),
   );
   const dataEnd = requireFileCovers(fileSize, headerSize, components);
   return bootParse({
@@ -707,7 +746,9 @@ const parseModernBoot = (
     pageSize: BOOT_V3_PAGE_SIZE,
     headerSize,
     headerOccupied: BOOT_V3_PAGE_SIZE,
-    ...os,
+    osVersionRaw: osRaw,
+    osVersion: os.osVersion,
+    securityPatchLevel: os.securityPatchLevel,
     ...commands,
     kernelSize,
     ramdiskSize,
@@ -823,7 +864,12 @@ const parseVendorHeader = (
         ramdiskAddr,
       ),
     );
-  cursor = place(components, cursor, pageSize, ["dtb", dtbSize, dtbAddr]);
+  cursor = place(
+    components,
+    cursor,
+    pageSize,
+    dtbSize === 0 ? null : component("dtb", "dtb", cursor, dtbSize, dtbAddr),
+  );
   const tableRange =
     table !== null && table.tableSize > 0
       ? { offset: cursor, size: table.tableSize }
@@ -831,11 +877,14 @@ const parseVendorHeader = (
   if (tableRange !== null)
     cursor = alignUp(endOf(tableRange.offset, tableRange.size), pageSize);
   const bootconfigSize = table?.bootconfigSize ?? null;
-  cursor = place(components, cursor, pageSize, [
-    "bootconfig",
-    bootconfigSize,
-    null,
-  ]);
+  cursor = place(
+    components,
+    cursor,
+    pageSize,
+    bootconfigSize === null || bootconfigSize === 0
+      ? null
+      : component("bootconfig", "bootconfig", cursor, bootconfigSize, null),
+  );
   const sectionUnexposed =
     table !== null && table.entryCount === 0 && vendorRamdiskSize > 0;
   if (sectionUnexposed)

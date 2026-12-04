@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { expect, onTestFinished } from "vitest";
@@ -6,7 +6,7 @@ import { build } from "plist";
 
 import { encodeNibArchiveFixture } from "../../../src/artifacts/apple/NibArchive.fixture.js";
 import { interfaceBuilderAnalysisSchema } from "../../../src/domain/apple/interfaceBuilderGraph.js";
-import { writeInterfaceBuilderBundle } from "../../fixtures/interfaceBuilderBundle.js";
+import { thinMach } from "../../../src/domain/binaryTarget.fixture.js";
 import { parseEvidence } from "../../../src/domain/evidence.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { cliTest } from "../../support/cli/cliFixture.js";
@@ -14,27 +14,6 @@ import { createTestMcp } from "../../support/mcp/mcpFixture.js";
 import { openBundleResourcesTarget } from "../../support/mcp/artifactSession.js";
 
 type Objects = Parameters<typeof encodeNibArchiveFixture>[0]["objects"];
-const registeredObjects = (
-  registryValue: Objects[number],
-  registryKey: Objects[number],
-  ...otherObjects: Objects
-): Objects => [
-  {
-    classIndex: 0,
-    values: {
-      NSRoot: { ref: 1 },
-      NSObjectsKeys: { ref: 4 },
-      NSObjectsValues: { ref: 5 },
-    },
-  },
-  { classIndex: 3, values: {} },
-  registryValue,
-  registryKey,
-  { classIndex: 2, values: { "NS.objects": { ref: 3 } } },
-  { classIndex: 2, values: { "NS.objects": { ref: 2 } } },
-  ...otherObjects,
-];
-
 const cases: readonly {
   name: string;
   objects: Objects;
@@ -129,10 +108,21 @@ const cases: readonly {
     name: "registry ownership without an encoded view parent",
     registryDiagnostic:
       "NSObjectsKeys/NSObjectsValues pair child 3 with registry value 2",
-    objects: registeredObjects(
+    objects: [
+      {
+        classIndex: 0,
+        values: {
+          NSRoot: { ref: 1 },
+          NSObjectsKeys: { ref: 4 },
+          NSObjectsValues: { ref: 5 },
+        },
+      },
+      { classIndex: 3, values: {} },
       { classIndex: 3, values: {} },
       { classIndex: 1, values: {} },
-    ),
+      { classIndex: 2, values: { "NS.objects": { ref: 3 } } },
+      { classIndex: 2, values: { "NS.objects": { ref: 2 } } },
+    ],
     links: [],
     complete: false,
   },
@@ -167,30 +157,63 @@ const cases: readonly {
   },
   {
     name: "known non-view cells retain control backreferences without hierarchy claims",
-    objects: registeredObjects(
+    objects: [
+      {
+        classIndex: 0,
+        values: {
+          NSRoot: { ref: 1 },
+          NSObjectsKeys: { ref: 4 },
+          NSObjectsValues: { ref: 5 },
+        },
+      },
+      { classIndex: 3, values: {} },
       { classIndex: 1, values: {} },
       { classIndex: 4, values: { NSControlView: { ref: 2 } } },
+      { classIndex: 2, values: { "NS.objects": { ref: 3 } } },
+      { classIndex: 2, values: { "NS.objects": { ref: 2 } } },
       { classIndex: 1, values: { NSSuperview: { ref: 2 } } },
-    ),
+    ],
     links: [["2", "6"]],
     complete: true,
   },
   {
     name: "text field cells retain ownership without visual hierarchy claims",
-    objects: registeredObjects(
+    objects: [
+      {
+        classIndex: 0,
+        values: {
+          NSRoot: { ref: 1 },
+          NSObjectsKeys: { ref: 4 },
+          NSObjectsValues: { ref: 5 },
+        },
+      },
+      { classIndex: 3, values: {} },
       { classIndex: 1, values: { NSCell: { ref: 3 } } },
       { classIndex: 6, values: { NSControlView: { ref: 2 } } },
+      { classIndex: 2, values: { "NS.objects": { ref: 3 } } },
+      { classIndex: 2, values: { "NS.objects": { ref: 2 } } },
       { classIndex: 1, values: { NSSuperview: { ref: 2 } } },
-    ),
+    ],
     links: [["2", "6"]],
     complete: true,
   },
   {
     name: "unknown cell classes retain unknown registry parentage",
-    objects: registeredObjects(
+    objects: [
+      {
+        classIndex: 0,
+        values: {
+          NSRoot: { ref: 1 },
+          NSObjectsKeys: { ref: 4 },
+          NSObjectsValues: { ref: 5 },
+        },
+      },
+      { classIndex: 3, values: {} },
       { classIndex: 1, values: {} },
       { classIndex: 5, values: { NSControlView: { ref: 2 } } },
-    ),
+      { classIndex: 2, values: { "NS.objects": { ref: 3 } } },
+      { classIndex: 2, values: { "NS.objects": { ref: 2 } } },
+    ],
     links: [],
     complete: false,
     registryDiagnostic:
@@ -289,9 +312,16 @@ cliTest(
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-nib-relationships-");
     const app = join(root, "Fixture.app");
-    const resources = await writeInterfaceBuilderBundle(
-      app,
-      "Fixture",
+    const contents = join(app, "Contents");
+    const resources = join(contents, "Resources");
+    await mkdir(resources, { recursive: true });
+    await mkdir(join(contents, "MacOS"));
+    await writeFile(
+      join(contents, "MacOS", "Fixture"),
+      thinMach(0xfeedfacf, 0x0100000c),
+    );
+    await writeFile(
+      join(contents, "Info.plist"),
       build({ CFBundleExecutable: "Fixture" }),
     );
     const archives = cases.map((testCase, index) => ({

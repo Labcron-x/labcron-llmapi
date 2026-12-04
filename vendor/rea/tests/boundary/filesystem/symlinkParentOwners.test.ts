@@ -55,11 +55,7 @@ describe.skipIf(process.platform === "win32")(
       expect((await parseBinaryTarget(`${root}/sample`)).ok).toBe(true);
       for (const path of [`${root}/sample/`, `${root}/sample/.`]) {
         const target = await parseBinaryTarget(path);
-        // The separator makes the regular file a path component.
-        expect(target, path).toMatchObject({
-          ok: false,
-          error: { cause: { code: "ENOTDIR" } },
-        });
+        expect(target.ok, path).toBe(false);
       }
     });
 

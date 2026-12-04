@@ -1,4 +1,3 @@
-import { expectXmlElementDepthRefusal } from "../../tests/support/expectXmlElementDepthRefusal.js";
 import { ParseFailureError } from "../domain/parseFailure.js";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -14,7 +13,10 @@ import {
 } from "./MavenGradleMetadata.fixture.js";
 import { MavenGradleMetadataProvider } from "./MavenGradleMetadataProvider.js";
 import { projectAnalysisError } from "../domain/analysisErrorProjection.js";
-import { XML_ELEMENT_DEPTH_LIMIT } from "../domain/xmlDocument.js";
+import {
+  XML_ELEMENT_DEPTH_ALLOWANCE,
+  XML_ELEMENT_DEPTH_LIMIT,
+} from "../domain/xmlDocument.js";
 import { parseMavenGradleMetadata } from "./MavenGradleMetadataParser.js";
 
 const parse = (source: string, path = "/artifacts/pom.xml") => {
@@ -52,21 +54,20 @@ it("preserves an opaque XML counting failure without allocating a DOM", () => {
 
 const expectFailure = (
   source: string | Uint8Array,
-  kind: "malformed" | "unsupported" | "limit",
-  path = "/artifacts/selected",
-): ParseFailureError => {
+  kind: "malformed" | "unsupported",
+) => {
   const bytes =
     typeof source === "string" ? Buffer.from(source, "utf8") : source;
   try {
     parseMavenGradleMetadata(bytes, {
-      path,
+      path: "/artifacts/selected",
       sha256: createHash("sha256").update(bytes).digest("hex"),
       bytes: bytes.length,
     });
   } catch (cause) {
     if (!(cause instanceof ParseFailureError)) throw cause;
     expect(cause.failure.kind).toBe(kind);
-    return cause;
+    return;
   }
   throw new Error(`Expected metadata to be ${kind}`);
 };
@@ -795,11 +796,19 @@ it("refuses malformed Gradle JSON", () => {
 
 it("keeps malformed Gradle JSON source out of the failure message", () => {
   const bytes = Buffer.from('{\n "url": //user:secret@repo.example/x}', "utf8");
-  const { message } = expectFailure(
-    bytes,
-    "malformed",
-    "/artifacts/demo.module",
-  );
+  let failure: unknown;
+  try {
+    parseMavenGradleMetadata(bytes, {
+      path: "/artifacts/demo.module",
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      bytes: bytes.length,
+    });
+  } catch (cause) {
+    failure = cause;
+  }
+  expect(failure).toBeInstanceOf(ParseFailureError);
+  expect(failure).toMatchObject({ failure: { kind: "malformed" } });
+  const { message } = failure as ParseFailureError;
   expect(message).not.toContain("user:secret");
   expect(message).not.toContain("repo.example");
   expect(message).not.toContain('"url"');
@@ -834,11 +843,19 @@ it("refuses Gradle metadata with a repeated field instead of keeping the last", 
 it("keeps a repeated Gradle field name out of the failure message", () => {
   const source = `{"formatVersion":"1.1","https://user:secret@repo.example/x":1,"https://user:secret@repo.example/x":2,"component":{"group":"com.example","module":"demo","version":"1.0.0"},"variants":[]}`;
   const bytes = Buffer.from(source, "utf8");
-  const { message } = expectFailure(
-    bytes,
-    "malformed",
-    "/artifacts/demo.module",
-  );
+  let failure: unknown;
+  try {
+    parseMavenGradleMetadata(bytes, {
+      path: "/artifacts/demo.module",
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      bytes: bytes.length,
+    });
+  } catch (cause) {
+    failure = cause;
+  }
+  expect(failure).toBeInstanceOf(ParseFailureError);
+  expect(failure).toMatchObject({ failure: { kind: "malformed" } });
+  const { message } = failure as ParseFailureError;
   expect(message).not.toContain("user:secret");
   expect(message).not.toContain("repo.example");
 });
@@ -1008,8 +1025,23 @@ it.for([
 ] as const)(
   "refuses %s rows past the report allowance before building them",
   ([, source]) => {
-    expect(expectFailure(source, "limit").failure).toMatchObject({
-      limit: { name: "dependency_rows", maximum: 65_536, required: 65_537 },
+    const bytes = Buffer.from(source, "utf8");
+    let failure: unknown;
+    try {
+      parseMavenGradleMetadata(bytes, {
+        path: "/artifacts/selected",
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        bytes: bytes.length,
+      });
+    } catch (cause) {
+      failure = cause;
+    }
+    expect(failure).toBeInstanceOf(ParseFailureError);
+    expect(failure).toMatchObject({
+      failure: {
+        kind: "limit",
+        limit: { name: "dependency_rows", maximum: 65_536, required: 65_537 },
+      },
     });
   },
 );
@@ -1030,11 +1062,26 @@ it.for([
 ] as const)(
   "refuses %s past the report allowance before building them",
   ([, source, expected]) => {
-    expect(expectFailure(source, "limit").failure).toMatchObject({
-      limit: {
-        name: expected.allowance,
-        maximum: expected.limit,
-        required: expected.required,
+    const bytes = Buffer.from(source, "utf8");
+    let failure: unknown;
+    try {
+      parseMavenGradleMetadata(bytes, {
+        path: "/artifacts/selected",
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        bytes: bytes.length,
+      });
+    } catch (cause) {
+      failure = cause;
+    }
+    expect(failure).toBeInstanceOf(ParseFailureError);
+    expect(failure).toMatchObject({
+      failure: {
+        kind: "limit",
+        limit: {
+          name: expected.allowance,
+          maximum: expected.limit,
+          required: expected.required,
+        },
       },
     });
   },
@@ -1116,7 +1163,27 @@ it("reports XML element depth from the provider instead of an I/O failure", asyn
       max_file_bytes: 1024 * 1024,
     });
     if (result.ok) throw new Error("expected the XML depth ceiling");
-    expectXmlElementDepthRefusal(result.error);
+    expect(projectAnalysisError(result.error)).toMatchObject({
+      code: "resource_constraint",
+      retryable: false,
+      details: {
+        reported_limits: {
+          boundary: "xml-element-depth",
+          maximum: XML_ELEMENT_DEPTH_LIMIT,
+          required: XML_ELEMENT_DEPTH_LIMIT + 1,
+        },
+        refusal: {
+          kind: "fixed_ceiling",
+          allowance: XML_ELEMENT_DEPTH_ALLOWANCE.name,
+          allowance_kind: "parser",
+          limit: XML_ELEMENT_DEPTH_LIMIT,
+          unit: "levels",
+        },
+      },
+      remediation: {
+        action: expect.stringContaining("no runtime override"),
+      },
+    });
   } finally {
     await provider.close();
   }

@@ -855,23 +855,14 @@ export class CutterBridgeClient {
       (candidate) => candidate.session_id === sessionId,
     );
     if (descriptor === undefined)
-      throw new AnalysisInputError(
-        "cutter_command",
+      throw new AnalysisInputError("cutter_command", undefined, [
         {
-          userMessage: "This Cutter bridge session is unavailable or stale.",
-          remediationAction:
-            "Call list_cutter_sessions and retry with an available session_id.",
-          conformsToInputContract: true,
+          path: ["session_id"],
+          reason: "invalid_value",
+          message:
+            "Cutter bridge session is unavailable or stale; list sessions again and select an available session.",
         },
-        [
-          {
-            path: ["session_id"],
-            reason: "invalid_value",
-            message:
-              "Cutter bridge session is unavailable or stale; list sessions again and select an available session.",
-          },
-        ],
-      );
+      ]);
     return descriptor;
   }
 

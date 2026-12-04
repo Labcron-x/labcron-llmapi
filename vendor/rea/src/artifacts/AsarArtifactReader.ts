@@ -35,7 +35,6 @@ import {
   sameArtifactEntry,
   type ArtifactEntry,
   type ArtifactReader,
-  type ArtifactReaderTraversal,
   type ArtifactTraversalOptions,
   readArtifactFileChunks,
   assertArtifactSelectedSource,
@@ -55,7 +54,6 @@ import {
   asarFailure,
 } from "./AsarFailure.js";
 import { readAsarListing, type AsarListedEntry } from "./AsarListing.js";
-import { unaccountedBytes } from "../domain/unaccountedBytes.js";
 
 const SNAPSHOT_CHUNK_BYTES = 256 * 1024;
 
@@ -96,7 +94,6 @@ export class AsarArtifactReader implements ArtifactReader {
   ): AsyncIterable<ArtifactEntry> {
     const generation = this.#snapshotGeneration;
     let paths: readonly AsarListedEntry[];
-    let extents: AsarHeaderExtents | undefined;
     try {
       await this.prepareContainer(undefined, signal);
       paths = await this.#withSnapshotOperation(async () => {
@@ -104,12 +101,11 @@ export class AsarArtifactReader implements ArtifactReader {
         this.#resetArchiveState();
         this.#entries.clear();
         const admitted = await this.#admitHeader(snapshotPath, signal);
-        extents = {
+        this.#extents = {
           archiveBytes: admitted.archiveBytes,
           headerBytes: admitted.headerBytes,
           jsonBytes: admitted.jsonBytes,
         };
-        this.#extents = extents;
         assertAsarReadActive(signal);
         try {
           return await readAsarListing(
@@ -172,7 +168,8 @@ export class AsarArtifactReader implements ArtifactReader {
       yield entry;
     }
     this.#assertInventoryActive(generation, signal);
-    options?.onCoverage?.(asarCoverage(paths, extents));
+    // The listing names every member record the header declares.
+    options?.onCoverage?.({ status: "complete", limitations: [] });
   }
 
   #assertInventoryActive(generation: number, signal?: AbortSignal): void {
@@ -268,10 +265,12 @@ export class AsarArtifactReader implements ArtifactReader {
   ): Promise<Readable> {
     const { facts, entry: producedEntry } = state;
     const archiveSize = this.#extents?.archiveBytes;
+    const headerSize = this.#extents?.headerBytes;
+    const offset = facts.packedOffset;
     const start =
-      this.#extents === undefined
+      offset === undefined || headerSize === undefined
         ? undefined
-        : packedStart(facts, this.#extents);
+        : 8 + headerSize + offset;
     if (facts.size === null)
       throw new ArtifactEntryContentUnavailable(
         `ASAR entry declares no readable size: ${producedEntry.path}`,
@@ -857,62 +856,8 @@ export interface AsarAdmission {
   readonly headerAdmission: AsarHeaderAdmission;
 }
 
-type AsarFileFacts = Extract<AsarListedEntry, { readonly kind: "file" }>;
-
-/** Packed member data starts after the 8-byte size pickle and the header. */
-const packedStart = (
-  facts: AsarFileFacts,
-  extents: AsarHeaderExtents,
-): number | undefined =>
-  facts.packedOffset === undefined
-    ? undefined
-    : 8 + extents.headerBytes + facts.packedOffset;
-
-/**
- * The listing names every member record the header declares, but coverage is
- * complete only when packed members also account for every byte after the
- * header. Electron packs members back to back, so bytes after the last member,
- * gaps between members, and the declared bytes of a member whose range cannot
- * be read are not exposed by any entry.
- */
-const asarCoverage = (
-  listed: readonly AsarListedEntry[],
-  extents: AsarHeaderExtents | undefined,
-): ArtifactReaderTraversal => {
-  if (extents === undefined)
-    return {
-      status: "unknown",
-      limitations: ["ASAR header extents were not established."],
-    };
-  const dataStart = 8 + extents.headerBytes;
-  const members = listed.flatMap((facts) => {
-    if (facts.kind !== "file" || facts.unpacked || facts.size === null)
-      return [];
-    const offset = packedStart(facts, extents);
-    return offset !== undefined &&
-      Number.isSafeInteger(offset) &&
-      offset <= extents.archiveBytes &&
-      facts.size <= extents.archiveBytes - offset
-      ? [{ offset, size: facts.size }]
-      : [];
-  });
-  const unaccounted = unaccountedBytes(
-    dataStart,
-    extents.archiveBytes,
-    members,
-  );
-  return unaccounted.firstOffset === null
-    ? { status: "complete", limitations: [] }
-    : {
-        status: "unknown",
-        limitations: [
-          `${String(unaccounted.bytes)} byte(s) in ${String(unaccounted.ranges)} range(s), the first at offset ${String(unaccounted.firstOffset)}, lie after the ASAR header outside every readable packed member and were not exposed as entries.`,
-        ],
-      };
-};
-
 type AsarEntryState = {
-  readonly facts: AsarFileFacts;
+  readonly facts: Extract<AsarListedEntry, { readonly kind: "file" }>;
   readonly entry: ArtifactEntry;
 };
 type SharedAsarFileHandle = Pick<FileHandle, "fd" | "read" | "close"> & {

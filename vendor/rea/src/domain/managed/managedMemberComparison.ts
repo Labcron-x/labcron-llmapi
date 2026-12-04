@@ -15,7 +15,8 @@ import {
 import {
   buildComparisonCoverage,
   managedComparisonScope,
-  buildComparisonCounts,
+  buildComparisonMatching,
+  buildComparisonSummary,
   comparisonLimitations,
   sideManifest,
 } from "./managedMemberComparisonCoverage.js";
@@ -335,7 +336,9 @@ export const compareManagedMembers = (
   };
   const methodItems = buildMethodItems(methodMatches, itemContext);
   const fieldItems = buildFieldItems(fieldMatches, itemContext);
-  const { summary, matching } = buildComparisonCounts(methodItems, fieldItems);
+  const allItems = [...methodItems, ...fieldItems];
+  const summary = buildComparisonSummary(allItems);
+  const matching = buildComparisonMatching(methodItems, fieldItems);
   const coverage = buildComparisonCoverage({
     left: left.result,
     right: right.result,

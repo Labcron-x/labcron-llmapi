@@ -31,8 +31,8 @@ for (const shared of [false, true])
     if (!shared) {
       expect(result.exitCode).toBe(1);
       expect(result.json).toMatchObject({
-        code: "resource_constraint",
-        retryable: false,
+        code: "partial",
+        retryable: true,
         details: {
           reason: "limit",
           boundary: "capacity",

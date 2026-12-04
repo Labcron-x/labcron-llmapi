@@ -1,7 +1,4 @@
-import {
-  globalClient,
-  registerMcpClientOnHost,
-} from "../../tests/fixtures/mcpRegistration.js";
+import { registerMcpClientOnHost } from "../../tests/fixtures/mcpRegistration.js";
 import { chmod, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -12,6 +9,10 @@ import { ArtifactResourceScope } from "../resources/ArtifactResourceScope.js";
 import { registerMcpClient } from "./McpClientRegistration.js";
 import { parseGooseConfigurationYaml } from "./GooseConfigurationYaml.js";
 import { clientConfigurationRecordSchema } from "./ClientConfigurationValues.js";
+import {
+  mcpClientRegistrationProfile,
+  type McpRegistrationClient,
+} from "./McpRegistrationCatalog.js";
 
 let resources: ArtifactResourceScope;
 beforeEach(() => {
@@ -24,6 +25,18 @@ const launcher = {
   command: "/fixture/server path",
   args: ["", "a'b", "--mcp"],
 };
+const clientFor = (
+  path: string,
+  format: McpRegistrationClient["format"],
+  id: McpRegistrationClient["id"],
+): Extract<McpRegistrationClient, { scope: "global" }> => ({
+  id,
+  displayName: id,
+  registrationProfile: mcpClientRegistrationProfile(id),
+  configPath: path,
+  format,
+  scope: "global",
+});
 const settingsFixture = async (original: string) => {
   const directory = await createTestTempDirectory("rea-native-registration-");
   const path = join(directory, "settings.json");
@@ -84,7 +97,7 @@ it.each([
   async ({ format, id, text, expected }) => {
     const { path } = await settingsFixture(text);
     const result = await registerMcpClientOnHost(
-      globalClient(path, format, id),
+      clientFor(path, format, id),
       launcher,
       undefined,
       resources,
@@ -118,7 +131,7 @@ it.skipIf(process.platform === "win32")(
     await chmod(directory, 0o755);
     await chmod(path, 0o644);
     const client = {
-      ...globalClient(path, "fx", "fx"),
+      ...clientFor(path, "fx", "fx"),
       privateProfile: { home: tmpdir() },
     } as const;
     const result = await registerMcpClientOnHost(
@@ -183,7 +196,7 @@ it.each([
   async ({ text, native, ...control }) => {
     const { path } = await settingsFixture(text);
     const result = await registerMcpClientOnHost(
-      globalClient(path, "opencode", "opencode"),
+      clientFor(path, "opencode", "opencode"),
       launcher,
       undefined,
       resources,
@@ -227,7 +240,7 @@ it.each([
     );
     expect(
       await registerMcpClientOnHost(
-        globalClient(path, "goose", "goose"),
+        clientFor(path, "goose", "goose"),
         launcher,
         undefined,
         resources,
@@ -256,7 +269,7 @@ it.runIf(process.platform === "win32")(
   async () => {
     const { path } = await settingsFixture("{}");
     const client = {
-      ...globalClient(path, "fx", "fx"),
+      ...clientFor(path, "fx", "fx"),
       privateProfile: { home: tmpdir() },
     } as const;
     const result = await registerMcpClientOnHost(
@@ -306,7 +319,7 @@ it.each([
     };
     const original = `{\n// retained settings need native strict JSON\n"mcpServers":{"rea":${JSON.stringify(entry)},},\n}\n`;
     const { path, directory } = await settingsFixture(original);
-    const registration = globalClient(path, format, "github-copilot-cli");
+    const registration = clientFor(path, format, "github-copilot-cli");
     const client =
       scope === "project"
         ? {
@@ -344,10 +357,7 @@ it.skipIf(process.platform === "win32")(
     await symlink(dirname(directory), join(links, "parent"));
     const linked = join(links, "parent", basename(directory), basename(path));
     const result = await registerMcpClientOnHost(
-      {
-        ...globalClient(linked, "fx", "fx"),
-        privateProfile: { home: directory },
-      },
+      { ...clientFor(linked, "fx", "fx"), privateProfile: { home: directory } },
       launcher,
       undefined,
       resources,
@@ -367,7 +377,7 @@ it.skipIf(process.platform === "win32")(
   async () => {
     const { path } = await settingsFixture("{}");
     const client = {
-      ...globalClient(path, "fx", "fx"),
+      ...clientFor(path, "fx", "fx"),
       privateProfile: { home: tmpdir() },
     } as const;
     expect(
@@ -421,7 +431,7 @@ it.each(["mcp", "mcpServers"])(
     };
     const { path } = await settingsFixture(JSON.stringify(original));
     const result = await registerMcpClientOnHost(
-      globalClient(path, "fx", "fx"),
+      clientFor(path, "fx", "fx"),
       launcher,
       undefined,
       resources,
@@ -447,7 +457,7 @@ it.each(["mcp", "mcpServers"])(
     const before = await stat(path);
     expect(
       await registerMcpClientOnHost(
-        globalClient(path, "fx", "fx"),
+        clientFor(path, "fx", "fx"),
         launcher,
         undefined,
         resources,
@@ -461,7 +471,7 @@ it("creates Fx registrations in the native writer's mcpServers profile table", a
   const { path } = await settingsFixture("{}");
   expect(
     await registerMcpClientOnHost(
-      globalClient(path, "fx", "fx"),
+      clientFor(path, "fx", "fx"),
       launcher,
       undefined,
       resources,
@@ -490,7 +500,7 @@ it.each([
     const original = JSON.stringify(document);
     const { path } = await settingsFixture(original);
     const result = await registerMcpClientOnHost(
-      globalClient(path, "fx", "fx"),
+      clientFor(path, "fx", "fx"),
       launcher,
       undefined,
       resources,
@@ -518,7 +528,7 @@ it.each(["mcp", "mcpServers"])(
     };
     const original = `{\n// retained source needs strict Fx JSON\n"${key}":{"rea":${JSON.stringify(entry)},"peer":{"command":"peer"},},\n"theme":"dark",\n}\n`;
     const { path } = await settingsFixture(original);
-    const client = globalClient(path, "fx", "fx");
+    const client = clientFor(path, "fx", "fx");
     expect(
       await registerMcpClientOnHost(client, launcher, undefined, resources),
     ).toMatchObject({ ok: true, value: { status: "configured" } });

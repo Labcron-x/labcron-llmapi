@@ -29,7 +29,7 @@ import {
   locateDwarfSectionsFromHandle,
 } from "./DwarfSections.js";
 import {
-  compileUnitAbbrev,
+  abbrevTable,
   compileUnit,
   decompressionBombBody,
   elfCompressedBody,
@@ -927,7 +927,14 @@ it("reports unread .debug_info copies as partial and groups repeated omissions",
 
 it("reads Mach-O compressed line strings under the 16-byte name and only from __DWARF", async () => {
   const lineStr = Buffer.from("line.c\0", "latin1");
-  const abbrev = compileUnitAbbrev([{ name: 0x03, form: 0x1f }]);
+  const abbrev = abbrevTable([
+    {
+      code: 1,
+      tag: 0x11,
+      children: false,
+      attributes: [{ name: 0x03, form: 0x1f }],
+    },
+  ]);
   const info = compileUnit({
     version: 5,
     unitType: 1,
@@ -1010,9 +1017,16 @@ it("treats .crel debug sections as unapplied relocations and lists each name onc
 it.each([4, 9, 20, 0x40000014])(
   "identifies renamed ELF relocation sections by type %i and target index",
   async (type) => {
-    const abbrev = compileUnitAbbrev([
-      { name: 0x03, form: 0x0e },
-      { name: 0x1b, form: 0x0e },
+    const abbrev = abbrevTable([
+      {
+        code: 1,
+        tag: 0x11,
+        children: false,
+        attributes: [
+          { name: 0x03, form: 0x0e },
+          { name: 0x1b, form: 0x0e },
+        ],
+      },
     ]);
     const parts = {
       info: compileUnit({ attributes: [Buffer.alloc(4), Buffer.alloc(4)] }),
@@ -1059,7 +1073,14 @@ it.each([4, 9, 20, 0x40000014])(
 );
 
 it("reports unapplied ET_REL debug relocations instead of a string at offset zero", async () => {
-  const abbrev = compileUnitAbbrev([{ name: 0x03, form: 0x0e }]);
+  const abbrev = abbrevTable([
+    {
+      code: 1,
+      tag: 0x11,
+      children: false,
+      attributes: [{ name: 0x03, form: 0x0e }],
+    },
+  ]);
   const info = compileUnit({ attributes: [Buffer.alloc(4)] });
   const str = Buffer.from("wrong\0right\0", "latin1");
   const relocatable = await inspect(

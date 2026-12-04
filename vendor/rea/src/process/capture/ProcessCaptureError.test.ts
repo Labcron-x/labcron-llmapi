@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 import { AnalysisCleanupLease } from "../../resources/AnalysisCleanupLease.js";
 import { ProcessCaptureReadFailure } from "./ProcessCaptureRead.js";
 import { ProviderCleanupError } from "../../domain/providerCleanupError.js";
-import { analysisErrorWithCleanupFailure } from "../../domain/analysisErrorCleanup.js";
 import { projectAnalysisError } from "../../domain/analysisErrorProjection.js";
 import { DarwinProcessOwnershipInspectionError } from "../DarwinProcessRunTokenReader.js";
 import {
@@ -102,24 +101,7 @@ it("marks a timed-out Darwin compiler inspection as retryable", () => {
   });
   if (!(normalized instanceof ProcessCaptureError))
     throw new Error("Expected normalized capture failure");
-  expect(projectAnalysisError(normalized)).toMatchObject({
-    retryable: true,
-    retry_class: "same_call",
-  });
-});
-
-it("keeps a retryable capture's choice while its cleanup is pending", () => {
-  const error = new ProcessCaptureError("compiler timed out", {
-    reason: "cleanup_incomplete",
-    retryable: true,
-  });
-  expect(error.retryable).toBe(true);
-  // Settle cleanup, then retry: not the same call now, and not never.
-  expect(projectAnalysisError(error)).toMatchObject({
-    code: "cleanup_incomplete",
-    retryable: false,
-    retry_class: "change_first",
-  });
+  expect(projectAnalysisError(normalized)).toMatchObject({ retryable: true });
 });
 
 it("retains compiler facts and cleanup dependency through capture finalization", () => {
@@ -287,26 +269,4 @@ it("inherits primary diagnostics without duplicating finalization history", asyn
     cleanup_report: cleanupReport,
   });
   expect(projected.details).not.toHaveProperty("cleanup_history");
-});
-
-it("keeps the primary's own execution failure when cleanup stays incomplete", () => {
-  const composed = analysisErrorWithCleanupFailure(
-    new ProcessCaptureError("read failed", {
-      executionFailure: "metadata read failed",
-    }),
-    new ProviderCleanupError(
-      "process",
-      ["/tmp/capture-root"],
-      { reason: "remove failed" },
-      { operation: "capture_process" },
-    ),
-    "capture_process",
-  );
-  const projected = projectAnalysisError(composed);
-  expect(projected.code).toBe("cleanup_incomplete");
-  expect(projected.details).toMatchObject({
-    cleanup: "incomplete",
-    execution_failure: "metadata read failed",
-  });
-  releaseOwnedCleanup(composed);
 });

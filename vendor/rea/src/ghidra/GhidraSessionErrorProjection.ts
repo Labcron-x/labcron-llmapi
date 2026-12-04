@@ -154,7 +154,7 @@ const projectPrimarySessionError = (
         failure.cause.message,
         {
           ...context,
-          retry: "same_call",
+          retryable: true,
           userMessage: `${failure.cause.message}. Sessions share a checkpointed target; one at a time saves it.`,
           remediationAction: ghidraCheckpointSaveWaitRecovery(
             failure.cause.wait,
@@ -171,7 +171,7 @@ const projectPrimarySessionError = (
         failure.cause.message,
         {
           ...context,
-          retry: "change_first",
+          retryable: false,
           userMessage: `${failure.cause.message}.`,
           remediationAction:
             "Reopen the target: call open_binary again for this path, or rerun the CLI command. The current checkpoint is intact and REA_GHIDRA_CHECKPOINT_DIR needs no change.",
@@ -306,15 +306,16 @@ const projectPrimarySessionError = (
   if (typeEdit !== undefined)
     return new AnalysisInputError(
       operation,
-      typeEdit.recovery === undefined
-        ? context
-        : {
-            ...context,
-            userMessage: failure.message,
-            remediationAction: typeEdit.recovery.action,
-            conformsToInputContract: true,
-            related: { operations: typeEdit.recovery.operations },
-          },
+      {
+        ...context,
+        ...(typeEdit.recovery === undefined
+          ? {}
+          : {
+              remediationAction: typeEdit.recovery.action,
+              conformsToInputContract: true,
+              related: { operations: typeEdit.recovery.operations },
+            }),
+      },
       [
         {
           path: [typeEdit.field],
@@ -497,50 +498,6 @@ const projectPrimarySessionError = (
       ...context,
       userMessage: failure.message,
     });
-  // The bridge reports not_found only for a `document` that is not the
-  // open program; the caller selects the current one.
-  if (failure.kind === "remote" && failure.remoteCode === "not_found")
-    return new AnalysisInputError(
-      operation,
-      {
-        ...context,
-        userMessage: failure.message,
-        remediationAction:
-          "Call list_documents for the open program's name, or omit document to use the current program, then retry.",
-        conformsToInputContract: true,
-        related: { operations: ["list_documents"] },
-      },
-      [
-        {
-          path: ["document"],
-          reason: "invalid_value",
-          message: failure.message,
-        },
-      ],
-    );
-  // A lookup the bridge could not resolve is a valid request about the
-  // current inventory; only a request the bridge rejected as malformed is
-  // left to the input schema.
-  if (failure.kind === "remote" && failure.remoteCode === "ambiguous")
-    return new AnalysisInputError(
-      operation,
-      {
-        ...context,
-        userMessage: failure.message,
-        remediationAction:
-          "Select an item the current Ghidra inventory reports (list_procedures, search_procedures, list_names or list_strings), then retry. A miss leaves its presence in the artifact unknown.",
-        conformsToInputContract: true,
-        related: {
-          operations: [
-            "list_procedures",
-            "search_procedures",
-            "list_names",
-            "list_strings",
-          ],
-        },
-      },
-      [{ path: [], reason: "invalid_value", message: failure.message }],
-    );
   if (failure.kind === "remote" && isGhidraInputFailureCode(failure.remoteCode))
     return new AnalysisInputError(operation, context, [
       { path: [], reason: "invalid_value", message: failure.message },

@@ -1,5 +1,4 @@
 import { createCommandCli } from "../../support/cli/commandCli.js";
-import { expectProcessRunning } from "../../support/process/observePosixProcess.js";
 import { cliCommand } from "../../../src/cli/commandRegistry.js";
 import { execFileSync, type ChildProcess } from "node:child_process";
 import { rizinDebugMcpServer } from "../../fixtures/debuggerMcp.js";
@@ -273,7 +272,7 @@ const expectRunningOnTerminal = async (
   pid: number,
   terminal: Terminal,
 ): Promise<void> => {
-  await expectProcessRunning(pid);
+  expect(() => process.kill(pid, 0)).not.toThrow();
   const [stdin, selected] = await Promise.all([
     stat(`/proc/${String(pid)}/fd/0`),
     stat(terminal.path),
@@ -364,9 +363,7 @@ linuxIt.each([
       });
 
       expect(closed.isError, JSON.stringify(closed)).not.toBe(true);
-      expect(closed.structuredContent).toEqual({
-        target_state: staysRunning ? "detached" : "exited",
-      });
+      expect(closed.structuredContent).toEqual({ target_state: "unknown" });
       expect(manager.status(sessionId)).toBeUndefined();
       expect(await current.commands()).toEqual(DETACH_COMMANDS);
       expect(current.terminal.output()).not.toContain("__REA_");

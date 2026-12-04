@@ -26,15 +26,13 @@ import type { AnalysisError } from "../domain/analysisErrorBase.js";
 import type { Evidence } from "../domain/evidence.js";
 import type { JsonValue } from "../domain/jsonValue.js";
 import { isRecord } from "../kernel/isRecord.js";
-import { ok, type Result } from "../domain/result.js";
-import { parseAnalysisInput } from "../application/AnalysisInput.js";
+import { err, ok, type Result } from "../domain/result.js";
+import { analysisInputErrorFromIssues } from "../domain/inputIssueProjection.js";
 import type { EvidenceMcpServer } from "./EvidenceMcpServer.js";
 import type { ToolResultEncoding } from "./toolResultEncoding.js";
-import type { OverflowRecovery } from "./ToolResultDelivery.js";
 import { logToolExecution } from "./toolLogging.js";
 import type { WithAdmittedAnalysis } from "./analysisAdmission.js";
 import { runAdmittedToolOperation } from "./admittedToolOperation.js";
-import { sessionRefusalError } from "../application/binary/sessionAdmission.js";
 import type { BinarySessionPort } from "../application/binary/BinarySessionPort.js";
 import type { InvestigationWorkflowExecution } from "../application/investigation/InvestigationWorkflows.js";
 import { withAdmittedAnalysis as sessionAdmission } from "./analysisAdmission.js";
@@ -132,13 +130,17 @@ export const createRetainedSummaryToolHandler = <
             )
           : inspected;
       }
-      const parsed = parseAnalysisInput(
-        contract.name,
-        rawInput,
-        contract.inputSchema,
-      );
-      if (!parsed.ok) return parsed;
-      const { detail, view } = parsed.value;
+      const parsed = contract.inputSchema.safeParse(rawInput);
+      if (!parsed.success)
+        return err(
+          analysisInputErrorFromIssues(
+            contract.name,
+            parsed.error.issues,
+            rawInput,
+            { cause: parsed.error },
+          ),
+        );
+      const { detail, view } = parsed.data;
       if (detail === "summary") {
         const ready = requireAnalysisViewRetention(contract.name, retention);
         if (!ready.ok) return ready;
@@ -216,6 +218,17 @@ export interface ValueToolRequest {
 }
 
 /**
+ * A value that commits a record, with the receipt an overflowing response
+ * names so the caller still learns what was committed.
+ */
+export class CommittedValue {
+  constructor(
+    readonly value: JsonValue,
+    readonly receipt: Readonly<Record<string, JsonValue>>,
+  ) {}
+}
+
+/**
  * Smaller forms of a value, offered in order when the complete value does not
  * fit the response budget. Each keeps the contract's result shape.
  */
@@ -224,19 +237,11 @@ export type ValueAlternatives = (
   budgetBytes: number,
 ) => Iterable<JsonValue>;
 
-/**
- * A value with the delivery facts only its producer knows: what a caller can
- * do when the value does not fit one response (a committed record's receipt,
- * say), and smaller forms of the value to deliver first, in order, each in
- * the contract's result shape.
- */
-export class DeclaredValue {
+/** A value delivered complete when it fits, or as its first fitting alternative. */
+export class ReducibleValue {
   constructor(
     readonly value: JsonValue,
-    readonly declared: {
-      readonly overflow?: OverflowRecovery;
-      readonly alternatives?: ValueAlternatives;
-    },
+    readonly alternatives: ValueAlternatives,
   ) {}
 }
 
@@ -264,7 +269,7 @@ export class DetailedFailure {
 
 /** What a value workflow returns. */
 export type ValueOutcome = Result<
-  JsonValue | DeclaredValue | ForwardedValue,
+  JsonValue | CommittedValue | ReducibleValue | ForwardedValue,
   AnalysisError | DetailedFailure
 >;
 
@@ -317,19 +322,26 @@ export const createValueToolHandler =
                 recordEvidence,
               );
         const { value } = result;
-        return value instanceof DeclaredValue
+        return value instanceof CommittedValue
           ? server.delivery.toCallToolResult(
               ok(value.value),
               contract,
-              value.declared,
+              value.receipt,
             )
-          : value instanceof ForwardedValue
-            ? server.delivery.toForwardedToolResult(
+          : value instanceof ReducibleValue
+            ? server.delivery.toCallToolResult(
                 ok(value.value),
                 contract,
-                value.content,
+                {},
+                value.alternatives,
               )
-            : server.delivery.toCallToolResult(ok(value), contract);
+            : value instanceof ForwardedValue
+              ? server.delivery.toForwardedToolResult(
+                  ok(value.value),
+                  contract,
+                  value.content,
+                )
+              : server.delivery.toCallToolResult(ok(value), contract);
       },
     );
 
@@ -541,14 +553,6 @@ export const createAnalysisToolHandler =
       contract.name,
       signal,
       async (analysis) => {
-        // A composed workflow is refused as a whole, as binary_session
-        // reports it, not through each child operation it would dispatch.
-        const refusal = server.toolAdmission?.(contract.name);
-        if (refusal !== undefined)
-          return server.delivery.toErrorToolResult(
-            sessionRefusalError(contract.name, refusal),
-            contract.returnsTargetContent,
-          );
         const progress = createOperationProgress(
           mcpProgressReporter(context),
           contract.name,

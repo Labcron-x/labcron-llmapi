@@ -10,10 +10,6 @@ import { cleanupOwnedProcessGroup } from "../../src/process/ProcessOwnership.js"
 import { prepareProcessOwnershipInspection } from "../../src/process/ProcessOwnershipObservation.js";
 import { stopProviderProcessFixture } from "../fixtures/providerProcess.js";
 import { phaseGate } from "../support/lifecycleHarness.js";
-import {
-  processHasStopped,
-  expectProcessRunning,
-} from "../support/process/observePosixProcess.js";
 import { projectAnalysisError } from "../../src/domain/analysisErrorProjection.js";
 import {
   createTestWorkspace,
@@ -124,7 +120,7 @@ it.runIf(supportedHost)(
     if (pid === undefined)
       throw new Error("The fixture did not acquire a process");
     const workerPid = pid;
-    await expectProcessRunning(workerPid);
+    expect(() => process.kill(workerPid, 0)).not.toThrow();
     expect(await readFile(join(ownedPath, "object.snapshot"), "utf8")).toBe(
       "source-owned-seam-bytes",
     );
@@ -142,7 +138,7 @@ it.runIf(supportedHost)(
     await expect(provider.close()).rejects.toMatchObject({
       cleanupIncomplete: true,
     });
-    expect(await processHasStopped(workerPid)).toBe(true);
+    expect(() => process.kill(workerPid, 0)).toThrow();
     expect(result.error.cleanupResources).toEqual([ownedPath]);
     expect(result.error.cleanupIncomplete).toBe(true);
     rootRemovalAllowed = true;

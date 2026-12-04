@@ -5,9 +5,9 @@ from pathlib import Path
 import json
 import sys
 import xml.etree.ElementTree as ET
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from website import SOCIAL_FIGURES, SITE_ORIGIN, indexable_pages, page_url, write_download_member
+from website import SOCIAL_FIGURES, SITE_ORIGIN, PageMetadata, page_url
 from website_agents import prepare_discovery, prepare_markdown
 
 
@@ -26,7 +26,11 @@ def prepare_sitemap(site):
     namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
     ET.register_namespace("", namespace)
     sitemap = ET.Element(f"{{{namespace}}}urlset")
-    for path, _, _ in indexable_pages(site):
+    for path in sorted(site.rglob("*.html")):
+        policy = PageMetadata()
+        policy.feed(path.read_text(encoding="utf-8"))
+        if policy.noindex:
+            continue
         entry = ET.SubElement(sitemap, f"{{{namespace}}}url")
         ET.SubElement(
             entry, f"{{{namespace}}}loc"
@@ -77,7 +81,15 @@ def prepare_notes_example(site):
     contents = BytesIO()
     with ZipFile(contents, "w") as archive:
         for name in EXAMPLE_FILES:
-            write_download_member(archive, f"notes-example/{name}", (source / name).read_bytes(), compresslevel=9)
+            entry = ZipInfo(f"notes-example/{name}", (1980, 1, 1, 0, 0, 0))
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(
+                entry,
+                (source / name).read_bytes(),
+                compress_type=ZIP_DEFLATED,
+                compresslevel=9,
+            )
     destination = site / "examples/notes-example.zip"
     destination.write_bytes(contents.getvalue())
     print(f"Prepared examples/notes-example.zip ({len(EXAMPLE_FILES)} files).")

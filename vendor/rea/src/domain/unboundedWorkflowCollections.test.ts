@@ -87,16 +87,7 @@ it("accepts complete residual unknown evidence, probe, and relationship lists", 
       ...recordInput,
       supporting_evidence_ids: ["not-an-evidence-id"],
     }),
-  ).toThrow(
-    expect.objectContaining({
-      issues: [
-        expect.objectContaining({
-          path: ["supporting_evidence_ids", 0],
-          code: "invalid_format",
-        }),
-      ],
-    }),
-  );
+  ).toThrow();
 });
 
 it("correlates every supplied mapping and accepts complete comparison lists", () => {

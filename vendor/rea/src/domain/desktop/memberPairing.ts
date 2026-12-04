@@ -11,11 +11,11 @@ import {
 } from "./attributeRank.js";
 import {
   isPositionalKey,
-  memberPositionKeys,
   numberedInOrder,
+  positionalKeys,
+  savePositionKeys,
 } from "./positionalKeys.js";
 import {
-  attributesOf,
   childCandidates,
   condition,
   countUnspelledPairs,
@@ -65,7 +65,7 @@ const pairsOf = (paired: readonly (Attribute & { tier: number })[]) =>
  * from its own elements; last, an id the app generates (`isGeneratedId`), as
  * Freeplane's `ID_329023692`, or a GUID in any attribute, as VYM's `uuid`,
  * after an identifier numbering the members by save position
- * (`memberPositionKeys`), as Parley's `<entry id="6">`, where a child's text
+ * (`savePositionKeys`), as Parley's `<entry id="6">`, where a child's text
  * names the member.
  * All are counted over every sibling, so a selector several siblings match
  * is never taken for one naming a member alone; but an element with
@@ -85,8 +85,10 @@ const candidatesOf = (
   if (!isRecord(member)) return undefined;
   const name = own(member, "name");
   if (typeof name !== "string" || !selectable(name)) return undefined;
-  const attributes = json ? [] : Object.entries(attributesOf(member));
-  const usable = attributes.flatMap(([key, value]) =>
+  const attributes = json ? undefined : own(member, "attributes");
+  const usable = (
+    isRecord(attributes) ? Object.entries(attributes) : []
+  ).flatMap(([key, value]) =>
     typeof value === "string" &&
     attributeName(key) &&
     selectable(value) &&
@@ -240,6 +242,12 @@ const renamed = (newer: JsonValue, older: JsonValue) => {
     JSON.stringify(own(newer, "children")) ===
       JSON.stringify(own(older, "children"))
   );
+};
+
+/** An element's attributes; none for any other value. */
+const attributesOf = (member: JsonValue) => {
+  const attributes = isRecord(member) ? own(member, "attributes") : undefined;
+  return isRecord(attributes) ? attributes : {};
 };
 
 /** One version's members as a pairing reads and fills them. */
@@ -411,7 +419,7 @@ interface PairedSide {
  * element renamed by another selector (`pairRenamed`). One with no partner
  * keeps its first selector naming it alone and nothing in the other version.
  * Members left without a selector are keyed and paired by position; so is an
- * identifier the app numbers by position, as `memberPositionKeys` finds. Given
+ * identifier the app numbers by position, as `positionalKeys` finds. Given
  * the list's `place`, a pair its tag alone names also gets a
  * `holdingCondition` (`holdTagOnly`).
  */
@@ -422,46 +430,63 @@ const pairElements = (
   json = false,
 ): { readonly newer: PairedSide; readonly older: PairedSide } => {
   const names = new Map<string, number>();
-  const { positional, saved } = memberPositionKeys(newer, older);
-  const prepare = (members: readonly JsonValue[]) => {
-    const candidates = members.map((member) =>
-      candidatesOf(member, names, positional, saved, json),
-    );
-    return {
-      members,
-      candidates,
-      counts: countIds(candidates),
-      keys: members.map<string | undefined>(() => undefined),
-      partners: members.map<number | undefined>(() => undefined),
-    } satisfies Pairing;
-  };
-  const current = prepare(newer);
-  const prior = prepare(older);
-  countUnspelledPairs([current, prior]);
+  const positional = positionalKeys(newer, older);
+  const saved = savePositionKeys(newer, older);
+  const newCandidates = newer.map((member) =>
+    candidatesOf(member, names, positional, saved, json),
+  );
+  const oldCandidates = older.map((member) =>
+    candidatesOf(member, names, positional, saved, json),
+  );
+  const newCounts = countIds(newCandidates);
+  const oldCounts = countIds(oldCandidates);
+  countUnspelledPairs([
+    { members: newer, candidates: newCandidates, counts: newCounts },
+    { members: older, candidates: oldCandidates, counts: oldCounts },
+  ]);
   const count = (counts: ReadonlyMap<string, number>, id: string) =>
     counts.get(id) ?? 0;
   const oldById = new Map<string, number>();
-  prior.candidates.forEach((candidates, index) => {
+  oldCandidates.forEach((candidates, index) => {
     for (const at of candidates === undefined ? [] : pairingOrder(candidates)) {
       const id = candidates?.ids[at] ?? "";
-      if (count(prior.counts, id) === 1) oldById.set(id, index);
+      if (count(oldCounts, id) === 1) oldById.set(id, index);
     }
   });
-  current.candidates.forEach((candidates, index) => {
+  const newKeys: (string | undefined)[] = newer.map(() => undefined);
+  const oldKeys: (string | undefined)[] = older.map(() => undefined);
+  const newPartners: (number | undefined)[] = newer.map(() => undefined);
+  const oldPartners: (number | undefined)[] = older.map(() => undefined);
+  newCandidates.forEach((candidates, index) => {
     if (candidates === undefined) return;
     for (const at of pairingOrder(candidates)) {
       const id: string = candidates.ids[at] ?? "";
-      const match =
-        count(current.counts, id) === 1 ? oldById.get(id) : undefined;
-      if (match === undefined || prior.partners[match] !== undefined) continue;
-      current.keys[index] = prior.keys[match] = selectorAt(candidates, at);
-      current.partners[index] = match;
-      prior.partners[match] = index;
+      const match = count(newCounts, id) === 1 ? oldById.get(id) : undefined;
+      if (match === undefined || oldPartners[match] !== undefined) continue;
+      newKeys[index] = oldKeys[match] = selectorAt(candidates, at);
+      newPartners[index] = match;
+      oldPartners[match] = index;
       return;
     }
   });
-  pairRenamed(current, prior);
-  if (place !== undefined) holdTagOnly(current, prior, place);
+  const sides = [
+    {
+      members: newer,
+      candidates: newCandidates,
+      counts: newCounts,
+      keys: newKeys,
+      partners: newPartners,
+    },
+    {
+      members: older,
+      candidates: oldCandidates,
+      counts: oldCounts,
+      keys: oldKeys,
+      partners: oldPartners,
+    },
+  ] as const;
+  pairRenamed(...sides);
+  if (place !== undefined) holdTagOnly(...sides, place);
   /**
    * The first selector naming a member alone in its version and nothing in
    * the other; by a child's text only where the list's length changed, since
@@ -480,25 +505,27 @@ const pairElements = (
       .findIndex((id) => count(here, id) === 1 && count(there, id) === 0);
     return at < 0 ? undefined : selectorAt(candidates, at);
   };
-  for (const [here, there] of [
-    [current, prior],
-    [prior, current],
-  ] as const)
-    here.candidates.forEach((candidates, index) => {
-      here.keys[index] ??= unmatched(candidates, here.counts, there.counts);
-    });
+  newCandidates.forEach((candidates, index) => {
+    newKeys[index] ??= unmatched(candidates, newCounts, oldCounts);
+  });
+  oldCandidates.forEach((candidates, index) => {
+    oldKeys[index] ??= unmatched(candidates, oldCounts, newCounts);
+  });
   for (let index = 0; index < Math.min(newer.length, older.length); index += 1)
-    if (current.keys[index] === undefined && prior.keys[index] === undefined) {
-      current.partners[index] = index;
-      prior.partners[index] = index;
+    if (newKeys[index] === undefined && oldKeys[index] === undefined) {
+      newPartners[index] = index;
+      oldPartners[index] = index;
     }
-  const side = ({ keys, partners }: Pairing): PairedSide => ({
+  const side = (
+    keys: readonly (string | undefined)[],
+    partners: readonly (number | undefined)[],
+  ): PairedSide => ({
     keys: keys.map((key, index) => key ?? String(index)),
     partners,
   });
   return {
-    newer: side(current),
-    older: side(prior),
+    newer: side(newKeys, newPartners),
+    older: side(oldKeys, oldPartners),
   };
 };
 

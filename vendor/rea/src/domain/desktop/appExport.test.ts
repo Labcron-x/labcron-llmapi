@@ -20,16 +20,8 @@ import {
 } from "./appExport.js";
 import type { LaunchDocument } from "./seedDocument.js";
 
-const capturedHomePath = (
-  home: string,
-  state: Partial<DesktopApplicationCapture["state"]>,
-  applicationDirectories: readonly { readonly path: string }[] = [],
-) =>
-  capturedHomePlan({
-    host: { home },
-    application: { state_directories: applicationDirectories },
-    state,
-  } as unknown as DesktopApplicationCapture).homePath;
+const capturedHomePath = (capture: DesktopApplicationCapture) =>
+  capturedHomePlan(capture).homePath;
 
 const plan: DesktopAppExportPlan = {
   name: "mousepad",
@@ -493,9 +485,10 @@ it.each(["directory", "file", undefined] as const)(
 it("keeps a nested selection under the state path of a selected alias", () => {
   const home = "/home/ada";
   const state = `${home}/.config/geany`;
-  const path = capturedHomePath(
-    home,
-    {
+  const path = capturedHomePath({
+    host: { home },
+    application: { state_directories: [{ path: state }] },
+    state: {
       state_directories: [state],
       selected_paths: [
         { path: `${home}/settings`, physical: state, kind: "directory" },
@@ -506,8 +499,7 @@ it("keeps a nested selection under the state path of a selected alias", () => {
         },
       ],
     },
-    [{ path: state }],
-  );
+  } as unknown as DesktopApplicationCapture);
   expect(path(`${state}/profiles/work/geany.conf`)).toBe(
     ".config/geany/profiles/work/geany.conf",
   );
@@ -516,9 +508,10 @@ it("keeps a nested selection under the state path of a selected alias", () => {
 describe("capturedHomePath", () => {
   it("keeps the application's state directory when a selected link points to it", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(
-      home,
-      {
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [{ path: `${home}/.config/geany` }] },
+      state: {
         state_directories: [`${home}/.config/geany`],
         selected_paths: [
           {
@@ -528,8 +521,7 @@ describe("capturedHomePath", () => {
           },
         ],
       },
-      [{ path: `${home}/.config/geany` }],
-    );
+    } as unknown as DesktopApplicationCapture);
     expect(path(`${home}/.config/geany/geany.conf`)).toBe(
       ".config/geany/geany.conf",
     );
@@ -539,13 +531,17 @@ describe("capturedHomePath", () => {
     const home = "/home/ada";
     const physical = `${home}/settings/vendor`;
     const database = `${home}/data/books.db`;
-    const path = capturedHomePath(home, {
-      selected_paths: [
-        { path: `${home}/settings`, physical: `${home}/settings` },
-        { path: `${home}/.config/vendor`, physical },
-        { path: `${home}/Documents/linked.db`, physical: database },
-      ],
-    });
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [] },
+      state: {
+        selected_paths: [
+          { path: `${home}/settings`, physical: `${home}/settings` },
+          { path: `${home}/.config/vendor`, physical },
+          { path: `${home}/Documents/linked.db`, physical: database },
+        ],
+      },
+    } as unknown as DesktopApplicationCapture);
 
     expect(path(`${physical}/app.conf`)).toBe(".config/vendor/app.conf");
     expect(path(`${home}/Documents/note.txt`)).toBe("Documents/note.txt");
@@ -556,11 +552,15 @@ describe("capturedHomePath", () => {
 
   it("maps a database selected through a link together with its write-ahead log", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(home, {
-      selected_paths: [
-        { path: `${home}/.config/app.db`, physical: `${home}/data/app.db` },
-      ],
-    });
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [] },
+      state: {
+        selected_paths: [
+          { path: `${home}/.config/app.db`, physical: `${home}/data/app.db` },
+        ],
+      },
+    } as unknown as DesktopApplicationCapture);
     expect(path(`${home}/data/app.db`)).toBe(".config/app.db");
     expect(path(`${home}/data/app.db-wal`)).toBe(".config/app.db-wal");
     expect(path(`${home}/data/app.db-journal`)).toBe(".config/app.db-journal");
@@ -568,16 +568,18 @@ describe("capturedHomePath", () => {
 
   it("keeps a walked settings folder when a broader directory was also selected", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(
-      home,
-      {
+    const path = capturedHomePath({
+      host: { home },
+      application: {
+        state_directories: [{ path: `${home}/.config/notes` }],
+      },
+      state: {
         state_directories: [`${home}/settings/notes`],
         selected_paths: [
           { path: `${home}/settings`, physical: `${home}/settings` },
         ],
       },
-      [{ path: `${home}/.config/notes` }],
-    );
+    } as unknown as DesktopApplicationCapture);
 
     expect(path(`${home}/settings/notes/settings.ini`)).toBe(
       ".config/notes/settings.ini",
@@ -587,15 +589,19 @@ describe("capturedHomePath", () => {
 
   it("does not treat a database log name as a directory of other files", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(home, {
-      selected_paths: [
-        { path: `${home}/settings`, physical: `${home}/settings` },
-        {
-          path: `${home}/.config/notes`,
-          physical: `${home}/settings/notes`,
-        },
-      ],
-    });
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [] },
+      state: {
+        selected_paths: [
+          { path: `${home}/settings`, physical: `${home}/settings` },
+          {
+            path: `${home}/.config/notes`,
+            physical: `${home}/settings/notes`,
+          },
+        ],
+      },
+    } as unknown as DesktopApplicationCapture);
 
     expect(path(`${home}/settings/notes/settings.ini`)).toBe(
       ".config/notes/settings.ini",
@@ -607,16 +613,18 @@ describe("capturedHomePath", () => {
 
   it("moves a walked state database's logs with the database", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(
-      home,
-      {
+    const path = capturedHomePath({
+      host: { home },
+      application: {
+        state_directories: [{ path: `${home}/.notes-state.db` }],
+      },
+      state: {
         state_directories: [`${home}/settings/notes.db`],
         selected_paths: [
           { path: `${home}/settings`, physical: `${home}/settings` },
         ],
       },
-      [{ path: `${home}/.notes-state.db` }],
-    );
+    } as unknown as DesktopApplicationCapture);
 
     expect(path(`${home}/settings/notes.db`)).toBe(".notes-state.db");
     expect(path(`${home}/settings/notes.db-wal`)).toBe(".notes-state.db-wal");
@@ -627,14 +635,18 @@ describe("capturedHomePath", () => {
 
   it("keeps a selected file whose name ends in -journal", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(home, {
-      selected_paths: [
-        {
-          path: `${home}/.config/vendor/state`,
-          physical: `${home}/data/vendor-journal`,
-        },
-      ],
-    });
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [] },
+      state: {
+        selected_paths: [
+          {
+            path: `${home}/.config/vendor/state`,
+            physical: `${home}/data/vendor-journal`,
+          },
+        ],
+      },
+    } as unknown as DesktopApplicationCapture);
 
     expect(path(`${home}/data/vendor-journal`)).toBe(".config/vendor/state");
   });
@@ -643,14 +655,18 @@ describe("capturedHomePath", () => {
 describe("capturedHomePath outside the home", () => {
   it("keeps a database log when the database link leaves the home", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(home, {
-      selected_paths: [
-        {
-          path: `${home}/Documents/books.db`,
-          physical: "/mnt/data/books.db",
-        },
-      ],
-    });
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [] },
+      state: {
+        selected_paths: [
+          {
+            path: `${home}/Documents/books.db`,
+            physical: "/mnt/data/books.db",
+          },
+        ],
+      },
+    } as unknown as DesktopApplicationCapture);
 
     expect(path("/mnt/data/books.db")).toBe("Documents/books.db");
     expect(path("/mnt/data/books.db-wal")).toBe("Documents/books.db-wal");
@@ -661,15 +677,19 @@ describe("capturedHomePath outside the home", () => {
 
   it("keeps a database's own name for its log when a parent folder moves", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(home, {
-      selected_paths: [
-        { path: `${home}/.config/app`, physical: `${home}/settings` },
-        {
-          path: `${home}/settings/book.db`,
-          physical: `${home}/settings/book.db`,
-        },
-      ],
-    });
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [] },
+      state: {
+        selected_paths: [
+          { path: `${home}/.config/app`, physical: `${home}/settings` },
+          {
+            path: `${home}/settings/book.db`,
+            physical: `${home}/settings/book.db`,
+          },
+        ],
+      },
+    } as unknown as DesktopApplicationCapture);
 
     expect(path(`${home}/settings/book.db`)).toBe("settings/book.db");
     expect(path(`${home}/settings/book.db-wal`)).toBe("settings/book.db-wal");
@@ -681,17 +701,21 @@ describe("capturedHomePath outside the home", () => {
 
   it("keeps an ordinary file beside a selected directory in the parent folder", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(home, {
-      content_roots: [
-        `${home}/settings/work`,
-        `${home}/settings/work/notes.txt`,
-        `${home}/settings/work-journal`,
-      ],
-      selected_paths: [
-        { path: `${home}/.config/app`, physical: `${home}/settings` },
-        { path: `${home}/settings/work`, physical: `${home}/settings/work` },
-      ],
-    });
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [] },
+      state: {
+        content_roots: [
+          `${home}/settings/work`,
+          `${home}/settings/work/notes.txt`,
+          `${home}/settings/work-journal`,
+        ],
+        selected_paths: [
+          { path: `${home}/.config/app`, physical: `${home}/settings` },
+          { path: `${home}/settings/work`, physical: `${home}/settings/work` },
+        ],
+      },
+    } as unknown as DesktopApplicationCapture);
 
     expect(path(`${home}/settings/work-journal`)).toBe(
       ".config/app/work-journal",
@@ -700,20 +724,24 @@ describe("capturedHomePath outside the home", () => {
 
   it("keeps a neighbor of a selected directory recorded as a directory", () => {
     const home = "/home/ada";
-    const path = capturedHomePath(home, {
-      selected_paths: [
-        {
-          path: `${home}/.config/app`,
-          physical: `${home}/settings`,
-          kind: "directory",
-        },
-        {
-          path: `${home}/settings/work`,
-          physical: `${home}/settings/work`,
-          kind: "directory",
-        },
-      ],
-    });
+    const path = capturedHomePath({
+      host: { home },
+      application: { state_directories: [] },
+      state: {
+        selected_paths: [
+          {
+            path: `${home}/.config/app`,
+            physical: `${home}/settings`,
+            kind: "directory",
+          },
+          {
+            path: `${home}/settings/work`,
+            physical: `${home}/settings/work`,
+            kind: "directory",
+          },
+        ],
+      },
+    } as unknown as DesktopApplicationCapture);
 
     expect(path(`${home}/settings/work-journal`)).toBe(
       ".config/app/work-journal",

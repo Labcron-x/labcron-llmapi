@@ -236,12 +236,13 @@ export const loadBunStandaloneGraph = async (
       status: "present",
       failure: bunPayloadBytesLimit(claim.payloadLength, limits),
     };
-  const parsed = await readBunSuffix(
+  const suffix = await readExact(
     handle,
-    claim.payloadOffset,
-    claim.payloadLength,
+    claim.payloadOffset + claim.payloadLength - BUN_GRAPH_SUFFIX_BYTES,
+    BUN_GRAPH_SUFFIX_BYTES,
     signal,
   );
+  const parsed = readBunSuffix(suffix, claim.payloadLength);
   if (!parsed.ok) return { status: "present", failure: parsed.error };
   const offsets = parsed.value;
   return {
@@ -408,13 +409,13 @@ const evaluateSection = async (
       legacyLength >= BUN_GRAPH_SUFFIX_BYTES &&
       legacyLength + 4 <= claim.available
     ) {
-      const suffix = await readBunSuffix(
+      const suffix = await readExact(
         handle,
-        claim.fileOffset + 4,
-        legacyLength,
+        claim.fileOffset + 4 + legacyLength - BUN_GRAPH_SUFFIX_BYTES,
+        BUN_GRAPH_SUFFIX_BYTES,
         signal,
       );
-      if (suffix.ok) {
+      if (readBunSuffix(suffix, legacyLength).ok) {
         prefixBytes = 4;
         payloadLength = BigInt(legacyLength);
       }
@@ -430,7 +431,13 @@ const evaluateSection = async (
   const payloadOffset = claim.fileOffset + prefixBytes;
   // The legacy width is selected only after its suffix has been validated.
   if (prefixBytes === BUN_LENGTH_PREFIX_BYTES) {
-    const parsed = await readBunSuffix(handle, payloadOffset, length, signal);
+    const suffix = await readExact(
+      handle,
+      payloadOffset + length - BUN_GRAPH_SUFFIX_BYTES,
+      BUN_GRAPH_SUFFIX_BYTES,
+      signal,
+    );
+    const parsed = readBunSuffix(suffix, length);
     if (!parsed.ok) return presentFailure(parsed.error);
   }
   if (claim.loadCommandsFailure !== undefined)
@@ -514,18 +521,12 @@ const graphPayloadLength = (offsets: BinaryReader): bigint =>
   offsets.word(0, 64) + BigInt(BUN_GRAPH_SUFFIX_BYTES);
 
 /** Validate framing before exposing the Offsets record at the end of a graph. */
-const readBunSuffix = async (
-  handle: FileHandle,
-  payloadOffset: number,
+const readBunSuffix = (
+  suffix: Buffer,
   payloadLength: number,
-  signal?: AbortSignal,
-): Promise<Result<BinaryReader, ArtifactReaderFailure>> => {
-  const suffix = await readExact(
-    handle,
-    payloadOffset + payloadLength - BUN_GRAPH_SUFFIX_BYTES,
-    BUN_GRAPH_SUFFIX_BYTES,
-    signal,
-  );
+): Result<BinaryReader, ArtifactReaderFailure> => {
+  if (suffix.length < BUN_GRAPH_SUFFIX_BYTES)
+    return err(bunTruncatedFailure("trailer is truncated"));
   if (!suffix.subarray(BUN_OFFSETS_BYTES).equals(BUN_TRAILER))
     return err(bunFormatFailure("trailer does not match the Bun sentinel"));
   const offsets = new BinaryReader(

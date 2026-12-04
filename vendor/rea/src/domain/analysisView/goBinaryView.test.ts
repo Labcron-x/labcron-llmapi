@@ -132,33 +132,6 @@ it("revalidates the parent subject after immutable Go report facts have been cac
   ).toBe(false);
 });
 
-const buildInfo = (
-  names: readonly string[],
-): NonNullable<GoBinary["build_info"]> => ({
-  header_offset: 0,
-  encoding: "inline",
-  go_version: null,
-  go_version_bytes_base64: "",
-  module_text: null,
-  module_bytes_base64: "",
-  version_location: { offset: 32, bytes: 0 },
-  module_location: { offset: 32, bytes: 0 },
-  module: {
-    path: null,
-    main: null,
-    dependencies: names.map((path) => ({
-      path,
-      version: "v1.0.0",
-      sum: null,
-      replacement: null,
-    })),
-    settings: names.map((key) => ({ key, value: "value" })),
-    unparsed_lines: [],
-    unparsed_line_bytes_base64: [],
-    complete: true,
-  },
-});
-
 it.each(["dependencies", "settings"] as const)(
   "reports decoded empty Go %s as fully examined",
   (collection) => {
@@ -167,7 +140,25 @@ it.each(["dependencies", "settings"] as const)(
         ...parent(),
         normalizedResult: {
           ...report,
-          build_info: buildInfo([]),
+          build_info: {
+            header_offset: 0,
+            encoding: "inline",
+            go_version: null,
+            go_version_bytes_base64: "",
+            module_text: null,
+            module_bytes_base64: "",
+            version_location: { offset: 32, bytes: 0 },
+            module_location: { offset: 32, bytes: 0 },
+            module: {
+              path: null,
+              main: null,
+              dependencies: [],
+              settings: [],
+              unparsed_lines: [],
+              unparsed_line_bytes_base64: [],
+              complete: true,
+            },
+          },
         },
       },
       { kind: "go", collection, offset: 3, limit: 1 },
@@ -190,7 +181,30 @@ it.each(["dependencies", "settings"] as const)(
 const indexedNames = ["keep-0", "drop-1", "keep-2", "keep-3", "keep-4"];
 const indexedReport: GoBinary = {
   ...report,
-  build_info: buildInfo(indexedNames),
+  build_info: {
+    header_offset: 0,
+    encoding: "inline",
+    go_version: null,
+    go_version_bytes_base64: "",
+    module_text: null,
+    module_bytes_base64: "",
+    version_location: { offset: 32, bytes: 0 },
+    module_location: { offset: 32, bytes: 0 },
+    module: {
+      path: null,
+      main: null,
+      dependencies: indexedNames.map((path) => ({
+        path,
+        version: "v1.0.0",
+        sum: null,
+        replacement: null,
+      })),
+      settings: indexedNames.map((key) => ({ key, value: "value" })),
+      unparsed_lines: [],
+      unparsed_line_bytes_base64: [],
+      complete: true,
+    },
+  },
   string_literals: {
     evidence_kind: "inferred",
     items: indexedNames.map((value, index) => ({

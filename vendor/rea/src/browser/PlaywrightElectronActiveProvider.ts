@@ -164,12 +164,7 @@ export class PlaywrightElectronActiveProvider implements ElectronActiveObservati
           readFuseImage: this.readFuseImage,
         },
       ).catch((cause: unknown) => {
-        throw electronFuseFailure(
-          cause,
-          input.executable_path,
-          OPERATION,
-          "executable_path",
-        );
+        throw electronFuseFailure(cause, input.executable_path, OPERATION);
       });
       try {
         await runWithExecutionLimits(

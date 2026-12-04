@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { declaredCheckedPattern } from "../domain/schemaConstraints.js";
+import { declaredTokenPattern } from "../domain/schemaConstraints.js";
 import { decimalTokenPattern } from "./decimalTokenPattern.js";
 
 /** Decimal integer argv text. Leading zeros stay decimal; `0x` and exponent spellings do not. */
@@ -14,7 +14,7 @@ type DecimalWrapper =
     };
 
 const decimalToken = (domain: z.ZodNumber) =>
-  declaredCheckedPattern(
+  declaredTokenPattern(
     z.string().regex(DECIMAL_INTEGER_TOKEN, "Expected a decimal integer"),
     new RegExp(decimalTokenPattern(domain), "u"),
   )
@@ -52,21 +52,43 @@ const numericStack = (
   for (;;) {
     if (description === undefined && current.description !== undefined)
       description = current.description;
-    if (current instanceof z.ZodDefault || current instanceof z.ZodPrefault)
+    if (current instanceof z.ZodDefault) {
       wrappers.push({
-        kind: current instanceof z.ZodDefault ? "default" : "prefault",
+        kind: "default",
         value: current.parse(undefined) as number | null,
       });
-    else if (current instanceof z.ZodOptional)
+      current = unwrapSchema(current);
+      continue;
+    }
+    if (current instanceof z.ZodPrefault) {
+      wrappers.push({
+        kind: "prefault",
+        value: current.parse(undefined) as number | null,
+      });
+      current = unwrapSchema(current);
+      continue;
+    }
+    if (current instanceof z.ZodOptional) {
       wrappers.push({ kind: "optional" });
-    else if (current instanceof z.ZodExactOptional)
+      current = unwrapSchema(current);
+      continue;
+    }
+    if (current instanceof z.ZodExactOptional) {
       wrappers.push({ kind: "exactOptional" });
-    else if (current instanceof z.ZodNullable)
+      current = unwrapSchema(current);
+      continue;
+    }
+    if (current instanceof z.ZodNullable) {
       wrappers.push({ kind: "nullable" });
-    else if (current instanceof z.ZodReadonly)
+      current = unwrapSchema(current);
+      continue;
+    }
+    if (current instanceof z.ZodReadonly) {
       wrappers.push({ kind: "readonly" });
-    else break;
-    current = unwrapSchema(current);
+      current = unwrapSchema(current);
+      continue;
+    }
+    break;
   }
   return current instanceof z.ZodNumber
     ? { core: current, wrappers, description }

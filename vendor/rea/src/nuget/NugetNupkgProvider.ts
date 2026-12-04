@@ -7,7 +7,6 @@ import {
   projectStableArtifactFailure,
   translateArtifactFailure,
   withStableArtifactHandle,
-  selectedFileRequirement,
 } from "../resources/index.js";
 import {
   isParseLimit,
@@ -32,20 +31,13 @@ import { parseNugetNupkg } from "./NugetNupkgParser.js";
 
 const OPERATION = "inspect_nuget_nupkg";
 
-/**
- * The typed limit of an exhausted per-call budget, so the shared refusal
- * owner states the recovery. The parser names a requirement only when the
- * package declares it, so a present one is the `required_value`.
- */
-const budgetRecovery = (
-  parameter: NugetNupkgBudget,
-  selected: number,
-  required?: number | bigint,
-) => ({
-  limit: {
-    ...nugetNupkgBudgetLimit(parameter, selected),
-    ...(typeof required === "number" ? { required_value: required } : {}),
-  },
+/** The refusal options for an exhausted per-call budget. */
+const budgetRecovery = (parameter: NugetNupkgBudget, selected: number) => ({
+  limit: nugetNupkgBudgetLimit(parameter, selected),
+  remediationAction:
+    selected >= NUGET_NUPKG_BUDGETS[parameter].maximum
+      ? `${parameter} is at this operation's maximum of ${String(NUGET_NUPKG_BUDGETS[parameter].maximum)}; select a complete artifact within that bound.`
+      : `Raise ${parameter} above ${String(selected)}, up to ${String(NUGET_NUPKG_BUDGETS[parameter].maximum)}, or select a smaller artifact. The budget applies on the next call; repeating the unchanged request does not raise it.`,
 });
 
 const nupkgFailure = (
@@ -79,11 +71,7 @@ const nupkgFailure = (
               retryable: false,
               ...(parameter === undefined
                 ? {}
-                : budgetRecovery(
-                    parameter,
-                    failure.failure.limit.maximum,
-                    failure.failure.limit.required,
-                  )),
+                : budgetRecovery(parameter, failure.failure.limit.maximum)),
             },
           );
         }
@@ -125,10 +113,7 @@ const nupkgFailure = (
           ),
           {
             retryable: false,
-            limit: {
-              ...nugetNupkgBudgetLimit("max_file_bytes", input.max_file_bytes),
-              ...selectedFileRequirement(failure),
-            },
+            ...budgetRecovery("max_file_bytes", input.max_file_bytes),
           },
         ),
       unclassified: (failure) =>

@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { analysisViewPageFields } from "./analysisViewPageFields.js";
 import { z } from "zod";
 import { prefixedDigestSchema } from "../digests.js";
@@ -6,6 +5,7 @@ import { applicationCoverageSchema } from "../javascript/javascriptApplicationEv
 import {
   applicationEdgeSchema,
   applicationNodeSchema,
+  type ApplicationEdge,
   type ApplicationNode,
 } from "../javascript/javascriptApplicationGraphSchemas.js";
 import {
@@ -16,7 +16,7 @@ import { ok } from "../result.js";
 import {
   boundedViewMessages,
   completeWithinViewCoverage,
-  selectedViewPage,
+  pageViewCoverage,
 } from "./analysisViewCoverage.js";
 import { invalidAnalysisView } from "./analysisViewErrors.js";
 import {
@@ -208,34 +208,39 @@ const tracePage = <Shared extends object>(
   view: FeatureTraceViewRequest,
   shared: Shared,
 ) => {
-  const pageOf = <View extends FeatureTraceViewRequest, Source, Row>(
+  const pageOf = <View extends FeatureTraceViewRequest, Row>(
     selection: View,
-    rows: readonly Source[],
-    matches: ((row: Source) => boolean) | undefined,
-    project: (row: Source) => Row,
+    { rows, total }: { readonly rows: Row[]; readonly total: number },
   ) => ({
     kind: "feature-trace" as const,
     view: selection,
     ...shared,
-    ...selectedViewPage(
-      selection.offset,
-      selectViewRows(rows, selection, matches, project),
-    ),
+    items: rows,
+    coverage: pageViewCoverage(selection.offset, rows.length, total),
   });
   if (view.collection === "seed_matches")
-    return pageOf(view, result.seed_matches, undefined, (row) => row);
+    return pageOf(
+      view,
+      selectViewRows(result.seed_matches, view, undefined, (row) => row),
+    );
   if (view.collection === "native_handoffs")
-    return pageOf(view, result.native_handoffs, undefined, (row) => row);
+    return pageOf(
+      view,
+      selectViewRows(result.native_handoffs, view, undefined, (row) => row),
+    );
   if (view.collection === "paths") {
     const nodes = filterSet(view.where.node_ids);
     const ends = filterSet<string>(view.where.end_kinds);
     return pageOf(
       view,
-      result.paths,
-      (path) =>
-        (ends === undefined || ends.has(path.end_kind)) &&
-        (nodes === undefined || path.node_ids.some((id) => nodes.has(id))),
-      (path) => path,
+      selectViewRows(
+        result.paths,
+        view,
+        (path) =>
+          (ends === undefined || ends.has(path.end_kind)) &&
+          (nodes === undefined || path.node_ids.some((id) => nodes.has(id))),
+        (path) => path,
+      ),
     );
   }
   const graph = result.graph;
@@ -244,13 +249,16 @@ const tracePage = <Shared extends object>(
     const relations = filterSet(view.where.relations);
     return pageOf(
       view,
-      graph?.edges ?? [],
-      (edge) =>
-        (relations === undefined || relations.has(edge.relation)) &&
-        (nodes === undefined ||
-          nodes.has(edge.source_node_id) ||
-          nodes.has(edge.target_node_id)),
-      (edge) => edge,
+      selectViewRows<ApplicationEdge, ApplicationEdge>(
+        graph?.edges ?? [],
+        view,
+        (edge) =>
+          (relations === undefined || relations.has(edge.relation)) &&
+          (nodes === undefined ||
+            nodes.has(edge.source_node_id) ||
+            nodes.has(edge.target_node_id)),
+        (edge) => edge,
+      ),
     );
   }
   const ids = filterSet(view.where.node_ids);
@@ -258,11 +266,14 @@ const tracePage = <Shared extends object>(
   const seeds = new Set(result.seed_matches.map(({ node_id: id }) => id));
   return pageOf(
     view,
-    graph?.nodes ?? [],
-    (node) =>
-      (ids === undefined || ids.has(node.node_id)) &&
-      (kinds === undefined || kinds.has(node.kind)),
-    (node) => nodeRow(node, seeds, view.include_observations),
+    selectViewRows(
+      graph?.nodes ?? [],
+      view,
+      (node) =>
+        (ids === undefined || ids.has(node.node_id)) &&
+        (kinds === undefined || kinds.has(node.kind)),
+      (node) => nodeRow(node, seeds, view.include_observations),
+    ),
   );
 };
 
@@ -289,7 +300,9 @@ export const projectFeatureTraceView = (
     ...(result.graph?.limitations ?? []),
   ];
   const shared = {
-    ...viewParentIdentity(parent, OPERATION),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: OPERATION,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: parent.artifact ?? null,
     limitations: boundedViewMessages(
       limitations,

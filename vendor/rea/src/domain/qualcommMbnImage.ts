@@ -510,6 +510,29 @@ const locatedHash = (row: ProgramRow): QualcommMbnHashSegment => ({
   fileSize: row.fileSize,
 });
 
+/**
+ * Hash segments after the first. The inspection reports one segment; the
+ * indexes are the parsed omission, and the strings name it for callers.
+ */
+const furtherHashSegmentReport = (
+  rows: readonly ProgramRow[],
+): {
+  readonly furtherHashSegments: readonly number[];
+  readonly limitations: readonly string[];
+} => {
+  const hashes = rows.filter((row) => row.segmentType === HASH_SEGMENT_TYPE);
+  const first = hashes[0];
+  if (first === undefined) return { furtherHashSegments: [], limitations: [] };
+  const rest = hashes.slice(1);
+  return {
+    furtherHashSegments: rest.map((row) => row.index),
+    limitations: rest.map(
+      (row) =>
+        `program header ${String(row.index)} is also a hash segment; REA reports program header ${String(first.index)}`,
+    ),
+  };
+};
+
 const hashHeaderRefusal = (
   row: ProgramRow,
   fileSize: number,
@@ -526,11 +549,12 @@ const hashHeaderRefusal = (
   return null;
 };
 
-const selectElfHashSegment = (
+/** Bytes of the first hash-segment header, or an inspection when none can be read. */
+export const qualcommMbnHashHeaderSpan = (
   prefix: Buffer,
   table: Buffer,
   fileSize: number,
-) => {
+): QualcommMbnByteSpan | QualcommMbnInspection => {
   const preface = readElfPreface(prefix, fileSize);
   if (preface.kind !== "preface") return preface;
   const rows = walkPrograms(table, preface);
@@ -543,35 +567,15 @@ const selectElfHashSegment = (
         "program header table could not be read; the hash segment is unknown",
       ]),
     );
-  const [first, ...rest] = rows.filter(
-    (row) => row.segmentType === HASH_SEGMENT_TYPE,
-  );
+  const first = rows.find((row) => row.segmentType === HASH_SEGMENT_TYPE);
+  const extras = furtherHashSegmentReport(rows);
   if (first === undefined)
-    return elfInspection(preface, null, null, elfFindings([], []));
-  return {
-    kind: "hash-segment" as const,
-    preface,
-    rows,
-    first,
-    extras: {
-      furtherHashSegments: rest.map((row) => row.index),
-      limitations: rest.map(
-        (row) =>
-          `program header ${String(row.index)} is also a hash segment; REA reports program header ${String(first.index)}`,
-      ),
-    },
-  };
-};
-
-/** Bytes of the first hash-segment header, or an inspection when none can be read. */
-export const qualcommMbnHashHeaderSpan = (
-  prefix: Buffer,
-  table: Buffer,
-  fileSize: number,
-): QualcommMbnByteSpan | QualcommMbnInspection => {
-  const selected = selectElfHashSegment(prefix, table, fileSize);
-  if (selected.kind !== "hash-segment") return selected;
-  const { preface, first, extras } = selected;
+    return elfInspection(
+      preface,
+      null,
+      null,
+      elfFindings([], extras.furtherHashSegments),
+    );
   const refusal = hashHeaderRefusal(first, fileSize);
   if (refusal !== null)
     return elfInspection(
@@ -733,13 +737,27 @@ export const inspectQualcommMbnElf = (input: {
   readonly hashOffset: number;
   readonly fileSize: number;
 }): QualcommMbnInspection => {
-  const selected = selectElfHashSegment(
-    input.prefix,
-    input.table,
-    input.fileSize,
-  );
-  if (selected.kind !== "hash-segment") return selected;
-  const { preface, rows, first, extras } = selected;
+  const preface = readElfPreface(input.prefix, input.fileSize);
+  if (preface.kind !== "preface") return preface;
+  const rows = walkPrograms(input.table, preface);
+  if (rows === null)
+    return elfInspection(
+      preface,
+      null,
+      null,
+      elfFindings([
+        "program header table could not be read; the hash segment is unknown",
+      ]),
+    );
+  const first = rows.find((row) => row.segmentType === HASH_SEGMENT_TYPE);
+  const extras = furtherHashSegmentReport(rows);
+  if (first === undefined)
+    return elfInspection(
+      preface,
+      null,
+      null,
+      elfFindings([], extras.furtherHashSegments),
+    );
   const located = locatedHash(first);
   const { offset, fileSize: segmentSize } = located;
   const remaining = input.fileSize - input.hashOffset;

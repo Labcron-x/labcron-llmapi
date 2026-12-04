@@ -124,7 +124,7 @@ it("preserves sibling operations, sibling reasons, and remediation action when r
       siblingReasons: {
         analyze_function: "analyze_function export failed",
       },
-      retry: "same_call",
+      retryable: true,
     },
   );
   const attributed = analysisClientFailureForOperation(
@@ -243,11 +243,7 @@ it("reattributes a provider-owned failure through the request facts it reports",
       super(`Example ${operation} failed`, options);
     }
     override ownPresentation(): AnalysisErrorOwnPresentation {
-      return {
-        code: "execution_failure",
-        category: "execution_failure",
-        retry: "never",
-      };
+      return { code: "execution_failure", category: "execution_failure" };
     }
     override providerRequest(): ProviderRequestFailure {
       return {

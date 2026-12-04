@@ -17,6 +17,7 @@ import {
   artifactPrimaryCleanupLeases,
 } from "./ArtifactReader.js";
 import { AnalysisCleanupLease } from "./AnalysisCleanupLease.js";
+import { errorMessage } from "../kernel/errorMessage.js";
 
 /**
  * Capabilities the scope needs from an output tree and a private runtime
@@ -253,11 +254,6 @@ export class ArtifactResourceScope {
       inherited === undefined
         ? undefined
         : [...new Set([...inherited, ...failures.map(({ lease }) => lease)])],
-      failures.map(({ cause, lease }, index) => ({
-        cause,
-        cleanup: observations[index]!,
-        cleanupLeases: [lease],
-      })),
     );
   }
 
@@ -310,24 +306,9 @@ export class ArtifactResourceScope {
     if (failures.length === 0) return ok(undefined);
     if (failures.length === 1) return err(failures[0]);
     return err(
-      new ArtifactReaderFailure(
-        "unavailable",
-        "Close hooks remain incomplete",
-        {
-          cause: new AggregateError(failures),
-          cleanupRejections: failures.map((cause) => ({
-            cause,
-            cleanup: ArtifactReaderFailure.cleanupObservation(
-              cause,
-              "close hook",
-            ),
-          })),
-          cleanup: failures
-            .map((cause) =>
-              ArtifactReaderFailure.cleanupObservation(cause, "close hook"),
-            )
-            .reduce(appendCleanupObservation),
-        },
+      new AggregateError(
+        failures,
+        failures.map((cause) => errorMessage(cause)).join("; "),
       ),
     );
   }
@@ -369,14 +350,17 @@ export class ArtifactResourceScope {
         "Retained cleanup and a close hook both failed",
       ),
       cleanup: observation,
-      cleanupRejections: [
-        { cause: cleanup, cleanup: retained },
-        { cause: hookFailure, cleanup: hook },
-      ],
     };
     const message = `Artifact cleanup remains incomplete: ${observation.resources.join(", ")}`;
-    // Retained leases cannot confirm release of an independently rejected hook.
-    // Keep the retry failure, with its exact owners, inside the composite.
+    if (cleanup instanceof ArtifactResourceRetryFailure)
+      return new ArtifactResourceRetryFailure(
+        cleanup.failedOwners.map((owner) => ({
+          owner,
+          lease: this.#lease(owner),
+        })),
+        message,
+        options,
+      );
     return new ArtifactReaderFailure("unavailable", message, options);
   }
 

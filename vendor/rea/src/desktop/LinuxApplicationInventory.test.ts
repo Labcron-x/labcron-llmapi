@@ -16,9 +16,6 @@ import { OwnedFileHandle } from "../filesystem/OwnedFileHandle.js";
 import { ArtifactFileCleanupFailure } from "../resources/ArtifactFileOperation.js";
 import { desktopOperationFailure } from "../application/desktop/DesktopCaptureRefusals.js";
 
-const notesDesktopEntryPath = (dataDirectory: string): string =>
-  join(dataDirectory, "applications/org.example.notes.desktop");
-
 const fixture = async () => {
   const root = await createTestTempDirectory("desktop-inventory-");
   const home = join(root, "home");
@@ -30,7 +27,7 @@ const fixture = async () => {
   await writeFile(join(bin, "notes-app"), "#!/bin/sh\nexit 0\n");
   await chmod(join(bin, "notes-app"), 0o755);
   await writeFile(
-    notesDesktopEntryPath(share),
+    join(share, "applications/org.example.notes.desktop"),
     [
       "[Desktop Entry]",
       "Type=Application",
@@ -57,7 +54,10 @@ it.skipIf(process.platform === "win32")(
     await writeFile(join(bin, "current-app"), "#!/bin/sh\nexit 0\n", {
       mode: 0o755,
     });
-    const path = notesDesktopEntryPath(environment.XDG_DATA_DIRS);
+    const path = join(
+      environment.XDG_DATA_DIRS,
+      "applications/org.example.notes.desktop",
+    );
     await writeFile(
       path,
       "[Desktop Entry]\nType=Application\nName=Earlier\nExec=notes-app --old\nExec=current-app --current %F\nName=Current\n",
@@ -893,7 +893,10 @@ describe.skipIf(process.platform === "win32")(
       const executable = join(home, "notes-in-home");
       await writeFile(executable, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
       await writeFile(
-        notesDesktopEntryPath(environment.XDG_DATA_DIRS),
+        join(
+          environment.XDG_DATA_DIRS,
+          "applications/org.example.notes.desktop",
+        ),
         "[Desktop Entry]\nType=Application\nName=Notes\nPath=\nExec=./notes-in-home\n",
       );
 
@@ -925,7 +928,10 @@ describe.skipIf(process.platform === "win32")(
       await writeFile(join(parent, "notes-app"), "#!/bin/sh\nexit 0\n");
       await chmod(join(parent, "notes-app"), 0o755);
       await writeFile(
-        notesDesktopEntryPath(environment.XDG_DATA_DIRS),
+        join(
+          environment.XDG_DATA_DIRS,
+          "applications/org.example.notes.desktop",
+        ),
         `[Desktop Entry]\nType=Application\nName=Notes\nPath=${home}\nExec=/usr/bin/env -C alias/.. -- ./notes-app project.txt\n`,
       );
       const inventory = await inventoryOf("org.example.notes", installed);
@@ -948,7 +954,10 @@ describe.skipIf(process.platform === "win32")(
 
     it("rejects an absent chdir directory even with an absolute program", async () => {
       const { home, bin, environment } = await fixture();
-      const desktopEntry = notesDesktopEntryPath(environment.XDG_DATA_DIRS);
+      const desktopEntry = join(
+        environment.XDG_DATA_DIRS,
+        "applications/org.example.notes.desktop",
+      );
       await writeFile(
         desktopEntry,
         `[Desktop Entry]\nType=Application\nName=Notes\nPath=${home}\nExec=env --chdir=missing ${bin}/notes-app\n`,
@@ -984,7 +993,7 @@ describe.skipIf(process.platform === "win32")("desktop launch HOME", () => {
     }
     const argv = ["/usr/bin/env", `HOME=${throughLink}`, "notes-app"];
     await writeFile(
-      notesDesktopEntryPath(environment.XDG_DATA_DIRS),
+      join(environment.XDG_DATA_DIRS, "applications/org.example.notes.desktop"),
       `[Desktop Entry]\nType=Application\nName=Notes\nExec=${argv.join(" ")}\n`,
     );
 
@@ -1009,7 +1018,10 @@ describe.skipIf(process.platform === "win32")("desktop launch HOME", () => {
       const profile = join(home, "isolated-profile");
       const overrides = join(home, "selected-config");
       const config = explicitConfig ? overrides : join(profile, ".config");
-      const desktopEntry = notesDesktopEntryPath(environment.XDG_DATA_DIRS);
+      const desktopEntry = join(
+        environment.XDG_DATA_DIRS,
+        "applications/org.example.notes.desktop",
+      );
       await mkdir(join(config, "notes-app"), { recursive: true });
       await mkdir(profile, { recursive: true });
       await mkdir(join(home, ".config/notes-app"), { recursive: true });
@@ -1312,7 +1324,10 @@ it.skipIf(process.platform === "win32").each([
   "retains and retries a failed close during $stage",
   async ({ closeAt, oversized, cancel }) => {
     const { home, bin, environment } = await fixture();
-    const entry = notesDesktopEntryPath(environment.XDG_DATA_DIRS);
+    const entry = join(
+      environment.XDG_DATA_DIRS,
+      "applications/org.example.notes.desktop",
+    );
     if (oversized) await writeFile(entry, "x".repeat(1024 * 1024 + 1));
     const controller = new AbortController();
     const reason = new Error("cancelled during close");
@@ -1427,7 +1442,10 @@ describe.skipIf(process.platform !== "linux")(
           ...(explicit ? [`PATH=${bin}`, `XDG_CONFIG_HOME=${selected}`] : []),
         ];
         await writeFile(
-          notesDesktopEntryPath(environment.XDG_DATA_DIRS),
+          join(
+            environment.XDG_DATA_DIRS,
+            "applications/org.example.notes.desktop",
+          ),
           `[Desktop Entry]\nType=Application\nName=Notes\nExec=${prefix.join(" ")} true -u argument\n`,
         );
         const inventory = await inventoryOf("org.example.notes", {
@@ -1460,7 +1478,10 @@ describe.skipIf(process.platform !== "linux")(
           ...(replacement === undefined ? [] : [`HOME=${replacement}`]),
         ];
         await writeFile(
-          notesDesktopEntryPath(environment.XDG_DATA_DIRS),
+          join(
+            environment.XDG_DATA_DIRS,
+            "applications/org.example.notes.desktop",
+          ),
           `[Desktop Entry]\nType=Application\nName=Notes\nExec=${prefix.join(" ")} ${bin}/notes-app\n`,
         );
         const inspected = await inspectLinuxApplication({
@@ -1513,7 +1534,10 @@ describe.skipIf(process.platform !== "linux")(
           ...(explicit ? [`PATH=${bin}`, `XDG_CONFIG_HOME=${selected}`] : []),
         ];
         await writeFile(
-          notesDesktopEntryPath(environment.XDG_DATA_DIRS),
+          join(
+            environment.XDG_DATA_DIRS,
+            "applications/org.example.notes.desktop",
+          ),
           `[Desktop Entry]\nType=Application\nName=Notes\nExec=${prefix.join(" ")} true -- -i\n`,
         );
         const inventory = await inventoryOf("org.example.notes", {

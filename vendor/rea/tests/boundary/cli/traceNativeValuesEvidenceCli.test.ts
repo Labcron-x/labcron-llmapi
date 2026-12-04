@@ -271,9 +271,7 @@ it("retains completed trace Evidence when analysis returns no source closure", a
       },
     },
   });
-  await expect(readFile(destination, "utf8")).rejects.toMatchObject({
-    code: "ENOENT",
-  });
+  await expect(readFile(destination, "utf8")).rejects.toThrow();
   expect(run).toHaveBeenCalledOnce();
 });
 

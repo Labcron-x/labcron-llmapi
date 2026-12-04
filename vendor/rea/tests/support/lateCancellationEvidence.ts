@@ -8,7 +8,7 @@ export const lateCancellationEvidence = async <
   Report extends { artifact: { path: string } },
 >(
   report: Report,
-  request: string | Readonly<Record<string, unknown>>,
+  request: string,
   createService: (inspect: () => Promise<Result<Report, never>>) => {
     inspect(
       input: { path: string },
@@ -17,7 +17,7 @@ export const lateCancellationEvidence = async <
   },
 ): Promise<Evidence> => {
   const controller = new AbortController();
-  const reason = typeof request === "string" ? { request } : request;
+  const reason = { request };
   const service = createService(() => {
     controller.abort(reason);
     return Promise.resolve(ok(report));

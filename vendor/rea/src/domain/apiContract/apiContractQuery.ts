@@ -38,7 +38,6 @@ export const apiContractViewRequestSchema = z.discriminatedUnion("collection", [
     reference_ids: z
       .array(apiContractPathReferenceSchema.shape.reference_id)
       .optional(),
-    states: z.array(apiContractPathReferenceSchema.shape.state).optional(),
     fields: z.array(apiContractPathReferenceSchema.keyof()).optional(),
   }),
   z.strictObject({

@@ -209,18 +209,15 @@ const projectTarget = async (
   const needsUserClient =
     resolved.value.readOnlyConfigPaths === undefined ||
     descriptor.verifyEffectiveProject;
-  const userClient =
-    id === "opencode"
-      ? context.setup.find(({ name }) => name === descriptor.setupName)
-      : needsUserClient
-        ? supportedClients(
-            context.home,
-            context.platform,
-            context.environment,
-            context.systemPaths,
-            descriptor.setupName,
-          )[0]
-        : undefined;
+  const [userClient] = needsUserClient
+    ? supportedClients(
+        context.home,
+        context.platform,
+        context.environment,
+        context.systemPaths,
+        descriptor.setupName,
+      )
+    : [];
   if (needsUserClient && userClient === undefined)
     return err(
       new ConfigurationError(
@@ -339,16 +336,14 @@ const selectRegistrationClients = async (
   const context: McpRegistrationLocationContext = {
     ...selection,
     resources,
-    setup:
-      selection.global || ids.includes("opencode")
-        ? await resolveSupportedClients(
-            selection.home,
-            selection.platform,
-            selection.environment,
-            selection.systemPaths,
-            resources,
-          )
-        : [],
+    setup: selection.global
+      ? await resolveSupportedClients(
+          selection.home,
+          selection.platform,
+          selection.environment,
+          selection.systemPaths,
+        )
+      : [],
   };
   const clients: McpRegistrationClient[] = [];
   if (!selection.global) {

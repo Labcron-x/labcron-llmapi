@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { z } from "zod";
 import {
   webSourceLocationResultSchema,
@@ -162,7 +161,9 @@ const viewContext = (parent: AnalysisViewParent, report: Report) => {
     diagnostic_count: diagnostics.length,
   };
   const shared = {
-    ...viewParentIdentity(parent, "trace_web_source_location"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "trace_web_source_location" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: identity.source.path, sha256: identity.source.sha256 },
     limitations: boundedViewMessages(
       [
@@ -190,34 +191,42 @@ const projectSourceText = (
       "match_index",
     );
   const selected = metadata(match, view.match_index);
-  let page;
   if (match.state === "generated-only" || match.content.state !== "embedded") {
-    page = { item: null, coverage: unavailableViewCoverage() };
-  } else {
-    const selectedUnits = Math.min(
-      view.limit,
-      Math.max(0, match.content.text.length - view.offset),
-    );
-    // Each retained UTF-16 unit needs at least one JSON byte. Refuse before copying a huge selected range; exact escaping is checked below.
-    if (selectedUnits + 2 > view.max_bytes)
-      return tooLarge(view.max_bytes, shared.parent_evidence_id);
-    // Text is already bounded and retained by the parent admission. Check serialized expansion before Evidence cloning/encoding.
-    const text = analysisTextPage(
-      match.content.text,
-      view.offset,
-      view.limit,
-      "Source text",
-    );
-    if (!text.ok) return text;
-    page = text.value;
+    const result = {
+      ...shared,
+      kind: "source-location-text" as const,
+      view,
+      source_location: context,
+      match: selected,
+      item: null,
+      coverage: unavailableViewCoverage(),
+    };
+    return withinBudget(result, view.max_bytes)
+      ? ok(result)
+      : tooLarge(view.max_bytes, shared.parent_evidence_id);
   }
+  const selectedUnits = Math.min(
+    view.limit,
+    Math.max(0, match.content.text.length - view.offset),
+  );
+  // Each retained UTF-16 unit needs at least one JSON byte. Refuse before copying a huge selected range; exact escaping is checked below.
+  if (selectedUnits + 2 > view.max_bytes)
+    return tooLarge(view.max_bytes, shared.parent_evidence_id);
+  // Text is already bounded and retained by the parent admission. Check serialized expansion before Evidence cloning/encoding.
+  const text = analysisTextPage(
+    match.content.text,
+    view.offset,
+    view.limit,
+    "Source text",
+  );
+  if (!text.ok) return text;
   const result = {
     ...shared,
     kind: "source-location-text" as const,
     view,
     source_location: context,
     match: selected,
-    ...page,
+    ...text.value,
   };
   return withinBudget(result, view.max_bytes)
     ? ok(result)

@@ -12,7 +12,6 @@ import { expect, it as test, vi } from "vitest";
 
 import { inspectKunaProviderOwned as inspectKunaProvider } from "./kunaResourceScope.js";
 import { createTestTempDirectory } from "../../../fixtures/temporaryDirectory.js";
-import { processHasStopped } from "../../../support/process/observePosixProcess.js";
 import { fakeKunaCalls, writeFakeKuna } from "./fakeKuna.js";
 import { createSystemDoctorHost } from "../../../../src/doctorRuntime.js";
 import { runDoctorOwned } from "../../../../src/application/Doctor.js";
@@ -289,9 +288,7 @@ it("reports a dangling cache link as unusable and accepts a resolving link", asy
   // Diagnosis neither creates the cache nor repairs the link.
   expect(await readlink(dangling)).toBe(missing);
   await expect(lstat(missing)).rejects.toMatchObject({ code: "ENOENT" });
-  await expect(lstat(join(dangling, "nested"))).rejects.toMatchObject({
-    code: "ENOENT",
-  });
+  await expect(lstat(join(dangling, "nested"))).rejects.toThrow();
 });
 
 it("keeps a trailing backslash as part of a POSIX cache path", async () => {
@@ -377,7 +374,9 @@ it.each(["caller", "host"] as const)(
         source === "caller" ? reason : OwnerCancellation.startupOwnerClosed,
       );
       // Cancellation only settles once execFile has reaped its direct child.
-      expect(await processHasStopped(probe.pid)).toBe(true);
+      expect(() => process.kill(probe.pid, 0)).toThrowError(
+        expect.objectContaining({ code: "ESRCH" }),
+      );
       await closing;
       expect(await fakeKunaCalls(kuna)).toHaveLength(1);
     } finally {

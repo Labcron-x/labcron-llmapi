@@ -18,7 +18,7 @@ import { APPLICATION_TOOL_CONTRACTS } from "../../../src/contracts/applicationTo
 import { parseEvidence } from "../../../src/domain/evidence.js";
 import { JAVASCRIPT_EXPORT_SHAPE_COMPARISON_EXAMPLE } from "../../../src/contracts/javascript/javascriptExportShapeComparisonExample.js";
 
-it("executes the contract export presence example with matching analyzed Evidence", async () => {
+it("executes the advertised export presence example with matching analyzed Evidence", async () => {
   const contract = APPLICATION_TOOL_CONTRACTS.find(
     ({ name }) => name === "compare_javascript_export_shapes",
   );
@@ -28,15 +28,17 @@ it("executes the contract export presence example with matching analyzed Evidenc
       "Report observed return-property presence when static values stay unknown",
   );
   if (example === undefined)
-    throw new Error("Missing contract presence example");
+    throw new Error("Missing advertised presence example");
   const { client, close } = await createApplicationMcpHarness({
     serverOptions: {
       environment: { ...process.env },
     },
   });
   onTestFinished(close);
-  // The canonical contract's examples are distinct. The served schema does
-  // not carry them yet (#15311).
+  const listing = await client.listTools();
+  const advertised = listing.tools.find(
+    ({ name }) => name === "compare_javascript_export_shapes",
+  );
   const examples = z
     .array(z.unknown())
     .parse(canonicalInputSchema("compare_javascript_export_shapes").examples);

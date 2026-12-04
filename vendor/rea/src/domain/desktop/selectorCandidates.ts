@@ -15,12 +15,6 @@ import { isRecord } from "../../kernel/isRecord.js";
 const own = (record: Record<string, JsonValue>, key: string) =>
   Object.hasOwn(record, key) ? record[key] : undefined;
 
-/** An element's attributes; none for any other value. */
-export const attributesOf = (member: JsonValue) => {
-  const attributes = isRecord(member) ? own(member, "attributes") : undefined;
-  return isRecord(attributes) ? attributes : {};
-};
-
 /**
  * A member's selectors as its name and the ids they are counted by, the
  * number its name is counted by and then the conditions after the name; how
@@ -287,20 +281,28 @@ const keptIdentifier = (
     : undefined;
 };
 
-/** Root containers hold repeated tags; nested members can hold any elements. */
-const holdsChildren = (member: JsonValue, nested: boolean) => {
+/** Whether an element holds elements and no text of its own, as Gnumeric's `gnm:Sheet` its name and cells. */
+const holdsElements = (member: JsonValue) => {
   const children = isRecord(member) ? own(member, "children") : undefined;
-  if (
-    !Array.isArray(children) ||
-    children.some((child) => typeof child === "string" && child.trim() !== "")
-  )
-    return false;
-  if (nested) return children.some((child) => isRecord(child));
-  const tags = children.flatMap((child) => {
+  const all = Array.isArray(children) ? children : [];
+  return (
+    all.some((child) => isRecord(child)) &&
+    all.every((child) => typeof child !== "string" || child.trim() === "")
+  );
+};
+
+/** Whether an element holds a list, two or more elements of one tag and no text of its own, as Dia's layer its boxes. */
+const isContainer = (member: JsonValue) => {
+  const children = isRecord(member) ? own(member, "children") : undefined;
+  const all = Array.isArray(children) ? children : [];
+  const tags = all.flatMap((child) => {
     const tag = isRecord(child) ? own(child, "name") : undefined;
     return typeof tag === "string" ? [tag] : [];
   });
-  return new Set(tags).size < tags.length;
+  return (
+    new Set(tags).size < tags.length &&
+    all.every((child) => typeof child !== "string" || child.trim() === "")
+  );
 };
 
 /**
@@ -319,10 +321,14 @@ export const holdingCondition = (
   older: JsonValue,
   nested = false,
 ): string | undefined => {
-  if (!holdsChildren(newer, nested)) return undefined;
+  const attributesOf = (member: JsonValue) => {
+    const attributes = isRecord(member) ? own(member, "attributes") : undefined;
+    return isRecord(attributes) ? attributes : {};
+  };
   const [after, before] = [attributesOf(newer), attributesOf(older)];
-  const identifiers = Object.keys(after).filter(isIdentifyingAttribute);
-  if (!nested && identifiers.length === 0) return undefined;
+  const identifiers = (nested ? holdsElements : isContainer)(newer)
+    ? Object.keys(after).filter(isIdentifyingAttribute)
+    : [];
   const named = (key: string) => key.toLowerCase() === "name";
   const theirs = new Set(childConditions(older));
   const children = childConditions(newer).filter(
@@ -332,9 +338,9 @@ export const holdingCondition = (
   );
   const kept = (keys: readonly string[]) =>
     keys.flatMap((key) => keptIdentifier(after, before, key) ?? [])[0];
-  return (
-    kept(identifiers.filter((key) => !named(key))) ??
-    children[0] ??
-    kept(identifiers.filter(named))
-  );
+  return identifiers.length === 0 && !(nested && holdsElements(newer))
+    ? undefined
+    : (kept(identifiers.filter((key) => !named(key))) ??
+        children[0] ??
+        kept(identifiers.filter(named)));
 };

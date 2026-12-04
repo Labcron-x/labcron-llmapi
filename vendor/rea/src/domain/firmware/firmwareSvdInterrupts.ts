@@ -1,3 +1,4 @@
+import type { Element } from "@xmldom/xmldom";
 import { Budget } from "../budget.js";
 import {
   decodeLimit,
@@ -9,7 +10,6 @@ import {
   parseXmlDocumentWithinNodeLimit,
   xmlChildrenNamed,
   xmlFirstChildNamed,
-  xmlFirstChildTrimmedText,
 } from "../xmlDocument.js";
 import {
   DEFAULT_SVD_EXPANDED_CHARS,
@@ -45,6 +45,12 @@ export type SvdInterruptParseError =
   | ParseFailureError<"malformed">
   | ParseFailureError<"unsupported">
   | ParseFailureError<"limit">;
+
+const trimmedText = (element: Element | undefined): string | null => {
+  if (element === undefined) return null;
+  const text = (element.textContent ?? "").trim();
+  return text.length > 0 ? `${text}` : null;
+};
 
 /**
  * An `<interrupt><value>`: CMSIS-SVD declares it `xs:integer`, so decimal with
@@ -149,7 +155,7 @@ export const parseSvdInterruptMap = (
     peripheralsEl,
     "peripheral",
   ).entries()) {
-    const periphName = xmlFirstChildTrimmedText(periphEl, "name");
+    const periphName = trimmedText(xmlFirstChildNamed(periphEl, "name"));
     const interrupts = xmlChildrenNamed(periphEl, "interrupt");
     if (periphName === null) {
       if (interrupts.length > 0) {
@@ -170,8 +176,8 @@ export const parseSvdInterruptMap = (
       boundByPeripheral.set(periphName, boundByIrq);
     }
     for (const intEl of interrupts) {
-      const intName = xmlFirstChildTrimmedText(intEl, "name");
-      const valueText = xmlFirstChildTrimmedText(intEl, "value");
+      const intName = trimmedText(xmlFirstChildNamed(intEl, "name"));
+      const valueText = trimmedText(xmlFirstChildNamed(intEl, "value"));
       const irqNumber = valueText === null ? null : parseIrqNumber(valueText);
       if (intName === null) {
         const skippedError =

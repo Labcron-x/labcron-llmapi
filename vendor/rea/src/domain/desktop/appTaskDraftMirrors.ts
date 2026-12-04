@@ -1,4 +1,3 @@
-import { appendToMapList } from "../appendToMapList.js";
 import { unescapeJsonPointerToken } from "../jsonPointer.js";
 import type { JsonValue } from "../jsonValue.js";
 import { isNameLikeKey } from "./attributeRank.js";
@@ -37,33 +36,42 @@ export const mirrorsOf = (
   change: Pick<DesktopStateDifference, "changed">,
   ends: Ends,
 ) => {
-  // The keys of the changed texts' elements, by what each was and became.
-  const keys = new Map<
-    string,
-    { pointer: string; key: string; document: ReturnType<typeof documentAt> }[]
-  >();
   const texts = change.changed.flatMap((pointer) => {
     const [before, after] = [ends.baseline, ends.final].map((view) =>
       resolvePointer(view, pointer, "xml"),
     );
     const element = pointer.replace(/\/children\/\d+$/u, "");
-    if (
-      element === pointer ||
-      typeof before !== "string" ||
-      typeof after !== "string"
-    )
-      return [];
-    const document = documentAt(ends.final, pointer);
-    const alike = JSON.stringify([before, after]);
-    const key = fieldKeyOf(element);
-    if (key !== undefined)
-      appendToMapList(keys, alike, { pointer, key, document });
-    return [{ pointer, element, alike, document }];
+    return element !== pointer &&
+      typeof before === "string" &&
+      typeof after === "string"
+      ? [
+          {
+            pointer,
+            element,
+            before,
+            after,
+            document: documentAt(ends.final, pointer),
+          },
+        ]
+      : [];
   });
+  // The keys of the changed texts' elements, by what each was and became.
+  const keys = new Map<
+    string,
+    { pointer: string; key: string; document: ReturnType<typeof documentAt> }[]
+  >();
+  for (const { pointer, element, before, after, document } of texts) {
+    const key = fieldKeyOf(element);
+    const alike = JSON.stringify([before, after]);
+    if (key === undefined) continue;
+    const group = keys.get(alike) ?? [];
+    group.push({ pointer, key, document });
+    keys.set(alike, group);
+  }
   const mirrored = new Set(
     texts.flatMap((mirror) => {
       const sources = keys
-        .get(mirror.alike)
+        .get(JSON.stringify([mirror.before, mirror.after]))
         ?.filter(({ document }) => document === mirror.document);
       const record = sources?.some(({ pointer }) => pointer !== mirror.pointer)
         ? resolvePointer(

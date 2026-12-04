@@ -367,30 +367,25 @@ cliTest(
           ...environment,
         },
       });
-    const expectRegistration = (
-      json: unknown,
+    const expectRegistration = async (
       configPath: string,
       command: string,
       scope: "project" | "user",
+      cwd?: string,
     ) => {
-      const registrations =
-        isRecord(json) &&
-        isRecord(json.identity) &&
-        Array.isArray(json.identity.registrations)
-          ? json.identity.registrations
-          : [];
-      expect(
-        registrations.filter(
-          (row: unknown) => isRecord(row) && row.client === "mastracode",
-        ),
-      ).toMatchObject([
-        {
-          client: "mastracode",
-          config_path: configPath,
-          command: [command],
-          scope,
+      const result = await doctor(cwd);
+      expect(result.json).toMatchObject({
+        identity: {
+          registrations: [
+            expect.objectContaining({
+              client: "mastracode",
+              config_path: configPath,
+              command: [command],
+              scope,
+            }),
+          ],
         },
-      ]);
+      });
     };
 
     // The entire server row is replaced, so a lower HTTP URL cannot turn the
@@ -403,16 +398,14 @@ cliTest(
       }),
     );
     await writeRegistration(sharedProjectConfig, "shared-project-server");
-    expectRegistration(
-      (await doctor()).json,
+    await expectRegistration(
       sharedProjectConfig,
       "shared-project-server",
       "project",
     );
 
     await writeRegistration(nativeProjectConfig, "native-project-server");
-    expectRegistration(
-      (await doctor()).json,
+    await expectRegistration(
       nativeProjectConfig,
       "native-project-server",
       "project",
@@ -439,12 +432,18 @@ cliTest(
       "--provider",
       "ghidra",
     ]);
-    expectRegistration(
-      nestedReport,
-      nativeProjectConfig,
-      "native-project-server",
-      "project",
-    );
+    expect(nestedReport).toMatchObject({
+      identity: {
+        registrations: [
+          expect.objectContaining({
+            client: "mastracode",
+            config_path: nativeProjectConfig,
+            command: ["native-project-server"],
+            scope: "project",
+          }),
+        ],
+      },
+    });
     if (
       !isRecord(nestedReport) ||
       !Array.isArray(nestedReport.providerInspections)
@@ -496,21 +495,11 @@ cliTest(
     // The same file can be both the user source and the highest-priority
     // project source when Mastra Code is started in the home directory.
     await writeRegistration(join(home, ".mcp.json"), "home-project-server");
-    expectRegistration(
-      (await doctor(home)).json,
-      userConfig,
-      "user-server",
-      "user",
-    );
+    await expectRegistration(userConfig, "user-server", "user", home);
 
     await rm(sharedProjectConfig);
     await writeFile(nativeProjectConfig, JSON.stringify({ mcpServers: {} }));
-    expectRegistration(
-      (await doctor()).json,
-      userConfig,
-      "user-server",
-      "user",
-    );
+    await expectRegistration(userConfig, "user-server", "user");
   },
 );
 

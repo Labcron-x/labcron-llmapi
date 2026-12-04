@@ -40,7 +40,7 @@ import type { AnalysisError } from "../domain/analysisErrorBase.js";
 import type { WebSourceLocationService } from "../application/WebSourceLocationService.js";
 import { toolContract } from "../contracts/toolContracts.js";
 import { redactExplicitFailure } from "../domain/explicitSensitiveFailure.js";
-import { parseAnalysisInput } from "../application/AnalysisInput.js";
+import { analysisInputErrorFromIssues } from "../domain/inputIssueProjection.js";
 import { err, ok, type Result } from "../domain/result.js";
 import { ownedJsonValueSchema, type JsonValue } from "../domain/jsonValue.js";
 import {
@@ -95,9 +95,9 @@ import { matchNativeFunctions } from "../application/native/NativeFunctionMatchi
 import type { NativeMatchingAllowance } from "../config/nativeMatchingAllowance.js";
 import type { ConfigurationError } from "../domain/configurationErrors.js";
 import type { WebRuntimeService } from "../application/WebRuntimeService.js";
-import { exportWebScripts } from "../application/WebScriptExportService.js";
+import { exportWebScriptsValidated } from "../application/WebScriptExportService.js";
 import type { ArtifactResourceScope } from "../resources/index.js";
-import { DeclaredValue, DetailedFailure } from "./contractToolHandler.js";
+import { DetailedFailure, ReducibleValue } from "./contractToolHandler.js";
 import type { DesktopBuildToolComputers } from "./desktopBuildDelivery.js";
 import { bindDesktopBuildTools } from "./desktopBuildToolBindings.js";
 import {
@@ -184,8 +184,6 @@ export interface ProviderOperationToolOptions extends ProviderOperationOptions {
 /** Artifact resources a selected view may read, when the server owns them. */
 export interface AnalysisViewToolOptions {
   readonly resources?: ArtifactResourceScope | undefined;
-  /** The delivery's agent result budget seed, which sizes evidence-json pages. */
-  readonly agentBudgetSeed?: string | undefined;
 }
 
 const viewInputSourceSchema = z.looseObject({
@@ -416,19 +414,20 @@ const SERVICE_TOOL_BINDINGS = {
         // issue paths as plain text.
         admission: "application",
         run: async (rawInput, options) => {
-          const parsed = parseAnalysisInput(
-            contract.name,
-            rawInput,
-            contract.inputSchema,
-          );
-          if (!parsed.ok)
+          const parsed = contract.inputSchema.safeParse(rawInput);
+          if (!parsed.success)
             return err(
               redactExplicitFailure(
-                parsed.error,
+                analysisInputErrorFromIssues(
+                  contract.name,
+                  parsed.error.issues,
+                  rawInput,
+                  { cause: parsed.error },
+                ),
                 captureSensitiveValues(rawInput),
               ),
             );
-          const { detail, ...input } = parsed.value;
+          const { detail, ...input } = parsed.data;
           const parameters = detail === undefined ? {} : { detail };
           const ready = delivery.preflight(parameters);
           if (!ready.ok) return ready;
@@ -450,14 +449,11 @@ const SERVICE_TOOL_BINDINGS = {
       run: (input, options) => service.inspect(input, options),
     },
   })) satisfies Bind<WebRuntimeService>,
-  webScripts: ((resources, retention) => ({
+  webScripts: ((resources) => ({
     export_web_scripts: {
       admission: "sdk",
-      run: (rawInput, options) =>
-        exportWebScripts(rawInput, resources, options, {
-          lookup: retention.evidenceById,
-          recordEvidence: retention.recordEvidence,
-        }),
+      run: (input, options) =>
+        exportWebScriptsValidated(input, resources, options),
     },
   })) satisfies Bind<ArtifactResourceScope>,
   javascriptRecovery: ((service) => ({
@@ -486,17 +482,13 @@ const SERVICE_TOOL_BINDINGS = {
   analysisSettings: (({ settings, delivery }) => ({
     inspect_analysis_settings: {
       admission: "sdk",
-      value: async (input) => {
-        const inspected = settings.inspect(input);
-        return jsonValueResult(
-          inspected.ok
-            ? ok({
-                ...inspected.value,
-                constraints: analysisSettingsConstraints(delivery),
-              })
-            : inspected,
-        );
-      },
+      value: async (input) =>
+        jsonValueResult(
+          ok({
+            ...settings.inspect(input),
+            constraints: analysisSettingsConstraints(delivery),
+          }),
+        ),
     },
     update_analysis_settings: {
       admission: "application",
@@ -505,7 +497,7 @@ const SERVICE_TOOL_BINDINGS = {
   })) satisfies Bind<AnalysisSettingsToolOptions>,
   // A selected view of other Evidence; its overflow recovery can name the
   // same retained source again.
-  analysisView: (({ resources, agentBudgetSeed }, retention) => ({
+  analysisView: (({ resources }, retention) => ({
     inspect_analysis_view: {
       admission: "application",
       viewSource: analysisViewOverflowSource,
@@ -513,7 +505,6 @@ const SERVICE_TOOL_BINDINGS = {
         inspectAnalysisView(input, retention.evidenceById, {
           ...(signal === undefined ? {} : { signal }),
           ...(resources === undefined ? {} : { resources }),
-          agentBudgetSeed,
         }),
     },
   })) satisfies Bind<AnalysisViewToolOptions>,
@@ -650,18 +641,9 @@ const SERVICE_TOOL_BINDINGS = {
         const context = inspected.value;
         // An oversized context drops its largest Evidence facets first.
         return ok(
-          new DeclaredValue(context, {
-            alternatives: (failure, budgetBytes) =>
-              omitContextEvidenceForDelivery(context, failure, budgetBytes),
-            overflow: {
-              kind: "retained",
-              next: {
-                operation: "get_evidence_bundle",
-                guidance:
-                  "Call get_evidence_bundle with detail summary to discover retained facet observations, then export_evidence_bundle to inspect complete records. Some facets may not have been retained; a new analysis can differ.",
-              },
-            },
-          }),
+          new ReducibleValue(context, (failure, budgetBytes) =>
+            omitContextEvidenceForDelivery(context, failure, budgetBytes),
+          ),
         );
       },
     },
@@ -779,13 +761,17 @@ const SERVICE_TOOL_BINDINGS = {
       inspect_binary_layout: {
         admission: "application",
         run: async (rawInput, options) => {
-          const parsed = parseAnalysisInput(
-            contract.name,
-            rawInput,
-            contract.inputSchema,
-          );
-          if (!parsed.ok) return parsed;
-          const { detail, ...input } = parsed.value;
+          const parsed = contract.inputSchema.safeParse(rawInput);
+          if (!parsed.success)
+            return err(
+              analysisInputErrorFromIssues(
+                contract.name,
+                parsed.error.issues,
+                rawInput,
+                { cause: parsed.error },
+              ),
+            );
+          const { detail, ...input } = parsed.data;
           const parameters = detail === undefined ? {} : { detail };
           const ready = delivery.preflight(parameters);
           if (!ready.ok) return ready;

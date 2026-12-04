@@ -24,12 +24,13 @@ import {
   commandSchemaDocument,
   formatLlmsFull,
   formatLlmsIndex,
-  llmsManifest,
+  llmsFullManifest,
+  llmsIndexManifest,
 } from "./commandManifests.js";
 import { cliCommands, type CliCommandEntry } from "./commandRegistry.js";
 import { suggestCommand } from "./commandSuggestion.js";
 import { unknownCommandReply } from "./unknownCommandReply.js";
-import { cliFailurePresentation, renderFailure } from "./outputEnvelope.js";
+import { renderFailure } from "./outputEnvelope.js";
 import {
   availableUpdate,
   refreshUpdateCache,
@@ -164,9 +165,6 @@ const renderedAnswer = (text: string, exitCode = 0): DiscoveryAnswer => ({
   text,
   exitCode,
 });
-const failureAnswer = (
-  ...inputs: Parameters<typeof renderFailure>
-): DiscoveryAnswer => renderedAnswer(renderFailure(...inputs), 1);
 const markupAnswer = (text: string): DiscoveryAnswer => ({
   kind: "markup",
   text,
@@ -238,7 +236,9 @@ const llmsAnswer = (
         : formatLlmsIndex(cli.name, commands, CLI_DESCRIPTION),
     );
   return documentAnswer(
-    llmsManifest(commands, CLI_CUSTOM_GLOBAL_OPTIONS, full),
+    full
+      ? llmsFullManifest(commands, CLI_CUSTOM_GLOBAL_OPTIONS)
+      : llmsIndexManifest(commands, CLI_CUSTOM_GLOBAL_OPTIONS),
     format,
   );
 };
@@ -271,11 +271,21 @@ const schemaAnswer = (
       return answer(`Error: ${failure.message}`, 1);
     // A selected format receives the same structured diagnostic as any
     // other unknown command, not terminal text.
-    return failureAnswer(
-      failure,
-      { command, duration: `${Math.round(performance.now() - started)}ms` },
-      cta,
-      cliFailurePresentation(controls, false),
+    return renderedAnswer(
+      renderFailure(
+        failure,
+        { command, duration: `${Math.round(performance.now() - started)}ms` },
+        cta,
+        {
+          format: format === "csv" || format === "tsv" ? "json" : format,
+          human: false,
+          fullOutput: controls.fullOutput,
+          tokenCount: controls.tokenCount,
+          tokenLimit: controls.tokenLimit,
+          tokenOffset: controls.tokenOffset,
+        },
+      ),
+      1,
     );
   }
   if (!validation.ok)
@@ -321,25 +331,35 @@ const retiredMcpAnswer = (
   const controls = readCliOutputArguments(global);
   const sensitive = declaredSensitiveValues(global.command);
   const text = (value: string): string => redactExplicitText(value, sensitive);
-  return failureAnswer(
-    {
-      code: "MCP_MODE_REMOVED",
-      message: text(
-        `Per-command --mcp has been removed. Use '${cli.name} mcp' to start REA's MCP server.`,
-      ),
-    },
-    {
-      command: text(global.command[0] ?? cli.name),
-      duration: `${Math.round(performance.now() - invocation.started)}ms`,
-    },
-    {
-      description: text("Suggested command:"),
-      commands: [{ command: text(`${cli.name} mcp`) }],
-    },
-    cliFailurePresentation(
-      controls,
-      invocation.stdoutIsTerminal && !controls.formatExplicit,
+  return renderedAnswer(
+    renderFailure(
+      {
+        code: "MCP_MODE_REMOVED",
+        message: text(
+          `Per-command --mcp has been removed. Use '${cli.name} mcp' to start REA's MCP server.`,
+        ),
+      },
+      {
+        command: text(global.command[0] ?? cli.name),
+        duration: `${Math.round(performance.now() - invocation.started)}ms`,
+      },
+      {
+        description: text("Suggested command:"),
+        commands: [{ command: text(`${cli.name} mcp`) }],
+      },
+      {
+        format:
+          controls.format === "csv" || controls.format === "tsv"
+            ? "json"
+            : controls.format,
+        human: invocation.stdoutIsTerminal && !controls.formatExplicit,
+        fullOutput: controls.fullOutput,
+        tokenCount: controls.tokenCount,
+        tokenLimit: controls.tokenLimit,
+        tokenOffset: controls.tokenOffset,
+      },
     ),
+    1,
   );
 };
 
@@ -355,6 +375,11 @@ const unknownCommandAnswer = (
 ): DiscoveryAnswer | undefined => {
   const controls = readCliOutputArguments(global);
   const selectedFormat = controls.formatExplicit ? controls.format : "toon";
+  // Delimited exports require rows; a command diagnostic remains a document.
+  const format =
+    selectedFormat === "csv" || selectedFormat === "tsv"
+      ? "json"
+      : selectedFormat;
   const human = stdoutIsTerminal && !controls.formatExplicit;
   const unknown = global.command[0]!;
   const suggestion = suggestCommand(unknown, [
@@ -366,9 +391,7 @@ const unknownCommandAnswer = (
     ? availableUpdate(cli.name, PRODUCT_IDENTITY.packageVersion, environment)
     : undefined;
   const notice =
-    update === undefined
-      ? []
-      : updateNoticeCta(cli.name, update, environment).commands;
+    update === undefined ? [] : updateNoticeCta(cli.name, update).commands;
   const { command, cta, failure } = unknownCommandReply({
     name: cli.name,
     global,
@@ -376,14 +399,24 @@ const unknownCommandAnswer = (
     suggestion,
     additionalCommands: notice,
   });
-  return failureAnswer(
-    failure,
-    {
-      command,
-      duration: `${Math.round(performance.now() - started)}ms`,
-    },
-    cta,
-    cliFailurePresentation(controls, human, selectedFormat),
+  return renderedAnswer(
+    renderFailure(
+      failure,
+      {
+        command,
+        duration: `${Math.round(performance.now() - started)}ms`,
+      },
+      cta,
+      {
+        format,
+        human,
+        fullOutput: controls.fullOutput,
+        tokenCount: controls.tokenCount,
+        tokenLimit: controls.tokenLimit,
+        tokenOffset: controls.tokenOffset,
+      },
+    ),
+    1,
   );
 };
 

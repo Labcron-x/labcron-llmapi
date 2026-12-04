@@ -1,7 +1,9 @@
-import { producerSummarySchema } from "../analysisViewBase.js";
+import { z } from "zod";
+import { summaryViewResultBase } from "../analysisViewBase.js";
 import { espNvsSummarySchema } from "../espNvsView.js";
 
-export const espNvsSummaryViewResultSchema = producerSummarySchema(
-  "inspect_esp_nvs",
-  espNvsSummarySchema,
-);
+export const espNvsSummaryViewResultSchema = z.strictObject({
+  ...summaryViewResultBase,
+  parent_operation: z.literal("inspect_esp_nvs"),
+  summary: espNvsSummarySchema,
+});

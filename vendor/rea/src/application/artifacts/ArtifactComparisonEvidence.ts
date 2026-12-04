@@ -190,37 +190,25 @@ const collectLinkedSources = (
 ): Evidence[] => {
   const visited = new Set<string>();
   const collected: Evidence[] = [];
-  const frameFor = (record: Evidence) => {
+  const visit = (record: Evidence): void => {
+    if (visited.has(record.evidence_id)) return;
     visited.add(record.evidence_id);
     const embedded =
       record.operation === "inspect_artifact"
         ? readArtifactInspectionSources(record.normalized_result)
         : undefined;
-    return {
-      record,
-      links: record.evidence_links.values(),
-      embeddedById:
-        embedded !== undefined && embedded.ok
-          ? new Map(
-              embedded.value.map((source) => [source.evidence_id, source]),
-            )
-          : undefined,
-    };
-  };
-  const stack = [frameFor(root)];
-  for (let frame = stack.at(-1); frame !== undefined; frame = stack.at(-1)) {
-    const link = frame.links.next();
-    if (link.done) {
-      collected.push(frame.record);
-      stack.pop();
-      continue;
+    const embeddedById =
+      embedded !== undefined && embedded.ok
+        ? new Map(embedded.value.map((source) => [source.evidence_id, source]))
+        : undefined;
+    for (const linkId of record.evidence_links) {
+      if (visited.has(linkId)) continue;
+      const linked = lookup?.(linkId) ?? embeddedById?.get(linkId);
+      if (linked !== undefined && linked.evidence_id === linkId) visit(linked);
     }
-    const linkId = link.value;
-    if (visited.has(linkId)) continue;
-    const linked = lookup?.(linkId) ?? frame.embeddedById?.get(linkId);
-    if (linked !== undefined && linked.evidence_id === linkId)
-      stack.push(frameFor(linked));
-  }
+    collected.push(record);
+  };
+  visit(root);
   return collected;
 };
 

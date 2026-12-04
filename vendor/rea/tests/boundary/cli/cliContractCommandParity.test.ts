@@ -29,11 +29,6 @@ import {
 } from "../../../src/contracts/toolContracts.js";
 import { registeredContractDescriptions } from "../../support/cli/commandCli.js";
 
-const probeContract = <Schema extends z.ZodType>(inputSchema: Schema) => ({
-  name: "probe" as const,
-  inputSchema,
-});
-
 /** Apply the same inline-option admission stage as registered commands. */
 const admitOptions = (
   description: ContractCliDescription,
@@ -407,9 +402,6 @@ const ARGV_SATISFYING_RULES: Readonly<
     beforeJson: JSON.stringify(screenshotExample.before),
     afterJson: JSON.stringify(screenshotExample.after),
   },
-  // The export takes exactly one capture source, a file or capture Evidence,
-  // so neither is required alone; select the positional file.
-  "export-web-scripts": { capturePath: "rel/target" },
   // Each side must be process capture Evidence.
   "compare-process-captures": {
     left: JSON.stringify(processComparisonExample.left),
@@ -650,20 +642,21 @@ describe("Registration refusals of contract commands", () => {
     ["a tuple", z.tuple([z.string()]).optional()],
   ])("refuses to describe a field that is %s", (_kind, field) => {
     expect(() =>
-      describeContractCommand(probeContract(z.object({ field })), {
-        command: "probe",
-        description: "Probe",
-      }),
+      describeContractCommand(
+        { name: "probe", inputSchema: z.object({ field }) },
+        { command: "probe", description: "Probe" },
+      ),
     ).toThrow("probe.field has no argv projection");
   });
 
   it("takes an array of numbers as repeated decimal tokens within its bounds", () => {
     const [parameter] = describeContractCommand(
-      probeContract(
-        z.object({
+      {
+        name: "probe",
+        inputSchema: z.object({
           ordinals: z.array(z.int().nonnegative()).min(1).max(2).optional(),
         }),
-      ),
+      },
       { command: "probe", description: "Probe" },
     ).parameters;
     const schema = parameter!.schema;
@@ -677,28 +670,20 @@ describe("Registration refusals of contract commands", () => {
   it("refuses an input constraint the CLI schema cannot carry", () => {
     expect(() =>
       describeContractCommand(
-        probeContract(
-          z
+        {
+          name: "probe",
+          inputSchema: z
             .object({ value: z.string().optional() })
             .meta({ not: { required: ["value"] } }),
-        ),
+        },
         { command: "probe", description: "Probe" },
       ),
     ).toThrow("probe input keyword not has no CLI projection");
   });
 });
 
-// Commands without CLI-only options have nothing to keep out of the input.
-const commandsWithCliOnlyOptions = each.filter(
-  ([, { cliOnlyOptions }]) => cliOnlyOptions.length > 0,
-);
-
 describe("CLI-only options of contract commands", () => {
-  it("has commands with CLI-only options to check", () => {
-    expect(commandsWithCliOnlyOptions.length).toBeGreaterThan(0);
-  });
-
-  it.each(commandsWithCliOnlyOptions)(
+  it.each(each)(
     "%s keeps its CLI-only options out of the contract input",
     (_command, description) => {
       const cliKeys = description.cliOnlyOptions.map(({ key }) => key);
@@ -712,14 +697,15 @@ describe("CLI-only options of contract commands", () => {
   );
 
   it("takes CLI-only positionals after the contract's and leaves handler fields to the handler", () => {
-    const contract = probeContract(
-      z.object({
+    const contract = {
+      name: "probe",
+      inputSchema: z.object({
         mode: z.enum(["a", "b"]),
         id: z.number().optional(),
         kind: z.enum(["x", "y"]),
         value: z.string().optional(),
       }),
-    );
+    };
     const described = describeContractCommand(contract, {
       command: "probe",
       description: "Probe",
@@ -766,7 +752,10 @@ describe("CLI-only options of contract commands", () => {
   });
 
   it("refuses CLI-only options that collide with or depend on unknown keys", () => {
-    const contract = probeContract(z.object({ value: z.string().optional() }));
+    const contract = {
+      name: "probe",
+      inputSchema: z.object({ value: z.string().optional() }),
+    };
     expect(() =>
       describeContractCommand(contract, {
         command: "probe",
@@ -982,12 +971,13 @@ describe("Flattened object fields of contract commands", () => {
   );
 
   it("refuses to flatten part of an object or a non-object field", () => {
-    const contract = probeContract(
-      z.object({
+    const contract = {
+      name: "probe",
+      inputSchema: z.object({
         range: z.object({ a: z.number(), b: z.number() }).optional(),
         value: z.string().optional(),
       }),
-    );
+    };
     expect(() =>
       describeContractCommand(contract, {
         command: "probe",
@@ -1010,15 +1000,18 @@ describe("Flattened object fields of contract commands", () => {
       position: z.strictObject({ line: z.int(), column: z.int() }),
       limits: z.strictObject({ bytes: z.int().optional() }).optional(),
     });
-    const described = describeContractCommand(probeContract(inputSchema), {
-      command: "probe",
-      description: "Probe",
-      positionals: ["name", "position"],
-      flatten: {
-        position: { line: {}, column: { name: "col" } },
-        limits: { bytes: {} },
+    const described = describeContractCommand(
+      { name: "probe", inputSchema },
+      {
+        command: "probe",
+        description: "Probe",
+        positionals: ["name", "position"],
+        flatten: {
+          position: { line: {}, column: { name: "col" } },
+          limits: { bytes: {} },
+        },
       },
-    });
+    );
     expect(
       described.parameters.map(({ key, positional }) => [key, positional]),
     ).toEqual([
@@ -1035,20 +1028,24 @@ describe("Flattened object fields of contract commands", () => {
       position: { line: 2, column: 0 },
     });
     expect(() =>
-      describeContractCommand(probeContract(inputSchema), {
-        command: "probe",
-        description: "Probe",
-        positionals: ["limits"],
-        flatten: { limits: { bytes: {} } },
-      }),
+      describeContractCommand(
+        { name: "probe", inputSchema },
+        {
+          command: "probe",
+          description: "Probe",
+          positionals: ["limits"],
+          flatten: { limits: { bytes: {} } },
+        },
+      ),
     ).toThrow("probe.limits is an optional positional object");
     expect(() =>
       describeContractCommand(
-        probeContract(
-          z.strictObject({
+        {
+          name: "probe",
+          inputSchema: z.strictObject({
             position: z.strictObject({ line: z.int().optional() }),
           }),
-        ),
+        },
         {
           command: "probe",
           description: "Probe",
@@ -1060,11 +1057,12 @@ describe("Flattened object fields of contract commands", () => {
     // Omitting every member would drop a required object argv cannot spell.
     expect(() =>
       describeContractCommand(
-        probeContract(
-          z.strictObject({
+        {
+          name: "probe",
+          inputSchema: z.strictObject({
             limits: z.strictObject({ bytes: z.int().optional() }),
           }),
-        ),
+        },
         {
           command: "probe",
           description: "Probe",
@@ -1136,7 +1134,7 @@ describe("Session targets of contract commands", () => {
     expect(() =>
       describeContractCommand(
         // A root union of objects, as delivery-discriminated contracts are.
-        probeContract(inputSchema) as never,
+        { name: "probe", inputSchema } as never,
         {
           command: "probe",
           description: "Probe",
@@ -1147,11 +1145,14 @@ describe("Session targets of contract commands", () => {
 
   it("refuses a session target beside a contract field keyed path", () => {
     expect(() =>
-      describeContractCommand(probeContract(z.object({ path: z.string() })), {
-        command: "probe",
-        description: "Probe",
-        sessionTarget: { description: "Target" },
-      }),
+      describeContractCommand(
+        { name: "probe", inputSchema: z.object({ path: z.string() }) },
+        {
+          command: "probe",
+          description: "Probe",
+          sessionTarget: { description: "Target" },
+        },
+      ),
     ).toThrow("probe projects two fields to one CLI key");
   });
 });
@@ -1291,14 +1292,17 @@ describe("Opening fields a session target projects", () => {
     const describeOpening = (
       fields: Record<string, { values?: [string]; callerPath?: true }>,
     ) =>
-      describeContractCommand(probeContract(z.object({})), {
-        command: "probe",
-        description: "Probe",
-        sessionTarget: {
-          description: "Target",
-          open: { contract: opening, fields },
+      describeContractCommand(
+        { name: "probe", inputSchema: z.object({}) },
+        {
+          command: "probe",
+          description: "Probe",
+          sessionTarget: {
+            description: "Target",
+            open: { contract: opening, fields },
+          },
         },
-      });
+      );
     expect(() => describeOpening({ missing: {} })).toThrow(
       "open has no option field missing",
     );
@@ -1372,17 +1376,16 @@ describe("Evidence delivery of contract commands", () => {
       }),
     ]);
     expect(() =>
-      describeContractCommand(probeContract(inputSchema), {
-        command: "probe",
-        description: "Probe",
-        evidenceDelivery: true,
-      }),
+      describeContractCommand(
+        { name: "probe", inputSchema },
+        { command: "probe", description: "Probe", evidenceDelivery: true },
+      ),
     ).toThrow("probe.limit differs between input branches");
     expect(() =>
-      describeContractCommand(probeContract(inputSchema), {
-        command: "probe",
-        description: "Probe",
-      }),
+      describeContractCommand(
+        { name: "probe", inputSchema },
+        { command: "probe", description: "Probe" },
+      ),
     ).toThrow("probe.limit differs between input branches");
   });
 
@@ -1391,10 +1394,10 @@ describe("Evidence delivery of contract commands", () => {
       z.strictObject({ format: z.literal("json").default("json") }),
       z.strictObject({ format: z.enum(["sdl", "graphql"]) }),
     ]);
-    const [format] = describeContractCommand(probeContract(inputSchema), {
-      command: "probe",
-      description: "Probe",
-    }).parameters;
+    const [format] = describeContractCommand(
+      { name: "probe", inputSchema },
+      { command: "probe", description: "Probe" },
+    ).parameters;
     expect(format!.schema.parse(undefined)).toBeUndefined();
     expect(inputJsonSchema(format!.schema).default).toBe("json");
     expect(inputSchema.parse({})).toEqual({ format: "json" });
@@ -1414,11 +1417,14 @@ describe("Evidence delivery of contract commands", () => {
       z.strictObject({ operation: z.literal("d") }),
     ]);
     const describe = (values: readonly [string, ...string[]]) =>
-      describeContractCommand(probeContract(inputSchema), {
-        command: "probe",
-        description: "Probe",
-        inputBranches: { field: "operation", values },
-      });
+      describeContractCommand(
+        { name: "probe", inputSchema },
+        {
+          command: "probe",
+          description: "Probe",
+          inputBranches: { field: "operation", values },
+        },
+      );
     const artifact = describe(["a", "b", "c"]);
     expect(artifact.parameters.map(({ key }) => key)).toEqual([
       "operation",
@@ -1443,7 +1449,7 @@ describe("Evidence delivery of contract commands", () => {
     );
     expect(() =>
       describeContractCommand(
-        probeContract(z.object({ operation: z.string() })),
+        { name: "probe", inputSchema: z.object({ operation: z.string() }) },
         {
           command: "probe",
           description: "Probe",
@@ -1549,12 +1555,13 @@ describe("JSON-document contract commands", () => {
   );
 
   it("refuses omissions the document cannot make and options that shadow it", () => {
-    const contract = probeContract(
-      z.object({
+    const contract = {
+      name: "probe",
+      inputSchema: z.object({
         required: z.string(),
         optional: z.string().optional(),
       }),
-    );
+    };
     const projection = {
       command: "probe",
       description: "Probe",
@@ -1568,12 +1575,13 @@ describe("JSON-document contract commands", () => {
     ).toThrow("probe.required is not an optional field");
     expect(() =>
       describeContractDocumentCommand(
-        probeContract(
-          z.union([
+        {
+          name: "probe",
+          inputSchema: z.union([
             z.object({ a: z.string().optional() }),
             z.object({ b: z.string() }),
           ]),
-        ),
+        },
         { ...projection, omit: { a: "never" } },
       ),
     ).toThrow("probe omits fields from a union input");
@@ -1609,24 +1617,28 @@ it.each([
     const inputSchema = z.object({ detail: field });
     expect(inputSchema.safeParse({}).success).toBe(acceptsOmission);
     const describe = () =>
-      describeContractDocumentCommand(probeContract(inputSchema), {
-        command: "probe",
-        description: "Probe",
-        document: "Probe JSON",
-        omit: { detail: "never" },
-      });
+      describeContractDocumentCommand(
+        { name: "probe", inputSchema },
+        {
+          command: "probe",
+          description: "Probe",
+          document: "Probe JSON",
+          omit: { detail: "never" },
+        },
+      );
     if (acceptsOmission) expect(describe).not.toThrow();
     else expect(describe).toThrow("probe.detail is not an optional field");
   },
 );
 
 describe("JSON-document delivery options", () => {
-  const contract = probeContract(
-    z.object({
+  const contract = {
+    name: "probe",
+    inputSchema: z.object({
       required: z.string(),
       optional: z.string().optional(),
     }),
-  );
+  };
   const projection = {
     command: "probe",
     description: "Probe",
@@ -1640,12 +1652,13 @@ describe("JSON-document delivery options", () => {
         evidenceDelivery: true,
       }),
     ).toThrow("probe.detail is not an optional field");
-    const delivered = probeContract(
-      contract.inputSchema.extend({
+    const delivered = {
+      name: "probe",
+      inputSchema: contract.inputSchema.extend({
         detail: z.enum(["complete", "summary"]).default("complete"),
         view: z.object({ offset: z.number() }).optional(),
       }),
-    );
+    };
     expect(() =>
       describeContractDocumentCommand(delivered, {
         ...projection,
@@ -1851,12 +1864,15 @@ describe("Positional selectors with a named option", () => {
 
   it("refuses a selector whose contract admits an empty value", () => {
     expect(() =>
-      describeContractCommand(probeContract(z.object({ text: z.string() })), {
-        command: "probe",
-        description: "Probe",
-        positionals: ["text"],
-        selectorOptions: { text: { name: "text", description: "Text" } },
-      }),
+      describeContractCommand(
+        { name: "probe", inputSchema: z.object({ text: z.string() }) },
+        {
+          command: "probe",
+          description: "Probe",
+          positionals: ["text"],
+          selectorOptions: { text: { name: "text", description: "Text" } },
+        },
+      ),
     ).toThrow("probe.text admits an empty selector");
   });
 
@@ -1866,7 +1882,10 @@ describe("Positional selectors with a named option", () => {
       field: "text" | "count",
     ) =>
       describeContractCommand(
-        probeContract(z.object({ text: z.string(), count: z.number() })),
+        {
+          name: "probe",
+          inputSchema: z.object({ text: z.string(), count: z.number() }),
+        },
         {
           command: "probe",
           description: "Probe",
@@ -1899,7 +1918,7 @@ describe("Operation choices selected by an option", () => {
       },
     };
     const base = describeContractCommand(
-      probeContract(z.object({ text: z.string() })),
+      { name: "probe", inputSchema: z.object({ text: z.string() }) },
       projection,
     );
     expect(() => describeOperationChoices(base, projection)).toThrow(
@@ -1924,12 +1943,13 @@ describe("Operation choices selected by an option", () => {
       },
     };
     const base = describeContractCommand(
-      probeContract(
-        z.object({
+      {
+        name: "probe",
+        inputSchema: z.object({
           text: z.string(),
           limit: z.number().optional(),
         }),
-      ),
+      },
       projection,
     );
     expect(() => describeOperationChoices(base, projection)).toThrow(

@@ -16,16 +16,6 @@ import {
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { importReferenceSource } from "../../support/referenceSourceResourceScope.js";
 
-const singleSourceMap = (source: string, sourceRoot?: string | null): string =>
-  JSON.stringify({
-    version: 3,
-    sources: [source],
-    ...(sourceRoot === undefined ? {} : { sourceRoot }),
-    sourcesContent: ["export const value = 2;"],
-    names: [],
-    mappings: "AAAA",
-  });
-
 it.each([
   { current: "export const value = 1;", status: "unchanged" },
   { current: "export const value = 2;", status: "modified" },
@@ -339,7 +329,17 @@ it.each([
     await Promise.all([
       writeFile(join(previous, expected), "export const value = 1;"),
       writeFile(join(previous, decoyPath), "export const decoy = 99;"),
-      writeFile(join(current, mapPath), singleSourceMap(source, sourceRoot)),
+      writeFile(
+        join(current, mapPath),
+        JSON.stringify({
+          version: 3,
+          sources: [source],
+          ...(sourceRoot === undefined ? {} : { sourceRoot }),
+          sourcesContent: ["export const value = 2;"],
+          names: [],
+          mappings: "AAAA",
+        }),
+      ),
     ]);
     const { comparison } = await compareTrees(previous, current);
     const correct = comparison.items.find(
@@ -379,7 +379,13 @@ it("retains every map location when identical map artifacts merge", async () => 
   const root = await createTestTempDirectory("rea-source-map-merged-");
   const previous = join(root, "previous");
   const current = join(root, "current");
-  const map = singleSourceMap("../src/x.js");
+  const map = JSON.stringify({
+    version: 3,
+    sources: ["../src/x.js"],
+    sourcesContent: ["export const value = 2;"],
+    names: [],
+    mappings: "AAAA",
+  });
   for (const prefix of ["a", "b"]) {
     await Promise.all([
       mkdir(join(previous, prefix, "src"), { recursive: true }),
@@ -535,7 +541,16 @@ it.each([
     ]);
     await Promise.all([
       writeFile(join(previous, "src/a.js"), "export const value = 1;"),
-      writeFile(join(current, "maps/main.js.map"), singleSourceMap(source)),
+      writeFile(
+        join(current, "maps/main.js.map"),
+        JSON.stringify({
+          version: 3,
+          sources: [source],
+          sourcesContent: ["export const value = 2;"],
+          names: [],
+          mappings: "AAAA",
+        }),
+      ),
     ]);
     const { comparison, application } = await compareTrees(previous, current);
     expect(application.graph.nodes).toContainEqual(
@@ -570,7 +585,16 @@ it.each(["#original.js", "?version.js", "?version.js#original.js"])(
     await Promise.all([
       writeFile(join(previous, "src/a.js"), "export const value = 1;"),
       writeFile(join(previous, `src/a.js${suffix}`), "export const decoy = 3;"),
-      writeFile(join(current, "maps/main.js.map"), singleSourceMap(source)),
+      writeFile(
+        join(current, "maps/main.js.map"),
+        JSON.stringify({
+          version: 3,
+          sources: [source],
+          sourcesContent: ["export const value = 2;"],
+          names: [],
+          mappings: "AAAA",
+        }),
+      ),
     ]);
     const { comparison, application } = await compareTrees(previous, current);
     const actual = comparison.items.find(
@@ -621,7 +645,16 @@ it.each([
     await Promise.all([
       writeFile(join(previous, expected), "export const value = 1;"),
       writeFile(join(previous, decoy), "export const decoy = 3;"),
-      writeFile(join(current, "maps/main.map"), singleSourceMap(source)),
+      writeFile(
+        join(current, "maps/main.map"),
+        JSON.stringify({
+          version: 3,
+          sources: [source],
+          sourcesContent: ["export const value = 2;"],
+          names: [],
+          mappings: "AAAA",
+        }),
+      ),
     ]);
     const { comparison, application } = await compareTrees(previous, current);
     const actual = comparison.items.find(
@@ -675,7 +708,16 @@ it.each([
     ]);
     await Promise.all([
       writeFile(join(previous, historicalPath), "export const value = 1;"),
-      writeFile(join(current, "maps.js/main.js.map"), singleSourceMap(source)),
+      writeFile(
+        join(current, "maps.js/main.js.map"),
+        JSON.stringify({
+          version: 3,
+          sources: [source],
+          sourcesContent: ["export const value = 2;"],
+          names: [],
+          mappings: "AAAA",
+        }),
+      ),
     ]);
     const { comparison, application } = await compareTrees(previous, current);
     const original = application.graph.nodes.find(

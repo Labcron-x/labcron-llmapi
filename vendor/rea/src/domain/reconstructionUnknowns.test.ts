@@ -15,28 +15,21 @@ const base = {
   recommended_probes: [],
 };
 
-const pseudocodeUnknown = (
-  question: string,
-  comparisonId: string,
-  mutationId: string,
-) =>
-  createResidualUnknown(
+it("keeps explicit dependencies while excluding unrelated scoped unknowns", () => {
+  const comparisonId = ev("a");
+  const other = createResidualUnknown(
     {
       ...base,
-      question,
+      question: "Other dimension",
       comparison_conclusion_scope: {
         comparison_evidence_id: comparisonId,
         dimensions: ["pseudocode"],
       },
       relationships: [],
     },
-    mutationId,
+    ev("c"),
     null,
   );
-
-it("keeps explicit dependencies while excluding unrelated scoped unknowns", () => {
-  const comparisonId = ev("a");
-  const other = pseudocodeUnknown("Other dimension", comparisonId, ev("c"));
   const calls = createResidualUnknown(
     {
       ...base,
@@ -50,10 +43,18 @@ it("keeps explicit dependencies while excluding unrelated scoped unknowns", () =
     ev("d"),
     null,
   );
-  const unrelated = pseudocodeUnknown(
-    "Unrelated dimension",
-    comparisonId,
+  const unrelated = createResidualUnknown(
+    {
+      ...base,
+      question: "Unrelated dimension",
+      comparison_conclusion_scope: {
+        comparison_evidence_id: comparisonId,
+        dimensions: ["pseudocode"],
+      },
+      relationships: [],
+    },
     ev("e"),
+    null,
   );
   const selected = reconstructionClaimUnknowns(
     new Map([
@@ -72,8 +73,22 @@ it("keeps explicit dependencies while excluding unrelated scoped unknowns", () =
 });
 
 it("aggregates constituent unknowns without importing another comparison's scope", () => {
-  const own = pseudocodeUnknown("Unresolved pseudocode", ev("a"), ev("c"));
-  const foreign = pseudocodeUnknown("Unresolved pseudocode", ev("b"), ev("c"));
+  const scoped = (comparisonId: string) =>
+    createResidualUnknown(
+      {
+        ...base,
+        question: "Unresolved pseudocode",
+        comparison_conclusion_scope: {
+          comparison_evidence_id: comparisonId,
+          dimensions: ["pseudocode"],
+        },
+        relationships: [],
+      },
+      ev("c"),
+      null,
+    );
+  const own = scoped(ev("a"));
+  const foreign = scoped(ev("b"));
   const heads = new Map([
     [own.unknown_id, own],
     [foreign.unknown_id, foreign],

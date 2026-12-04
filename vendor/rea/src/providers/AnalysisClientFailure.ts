@@ -192,7 +192,7 @@ export const analysisClientFailureForOperation = (
         ...(cause.siblingReasons === undefined
           ? {}
           : { siblingReasons: cause.siblingReasons }),
-        retry: cause.retry,
+        retryable: cause.retryable,
       },
     );
   else if (cause instanceof AnalysisAccessDeniedError)

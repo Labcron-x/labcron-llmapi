@@ -28,7 +28,7 @@ import {
 import { dotnetBundleFixture } from "./dotnet/DotnetBundle.fixture.js";
 import {
   cArchiveExecutable,
-  storedPyzMember,
+  pyzArchive,
   PYTHON_39_MAGIC,
 } from "./pyinstaller/CArchive.fixture.js";
 import { projectAnalysisError } from "../domain/analysisErrorProjection.js";
@@ -659,14 +659,11 @@ describe("ReleaseExposureReader member reads", () => {
     const root = await createTestTempDirectory("rea-release-exposure-class-");
     await writeFile(join(root, "Main.class"), javaClassFile());
     const scanned = await inspect(root);
-    // The class file is examined and classified as no native image at all;
-    // the scan has no Java class category to report it under.
-    expect(scanned).toMatchObject({
-      coverage: "complete",
-      native_images: [],
-      limitations: [],
-      omitted: [],
-    });
+    expect(
+      scanned.native_images.some(
+        (image) => image.format === "mach-o-universal",
+      ),
+    ).toBe(false);
   });
 
   it("refuses a directory member whose bytes change after inventory", async () => {
@@ -1064,7 +1061,7 @@ describe("ReleaseExposureReader package carrier identity", () => {
   );
 });
 
-it("names the path to correct for a missing artifact", async () => {
+it("names audit_release_exposure in recovery for a missing artifact", async () => {
   const root = await createTestTempDirectory("rea-release-exposure-missing-");
   const reader = new ReleaseExposureReader();
   try {
@@ -1074,12 +1071,10 @@ it("names the path to correct for a missing artifact", async () => {
       ignoreText,
     );
     if (result.ok) throw new Error("Expected a missing artifact refusal.");
-    const projected = projectAnalysisError(result.error);
-    // The path is well formed, so the schema cannot correct it.
-    expect(projected.recovery).toBeUndefined();
-    expect(projected.remediation.action).toBe(
-      "Select an existing, readable regular file as path, then retry.",
-    );
+    expect(projectAnalysisError(result.error).recovery).toEqual({
+      kind: "inspect_input_contract",
+      operation: "audit_release_exposure",
+    });
   } finally {
     await reader.close();
   }
@@ -3953,16 +3948,21 @@ it("keeps encrypted text-named PyInstaller members unclassified", async () => {
           payload: Buffer.from("key"),
           compress: false,
         },
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [
-            {
-              name: "payload.json",
-              typeCode: 2,
-              body: Buffer.from("opaque"),
-            },
-          ],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [
+              {
+                name: "payload.json",
+                typeCode: 2,
+                body: Buffer.from("opaque"),
+              },
+            ],
+          }),
+          compress: false,
+        },
       ],
     }),
   );
@@ -4965,39 +4965,6 @@ describe("ReleaseExposureReader Node shebang scripts", () => {
     expect(scanned.source_maps).toMatchObject({ embedded: 0, skipped: 0 });
   });
 });
-
-it.each([
-  ["#!/usr/bin/env -S -ia custom node", 1],
-  ["#!/usr/bin/env -S -iacustom node", 1],
-  ["#!/usr/bin/env -S -a custom node", 1],
-  ["#!/usr/bin/env -S --argv0 custom node", 1],
-  ["#!/usr/bin/env -S --argv0=custom node", 1],
-  ["#!/usr/bin/env -S -ia node deno", 0],
-  ["#!/usr/bin/env -S -iu NODE_OPTIONS node", 1],
-  ["#!/usr/bin/env -S -iuNODE_OPTIONS node", 1],
-  ["#!/usr/bin/env -S -iC /srv/app node", 1],
-  ["#!/usr/bin/env -S -iC/srv/app node", 1],
-  ["#!/usr/bin/env -S -u -v node", 1],
-  ["#!/usr/bin/env -S MODE=production -i node", 0],
-  ["#!/usr/bin/env -S MODE=production -u NODE_OPTIONS node", 0],
-  ["#!/usr/bin/env -S MODE=production -- node", 0],
-  ["#!/usr/bin/env -S -iu node deno", 0],
-] as const)(
-  "classifies env option ownership in %j",
-  async (shebang, embedded) => {
-    const root = await createTestTempDirectory("rea-release-env-operands-");
-    const map = embeddedSourceMap().toString("base64");
-    await writeFile(
-      join(root, "runner"),
-      `${shebang}\nrun();\n//# sourceMappingURL=data:application/json;base64,${map}\n`,
-    );
-    const scanned = await inspect(root);
-    expect(scanned.source_maps).toMatchObject({ embedded, skipped: 0 });
-    expect(sourceMapSourcesStatus(scanned)).toBe(
-      embedded === 1 ? "exposed" : "not_observed",
-    );
-  },
-);
 
 describe("ReleaseExposureReader env -S programs named by a variable", () => {
   const script = (shebang: string): string =>

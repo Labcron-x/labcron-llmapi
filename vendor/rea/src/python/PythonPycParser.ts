@@ -22,6 +22,7 @@ import { PYTHON_PYC_FORMAT, pythonPycLimit } from "./PythonPyc.errors.js";
 import { pythonPycBytecodeIdentity } from "./PythonPycBytecodeEquality.js";
 import {
   asBytes,
+  asString,
   asStringWithRaw,
   asTuple,
   emptyPythonPycWork,
@@ -358,7 +359,6 @@ class PycMarshalReader extends MarshalReader<MarshalValue> {
           "max_string_bytes",
           max_string_bytes,
           `Marshal string of ${exceeded.amount} bytes exceeds max_string_bytes ${max_string_bytes}.`,
-          exceeded.amount,
         );
       default:
         // Long digits; this reader sets no sequence or digit-count bound.
@@ -366,7 +366,6 @@ class PycMarshalReader extends MarshalReader<MarshalValue> {
           "max_string_bytes",
           max_string_bytes,
           `Marshal long of ${exceeded.amount} digit bytes exceeds max_string_bytes ${max_string_bytes}.`,
-          exceeded.amount,
         );
     }
   }
@@ -530,16 +529,13 @@ class PycMarshalReader extends MarshalReader<MarshalValue> {
         varnames.display.length,
       );
     }
-    const filename = asStringWithRaw(
-      this.readObject(depth + 1),
-      "co_filename",
-    ).value;
+    const filename = asString(this.readObject(depth + 1), "co_filename");
     const nameObject = this.readObject(depth + 1);
     const codeName = asStringWithRaw(nameObject, "co_name");
     const name = codeName.value;
     const qualname =
       this.layout === "py311"
-        ? asStringWithRaw(this.readObject(depth + 1), "co_qualname").value
+        ? asString(this.readObject(depth + 1), "co_qualname")
         : null;
     const firstlineno = this.i32();
     const linetable = asBytes(this.readObject(depth + 1), "co_linetable");
@@ -1133,10 +1129,8 @@ class PycMarshalReader extends MarshalReader<MarshalValue> {
         if (mode === "hash") return value.value ? "i1" : "i0";
         return value.value ? "B1" : "B0";
       case "int":
-        // A bit count bounds the decimal key only approximately, so it is
-        // not reported as a byte requirement.
         if (value.bits > this.input.max_string_bytes * 3)
-          this.#keyTooLarge(value.bits, false);
+          this.#keyTooLarge(value.bits);
         return this.#boundedJoin("i", [value.value.toString()], "");
       case "float":
         if (Number.isNaN(value.value)) return this.#identity(value);
@@ -1430,14 +1424,11 @@ class PycMarshalReader extends MarshalReader<MarshalValue> {
     this.work.keyBytes += size;
   }
 
-  #keyTooLarge(size: number, measuredBytes = true): never {
+  #keyTooLarge(size: number): never {
     throw pythonPycLimit(
       "max_string_bytes",
       this.input.max_string_bytes,
-      measuredBytes
-        ? `Marshal key of ${size} bytes exceeds max_string_bytes ${this.input.max_string_bytes}.`
-        : `Marshal integer key of ${size} bits exceeds max_string_bytes ${this.input.max_string_bytes}.`,
-      measuredBytes ? size : undefined,
+      `Marshal key of ${size} bytes exceeds max_string_bytes ${this.input.max_string_bytes}.`,
     );
   }
 

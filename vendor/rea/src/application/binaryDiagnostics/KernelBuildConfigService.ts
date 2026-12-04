@@ -1,9 +1,7 @@
-import { artifactRangeLocation, insideArtifact } from "./artifactRange.js";
 import type { ExecutionOptions } from "../../ports/AnalysisProvider.js";
 import type { KernelBuildConfigPort } from "../../ports/binaryDiagnostics/KernelBuildConfigPort.js";
 import type { AnalysisError } from "../../domain/analysisErrorBase.js";
-import type { Evidence } from "../../domain/evidence.js";
-import { observedFileEvidence } from "../observedFileEvidence.js";
+import { createEvidence, type Evidence } from "../../domain/evidence.js";
 import {
   inspectKernelBuildConfigInputSchema,
   kernelBuildConfigSchema,
@@ -46,14 +44,20 @@ export class KernelBuildConfigService {
           report.artifact.path === parameters.path &&
           validReport(report, parameters),
         buildEvidence: (value, identity, parameters) =>
-          observedFileEvidence(
-            value,
-            identity,
-            OPERATION,
-            parameters,
-            fileRanges(value).map(artifactRangeLocation),
+          createEvidence(
             {
+              path: value.artifact.path,
               format: value.format === "elf" ? "elf" : "file",
+              sha256: value.artifact.sha256,
+            },
+            identity,
+            {
+              operation: OPERATION,
+              parameters,
+              result: value,
+              confidence: "observed",
+              limitations: value.limitations,
+              locations: locationsOf(value),
             },
           ),
       },
@@ -62,6 +66,11 @@ export class KernelBuildConfigService {
     );
   }
 }
+
+const fits = (
+  length: number,
+  range: { offset: number; bytes: number },
+): boolean => range.bytes <= length && range.offset <= length - range.bytes;
 
 const metadataRanges = ({ banner, config }: KernelBuildConfig) =>
   [banner.location, config.marker, config.gzip, config.end_marker].filter(
@@ -73,6 +82,15 @@ const fileRanges = (report: KernelBuildConfig) => [
     ? [{ offset: report.payload.offset, bytes: report.payload.bytes }]
     : []),
   ...metadataRanges(report).filter((range) => range.space === "file"),
+];
+
+const locationsOf = (report: KernelBuildConfig) => [
+  { kind: "artifact-path" as const, path: report.artifact.path },
+  ...fileRanges(report).map((range) => ({
+    kind: "file-offset-range" as const,
+    start: range.offset,
+    end: range.offset + range.bytes,
+  })),
 ];
 
 const valueAgrees = (entry: KernelBuildConfigEntry): boolean => {
@@ -103,14 +121,13 @@ const rangesAgree = (report: KernelBuildConfig): boolean => {
   if (
     offset !== null &&
     bytes !== null &&
-    !insideArtifact(report.artifact.bytes)({ offset, bytes })
+    !fits(report.artifact.bytes, { offset, bytes })
   )
     return false;
   const space = inflated === null ? "file" : "inflated_payload";
   const extent = inflated ?? report.artifact.bytes;
-  const inExtent = insideArtifact(extent);
   return metadataRanges(report).every(
-    (range) => range.space === space && inExtent(range),
+    (range) => range.space === space && fits(extent, range),
   );
 };
 

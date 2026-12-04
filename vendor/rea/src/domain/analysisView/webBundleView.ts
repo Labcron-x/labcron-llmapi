@@ -1,7 +1,7 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { z } from "zod";
 import { boundedList } from "../boundedList.js";
 import type { AnalysisError } from "../analysisErrorBase.js";
+import { jsonValueByteLength } from "../jsonValueByteLength.js";
 import type { JsonValue } from "../jsonValue.js";
 import { err, ok, type Result } from "../result.js";
 import {
@@ -9,11 +9,10 @@ import {
   type WebBundleAnalysis,
 } from "../webBundleAnalysis.js";
 import { recordedBrowserOriginSchema } from "../browserObservation.js";
-import { selectByteBoundedViewRows } from "./byteBoundedViewRows.js";
-import { filterSet, pickSourceOrderedFields } from "./selectViewRows.js";
+import { filterSet } from "./selectViewRows.js";
 import type { AnalysisViewParent } from "./analysisViewParent.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type SummaryAnalysisView,
 } from "./analysisViewShape.js";
@@ -28,11 +27,10 @@ import {
   analysisViewInputError,
   invalidAnalysisView,
 } from "./analysisViewErrors.js";
-import {
-  viewPageBytesWithDigest,
-  WIDEST_VIEW_PAGE_COVERAGE,
-} from "./analysisViewPageBudget.js";
 import { createAnalysisViewResultReader } from "./analysisViewParent.js";
+
+const DIGEST_BYTES = jsonValueByteLength({ view_digest: "0".repeat(64) }) - 1;
+const PROJECTION_BYTES = PAGE_BYTES - DIGEST_BYTES;
 
 const endpointSchema =
   webBundleAnalysisSchema.shape.observations.shape.endpoints.element;
@@ -111,6 +109,18 @@ export const webBundleViewItemsSchema = z.union([
 
 const readReport = createAnalysisViewResultReader(webBundleAnalysisSchema);
 
+const choose = <T extends object>(
+  row: T,
+  fields: ReadonlySet<string> | undefined,
+): Partial<T> => {
+  if (fields === undefined) return { ...row };
+  const out: Partial<T> = {};
+  for (const key of Object.keys(row) as (keyof T)[]) {
+    if (fields.has(String(key))) out[key] = row[key];
+  }
+  return out;
+};
+
 /**
  * Call sites each source unknown repeats on every summary and page. The
  * shared fields are copied into every view before the page budget applies,
@@ -142,13 +152,14 @@ const viewSourceUnknowns = (
 /** Historical projection of completed analyze_web_bundle Evidence. */
 export const projectWebBundleView = (
   parent: AnalysisViewParent,
-  admitted: AdmittedView,
+  selected: AdmittedView,
 ) => {
-  const selected = ownedView<
-    SummaryAnalysisView | z.output<typeof webBundleViewRequestSchema>
-  >(admitted, "summary", "web-bundle");
-  if (selected === undefined)
+  if (selected.kind !== "web-bundle" && selected.kind !== "summary")
     return invalidAnalysisView("Select a web-bundle or summary view.", "kind");
+
+  assertOwnedView<
+    SummaryAnalysisView | z.output<typeof webBundleViewRequestSchema>
+  >(selected, "summary", "web-bundle");
   if (parent.operation !== "analyze_web_bundle")
     return err(
       analysisViewInputError([
@@ -169,7 +180,9 @@ export const projectWebBundleView = (
   ];
 
   const shared = {
-    ...viewParentIdentity(parent, "analyze_web_bundle"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "analyze_web_bundle" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: parent.artifact ?? null,
     target_url: report.capture.target_url,
     target_origin: report.capture.target_origin,
@@ -197,65 +210,73 @@ export const projectWebBundleView = (
       { collection },
     );
 
-  const finishPage = <Page>(collection: string, result: Page) =>
-    viewPageBytesWithDigest(result as unknown as JsonValue) > PAGE_BYTES
-      ? tooLarge(collection)
-      : ok(result);
+  const buildSummary = (): z.output<typeof webBundleSummarySchema> => ({
+    target_url: report.capture.target_url,
+    target_origin: report.capture.target_origin,
+    scripts_observed: report.capture.scripts_observed,
+    scripts_analyzed: report.capture.scripts_analyzed,
+    counts: {
+      endpoints: report.observations.endpoints.length,
+      inferences: report.inferences.length,
+      endpoint_candidates: report.inferences.reduce(
+        (count, inference) =>
+          count + Number(inference.kind === "endpoint_candidate"),
+        0,
+      ),
+      chunks: report.observations.chunks.nodes.length,
+      routes: report.observations.routes.length,
+    },
+    completeness: report.completeness,
+    limitation_count: sourceLimitations.length,
+  });
 
-  if (selected.kind === "summary" || selected.collection === "summary") {
-    const summary: z.output<typeof webBundleSummarySchema> = {
-      target_url: report.capture.target_url,
-      target_origin: report.capture.target_origin,
-      scripts_observed: report.capture.scripts_observed,
-      scripts_analyzed: report.capture.scripts_analyzed,
-      counts: {
-        endpoints: report.observations.endpoints.length,
-        inferences: report.inferences.length,
-        endpoint_candidates: report.inferences.reduce(
-          (count, inference) =>
-            count + Number(inference.kind === "endpoint_candidate"),
-          0,
-        ),
-        chunks: report.observations.chunks.nodes.length,
-        routes: report.observations.routes.length,
-      },
-      completeness: report.completeness,
-      limitation_count: sourceLimitations.length,
-    };
-
-    const coverage = completeWithinViewCoverage(1);
-    if (selected.kind === "summary")
-      return finishPage("summary", {
-        kind: "summary" as const,
-        view: selected,
-        ...shared,
-        summary,
-        coverage,
-      });
-    return finishPage("summary", {
-      kind: "web-bundle" as const,
+  if (selected.kind === "summary") {
+    const summary = buildSummary();
+    const result = {
+      kind: "summary" as const,
       view: selected,
+      ...shared,
+      summary,
+      coverage: completeWithinViewCoverage(1),
+    };
+    return jsonValueByteLength(
+      result as unknown as JsonValue,
+      PROJECTION_BYTES,
+    ) > PROJECTION_BYTES
+      ? tooLarge("summary")
+      : ok(result);
+  }
+
+  const view = selected;
+  if (view.collection === "summary") {
+    const summary = buildSummary();
+    const result = {
+      kind: "web-bundle" as const,
+      view,
       ...shared,
       completeness: report.completeness,
       items: [],
       summary,
       byte_limited: false,
-      coverage,
-    });
+      coverage: completeWithinViewCoverage(1),
+    };
+    return jsonValueByteLength(
+      result as unknown as JsonValue,
+      PROJECTION_BYTES,
+    ) > PROJECTION_BYTES
+      ? tooLarge("summary")
+      : ok(result);
   }
 
-  const view = selected;
-  type Item = z.output<typeof webBundleViewItemsSchema>[number];
-  const indices = filterSet(view.indices);
-  const values = filterSet(view.values);
-  const scriptKeys = filterSet(view.script_keys);
+  type Item =
+    | z.output<typeof webBundleEndpointRowSchema>
+    | z.output<typeof webBundleInferenceRowSchema>;
   const fields = filterSet<string>(view.fields);
-  const deliverRows = <T extends object>(
+  const deliverRows = <T>(
     rows: readonly T[],
-    collectionFilter: ReadonlySet<string> | undefined,
-    matches: (row: T) => boolean,
+    matches: ((row: T, source_index: number) => boolean) | undefined,
+    project: (row: T, source_index: number) => Item,
   ) => {
-    const filters = [values, scriptKeys, collectionFilter];
     const baseEnvelope = {
       ...shared,
       kind: "web-bundle" as const,
@@ -264,66 +285,125 @@ export const projectWebBundleView = (
       items: [],
       summary: null,
       byte_limited: false,
-      coverage: WIDEST_VIEW_PAGE_COVERAGE,
+      coverage: {
+        status: "complete-within-view" as const,
+        examined: Number.MAX_SAFE_INTEGER,
+        total: Number.MAX_SAFE_INTEGER,
+        next_offset: Number.MAX_SAFE_INTEGER,
+        exhausted: false,
+      },
     };
 
-    const selectedRows = selectByteBoundedViewRows(
-      indices?.size === 0 || filters.some((filter) => filter?.size === 0)
-        ? []
-        : rows,
-      view,
-      {
-        matches: filters.every((filter) => filter === undefined)
-          ? undefined
-          : matches,
-        project: (row, source_index): Item => ({
-          source_index,
-          ...pickSourceOrderedFields(row, fields),
-        }),
-        candidateIndices: indices,
-      },
-      {
-        parentEvidenceId: parent.evidenceId,
-        envelope: baseEnvelope as unknown as JsonValue,
-        facet: view.collection,
-      },
-    );
-    if (!selectedRows.ok) return tooLarge(view.collection);
+    let bytes =
+      DIGEST_BYTES +
+      jsonValueByteLength(
+        baseEnvelope as unknown as JsonValue,
+        PROJECTION_BYTES,
+      );
 
-    const { rows: items, total, byte_limited } = selectedRows.value;
+    if (bytes > PAGE_BYTES) return tooLarge(view.collection);
+
+    const items: Item[] = [];
+    let byte_limited = false;
+    let total = matches === undefined ? rows.length : 0;
+
+    // Unfiltered pages use the producer's array length and direct offsets.
+    // Filtered pages count every match but only allocate selected output rows.
+    for (
+      let source_index =
+        matches === undefined ? Math.min(view.offset, rows.length) : 0;
+      source_index < rows.length;
+      source_index++
+    ) {
+      const row = rows[source_index]!;
+      if (matches !== undefined && !matches(row, source_index)) continue;
+      const ordinal = matches === undefined ? source_index : total++;
+      if (ordinal < view.offset) continue;
+      if (items.length >= view.limit || byte_limited) {
+        if (matches === undefined) break;
+        continue;
+      }
+      const item = project(row, source_index);
+      const addedBytes =
+        jsonValueByteLength(item as JsonValue, PAGE_BYTES - bytes) +
+        (items.length > 0 ? 1 : 0);
+      if (bytes + addedBytes > PAGE_BYTES) {
+        if (items.length === 0) return tooLarge(view.collection);
+        byte_limited = true;
+        if (matches === undefined) break;
+        continue;
+      }
+      bytes += addedBytes;
+      items.push(item);
+    }
+
+    const coverage = pageViewCoverage(view.offset, items.length, total);
     const result = {
-      ...baseEnvelope,
+      ...shared,
+      kind: "web-bundle" as const,
+      view,
+      completeness: report.completeness,
       items: webBundleViewItemsSchema.parse(items),
+      summary: null,
       byte_limited,
-      coverage: pageViewCoverage(view.offset, items.length, total),
+      coverage,
     };
 
-    return finishPage(view.collection, result);
+    return jsonValueByteLength(
+      result as unknown as JsonValue,
+      PROJECTION_BYTES,
+    ) > PROJECTION_BYTES
+      ? tooLarge(view.collection)
+      : ok(result);
   };
 
   if (view.collection === "endpoints") {
+    const indices = filterSet(view.indices);
+    const values = filterSet(view.values);
+    const scriptKeys = filterSet(view.script_keys);
     const mechanisms = filterSet(view.mechanisms);
+
+    const filters = [indices, values, scriptKeys, mechanisms];
     return deliverRows(
-      report.observations.endpoints,
-      mechanisms,
-      (row) =>
-        (values === undefined || values.has(row.value)) &&
-        (scriptKeys === undefined ||
-          (row.script_keys !== undefined
-            ? row.script_keys.some((key) => scriptKeys.has(key))
-            : scriptKeys.has(row.location.script_key))) &&
-        (mechanisms === undefined || mechanisms.has(row.mechanism)),
+      filters.some((filter) => filter?.size === 0)
+        ? []
+        : report.observations.endpoints,
+      filters.every((filter) => filter === undefined)
+        ? undefined
+        : (row, index) =>
+            (indices === undefined || indices.has(index)) &&
+            (values === undefined || values.has(row.value)) &&
+            (scriptKeys === undefined ||
+              (row.script_keys !== undefined
+                ? row.script_keys.some((key) => scriptKeys.has(key))
+                : scriptKeys.has(row.location.script_key))) &&
+            (mechanisms === undefined || mechanisms.has(row.mechanism)),
+      (row, source_index) => ({
+        source_index,
+        ...choose(row, fields),
+      }),
     );
   }
 
+  const indices = filterSet(view.indices);
   const kinds = filterSet(view.kinds);
+  const values = filterSet(view.values);
+  const scriptKeys = filterSet(view.script_keys);
+
+  const filters = [indices, kinds, values, scriptKeys];
   return deliverRows(
-    report.inferences,
-    kinds,
-    (row) =>
-      (kinds === undefined || kinds.has(row.kind)) &&
-      (values === undefined || values.has(row.value)) &&
-      (scriptKeys === undefined ||
-        row.basis.some((basis) => scriptKeys.has(basis.script_key))),
+    filters.some((filter) => filter?.size === 0) ? [] : report.inferences,
+    filters.every((filter) => filter === undefined)
+      ? undefined
+      : (row, index) =>
+          (indices === undefined || indices.has(index)) &&
+          (kinds === undefined || kinds.has(row.kind)) &&
+          (values === undefined || values.has(row.value)) &&
+          (scriptKeys === undefined ||
+            row.basis.some((basis) => scriptKeys.has(basis.script_key))),
+    (row, source_index) => ({
+      source_index,
+      ...choose(row, fields),
+    }),
   );
 };

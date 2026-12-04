@@ -127,18 +127,6 @@ const HIDDEN_ENTRY_BYTES = 30 + 10 + 16;
 /** Bytes of `localEntry(member("a.txt"))`, the offset after it. */
 const A_ENTRY_BYTES = 30 + 5 + 11;
 
-const descriptorRecord = (
-  data: Buffer,
-  options: { crc32?: number | undefined; zip64?: true } = {},
-) => ({
-  offset: 0,
-  compressedSize: data.length,
-  uncompressedSize: data.length,
-  crc32: Object.hasOwn(options, "crc32") ? options.crc32 : crc32(data),
-  zip64: options.zip64 === true,
-  dataDescriptor: true,
-});
-
 describe("ZIP listing coverage against the member region", () => {
   it("counts a missing header's uncovered region only once", async () => {
     const valid = localEntry(member("a.txt"));
@@ -183,7 +171,16 @@ describe("ZIP listing coverage against the member region", () => {
     descriptor.writeUInt32LE(first.data.length, 12);
     const hidden = localEntry(member("hidden.txt", false));
     const bytes = Buffer.concat([local, descriptor, hidden]);
-    const records = [descriptorRecord(first.data)];
+    const records = [
+      {
+        offset: 0,
+        compressedSize: first.data.length,
+        uncompressedSize: first.data.length,
+        crc32: crc32(first.data),
+        zip64: false,
+        dataDescriptor: true,
+      },
+    ];
     expect(
       await accountZipMemberRegion(records, bytes.length, async (at, length) =>
         bytes.subarray(at, at + length),
@@ -204,7 +201,16 @@ describe("ZIP listing coverage against the member region", () => {
     descriptor.writeUInt32LE(first.data.length, 4);
     descriptor.writeUInt32LE(first.data.length, 8);
     const bytes = Buffer.concat([local, descriptor]);
-    const records = [descriptorRecord(first.data, { crc32: 0x08074b50 })];
+    const records = [
+      {
+        offset: 0,
+        compressedSize: first.data.length,
+        uncompressedSize: first.data.length,
+        crc32: 0x08074b50,
+        zip64: false,
+        dataDescriptor: true,
+      },
+    ];
     expect(
       await accountZipMemberRegion(records, bytes.length, async (at, length) =>
         bytes.subarray(at, at + length),
@@ -231,7 +237,14 @@ describe("ZIP listing coverage against the member region", () => {
     descriptor.writeUInt32LE(first.data.length, 8);
     descriptor.writeUInt32LE(first.data.length, 12);
     const bytes = Buffer.concat([localEntry(first, 0x8), descriptor]);
-    const record = descriptorRecord(first.data, { zip64: true });
+    const record = {
+      offset: 0,
+      compressedSize: first.data.length,
+      uncompressedSize: first.data.length,
+      crc32: crc32(first.data),
+      zip64: true,
+      dataDescriptor: true,
+    };
     expect(
       await accountZipMemberRegion([record], bytes.length, async (at, length) =>
         bytes.subarray(at, at + length),
@@ -247,7 +260,14 @@ describe("ZIP listing coverage against the member region", () => {
     descriptor.writeUInt32LE(first.data.length, 8);
     descriptor.writeUInt32LE(first.data.length, 12);
     const bytes = Buffer.concat([local, descriptor]);
-    const record = descriptorRecord(first.data, { crc32: undefined });
+    const record = {
+      offset: 0,
+      compressedSize: first.data.length,
+      uncompressedSize: first.data.length,
+      crc32: undefined,
+      zip64: false,
+      dataDescriptor: true,
+    };
     const read = async (at: number, length: number) =>
       bytes.subarray(at, at + length);
     expect(
@@ -349,7 +369,16 @@ describe("ZIP local member extents", () => {
     const first = member("a.txt");
     const bytes = localEntry(first);
     const result = await accountZipMemberRegion(
-      [descriptorRecord(first.data)],
+      [
+        {
+          offset: 0,
+          compressedSize: first.data.length,
+          uncompressedSize: first.data.length,
+          crc32: crc32(first.data),
+          zip64: false,
+          dataDescriptor: true,
+        },
+      ],
       bytes.length,
       async (at, length) => bytes.subarray(at, at + length),
     );
@@ -417,7 +446,16 @@ describe("ZIP deferred member extents", () => {
     const first = member("a.txt");
     const bytes = localEntry(first, 0x8);
     const account = await accountZipMemberRegion(
-      [descriptorRecord(first.data)],
+      [
+        {
+          offset: 0,
+          compressedSize: first.data.length,
+          uncompressedSize: first.data.length,
+          crc32: crc32(first.data),
+          zip64: false,
+          dataDescriptor: true,
+        },
+      ],
       bytes.length,
       async (at, length) => bytes.subarray(at, at + length),
     );

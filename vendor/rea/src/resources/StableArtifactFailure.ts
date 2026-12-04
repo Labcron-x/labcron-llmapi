@@ -18,15 +18,11 @@ import {
   completedStableArtifactObservation,
   type CompletedStableArtifact,
 } from "./StableArtifactObservation.js";
-import {
-  isSelectedRegularFileError,
-  RejectedRegularFileSymlink,
-} from "../filesystem/RegularFile.js";
+import { isSelectedRegularFileError } from "../filesystem/RegularFile.js";
 import {
   AnalysisAccessDeniedError,
   AnalysisArtifactChangedError,
   AnalysisInputError,
-  type AnalysisInputErrorOptions,
   AnalysisTargetFailureError,
   cancelledBy,
   carriedReason,
@@ -153,76 +149,38 @@ export const projectSelectedArtifactFileFailure = (
       ...options,
       cause,
     });
-  if (isSelectedRegularFileError(cause)) {
-    // The path is well formed; the host refused it as a regular file.
-    // A rejected symlink names itself; other refusals name the errno.
-    const message =
-      cause instanceof RejectedRegularFileSymlink
-        ? cause.message
-        : `Selected ${description} could not be read (${String(cause.code)}): ${path}.`;
-    return new AnalysisInputError(
-      operation,
+  if (isSelectedRegularFileError(cause))
+    return new AnalysisInputError(operation, { ...options, cause }, [
       {
-        ...options,
-        cause,
-        userMessage: message,
-        // A selected symlink whose regular-file target was verified names it.
-        remediationAction:
-          cause instanceof RejectedRegularFileSymlink &&
-          cause.resolvedPath !== undefined
-            ? regularFileSymlinkRecovery(cause.resolvedPath)
-            : `Select an existing, readable regular file as ${requestFieldPath(field).join(".")}, then retry.`,
-        conformsToInputContract: true,
+        path: requestFieldPath(field),
+        reason: "invalid_value",
+        message: `Selected ${description} could not be read (${String(cause.code)}): ${path}.`,
       },
-      [
-        {
-          path: requestFieldPath(field),
-          reason: "invalid_value",
-          message,
-        },
-      ],
-    );
-  }
+    ]);
   return undefined;
 };
 
-/**
- * The selected file's measured size as a refused file-size budget's
- * `required_value`, so the shared refusal owner can say whether raising the
- * budget can admit the file.
- */
-export const selectedFileRequirement = (
-  cause: ArtifactReaderFailure,
-): { readonly required_value?: number } =>
-  cause.observedBytes !== undefined &&
-  cause.observedBytes <= BigInt(Number.MAX_SAFE_INTEGER)
-    ? { required_value: Number(cause.observedBytes) }
-    : {};
+/** Explain the selected image read budget and its fixed upper bound. */
+export const imageFileSizeRemediation = (
+  selectedBytes: number,
+  maximumBytes: number,
+): string =>
+  selectedBytes >= maximumBytes
+    ? `The image exceeds the ${String(maximumBytes)}-byte input ceiling this operation accepts. This release has no runtime override. Select a smaller artifact.`
+    : `Raise max_file_bytes above ${String(selectedBytes)} bytes or select a smaller artifact; the limit is the caller-selected input read budget.`;
 
 /** Name an observed regular-file retry that admission will validate again. */
 export const regularFileSymlinkRecovery = (resolvedPath: string): string =>
   `Retry with the resolved regular file path ${resolvedPath}. The selected symlink is not admitted; the retry will validate the target again.`;
 
-/**
- * Input-refusal options for a rejected artifact path. A selected symlink whose
- * regular-file target was verified conforms to the input contract, so the
- * refusal names that target; any other rejected path is left to the schema.
- */
-export const stableArtifactInputOptions = (
-  cause: unknown,
-  options: AnalysisErrorOptions = {},
-): AnalysisInputErrorOptions =>
-  cause instanceof ArtifactReaderFailure &&
-  cause.reason === "path" &&
-  cause.resolvedPath !== undefined
+/** Offer the verified regular-file target after a selected symlink is rejected. */
+export const stableArtifactInputRecovery = (cause: ArtifactReaderFailure) =>
+  cause.reason === "path" && cause.resolvedPath !== undefined
     ? {
-        ...options,
-        cause,
-        conformsToInputContract: true,
-        userMessage: cause.message,
         remediationAction: regularFileSymlinkRecovery(cause.resolvedPath),
+        conformsToInputContract: true,
       }
-    : { ...options, cause };
+    : {};
 
 /** Report a rejected artifact path with its source-provided recovery. */
 export const stableArtifactInputFailure = (
@@ -233,7 +191,7 @@ export const stableArtifactInputFailure = (
 ): AnalysisInputError =>
   new AnalysisInputError(
     operation,
-    stableArtifactInputOptions(cause, options),
+    { ...options, cause, ...stableArtifactInputRecovery(cause) },
     [
       {
         path: requestFieldPath(field),

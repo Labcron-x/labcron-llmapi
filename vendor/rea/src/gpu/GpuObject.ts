@@ -27,7 +27,7 @@ export type GpuPayloadTarget = {
   | { readonly scope: "amdgpu"; readonly identity: AmdGpuTargetIdentity | null }
 );
 export const gpuLocation = (
-  source: Pick<GpuSource, "containerId">,
+  source: GpuSource,
   offset: number,
   size: number,
 ): GpuLocation => ({

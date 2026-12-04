@@ -13,19 +13,22 @@ import {
   readStableArtifact,
   assertStableArtifactState,
   projectStableArtifactFailure,
-  stableArtifactInputOptions,
-  projectSelectedArtifactFileFailure,
-  selectedFileRequirement,
+  stableArtifactInputRecovery,
   readerIntegrityFailure,
 } from "../../resources/index.js";
-import type { AnalysisError } from "../../domain/analysisErrorBase.js";
 import {
+  primaryAnalysisError,
+  type AnalysisError,
+} from "../../domain/analysisErrorBase.js";
+import {
+  AnalysisAccessDeniedError,
   AnalysisCancelledError,
   AnalysisInputError,
   AnalysisTargetFailureError,
   AnalysisResourceConstraintError,
 } from "../../domain/analysisErrorCore.js";
 import { ArtifactOperationError } from "../../domain/artifactOperationError.js";
+import { isSelectedRegularFileError } from "../../filesystem/RegularFile.js";
 import { createEvidence, type Evidence } from "../../domain/evidence.js";
 import { err, ok, type Result } from "../../domain/result.js";
 import {
@@ -44,11 +47,7 @@ import {
   type MftMetadata,
 } from "../../domain/windows/ntfsMft.js";
 import { parseAnalysisInput } from "../AnalysisInput.js";
-import {
-  artifactFailureObservation,
-  completeProviderEvidence,
-  retainProjectedArtifactObservation,
-} from "../ProviderOperationExecution.js";
+import { completeProviderEvidence } from "../ProviderOperationExecution.js";
 
 type PathParameter = "mft_path" | "journal_path";
 const inputFailure = (
@@ -56,9 +55,16 @@ const inputFailure = (
   message: string,
   cause?: Error,
 ) =>
-  new AnalysisInputError(operation, stableArtifactInputOptions(cause), [
-    { path: [parameter], reason: "invalid_format", message },
-  ]);
+  new AnalysisInputError(
+    operation,
+    {
+      cause,
+      ...(cause instanceof ArtifactReaderFailure
+        ? stableArtifactInputRecovery(cause)
+        : {}),
+    },
+    [{ path: [parameter], reason: "invalid_format", message }],
+  );
 
 /**
  * An acquisition the call could not hold: above the caller's
@@ -69,8 +75,6 @@ const acquisitionConstraint = (
   message: string,
   maxFileBytes: number,
   cause?: Error,
-  /** The acquisition's measured size, for a budget refusal. */
-  requiredBytes?: number,
 ): AnalysisError =>
   new AnalysisResourceConstraintError(
     operation,
@@ -87,12 +91,11 @@ const acquisitionConstraint = (
           }
         : {
             retryable: false,
-            limit: {
-              ...ntfsJournalFileBytesLimit(maxFileBytes),
-              ...(requiredBytes === undefined
-                ? {}
-                : { required_value: requiredBytes }),
-            },
+            limit: ntfsJournalFileBytesLimit(maxFileBytes),
+            remediationAction:
+              maxFileBytes < NTFS_JOURNAL_FILE_BYTES.maximum
+                ? `Raise max_file_bytes above ${String(maxFileBytes)} bytes on the next call for the same acquisitions; both are read into memory.`
+                : "max_file_bytes is at its maximum; select a smaller acquisition.",
           }),
     },
   );
@@ -124,7 +127,6 @@ const readFailure = (
         cause.message,
         maxFileBytes,
         cause,
-        selectedFileRequirement(cause).required_value,
       );
   }
   if (
@@ -136,21 +138,24 @@ const readFailure = (
     });
   if (cause instanceof ArtifactReaderFailure && cause.reason === "path")
     return inputFailure(parameter, cause.message, cause);
-  return (
-    projectSelectedArtifactFileFailure(
-      cause,
-      operation,
-      path,
-      "acquisition",
-      parameter,
-    ) ??
-    new ArtifactOperationError(
-      operation,
-      "io",
-      undefined,
-      "NTFS acquisition read failed.",
-      { cause },
-    )
+  if (cause instanceof Error && "code" in cause) {
+    if (cause.code === "EACCES" || cause.code === "EPERM")
+      return new AnalysisAccessDeniedError(operation, path, cause.code, {
+        cause,
+      });
+    if (isSelectedRegularFileError(cause))
+      return inputFailure(
+        parameter,
+        `Could not read the selected acquisition at ${path}`,
+        cause,
+      );
+  }
+  return new ArtifactOperationError(
+    operation,
+    "io",
+    undefined,
+    "NTFS acquisition read failed.",
+    { cause },
   );
 };
 
@@ -171,8 +176,6 @@ const readAcquisition = async (
             "budget",
             `The retained ${parameter} acquisition has ${String(cached.snapshot.bytes.length)} bytes, above max_file_bytes (${String(maxFileBytes)}).`,
             maxFileBytes,
-            undefined,
-            cached.snapshot.bytes.length,
           ),
         );
       await assertStableArtifactState(path, cached.state, signal);
@@ -217,7 +220,9 @@ const retainCompletedMft = (
   failure: AnalysisError,
   metadata: MftMetadata,
 ) => {
-  const prior = artifactFailureObservation(failure);
+  const prior =
+    failure.partialObservation ??
+    primaryAnalysisError(failure).partialObservation;
   const observation = createEvidence(
     { path: input.mft_path, format: "ntfs-mft", sha256: mft.snapshot.sha256 },
     NTFS_JOURNAL_PROVIDER,
@@ -243,7 +248,15 @@ const retainCompletedMft = (
       locations: [{ kind: "artifact-path", path: input.mft_path }],
     },
   );
-  retainProjectedArtifactObservation(failure, prior, observation);
+  let current: AnalysisError | undefined = failure;
+  while (current !== undefined) {
+    if (
+      current.partialObservation === prior ||
+      current.partialObservation === undefined
+    )
+      current.partialObservation = observation;
+    current = current.cleanupPrimary;
+  }
   return err(failure);
 };
 

@@ -1,7 +1,8 @@
 {
   "repo": "https://github.com/morluto/rea.git",
-  "commit": "f6819749d3fe341c949ebff572d8bb39d08e0887",
-  "commitDate": "2026-12-04T21:02:47+08:00",
+  "commit": "fc6867c5145d81031fe7637a56b75e4b720f20c9",
+  "commitDate": "2026-11-29T23:07:05-05:00",
+  "ref": "rea-agents-7.0.0",
   "version": "7.0.0",
   "license": "MIT",
   "copiedAt": "2026-12-04",

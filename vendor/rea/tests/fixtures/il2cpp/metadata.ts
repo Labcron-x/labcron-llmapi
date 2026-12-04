@@ -4,7 +4,7 @@ type SectionName = IL2cppMetadataSectionName;
 type Width = 1 | 2 | 4;
 
 /** Authored serialized header slots; never derive fixture bytes from the decoder catalog. */
-const COMMON_HEADER_PREFIX = [
+const V24_HEADER = [
   "stringLiterals",
   "stringLiteralData",
   "strings",
@@ -27,10 +27,6 @@ const COMMON_HEADER_PREFIX = [
   "typeDefinitions",
   "images",
   "assemblies",
-] as const satisfies readonly SectionName[];
-
-const V24_HEADER = [
-  ...COMMON_HEADER_PREFIX,
   "metadataUsageLists",
   "metadataUsagePairs",
   "fieldRefs",
@@ -44,7 +40,28 @@ const V24_HEADER = [
 ] as const satisfies readonly SectionName[];
 
 const V27_HEADER = [
-  ...COMMON_HEADER_PREFIX,
+  "stringLiterals",
+  "stringLiteralData",
+  "strings",
+  "events",
+  "properties",
+  "methods",
+  "parameterDefaultValues",
+  "fieldDefaultValues",
+  "fieldAndParameterDefaultValueData",
+  "fieldMarshaledSizes",
+  "parameters",
+  "fields",
+  "genericParameters",
+  "genericParameterConstraints",
+  "genericContainers",
+  "nestedTypes",
+  "interfaces",
+  "vtableMethods",
+  "interfaceOffsets",
+  "typeDefinitions",
+  "images",
+  "assemblies",
   "fieldRefs",
   "referencedAssemblies",
   "attributesInfo",
@@ -57,7 +74,28 @@ const V27_HEADER = [
 ] as const satisfies readonly SectionName[];
 
 const MODERN_HEADER = [
-  ...COMMON_HEADER_PREFIX,
+  "stringLiterals",
+  "stringLiteralData",
+  "strings",
+  "events",
+  "properties",
+  "methods",
+  "parameterDefaultValues",
+  "fieldDefaultValues",
+  "fieldAndParameterDefaultValueData",
+  "fieldMarshaledSizes",
+  "parameters",
+  "fields",
+  "genericParameters",
+  "genericParameterConstraints",
+  "genericContainers",
+  "nestedTypes",
+  "interfaces",
+  "vtableMethods",
+  "interfaceOffsets",
+  "typeDefinitions",
+  "images",
+  "assemblies",
   "fieldRefs",
   "referencedAssemblies",
   "attributeData",

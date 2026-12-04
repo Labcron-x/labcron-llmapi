@@ -1,4 +1,3 @@
-import { insideArtifact } from "./artifactRange.js";
 import type { ExecutionOptions } from "../../ports/AnalysisProvider.js";
 import type { ElfDebugLinkPort } from "../../ports/binaryDiagnostics/ElfDebugLinkPort.js";
 import type { AnalysisError } from "../../domain/analysisErrorBase.js";
@@ -17,6 +16,7 @@ import {
 import {
   createElfDebugLinkEvidence,
   elfDebugLinkRanges,
+  type ElfDebugLinkRange,
 } from "../../domain/native/elfDebugLinkEvidence.js";
 import { err, type Result } from "../../domain/result.js";
 import {
@@ -90,6 +90,11 @@ export class ElfDebugLinkService {
     );
   }
 }
+
+const inside =
+  (fileBytes: number) =>
+  (range: ElfDebugLinkRange): boolean =>
+    range.bytes <= fileBytes && range.offset <= fileBytes - range.bytes;
 
 const nameLiterals = (name: ElfDebugLink["debuglink"]["filename"]): boolean =>
   name === null ||
@@ -504,7 +509,7 @@ const validReport = (
   if (
     report.artifact.bytes > input.max_file_bytes ||
     report.type_name !== elfObjectTypeName(report.type) ||
-    !elfDebugLinkRanges(report).every(insideArtifact(report.artifact.bytes)) ||
+    !elfDebugLinkRanges(report).every(inside(report.artifact.bytes)) ||
     report.build_id.ids.length > input.max_entries
   )
     return false;

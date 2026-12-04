@@ -37,7 +37,7 @@ interface ClassifiedMapping {
   readonly status: SourceToBundleComparisonItem["status"];
   readonly confidence: SourceToBundleComparisonItem["confidence"];
   readonly currentNodeIds: string[];
-  readonly limitation: string;
+  readonly limitations: string[];
 }
 
 interface ComparisonProjection {
@@ -153,7 +153,7 @@ const compareMappings = (
       candidates: scored,
       limitations: uniqueSorted([
         ...source.limitations,
-        classification.limitation,
+        ...classification.limitations,
       ]),
     };
     provisionalItems.push({
@@ -202,8 +202,9 @@ const classifyMapping = (
       status: "unchanged",
       confidence: "exact",
       currentNodeIds: [exact[0]?.current_node_id ?? ""].filter(Boolean),
-      limitation:
+      limitations: [
         "Exact byte identity does not establish equivalent load context or runtime behavior.",
+      ],
     };
   if (exact.length > 1)
     return {
@@ -212,8 +213,9 @@ const classifyMapping = (
       currentNodeIds: uniqueSorted(
         exact.map(({ current_node_id: nodeId }) => nodeId),
       ),
-      limitation:
+      limitations: [
         "The same historical source digest occurs in multiple current source occurrences.",
+      ],
     };
   const pathCandidates = candidates.filter((candidate) =>
     candidate.signals.some(({ kind }) =>
@@ -236,16 +238,18 @@ const classifyMapping = (
         status: "modified",
         confidence: candidate.confidence === "high" ? "high" : "medium",
         currentNodeIds: [candidate.current_node_id],
-        limitation:
+        limitations: [
           "Location evidence links the source to the current node, but their source digests differ.",
+        ],
       };
     return {
       status: "unknown",
       confidence: "unknown",
       currentNodeIds:
         candidate === undefined ? [] : [candidate.current_node_id],
-      limitation:
+      limitations: [
         "Location evidence links the source to the current node, but comparable source digests are unavailable.",
+      ],
     };
   }
   if (topPathCandidates.length > 1)
@@ -255,34 +259,39 @@ const classifyMapping = (
       currentNodeIds: uniqueSorted(
         topPathCandidates.map(({ current_node_id: nodeId }) => nodeId),
       ),
-      limitation:
+      limitations: [
         "Multiple equally scored current source occurrences retain the historical source path; this is a static split inference, not runtime proof.",
+      ],
     };
   if (candidates.length > 0)
     return {
       status: "unknown",
       confidence: "unknown",
       currentNodeIds: [],
-      limitation: candidates.some((candidate) =>
-        hasSignal(candidate, "unicode-equivalent-path"),
-      )
-        ? "Unicode-equivalent paths are inferred candidates only; filesystem paths with distinct Unicode spellings may identify different files, so no mapping was forced."
-        : "Only weak basename or extension signals were available; no mapping was forced.",
+      limitations: [
+        candidates.some((candidate) =>
+          hasSignal(candidate, "unicode-equivalent-path"),
+        )
+          ? "Unicode-equivalent paths are inferred candidates only; filesystem paths with distinct Unicode spellings may identify different files, so no mapping was forced."
+          : "Only weak basename or extension signals were available; no mapping was forced.",
+      ],
     };
   return absenceComplete
     ? {
         status: "removed",
         confidence: "high",
         currentNodeIds: [],
-        limitation:
+        limitations: [
           "No retained current node matched exact digest or path signals within complete static inventories.",
+        ],
       }
     : {
         status: "unknown",
         confidence: "unknown",
         currentNodeIds: [],
-        limitation:
+        limitations: [
           "No candidate was observed, but incomplete input or graph coverage prevents a removal claim.",
+        ],
       };
 };
 

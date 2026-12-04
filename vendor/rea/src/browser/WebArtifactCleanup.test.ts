@@ -5,7 +5,7 @@ import { LocalWebScriptArtifacts } from "./assets/LocalWebScriptArtifacts.js";
 import { LocalWebSourceLocationArtifacts } from "./assets/WebSourceLocationArtifacts.js";
 import { LocalWebModuleArtifacts } from "./modules/WebModuleArtifacts.js";
 
-it("reports a refusal from the inferred shared script and map scope once", async () => {
+it("reports a refusal from the shared script and map scope once", async () => {
   const resources = new ArtifactResourceScope();
   const refusal = new Error("shared scope close refused");
   let attempts = 0;
@@ -16,8 +16,7 @@ it("reports a refusal from the inferred shared script and map scope once", async
     "trace_web_module_imports",
     resources,
   );
-  const artifacts = new LocalWebModuleArtifacts(scripts);
-  expect(artifacts.scripts).toBe(scripts);
+  const artifacts = new LocalWebModuleArtifacts(scripts, resources);
   const failure = await artifacts.close().catch((cause: unknown) => cause);
   expect(failure).toMatchObject({
     operation: "trace_web_module_imports",

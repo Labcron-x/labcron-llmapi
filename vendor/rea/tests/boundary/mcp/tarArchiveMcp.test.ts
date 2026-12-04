@@ -10,19 +10,15 @@ import {
 import { connectLocalToolsMcp } from "../../fixtures/localToolsMcp.js";
 import {
   gzipTarFixture,
-  withGzipComment,
   RELEASE_TAR_MEMBERS,
 } from "../../../src/artifacts/tar/tar.fixture.js";
 import { parseEvidence } from "../../../src/domain/evidence.js";
 import { artifactExtractionResultSchema } from "../../../src/domain/artifactGraph.js";
 
-it("opens, inventories and extracts gzip tar with a long comment through MCP", async () => {
+it("exposes gzip tar facts, paged members and extraction through MCP", async () => {
   const root = await createTestTempDirectory("rea-tar-mcp-");
   const path = join(root, "package.unitypackage");
-  await writeFile(
-    path,
-    withGzipComment(gzipTarFixture(RELEASE_TAR_MEMBERS), "C".repeat(14000)),
-  );
+  await writeFile(path, gzipTarFixture(RELEASE_TAR_MEMBERS));
   const { call } = await connectLocalToolsMcp({
     REA_MCP_INPUT_SCHEMA_PROFILE: "compact",
   });

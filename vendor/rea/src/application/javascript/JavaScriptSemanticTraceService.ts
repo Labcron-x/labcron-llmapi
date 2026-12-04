@@ -7,8 +7,9 @@ import { traceJavaScriptSemanticsRequestSchema } from "../../contracts/javascrip
 import { AnalysisInputError } from "../../domain/analysisErrorCore.js";
 import type { AnalysisError } from "../../domain/analysisErrorBase.js";
 import {
+  applicationGraphEvidenceInputError,
   applicationGraphSubjectTarget,
-  readApplicationGraph,
+  parseApplicationGraphEvidence,
 } from "./JavaScriptApplicationEvidenceGraph.js";
 import { queryJavaScriptSemanticGraph } from "../../domain/javascript/javascriptSemanticQuery.js";
 import type { JavaScriptSemanticTraceResult } from "../../domain/javascript/javascriptSemanticTraceSchemas.js";
@@ -36,8 +37,13 @@ export const traceJavaScriptSemanticsEvidence = (
   );
   if (!request.ok) return request;
   const input = request.value.input;
-  const sourceResult = readApplicationGraph(OPERATION, input.application);
-  if (!sourceResult.ok) return sourceResult;
+  const sourceResult = parseApplicationGraphEvidence(input.application, [
+    "application",
+  ]);
+  if (!sourceResult.ok)
+    return err(
+      applicationGraphEvidenceInputError(OPERATION, sourceResult.error),
+    );
   const source = sourceResult.value;
   if (source.semanticGraph === null)
     return err(

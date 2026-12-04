@@ -246,16 +246,6 @@ export const parseCliArgv = (
     }
     options[name] = value;
   };
-  const applyBareFlag = (name: string): boolean => {
-    if (isCount(optionsSchema, name)) {
-      if (!retainedInvalidLiteral.has(name))
-        options[name] = ((options[name] as number | undefined) ?? 0) + 1;
-      return true;
-    }
-    if (!isBoolean(optionsSchema, name)) return false;
-    assignScalar(name, true);
-    return true;
-  };
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index]!;
     if (token.startsWith("--no-") && token.length > 5) {
@@ -274,7 +264,15 @@ export const parseCliArgv = (
       }
       const name = optionName(token.slice(2));
       if (name === undefined) return unknownFlag("--", token.slice(2));
-      if (applyBareFlag(name)) continue;
+      if (isCount(optionsSchema, name)) {
+        if (!retainedInvalidLiteral.has(name))
+          options[name] = ((options[name] as number | undefined) ?? 0) + 1;
+        continue;
+      }
+      if (isBoolean(optionsSchema, name)) {
+        assignScalar(name, true);
+        continue;
+      }
       const value = argv[index + 1];
       if (value === undefined)
         return parseFailure(`Missing value for flag: ${token}`);
@@ -285,7 +283,15 @@ export const parseCliArgv = (
       for (const [position, short] of [...shorts].entries()) {
         const name = aliasName.get(short);
         if (name === undefined) return parseFailure(`Unknown flag: -${short}`);
-        if (applyBareFlag(name)) continue;
+        if (isCount(optionsSchema, name)) {
+          if (!retainedInvalidLiteral.has(name))
+            options[name] = ((options[name] as number | undefined) ?? 0) + 1;
+          continue;
+        }
+        if (isBoolean(optionsSchema, name)) {
+          assignScalar(name, true);
+          continue;
+        }
         if (position !== shorts.length - 1)
           return parseFailure(
             `Non-boolean flag -${short} must be last in a stacked alias`,

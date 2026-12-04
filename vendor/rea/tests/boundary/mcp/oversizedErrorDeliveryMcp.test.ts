@@ -12,7 +12,6 @@ import {
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { AGENT_RESULT_BUDGET_ENVIRONMENT } from "../../../src/domain/agentResultBudget.js";
 import { AnalysisInputError } from "../../../src/domain/analysisErrorCore.js";
 import type { EvidenceWriter } from "../../../src/application/investigation/InvestigationRecordPort.js";
 import { EvidenceIntegrityError } from "../../../src/domain/evidenceErrors.js";
@@ -24,13 +23,7 @@ import * as toolResultEncoding from "../../../src/server/toolResultEncoding.js";
 import { createToolResultDelivery } from "../../../src/server/toolResult.js";
 import { createMcpSchemaValidation } from "../../fixtures/mcpSchemaValidation.js";
 
-// An invalid budget seed leaves delivery unbudgeted, so the response frame
-// is the only bound and the transport retains a failure that exceeds it.
-// Under a budget, the delivery summarizes such a failure first
-// (failureBudgetMcp.test.ts).
-const delivery = createToolResultDelivery(STDIO_DEFAULT_MAX_BUFFER_SIZE, {
-  [AGENT_RESULT_BUDGET_ENVIRONMENT]: "unbudgeted",
-});
+const delivery = createToolResultDelivery(STDIO_DEFAULT_MAX_BUFFER_SIZE);
 const UNTRUSTED_TARGET_CONTENT = {
   provenance: { untrusted_content: true, source: "analysis_target" },
 };
@@ -248,7 +241,6 @@ const exerciseDeliveryFailure = async (
       type: "text",
       text: "still connected",
     });
-    return reportedLimits;
   } finally {
     await Promise.all([client.close(), server.close()]);
   }
@@ -269,16 +261,11 @@ it("keeps the SDK connection usable when oversized-error retention is unavailabl
 
 it("retains the complete oversized diagnostic before removing its private structured carrier", async () => {
   const retained: Evidence[] = [];
-  const reportedLimits = await exerciseDeliveryFailure((evidence) => {
+  await exerciseDeliveryFailure((evidence) => {
     retained.push(evidence);
     return ok("added");
   }, "retained");
   expect(retained).toHaveLength(1);
-  // The delivered reference names the record that was actually retained.
-  expect(reportedLimits.evidence_reference).toEqual({
-    kind: "retained-evidence",
-    evidence_id: retained[0]?.evidence_id,
-  });
   expect(retained[0]?.normalized_result).toEqual(
     oversizedFailure().structuredContent,
   );

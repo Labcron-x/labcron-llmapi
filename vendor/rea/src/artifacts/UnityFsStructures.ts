@@ -118,17 +118,10 @@ const unityFsTruncatedFailure = (detail: string): ArtifactReaderFailure =>
 
 const align16 = (value: number): number => (value + 15) & ~15;
 
-export const unityFsBlockCodec = (
-  compression: number,
-): "LZMA" | "LZ4" | undefined => {
-  if (compression === UNITYFS_COMPRESSION_LZMA) return "LZMA";
-  if (
-    compression === UNITYFS_COMPRESSION_LZ4 ||
-    compression === UNITYFS_COMPRESSION_LZ4HC
-  )
-    return "LZ4";
-  return undefined;
-};
+const unityFsBlockNeedsDecode = (compression: number): boolean =>
+  compression === UNITYFS_COMPRESSION_LZMA ||
+  compression === UNITYFS_COMPRESSION_LZ4 ||
+  compression === UNITYFS_COMPRESSION_LZ4HC;
 
 /**
  * Whether a block's content can be decoded within this reader's per-decode
@@ -142,8 +135,7 @@ const blockUnavailability = (
 ): UnityFsBlock["unavailable"] => {
   if (uncompressedSize === 0 || compression === UNITYFS_COMPRESSION_NONE)
     return undefined;
-  if (unityFsBlockCodec(compression) === undefined)
-    return "unsupported-compression";
+  if (!unityFsBlockNeedsDecode(compression)) return "unsupported-compression";
   // Name the bound that refused the block, decoded first.
   if (uncompressedSize > MAX_BLOCK_UNCOMPRESSED_BYTES) return "decoded-budget";
   if (compressedSize > MAX_BLOCK_ENCODED_BYTES) return "encoded-budget";
@@ -217,7 +209,7 @@ export const readUnityFsHeader = async (
     return { ...common, layout: { status: "unsupported-layout" } };
   if (
     compression !== UNITYFS_COMPRESSION_NONE &&
-    unityFsBlockCodec(compression) === undefined
+    !unityFsBlockNeedsDecode(compression)
   )
     return { ...common, layout: { status: "unsupported-compression" } };
   const position = layout.headerAligned
@@ -259,10 +251,17 @@ const decodeBlocksInfoTable = async (
       );
     return compressed;
   }
-  const codec = unityFsBlockCodec(compression);
-  if (codec !== undefined)
-    return decodeUnityFsCompressedBlock(
-      codec,
+  if (
+    compression === UNITYFS_COMPRESSION_LZ4 ||
+    compression === UNITYFS_COMPRESSION_LZ4HC
+  )
+    return decodeUnityFsLz4(
+      compressed,
+      header.uncompressedBlocksInfoSize,
+      signal,
+    );
+  if (compression === UNITYFS_COMPRESSION_LZMA)
+    return decodeUnityFsLzma(
       compressed,
       header.uncompressedBlocksInfoSize,
       signal,
@@ -274,15 +273,13 @@ const decodeBlocksInfoTable = async (
 };
 
 /** Translate decoder failures once, without erasing cancellation or resource reasons. */
-export const decodeUnityFsCompressedBlock = async (
-  codec: "LZ4" | "LZMA",
+export const decodeUnityFsLz4 = async (
   encoded: Buffer,
   expected: number,
   signal?: AbortSignal,
 ): Promise<Buffer> => {
-  const decode = codec === "LZ4" ? decodeLz4Block : decodeUnityLzmaBlock;
   try {
-    return await decode(
+    return await decodeLz4Block(
       encoded,
       expected,
       MAX_BLOCK_UNCOMPRESSED_BYTES,
@@ -293,13 +290,44 @@ export const decodeUnityFsCompressedBlock = async (
     if (cause instanceof BinaryResourceFailure)
       throw new ArtifactReaderFailure(
         "limit",
-        `UnityFS ${codec} exceeds the decoder memory budget`,
+        "UnityFS LZ4 exceeds the decoder memory budget",
         { cause, boundary: "memory" },
       );
     if (cause instanceof BinaryFormatFailure)
       throw malformedArtifact(
         "unityfs",
-        `UnityFS is malformed: ${codec} block does not decode to its declared size`,
+        "UnityFS is malformed: LZ4 block does not decode to its declared size",
+        { cause, field: "block" },
+      );
+    throw cause;
+  }
+};
+
+/** Translate LZMA decoder failures once, without erasing cancellation or resource reasons. */
+export const decodeUnityFsLzma = async (
+  encoded: Buffer,
+  expected: number,
+  signal?: AbortSignal,
+): Promise<Buffer> => {
+  try {
+    return await decodeUnityLzmaBlock(
+      encoded,
+      expected,
+      MAX_BLOCK_UNCOMPRESSED_BYTES,
+      signal,
+    );
+  } catch (cause: unknown) {
+    if (cause instanceof ArtifactReaderFailure) throw cause;
+    if (cause instanceof BinaryResourceFailure)
+      throw new ArtifactReaderFailure(
+        "limit",
+        "UnityFS LZMA exceeds the decoder memory budget",
+        { cause, boundary: "memory" },
+      );
+    if (cause instanceof BinaryFormatFailure)
+      throw malformedArtifact(
+        "unityfs",
+        "UnityFS is malformed: LZMA block does not decode to its declared size",
         { cause, field: "block" },
       );
     throw cause;

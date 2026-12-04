@@ -1,4 +1,3 @@
-import { expectPreAdmissionCancellation } from "../../tests/fixtures/artifactReaderLifecycle.js";
 import { collectEntries } from "../../tests/fixtures/artifactEntries.js";
 import { ESP_IMAGE_LIMITATIONS } from "../domain/firmware/espImageFacts.js";
 import { readFile, writeFile } from "node:fs/promises";
@@ -327,7 +326,16 @@ it("refuses to complete inventory closed after its final entry", async () => {
 
 it("honors cancellation before admitting a file with the exact reason", async () => {
   const reader = new EspImageArtifactReader(await writeImage(APP));
-  await expectPreAdmissionCancellation(reader);
+  const controller = new AbortController();
+  const reason = { stage: "before admission" };
+  controller.abort(reason);
+  try {
+    await expect(
+      reader.entries(controller.signal)[Symbol.asyncIterator]().next(),
+    ).rejects.toMatchObject({ reason: "cancelled", cause: reason });
+  } finally {
+    await reader.close();
+  }
 });
 
 it.each(["cancel", "close"] as const)(

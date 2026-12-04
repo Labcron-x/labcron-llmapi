@@ -226,7 +226,7 @@ it.each(["final-close cancellation", "missing sources"] as const)(
     expect(output).toMatchObject(
       failure === "missing sources"
         ? {
-            code: "invalid_request",
+            code: "evidence_integrity_mismatch",
             details: { reason: "missing" },
           }
         : { code: "cancelled" },

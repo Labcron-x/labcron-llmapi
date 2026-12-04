@@ -1,5 +1,4 @@
 import {
-  globalClient,
   registerMcpClientOnHost,
   registerMcpClientsOnHost,
 } from "../../tests/fixtures/mcpRegistration.js";
@@ -26,14 +25,30 @@ beforeEach(() => {
 });
 import { OwnedStagedOutput } from "../filesystem/OwnedStagedOutput.js";
 import { mcpClientRegistrationWritten } from "./McpClientRegistration.js";
-import { resolveMcpRegistrationClients } from "./McpRegistrationCatalog.js";
+import {
+  mcpClientRegistrationProfile,
+  resolveMcpRegistrationClients,
+  type McpRegistrationClient,
+} from "./McpRegistrationCatalog.js";
 import { withClientConfigurationTransaction } from "./ClientConfigurationTransaction.js";
 
+const clientFor = (
+  path: string,
+  format: McpRegistrationClient["format"] = "amp",
+  id: McpRegistrationClient["id"] = "amp",
+): McpRegistrationClient => ({
+  id,
+  registrationProfile: mcpClientRegistrationProfile(id),
+  displayName: id,
+  configPath: path,
+  format,
+  scope: "global",
+});
 const register = (
   path: string,
   launcher: { command: string; args: readonly string[] },
   signal?: AbortSignal,
-) => registerMcpClientOnHost(globalClient(path), launcher, signal, resources);
+) => registerMcpClientOnHost(clientFor(path), launcher, signal, resources);
 import { ClientConfigurationPublication } from "./ClientConfigurationPublication.js";
 import * as regularReads from "../process/RegularFileRead.js";
 
@@ -578,7 +593,7 @@ describe("Registration cancellation with independent failures", () => {
       },
     );
     const outcomes = await registerMcpClientsOnHost(
-      [globalClient(first.path), globalClient(second.path)],
+      [clientFor(first.path), clientFor(second.path)],
       launcher,
       controller.signal,
       resources,
@@ -614,7 +629,7 @@ describe("Registration cancellation with independent failures", () => {
         throw new Error("Unexpected staging owner");
       });
     const outcomes = await registerMcpClientsOnHost(
-      [globalClient(first.path), globalClient(second.path)],
+      [clientFor(first.path), clientFor(second.path)],
       launcher,
       controller.signal,
       resources,
@@ -670,8 +685,8 @@ describe("Registration cancellation and sibling outcomes", () => {
     const bad = await settingsFixture("null");
     const good = await settingsFixture("{}");
     const clients = [
-      globalClient(bad.path),
-      globalClient(good.path, "json", "cursor"),
+      clientFor(bad.path),
+      clientFor(good.path, "json", "cursor"),
     ];
     const outcomes = await registerMcpClientsOnHost(
       clients,
@@ -811,9 +826,9 @@ describe("Client registration publication recovery", () => {
       let projected: readonly string[];
       {
         const clients = [
-          globalClient(first.path),
+          clientFor(first.path),
           {
-            ...globalClient(second.path, "kilo", "kilo-code"),
+            ...clientFor(second.path, "kilo", "kilo-code"),
             configPaths: [lower, second.path],
           },
         ];

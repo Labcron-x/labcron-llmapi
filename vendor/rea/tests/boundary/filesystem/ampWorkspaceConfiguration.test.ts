@@ -1,20 +1,28 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it, vi } from "vitest";
 
+import {
+  effectiveClientServer,
+  type ClientConfigurationDocument,
+} from "../../../src/application/ClientConfigurationDocument.js";
+import { readEffectiveClientRegistrationConfiguration } from "../../../src/application/ClientConfigurationFiles.js";
 import { readClientRegistrationStatuses } from "../../../src/application/ClientRegistrationStatus.js";
 import { supportedClients } from "../../../src/application/SupportedClients.js";
-import {
-  readProjectRegistration,
-  projectServer as serverNamed,
-  writeProjectConfiguration,
-} from "../../fixtures/projectRegistration.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 
-const writeSettings = (path: string, servers: unknown) =>
-  writeProjectConfiguration(path, { "amp.mcpServers": servers });
+const writeSettings = async (path: string, servers: unknown) => {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, JSON.stringify({ "amp.mcpServers": servers }));
+};
 
 const server = (command: string) => ({ command, args: ["mcp"] });
+
+const serverNamed = (
+  document: ClientConfigurationDocument | undefined,
+  name: string,
+) =>
+  document === undefined ? undefined : effectiveClientServer(document, name);
 
 const fixture = async ({ repository = true } = {}) => {
   const root = await createTestTempDirectory("rea-amp-workspace-");
@@ -38,7 +46,13 @@ const fixture = async ({ repository = true } = {}) => {
     userSettings: client.configPath,
     workspace,
     projectDirectory,
-    read: () => readProjectRegistration(client, projectDirectory),
+    read: () =>
+      readEffectiveClientRegistrationConfiguration(
+        client,
+        undefined,
+        process.platform,
+        { projectDirectory },
+      ),
   };
 };
 

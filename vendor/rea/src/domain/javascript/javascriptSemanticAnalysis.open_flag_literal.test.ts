@@ -18,22 +18,6 @@ const acquisitionsFor = (call: string) =>
     `import { open, openSync, createReadStream } from "node:fs";\nimport { open as openPromise } from "node:fs/promises";\nfunction g(p, cb) { ${call}; }`,
   ).resourceOperations.map(({ kind, method }) => ({ kind, method }));
 
-const partialStreamOperations = (
-  method: "createReadStream" | "createWriteStream",
-) =>
-  expect.arrayContaining([
-    expect.objectContaining({
-      kind: "acquire",
-      method,
-      resolution: "partial",
-    }),
-    expect.objectContaining({
-      kind: "release",
-      method: "close",
-      resolution: "partial",
-    }),
-  ]);
-
 it.each([
   ["a Python-style read flag", `openSync(p, "rb")`],
   ["a Python-style write flag", `openSync(p, "wb")`],
@@ -532,7 +516,20 @@ it.each([
       const stream = fs.${method}("input", { start: -1 });
       stream.close();
     `).resourceOperations;
-    expect(operations).toEqual(partialStreamOperations(method));
+    expect(operations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "acquire",
+          method,
+          resolution: "partial",
+        }),
+        expect.objectContaining({
+          kind: "release",
+          method: "close",
+          resolution: "partial",
+        }),
+      ]),
+    );
     expect(ancestor.length).toBeGreaterThan(0);
   },
 );
@@ -793,7 +790,20 @@ it.each([
     const stream = fs.${method}("input", { start: -1 });
     stream.close();
   `).resourceOperations;
-    expect(operations).toEqual(partialStreamOperations(method));
+    expect(operations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "acquire",
+          method,
+          resolution: "partial",
+        }),
+        expect.objectContaining({
+          kind: "release",
+          method: "close",
+          resolution: "partial",
+        }),
+      ]),
+    );
   },
 );
 
@@ -818,7 +828,20 @@ it.each([
     const stream = fs.${method}("input", { start: -1 });
     stream.close();
   `).resourceOperations;
-    expect(operations).toEqual(partialStreamOperations(method));
+    expect(operations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "acquire",
+          method,
+          resolution: "partial",
+        }),
+        expect.objectContaining({
+          kind: "release",
+          method: "close",
+          resolution: "partial",
+        }),
+      ]),
+    );
   },
 );
 
@@ -971,7 +994,20 @@ it.each([
     const stream = fs.${method}("input", { start: -1 });
     stream.close();
   `).resourceOperations;
-    expect(operations).toEqual(partialStreamOperations(method));
+    expect(operations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "acquire",
+          method,
+          resolution: "partial",
+        }),
+        expect.objectContaining({
+          kind: "release",
+          method: "close",
+          resolution: "partial",
+        }),
+      ]),
+    );
   },
 );
 
@@ -1055,7 +1091,20 @@ it("retains a stream when Object.defineProperty replaces its constructor through
     const stream = fs.createReadStream("input", { start: -1 });
     stream.close();
   `).resourceOperations;
-  expect(operations).toEqual(partialStreamOperations("createReadStream"));
+  expect(operations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: "acquire",
+        method: "createReadStream",
+        resolution: "partial",
+      }),
+      expect.objectContaining({
+        kind: "release",
+        method: "close",
+        resolution: "partial",
+      }),
+    ]),
+  );
 });
 
 it("keeps native rejection when Object.defineProperty changes an unrelated fs slot", () => {

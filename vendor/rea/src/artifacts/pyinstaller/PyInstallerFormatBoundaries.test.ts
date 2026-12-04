@@ -15,7 +15,6 @@ import {
   cArchiveExecutable,
   cArchiveBytecodeExecutable,
   pyzArchive,
-  storedPyzMember,
   PYTHON_39_MAGIC,
 } from "./CArchive.fixture.js";
 import { readPyzArchive } from "./PyzArchive.js";
@@ -161,7 +160,12 @@ it.each([
         pythonVersion: 309,
         members: [
           { name: "module", typeCode: "m", payload, compress: true },
-          storedPyzMember({ magic: PYTHON_39_MAGIC, modules: [] }),
+          {
+            name: "PYZ.pyz",
+            typeCode: "z",
+            payload: pyzArchive({ magic: PYTHON_39_MAGIC, modules: [] }),
+            compress: false,
+          },
         ],
       }),
       async (reader) => {
@@ -223,7 +227,12 @@ it.each(["unused compressed input", "wrong declared size"])(
               ? { compressedSuffix: Buffer.from("junk") }
               : { declaredUncompressedSize: payload.length + 1 }),
           },
-          storedPyzMember({ magic: PYTHON_39_MAGIC, modules: [] }),
+          {
+            name: "PYZ.pyz",
+            typeCode: "z",
+            payload: pyzArchive({ magic: PYTHON_39_MAGIC, modules: [] }),
+            compress: false,
+          },
         ],
       }),
       async (reader) => {
@@ -261,7 +270,12 @@ it.each(["malformed zlib", "declared plaintext overrun"] as const)(
             ? { declaredUncompressedSize: 2 }
             : {}),
         },
-        storedPyzMember({ magic: payload.subarray(0, 4), modules: [] }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({ magic: payload.subarray(0, 4), modules: [] }),
+          compress: false,
+        },
       ],
     });
     if (fault === "malformed zlib") bytes[64] = 0; // First member follows the ELF prefix.
@@ -816,16 +830,21 @@ it.each(["x", "s", "empty-module"])(
                 : Buffer.from("ordinary content"),
             compress: false,
           },
-          storedPyzMember({
-            magic: PYTHON_39_MAGIC,
-            modules: [
-              {
-                name: "app",
-                typeCode: 0,
-                body: Buffer.from("readable module"),
-              },
-            ],
-          }),
+          {
+            name: "PYZ.pyz",
+            typeCode: "z",
+            compress: false,
+            payload: pyzArchive({
+              magic: PYTHON_39_MAGIC,
+              modules: [
+                {
+                  name: "app",
+                  typeCode: 0,
+                  body: Buffer.from("readable module"),
+                },
+              ],
+            }),
+          },
         ],
       }),
       async (_reader, _handle, path) => {
@@ -919,15 +938,20 @@ it.each([false, true])(
                 },
               ]
             : []),
-          storedPyzMember({
-            magic: PYTHON_39_MAGIC,
-            modules: [
-              { name: "app.mod", typeCode: 0, body },
-              { name: "app.pkg", typeCode: 1, body },
-              { name: "assets/config.json", typeCode: 2, body },
-              { name: "app.ns", typeCode: 3, body: Buffer.alloc(0) },
-            ],
-          }),
+          {
+            name: "PYZ.pyz",
+            typeCode: "z",
+            compress: false,
+            payload: pyzArchive({
+              magic: PYTHON_39_MAGIC,
+              modules: [
+                { name: "app.mod", typeCode: 0, body },
+                { name: "app.pkg", typeCode: 1, body },
+                { name: "assets/config.json", typeCode: 2, body },
+                { name: "app.ns", typeCode: 3, body: Buffer.alloc(0) },
+              ],
+            }),
+          },
         ],
       }),
       async (reader, _handle, path) => {
@@ -1172,7 +1196,12 @@ it.each([
         layout: "2.1",
         pythonVersion: 309,
         members: [
-          storedPyzMember({ magic: PYTHON_39_MAGIC, modules: [], toc }),
+          {
+            name: "PYZ.pyz",
+            typeCode: "z",
+            compress: false,
+            payload: pyzArchive({ magic: PYTHON_39_MAGIC, modules: [], toc }),
+          },
         ],
       }),
       async (_reader, _handle, path) => {
@@ -1223,10 +1252,15 @@ it("retains the producer's nonzero namespace offset without inventing data", asy
       layout: "2.1",
       pythonVersion: 309,
       members: [
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [{ name: "ns", typeCode: 3, body: Buffer.alloc(0) }],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          compress: false,
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [{ name: "ns", typeCode: 3, body: Buffer.alloc(0) }],
+          }),
+        },
       ],
     }),
     async (_reader, _handle, path) => {
@@ -1346,12 +1380,17 @@ it("fills successful short reads through actual classification, TOCs and selecte
     layout: "2.1",
     pythonVersion: 309,
     members: [
-      storedPyzMember({
-        magic: PYTHON_39_MAGIC,
-        modules: [
-          { name: "app", typeCode: 0, body: Buffer.from("module body") },
-        ],
-      }),
+      {
+        name: "PYZ.pyz",
+        typeCode: "z",
+        compress: false,
+        payload: pyzArchive({
+          magic: PYTHON_39_MAGIC,
+          modules: [
+            { name: "app", typeCode: 0, body: Buffer.from("module body") },
+          ],
+        }),
+      },
     ],
   });
   await withPyInstallerReader(bytes, async (_reader, handle, path) => {

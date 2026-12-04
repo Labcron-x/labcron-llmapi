@@ -54,7 +54,6 @@ type Frame =
 export type KubernetesAuditLineParse =
   | {
       readonly kind: "event";
-      /** Retained strings and list entries own their storage independently of the source line. */
       readonly value: Record<string, unknown>;
       /** True when the tokenizer stopped before the record's closing brace. */
       readonly depthLimited: boolean;
@@ -191,53 +190,42 @@ export const parseKubernetesAuditLine = (
     }
   };
 
-  const resetRootObject = (key: string | undefined, present: boolean) => {
-    switch (key) {
-      case "user":
-        sawUser = present;
-        for (const field of Object.keys(user)) delete user[field];
-        budgetOmittedFields.delete("user:username");
-        budgetOmittedFields.delete("list:groups");
-        return key;
-      case "objectRef":
-        sawObject = present;
-        for (const field of Object.keys(objectRef)) delete objectRef[field];
-        budgetOmittedFields.delete("object:resource");
-        budgetOmittedFields.delete("object:namespace");
-        budgetOmittedFields.delete("object:name");
-        return key;
-      case "responseStatus":
-        sawStatus = present;
-        delete responseStatus.code;
-        return key;
-      default:
-        return undefined;
-    }
-  };
-
-  const rejectValue = (kind: "scalar" | "container"): void => {
+  const rejectScalar = (): void => {
     const frame = top();
     if (frame?.kind === "strings") {
       frame.invalid = true;
-      if (kind === "container") {
-        frame.values.length = 0;
-        frame.bytes = 0;
-      }
       return;
     }
-    if (
-      frame?.kind === "root" &&
-      resetRootObject(pendingKey, false) !== undefined
-    )
+    if (frame?.kind === "root" && pendingKey === "user") {
+      sawUser = false;
+      for (const key of Object.keys(user)) delete user[key];
+      budgetOmittedFields.delete("user:username");
+      budgetOmittedFields.delete("list:groups");
       return;
+    }
+    if (frame?.kind === "root" && pendingKey === "objectRef") {
+      sawObject = false;
+      for (const key of Object.keys(objectRef)) delete objectRef[key];
+      budgetOmittedFields.delete("object:resource");
+      budgetOmittedFields.delete("object:namespace");
+      budgetOmittedFields.delete("object:name");
+      return;
+    }
+    if (frame?.kind === "root" && pendingKey === "responseStatus") {
+      sawStatus = false;
+      delete responseStatus.code;
+      return;
+    }
     if (frame?.kind === "root" && pendingKey === "sourceIPs") {
       value.sourceIPs = null;
       budgetOmittedFields.delete("list:sourceIPs");
       return;
     }
     if (frame?.kind === "root" && pendingKey !== undefined) {
-      if (ROOT_STRINGS.has(pendingKey)) value[pendingKey] = null;
-      else if (kind === "scalar") delete value[pendingKey];
+      if (pendingKey === "auditID" || pendingKey === "stage")
+        value[pendingKey] = null;
+      else if (ROOT_STRINGS.has(pendingKey)) value[pendingKey] = null;
+      else delete value[pendingKey];
     } else if (frame?.kind === "user" && pendingKey === "groups") {
       sawUser = true;
       user.groups = null;
@@ -258,6 +246,78 @@ export const parseKubernetesAuditLine = (
     forgetOmission();
   };
 
+  /** A container where a scalar or string list was required leaves that field null. */
+  const invalidatePending = (): void => {
+    const frame = top();
+    if (frame?.kind === "strings") {
+      frame.invalid = true;
+      frame.values.length = 0;
+      frame.bytes = 0;
+      return;
+    }
+    if (frame?.kind === "root" && pendingKey === "user") {
+      sawUser = false;
+      for (const key of Object.keys(user)) delete user[key];
+      budgetOmittedFields.delete("user:username");
+      budgetOmittedFields.delete("list:groups");
+      return;
+    }
+    if (frame?.kind === "root" && pendingKey === "objectRef") {
+      sawObject = false;
+      for (const key of Object.keys(objectRef)) delete objectRef[key];
+      budgetOmittedFields.delete("object:resource");
+      budgetOmittedFields.delete("object:namespace");
+      budgetOmittedFields.delete("object:name");
+      return;
+    }
+    if (frame?.kind === "root" && pendingKey === "responseStatus") {
+      sawStatus = false;
+      delete responseStatus.code;
+      return;
+    }
+    if (frame?.kind === "root" && pendingKey === "sourceIPs") {
+      value.sourceIPs = null;
+      budgetOmittedFields.delete("list:sourceIPs");
+      return;
+    }
+    if (
+      frame?.kind === "root" &&
+      pendingKey !== undefined &&
+      ROOT_STRINGS.has(pendingKey)
+    ) {
+      value[pendingKey] = null;
+      forgetOmission();
+      return;
+    }
+    if (frame?.kind === "user" && pendingKey === "groups") {
+      sawUser = true;
+      user.groups = null;
+      forgetOmission();
+      return;
+    }
+    if (frame?.kind === "user" && pendingKey === "username") {
+      sawUser = true;
+      user.username = null;
+      forgetOmission();
+      return;
+    }
+    if (
+      frame?.kind === "objectRef" &&
+      pendingKey !== undefined &&
+      OBJECT_REF_STRINGS.has(pendingKey)
+    ) {
+      sawObject = true;
+      objectRef[pendingKey] = null;
+      forgetOmission();
+      return;
+    }
+    if (frame?.kind === "responseStatus" && pendingKey === "code") {
+      sawStatus = true;
+      responseStatus.code = null;
+    }
+    forgetOmission();
+  };
+
   const pushValue = (token: "object" | "array"): void => {
     const frame = top();
     if (frame === undefined) {
@@ -266,10 +326,25 @@ export const parseKubernetesAuditLine = (
       return;
     }
     if (token === "object" && frame.kind === "root") {
-      const kind = resetRootObject(pendingKey, true);
-      if (kind !== undefined) stack.push({ kind });
-      else {
-        rejectValue("container");
+      if (pendingKey === "user") {
+        sawUser = true;
+        for (const key of Object.keys(user)) delete user[key];
+        budgetOmittedFields.delete("user:username");
+        budgetOmittedFields.delete("list:groups");
+        stack.push({ kind: "user" });
+      } else if (pendingKey === "objectRef") {
+        sawObject = true;
+        for (const key of Object.keys(objectRef)) delete objectRef[key];
+        budgetOmittedFields.delete("object:resource");
+        budgetOmittedFields.delete("object:namespace");
+        budgetOmittedFields.delete("object:name");
+        stack.push({ kind: "objectRef" });
+      } else if (pendingKey === "responseStatus") {
+        sawStatus = true;
+        delete responseStatus.code;
+        stack.push({ kind: "responseStatus" });
+      } else {
+        invalidatePending();
         stack.push({ kind: "skip" });
       }
     } else if (
@@ -304,7 +379,7 @@ export const parseKubernetesAuditLine = (
         overBudget: false,
       });
     } else {
-      rejectValue("container");
+      invalidatePending();
       stack.push({ kind: "skip" });
     }
     pendingKey = undefined;
@@ -381,7 +456,7 @@ export const parseKubernetesAuditLine = (
         if (ownedString()) {
           capture = "string";
           text = "";
-        } else rejectValue("scalar");
+        } else rejectScalar();
         break;
       case "stringChunk":
         if (capture === "key" && text.length <= MAX_OWNED_KEY_CHARS) {
@@ -396,7 +471,7 @@ export const parseKubernetesAuditLine = (
         break;
       case "endString":
         if (capture === "string" && stringOverflow) {
-          rejectValue("scalar");
+          rejectScalar();
           const key = fieldKey();
           if (key !== undefined) budgetOmittedFields.add(key);
           const list = top();
@@ -429,7 +504,7 @@ export const parseKubernetesAuditLine = (
           numberDroppedZeros = 0;
           numberInexact = false;
           numberDigits = "";
-        } else rejectValue("scalar");
+        } else rejectScalar();
         break;
       case "numberChunk":
         if (capture !== "number" || numberInexact) break;
@@ -504,7 +579,7 @@ export const parseKubernetesAuditLine = (
       case "nullValue":
       case "trueValue":
       case "falseValue":
-        rejectValue("scalar");
+        rejectScalar();
         pendingKey = undefined;
         break;
       case "keyValue":

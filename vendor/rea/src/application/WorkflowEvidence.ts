@@ -304,28 +304,12 @@ export const createWorkflowEvidence = (
     { callerTarget: input.target },
   );
 
-type WorkflowEvidenceContext = Omit<
-  WorkflowEvidenceInput,
-  "result" | "upstreamLimitations" | "upstreamEvidenceLinks"
->;
-
-/** Build Evidence from a composed observation after its delivery or recovery checks. */
-export const createObservedWorkflowEvidence = (
-  context: WorkflowEvidenceContext,
-  observation: ComposedWorkflowObservation,
-): Evidence =>
-  createWorkflowEvidence({
-    ...context,
-    result: observation.result,
-    upstreamLimitations: observation.limitations,
-    ...(observation.evidenceLinks === undefined
-      ? {}
-      : { upstreamEvidenceLinks: observation.evidenceLinks }),
-  });
-
 const admitWorkflowRecovery = (
   observation: ComposedWorkflowObservation,
-  evidenceInput: WorkflowEvidenceContext,
+  evidenceInput: Pick<
+    WorkflowEvidenceInput,
+    "target" | "operation" | "parameters" | "upstreamProfile"
+  >,
   admitRecovery: RecoveryAdmission,
 ) => {
   const admissionInput = {
@@ -386,7 +370,10 @@ const admitWorkflowRecovery = (
 export const retainComposedWorkflowSources = (
   recordEvidence: Parameters<typeof retainAnalysisResultSources>[1],
   result: Awaited<ReturnType<typeof executeComposedWorkflow>>,
-  evidenceInput: WorkflowEvidenceContext,
+  evidenceInput: Omit<
+    WorkflowEvidenceInput,
+    "result" | "upstreamLimitations" | "upstreamEvidenceLinks"
+  >,
   evidenceForAnalysis?: (id: string) => Evidence | undefined,
   admitRecovery: RecoveryAdmission = (input, operation, additional) =>
     admitInvestigationAuthentication(input, operation, {}, additional),
@@ -420,10 +407,14 @@ export const retainComposedWorkflowSources = (
       });
       return retained;
     }
-    const evidence = createObservedWorkflowEvidence(
-      evidenceInput,
-      result.value,
-    );
+    const evidence = createWorkflowEvidence({
+      ...evidenceInput,
+      result: result.value.result,
+      upstreamLimitations: result.value.limitations,
+      ...(result.value.evidenceLinks === undefined
+        ? {}
+        : { upstreamEvidenceLinks: result.value.evidenceLinks }),
+    });
     preserveCompletedSourceEvidence(
       retained.error,
       evidence,
@@ -436,7 +427,10 @@ export const retainComposedWorkflowSources = (
 /** Retain a stopped workflow's admitted observation as partial workflow Evidence on its failure. */
 export const retainPartialWorkflowEvidence = (
   outcome: ComposedWorkflowResult,
-  context: WorkflowEvidenceContext,
+  context: Pick<
+    Parameters<typeof createWorkflowEvidence>[0],
+    "target" | "operation" | "parameters" | "upstreamProfile"
+  >,
   admitRecovery: RecoveryAdmission = (input, operation, additional) =>
     admitInvestigationAuthentication(input, operation, {}, additional),
 ): void => {
@@ -461,7 +455,14 @@ export const retainPartialWorkflowEvidence = (
     });
     return;
   }
-  const evidence = createObservedWorkflowEvidence(context, outcome.partial);
+  const evidence = createWorkflowEvidence({
+    ...context,
+    result: outcome.partial.result,
+    upstreamLimitations: outcome.partial.limitations,
+    ...(outcome.partial.evidenceLinks === undefined
+      ? {}
+      : { upstreamEvidenceLinks: outcome.partial.evidenceLinks }),
+  });
   // A partial observation the failing read already reported stays its own.
   outcome.error.retainPartialObservation(evidence);
 };

@@ -10,7 +10,6 @@ import {
   cArchiveExecutable,
   cArchiveBytecodeExecutable,
   pyzArchive,
-  storedPyzMember,
 } from "../../src/artifacts/pyinstaller/CArchive.fixture.js";
 import { artifactInspectionResultSchema } from "../../src/domain/artifactInspection.js";
 import { artifactExtractionResultSchema } from "../../src/domain/artifactGraph.js";
@@ -130,10 +129,15 @@ const namespacePathCollision = async (): Promise<string> => {
       layout: "2.1",
       pythonVersion: 309,
       members: [
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [{ name: "ns", typeCode: 3, body: Buffer.alloc(0) }],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [{ name: "ns", typeCode: 3, body: Buffer.alloc(0) }],
+          }),
+          compress: false,
+        },
         {
           name: "PYZ.pyz/ns",
           typeCode: "x",
@@ -309,13 +313,18 @@ cliTest(
         pythonVersion: 309,
         members: [
           { name: storedName, typeCode: "x", payload: stored, compress: false },
-          storedPyzMember({
-            magic: PYTHON_39_MAGIC,
-            modules: [
-              { name: dataKey, typeCode: 2, body: icon },
-              { name: "pkg.mod", typeCode: 0, body: module },
-            ],
-          }),
+          {
+            name: "PYZ.pyz",
+            typeCode: "z",
+            payload: pyzArchive({
+              magic: PYTHON_39_MAGIC,
+              modules: [
+                { name: dataKey, typeCode: 2, body: icon },
+                { name: "pkg.mod", typeCode: 0, body: module },
+              ],
+            }),
+            compress: false,
+          },
         ],
       }),
     );

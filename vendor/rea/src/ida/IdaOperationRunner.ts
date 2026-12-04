@@ -447,8 +447,11 @@ export class IdaOperationRunner {
     return result.join("\n");
   }
 
-  /** Source addresses referencing `address`, each listed once. */
-  async xrefs(address: string): Promise<string[]> {
+  async xrefs(
+    address: string,
+  ): Promise<
+    { address: string; type: string; function: IdaFunction | null }[]
+  > {
     const page = (
       this.protocol === "native" ? nativeXrefsSchema : modernXrefsSchema
     ).parse(await this.call("xrefs_to", { addrs: [address], limit: 1000 }))[0];
@@ -461,8 +464,11 @@ export class IdaOperationRunner {
       this.limitations.push(
         "Upstream xrefs_to capped results at 1000 references; additional references remain unknown.",
       );
-    // Upstream rows are per (source, kind), so one source can appear as both code and data.
-    return [...new Set(page.xrefs.map(({ addr }) => addr))];
+    return page.xrefs.map((xref) => ({
+      address: xref.addr,
+      type: xref.type,
+      function: xref.fn,
+    }));
   }
 
   async relationships(
@@ -660,7 +666,7 @@ export class IdaOperationRunner {
     if (operation === "xrefs") {
       const inspectedAddress = idaAddressSchema.parse(parameters.address);
       this.locations.push({ kind: "address", address: inspectedAddress });
-      return this.xrefs(inspectedAddress);
+      return (await this.xrefs(inspectedAddress)).map(({ address }) => address);
     }
     const fn = await this.resolve(
       z.string().min(1).parse(parameters.procedure),

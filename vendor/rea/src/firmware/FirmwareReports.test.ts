@@ -13,26 +13,6 @@ const context = {
   offset: 64,
   maxDepth: 3,
 };
-const fileStat = (path: string, size: number) => ({
-  __typename__: "StatReport",
-  path,
-  size,
-  is_file: true,
-  is_dir: false,
-  is_link: false,
-  link_target: null,
-});
-
-const directoryStat = (path: string) => ({
-  __typename__: "StatReport",
-  path,
-  size: 0,
-  is_dir: true,
-  is_file: false,
-  is_link: false,
-  link_target: null,
-});
-
 const root = () => ({
   task: {
     path: context.inputPath,
@@ -41,7 +21,15 @@ const root = () => ({
     is_multi_file: false,
   },
   reports: [
-    fileStat(context.inputPath, 20),
+    {
+      __typename__: "StatReport",
+      path: context.inputPath,
+      size: 20,
+      is_file: true,
+      is_dir: false,
+      is_link: false,
+      link_target: null,
+    },
     { __typename__: "HashReport", sha256: context.sha256 },
     {
       __typename__: "UnknownChunkReport",
@@ -380,12 +368,32 @@ describe("Unblob task derivation identities", () => {
             blob_id: "chunk-id",
             is_multi_file: false,
           },
-          reports: [fileStat(chunkPath, 4)],
+          reports: [
+            {
+              __typename__: "StatReport",
+              path: chunkPath,
+              size: 4,
+              is_file: true,
+              is_dir: false,
+              is_link: false,
+              link_target: null,
+            },
+          ],
           subtasks: [],
         },
         {
           task: childTask,
-          reports: [directoryStat(outputPath)],
+          reports: [
+            {
+              __typename__: "StatReport",
+              path: outputPath,
+              size: 0,
+              is_dir: true,
+              is_file: false,
+              is_link: false,
+              link_target: null,
+            },
+          ],
           subtasks: [],
         },
       ],
@@ -458,7 +466,15 @@ describe("failed multi-file extraction stages", () => {
         {
           task: childTask,
           reports: [
-            directoryStat(outputPath),
+            {
+              __typename__: "StatReport",
+              path: outputPath,
+              size: 0,
+              is_dir: true,
+              is_file: false,
+              is_link: false,
+              link_target: null,
+            },
             {
               __typename__: "MultiFileReport",
               id: "multi-id",
@@ -503,7 +519,17 @@ describe("failed multi-file extraction stages", () => {
 
 const fileRecord = <T extends { path: string }>(task: T) => ({
   task,
-  reports: [fileStat(task.path, 1)],
+  reports: [
+    {
+      __typename__: "StatReport",
+      path: task.path,
+      size: 1,
+      is_file: true,
+      is_dir: false,
+      is_link: false,
+      link_target: null,
+    },
+  ],
   subtasks: [],
 });
 
@@ -561,7 +587,15 @@ describe("Unblob blob identity validation", () => {
         {
           task: containerTask,
           reports: [
-            fileStat(containerTask.path, 10),
+            {
+              __typename__: "StatReport",
+              path: containerTask.path,
+              size: 10,
+              is_file: true,
+              is_dir: false,
+              is_link: false,
+              link_target: null,
+            },
             chunk("shared-id", "nested-handler", 2, 5),
           ],
           subtasks: [nestedChild],

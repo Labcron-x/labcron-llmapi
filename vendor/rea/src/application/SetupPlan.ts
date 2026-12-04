@@ -3,8 +3,8 @@ import { dirname } from "node:path";
 import { SetupSkillInstallError, type SkillDestination } from "./SetupSkill.js";
 import type { LinuxPackageFamily } from "./HopperReleaseFeed.js";
 import {
-  hopperSetupSupport,
   linuxHopperInstallDisclosure,
+  LINUX_HOPPER_SETUP_HOSTS,
   type LinuxDistribution,
 } from "./LinuxHopper.js";
 import { macHopperInstallDisclosure } from "./MacHopper.js";
@@ -24,6 +24,7 @@ import {
 import { redirectedWriteBlocker } from "./MsixPackageStorage.js";
 import type { DoctorReport } from "./Doctor.js";
 import { compareUnicodeCodePoints } from "../domain/unicodeCodePointOrder.js";
+import { macosMajorVersion } from "../domain/macosVersion.js";
 import { registrationEnvironmentProposal } from "./UserConfigurationLocation.js";
 
 /**
@@ -262,7 +263,9 @@ export const planSetupActions = async (input: {
   return {
     plannedActions,
     selectedClients,
-    clientsToConfigure: clientPlans.map(({ client }) => client),
+    clientsToConfigure: selectedClients.filter((client) =>
+      clientPlans.some(({ client: planned }) => planned.name === client.name),
+    ),
     ...(blocker === undefined ? {} : { blocker }),
   };
 };
@@ -327,7 +330,7 @@ const plannedClientWrites = (
       (installHopper && inspection.status === "already_current"))
       ? [
           {
-            client: inspection.targetClient ?? client,
+            client,
             operation:
               inspection.status === "already_current"
                 ? ("update" as const)
@@ -446,21 +449,35 @@ export const hopperInstallRefusal = (
     : undefined;
 
 /**
- * The setup-planning view of the shared Hopper install decision. Discovery
- * already read the platform facts; this collapses the macOS release-minimum
- * check into the `unknown` state setup planning carries.
+ * Decide automated Hopper installation once from the host facts read during
+ * discovery, so proposals, explicit requests, and recovery advice agree. An
+ * unknown or unparseable macOS version and an unidentified Linux distribution
+ * are not eligible. macOS 12 is REA's own floor; the selected Hopper release's
+ * minimum is unknown until the installer reads it.
  */
 const hopperInstallEligibility = (
   platform: NodeJS.Platform,
   macosVersion: string | undefined,
   linuxDistribution: LinuxDistribution | undefined,
 ): HopperInstallEligibility => {
-  const support = hopperSetupSupport(platform, macosVersion, linuxDistribution);
-  return support.supported === "unknown"
-    ? { supported: "unknown" }
-    : support.supported === true
+  if (platform === "darwin") {
+    const major = macosMajorVersion(macosVersion);
+    return major !== undefined && major >= 12
+      ? { supported: "unknown" }
+      : { supported: false, remediation: "Upgrade to macOS 12 or newer." };
+  }
+  if (platform === "linux")
+    return linuxDistribution?.hopperSetupSupported === true
       ? { supported: true }
-      : { supported: false, remediation: support.remediation };
+      : {
+          supported: false,
+          remediation: `Automated Hopper setup requires ${LINUX_HOPPER_SETUP_HOSTS}; configure an existing supported provider instead.`,
+        };
+  return {
+    supported: false,
+    remediation:
+      "REA supports Hopper on macOS and selected x86_64 Linux distributions.",
+  };
 };
 
 const clientConfigurationDetail = (

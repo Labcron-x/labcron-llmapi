@@ -9,13 +9,12 @@ import { mcpTest } from "../../support/mcp/mcpFixture.js";
 import { ownArtifactSession } from "../../support/mcp/artifactSession.js";
 import { createMcpSchemaValidation } from "../../fixtures/mcpSchemaValidation.js";
 
-import { createArtifactBinarySession } from "../../../src/composition/artifactSession.js";
+import { createArtifactBinarySession } from "../../../src/composition/binary.js";
 import {
   PYTHON_39_MAGIC,
   cArchiveExecutable,
   cArchiveBytecodeExecutable,
   pyzArchive,
-  storedPyzMember,
 } from "../../../src/artifacts/pyinstaller/CArchive.fixture.js";
 import { artifactExtractionResultSchema } from "../../../src/domain/artifactGraph.js";
 import { artifactInspectionResultSchema } from "../../../src/domain/artifactInspection.js";
@@ -182,13 +181,18 @@ const writeSurrogateNamespaceExecutable = async (): Promise<string> => {
       layout: "2.1",
       pythonVersion: 39,
       members: [
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [
-            { name: namespace, typeCode: 3, body: Buffer.alloc(0) },
-            { name: "healthy", typeCode: 0, body: Buffer.from("healthy") },
-          ],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [
+              { name: namespace, typeCode: 3, body: Buffer.alloc(0) },
+              { name: "healthy", typeCode: 0, body: Buffer.from("healthy") },
+            ],
+          }),
+          compress: false,
+        },
       ],
     }),
   );
@@ -596,19 +600,24 @@ mcpTest.for([false, true])(
                 },
               ]
             : []),
-          storedPyzMember({
-            magic: PYTHON_39_MAGIC,
-            modules: [
-              ...files,
-              {
-                name: "ns.branch",
-                typeCode: 3,
-                body: Buffer.from("legacy namespace payload"),
-                legacyNamespacePayload: true,
-              },
-              { name: "empty.branch", typeCode: 3, body: Buffer.alloc(0) },
-            ],
-          }),
+          {
+            name: "PYZ.pyz",
+            typeCode: "z",
+            compress: false,
+            payload: pyzArchive({
+              magic: PYTHON_39_MAGIC,
+              modules: [
+                ...files,
+                {
+                  name: "ns.branch",
+                  typeCode: 3,
+                  body: Buffer.from("legacy namespace payload"),
+                  legacyNamespacePayload: true,
+                },
+                { name: "empty.branch", typeCode: 3, body: Buffer.alloc(0) },
+              ],
+            }),
+          },
         ],
       }),
     );

@@ -85,6 +85,7 @@ export const readGoBinaryImageFromHandle = async (
     source.size,
     container,
     budgets,
+    stringLiterals,
     options?.checkActive,
   );
   let step = steps.next();
@@ -94,26 +95,7 @@ export const readGoBinaryImageFromHandle = async (
       await readExactSlice(source, offset, length, container.format, label),
     );
   }
-  const { format, architecture, bits, byte_order, section_names_limitation } =
-    container;
-  return {
-    format,
-    architecture,
-    bits,
-    byte_order,
-    build_info: step.value,
-    ...(stringLiterals === undefined
-      ? {}
-      : {
-          string_literals: stringLiterals,
-          ...(container.macho_chained_fixups === true
-            ? { macho_chained_fixups: true }
-            : {}),
-        }),
-    ...(section_names_limitation === undefined
-      ? {}
-      : { section_names_limitation }),
-  };
+  return step.value;
 };
 
 type BuildInfoRead = {
@@ -126,13 +108,24 @@ function* scanGoBuildInfo(
   fileSize: number,
   container: BinaryContainer,
   budgets: GoAnalysisBudgets,
+  stringLiterals: GoStringLiterals | undefined,
   checkActive: (() => void) | undefined,
-): Generator<BuildInfoRead, GoBuildInfo | null, Buffer> {
-  const { byte_order } = container;
+): Generator<BuildInfoRead, GoBinaryImage, Buffer> {
+  const { format, architecture, bits, byte_order } = container;
+  const stringMetadata =
+    stringLiterals === undefined
+      ? {}
+      : {
+          string_literals: stringLiterals,
+          ...(container.macho_chained_fixups === true
+            ? { macho_chained_fixups: true }
+            : {}),
+        };
   let selected: { search: GoBuildInfoSearchRange; header: number } | null =
     null;
   const searched = new Set<string>();
   let remainingSearchBytes = budgets.max_header_search_bytes;
+  const sectionNamesLimitation = container.section_names_limitation;
   for (const search of goBuildInfoSearch(fileSize, container)) {
     const identity = `${search.offset}:${search.size}:${search.address % 16n}`;
     if (searched.has(identity)) continue;
@@ -150,7 +143,18 @@ function* scanGoBuildInfo(
       break;
     }
   }
-  if (selected === null) return null;
+  if (selected === null)
+    return {
+      format,
+      architecture,
+      bits,
+      byte_order,
+      build_info: null,
+      ...stringMetadata,
+      ...(sectionNamesLimitation === undefined
+        ? {}
+        : { section_names_limitation: sectionNamesLimitation }),
+    };
   const { search, header } = selected;
   const mappings = imageFileMappings(container);
   const verifyMapping = (size: number): void => {
@@ -246,15 +250,32 @@ function* scanGoBuildInfo(
       budgets.max_build_info_bytes,
     );
   }
-  return projectGoBuildInfo(header, encoding, version, module);
+  return buildGoBinaryImageReport(
+    container,
+    header,
+    encoding,
+    version,
+    module,
+    stringMetadata,
+    sectionNamesLimitation,
+  );
 }
 
-const projectGoBuildInfo = (
+const buildGoBinaryImageReport = (
+  container: BinaryContainer,
   header: number,
   encoding: "inline" | "pointer",
   version: LocatedString,
   module: LocatedString,
-): GoBuildInfo => {
+  stringMetadata:
+    | {
+        readonly string_literals: GoStringLiterals;
+        readonly macho_chained_fixups?: boolean;
+      }
+    | Record<string, never>,
+  sectionNamesLimitation: string | undefined,
+): GoBinaryImage => {
+  const { format, architecture, bits, byte_order } = container;
   if (version.bytes.length === 0)
     throw new BinaryFormatFailure(
       "malformed",
@@ -278,15 +299,25 @@ const projectGoBuildInfo = (
     moduleText = observedText(moduleBody);
   }
   return {
-    header_offset: header,
-    encoding,
-    go_version: goVersion,
-    go_version_bytes_base64: version.bytes.toString("base64"),
-    module_text: moduleText,
-    module_bytes_base64: module.bytes.toString("base64"),
-    version_location: version.location,
-    module_location: module.location,
-    module: parseGoModuleBytes(moduleBody),
+    format,
+    architecture,
+    bits,
+    byte_order,
+    build_info: {
+      header_offset: header,
+      encoding,
+      go_version: goVersion,
+      go_version_bytes_base64: version.bytes.toString("base64"),
+      module_text: moduleText,
+      module_bytes_base64: module.bytes.toString("base64"),
+      version_location: version.location,
+      module_location: module.location,
+      module: parseGoModuleBytes(moduleBody),
+    },
+    ...stringMetadata,
+    ...(sectionNamesLimitation === undefined
+      ? {}
+      : { section_names_limitation: sectionNamesLimitation }),
   };
 };
 

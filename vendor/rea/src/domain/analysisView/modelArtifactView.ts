@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import {
   modelArtifactViewRequestSchema,
   modelTypeRowSchema,
@@ -23,7 +22,7 @@ import { filterSet, pickFields, selectViewRows } from "./selectViewRows.js";
 import { ok, type Result } from "../result.js";
 import type { AnalysisViewParent } from "./analysisViewParent.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type SummaryAnalysisView,
 } from "./analysisViewShape.js";
@@ -141,7 +140,8 @@ type Checked = {
   model: z.infer<typeof modelContextSchema>;
   names: Map<string, number>;
   keys: Map<string, number>;
-  typeIndices: Map<string, number>;
+  typeRows: z.infer<typeof modelTypeRowSchema>[];
+  types: Map<string, number>;
 };
 const checked = new WeakMap<object, Checked>();
 const readReport = createAnalysisViewResultReader(modelArtifactSchema);
@@ -168,7 +168,8 @@ const read = (parent: AnalysisViewParent): Result<Checked, AnalysisError> => {
     report,
     summary,
     model,
-    typeIndices: new Map(
+    typeRows: report.totals.by_type.map((row, index) => ({ index, ...row })),
+    types: new Map(
       report.totals.by_type.map((row, index) => [row.type, index]),
     ),
     names: new Map(report.tensors.map((row) => [row.name, row.index])),
@@ -181,20 +182,30 @@ const read = (parent: AnalysisViewParent): Result<Checked, AnalysisError> => {
 /** Historical pages never reopen weights or report a scoped header digest as full-file identity. */
 export const projectModelArtifactView = (
   parent: AnalysisViewParent,
-  admitted: AdmittedView,
+  view: AdmittedView,
 ) => {
-  const view = ownedView<
-    SummaryAnalysisView | z.output<typeof modelArtifactViewRequestSchema>
-  >(admitted, "summary", "model-artifact");
-  if (view === undefined)
+  if (view.kind !== "summary" && view.kind !== "model-artifact")
     return invalidAnalysisView(
       "Model Evidence supports summary and model-artifact metadata/tensor/type pages",
     );
+  assertOwnedView<
+    SummaryAnalysisView | z.output<typeof modelArtifactViewRequestSchema>
+  >(view, "summary", "model-artifact");
   const parsed = read(parent);
   if (!parsed.ok) return parsed;
-  const { report, summary, model, names, keys, typeIndices } = parsed.value;
+  const {
+    report,
+    summary,
+    model,
+    names,
+    keys,
+    types: typeIndices,
+    typeRows,
+  } = parsed.value;
   const shared = {
-    ...viewParentIdentity(parent, "inspect_model_artifact"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "inspect_model_artifact" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: report.artifact.path, sha256: report.artifact.sha256 },
     limitations: boundedViewLimitations(parent, report.limitations),
     unknowns: [
@@ -221,19 +232,33 @@ export const projectModelArtifactView = (
       },
       coverage: completeWithinViewCoverage(1),
     });
-  const [rows, selectedNames, lookup] =
+  const rows =
     view.collection === "tensors"
-      ? ([report.tensors, view.names, names] as const)
+      ? report.tensors
       : view.collection === "metadata"
-        ? ([report.metadata, view.keys, keys] as const)
-        : ([report.totals.by_type, view.types, typeIndices] as const);
+        ? report.metadata
+        : typeRows;
+  const selectedNames =
+    view.collection === "tensors"
+      ? view.names
+      : view.collection === "metadata"
+        ? view.keys
+        : view.types;
+  const lookup =
+    view.collection === "tensors"
+      ? names
+      : view.collection === "metadata"
+        ? keys
+        : typeIndices;
   const indices = filterSet(view.indices);
-  const types = filterSet(
-    view.collection === "tensors" ? view.types : undefined,
-  );
-  const storageStates = filterSet(
-    view.collection === "tensors" ? view.storage_validation : undefined,
-  );
+  const types =
+    view.collection === "tensors" && view.types !== undefined
+      ? new Set(view.types)
+      : undefined;
+  const storageStates =
+    view.collection === "tensors" && view.storage_validation !== undefined
+      ? new Set(view.storage_validation)
+      : undefined;
   const fields = filterSet<string>(view.fields);
   const projectRow = (row: (typeof rows)[number], index: number) =>
     fields === undefined

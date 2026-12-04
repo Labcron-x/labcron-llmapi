@@ -137,8 +137,7 @@ export const sqliteDatabaseDialect = (
           `Selected database file set is in use by another process (EBUSY): ${busyMember(cause, path)}`,
           {
             cause,
-            // Like occupied capacity, the holder may release the file by itself.
-            retry: "same_call",
+            retryable: true,
             userMessage:
               "The selected SQLite database is held open by another process without read sharing. Close that application or inspect a copy, then retry.",
           },

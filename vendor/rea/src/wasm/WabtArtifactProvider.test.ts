@@ -4,7 +4,6 @@ import { access, chmod, readFile, realpath, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createTestTempDirectory } from "../../tests/fixtures/temporaryDirectory.js";
-import { processHasStopped } from "../../tests/support/process/observePosixProcess.js";
 import { WabtArtifactProvider } from "./WabtArtifactProvider.js";
 import { WasmArtifactService } from "../application/wasm/WasmArtifactService.js";
 import {
@@ -1721,7 +1720,7 @@ const runOwnedArtifactOutcome = async (
     if (acquiredPid === undefined)
       throw new Error("The cancelled command did not report an acquired PID");
     const pid = acquiredPid;
-    expect(await processHasStopped(pid)).toBe(true);
+    expect(() => process.kill(pid, 0)).toThrow();
   }
 };
 

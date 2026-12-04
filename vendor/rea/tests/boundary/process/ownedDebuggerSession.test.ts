@@ -118,10 +118,7 @@ it("preserves the session receiver when invoking the provider detach callback", 
 
   await expect(
     stopOwnedDebuggerProcess(session, "GDB", { platform: "linux" }),
-  ).resolves.toEqual({
-    status: "stopped",
-    inferior: { state: "none_observed" },
-  });
+  ).resolves.toEqual({ status: "stopped" });
   expect(session.supervisor.limitAdditionalOutputBytes).toHaveBeenCalledWith(
     64 * 1024,
   );
@@ -140,10 +137,7 @@ it("clears the detach timeout when provider detachment settles immediately", asy
 
     await expect(
       stopOwnedDebuggerProcess(session, "GDB", { platform: "linux" }),
-    ).resolves.toEqual({
-      status: "stopped",
-      inferior: { state: "none_observed" },
-    });
+    ).resolves.toEqual({ status: "stopped" });
     expect(vi.getTimerCount()).toBe(0);
   } finally {
     vi.useRealTimers();
@@ -168,10 +162,7 @@ it("retries provider detachment after a rejected attempt", async () => {
   ).resolves.toMatchObject({ status: "incomplete" });
   await expect(
     stopOwnedDebuggerProcess(session, "GDB", { platform: "linux" }),
-  ).resolves.toEqual({
-    status: "stopped",
-    inferior: { state: "none_observed" },
-  });
+  ).resolves.toEqual({ status: "stopped" });
   expect(detachInferior).toHaveBeenCalledTimes(2);
 });
 
@@ -208,10 +199,7 @@ it("retains ownership after stop until inherited output writers close", async ()
   outputClosed = true;
   await expect(
     stopOwnedDebuggerProcess(session, "GDB", { platform: "linux" }),
-  ).resolves.toEqual({
-    status: "already_exited",
-    inferior: { state: "none_observed" },
-  });
+  ).resolves.toEqual({ status: "already_exited" });
   expect(supervisor.unrefOutputStreams).toHaveBeenCalledOnce();
   expect(supervisor.dispose).toHaveBeenCalledOnce();
 });
@@ -275,7 +263,7 @@ it("retains process supervision after an incomplete stop and disposes after a re
   const retry = await stopOwnedDebuggerProcess(session, "GDB", {
     platform: "linux",
   });
-  expect(retry).toEqual({ status: "stopped", inferior: { state: "detached" } });
+  expect(retry).toEqual({ status: "stopped" });
   expect(disposals).toBe(1);
   expect(waits).toBe(3);
   expect(detachInferior).toHaveBeenCalledOnce();
@@ -326,7 +314,6 @@ it("retains an already-exited Windows session while its job has descendants", as
     {
       id: "windows-already-exited",
       exited: true,
-      verifiedInferior: () => "none_observed" as const,
       launched: { process: { kill: () => true } },
       supervisor: {
         waitForExit: async () => false,
@@ -362,7 +349,6 @@ it("retains an exited POSIX session while descendants still hold its output stre
     {
       id: "posix-already-exited-with-descendant",
       exited: true,
-      verifiedInferior: () => "none_observed" as const,
       launched: { process: { kill: () => true } },
       supervisor: {
         waitForExit: async () => true,
@@ -424,7 +410,6 @@ it.each([
       {
         id: "output-settlement-error",
         exited: true,
-        verifiedInferior: () => "none_observed" as const,
         launched: { process: { kill: () => true } },
         supervisor: {
           waitForExit: async () => true,
@@ -560,11 +545,8 @@ it("terminates the owned debugger when the provider declares detach unavailable"
   );
 
   expect(result).toEqual({
-    status: "stopped",
-    inferior: {
-      state: "unknown",
-      reason: "Rizin did not resynchronize cleanup within 500 ms",
-    },
+    status: "stopped_inferior_unknown",
+    reason: "Rizin did not resynchronize cleanup within 500 ms",
   });
   expect(signals).toEqual(["SIGTERM"]);
   expect(supervisor.dispose).toHaveBeenCalledOnce();
@@ -596,8 +578,8 @@ it("escalates an unavailable-detach termination that ignores SIGTERM", async () 
   );
 
   expect(result).toEqual({
-    status: "stopped",
-    inferior: { state: "unknown", reason: "transport desynchronized" },
+    status: "stopped_inferior_unknown",
+    reason: "transport desynchronized",
   });
   expect(signals).toEqual(["SIGTERM", "SIGKILL"]);
 });
@@ -628,8 +610,8 @@ it("retains an unavailable-detach session until its output streams settle", asyn
   await expect(
     stopOwnedDebuggerProcess(session, "Rizin", { platform: "linux" }),
   ).resolves.toEqual({
-    status: "stopped",
-    inferior: { state: "unknown", reason: "transport desynchronized" },
+    status: "stopped_inferior_unknown",
+    reason: "transport desynchronized",
   });
 });
 
@@ -641,6 +623,7 @@ it("skips inferior-ended proof for a recorded unavailable detach after exit", as
     get exited() {
       return exited;
     },
+    inferiorStateUnknown: () => true,
     verifyInferiorsEndedAfterExit: async () => {
       inferiorProofs += 1;
       return false;
@@ -666,8 +649,8 @@ it("skips inferior-ended proof for a recorded unavailable detach after exit", as
   await expect(
     stopOwnedDebuggerProcess(session, "Rizin", { platform: "linux" }),
   ).resolves.toEqual({
-    status: "already_exited",
-    inferior: { state: "unknown", reason: "transport desynchronized" },
+    status: "stopped_inferior_unknown",
+    reason: "transport desynchronized",
   });
   expect(inferiorProofs).toBe(0);
 });
@@ -780,44 +763,6 @@ it("preserves unknown identity reads and rejects empty proof", async () => {
   expect(read).not.toHaveBeenCalled();
 });
 
-it.each([
-  [{ status: "no-inferior" } as const, "none_observed"],
-  [{ status: "detached", outputSink: "durable" } as const, "detached"],
-  [{ status: "inferior-ended" } as const, "exited"],
-])(
-  "reports the inferior state the provider's detach observed (%j)",
-  async (detachResult, state) => {
-    const session = {
-      id: `detach-${detachResult.status}`,
-      exited: false,
-      launched: { process: { kill: () => true } },
-      detachInferior: async () => detachResult,
-      supervisor: createFakeSupervisor(),
-    };
-    await expect(
-      stopOwnedDebuggerProcess(session, "GDB", { platform: "linux" }),
-    ).resolves.toEqual({ status: "stopped", inferior: { state } });
-  },
-);
-
-it("keeps a provider-verified detach when the debugger exits before owned cleanup", async () => {
-  const session = {
-    id: "detached-then-exited",
-    exited: true,
-    verifiedInferior: () => "detached" as const,
-    verifyInferiorsEndedAfterExit: vi.fn(async () => false),
-    launched: { process: { kill: () => true } },
-    supervisor: createFakeSupervisor(),
-  };
-  await expect(
-    stopOwnedDebuggerProcess(session, "GDB", { platform: "linux" }),
-  ).resolves.toEqual({
-    status: "already_exited",
-    inferior: { state: "detached" },
-  });
-  expect(session.verifyInferiorsEndedAfterExit).not.toHaveBeenCalled();
-});
-
 it("allows closing when the provider confirms no inferior is attached", async () => {
   const signals: NodeJS.Signals[] = [];
   const result = await stopOwnedDebuggerProcess(
@@ -838,10 +783,7 @@ it("allows closing when the provider confirms no inferior is attached", async ()
     { platform: "linux" },
   );
 
-  expect(result).toEqual({
-    status: "stopped",
-    inferior: { state: "none_observed" },
-  });
+  expect(result).toEqual({ status: "stopped" });
   expect(signals).toEqual(["SIGTERM"]);
 });
 
@@ -943,7 +885,7 @@ it("retains an owned debugger when inferior detach does not settle", async () =>
     await vi.advanceTimersByTimeAsync(0);
     expect(
       await stopOwnedDebuggerProcess(session, "GDB", { platform: "linux" }),
-    ).toEqual({ status: "stopped", inferior: { state: "detached" } });
+    ).toEqual({ status: "stopped" });
     expect(detachCalls).toBe(1);
     expect(signals).toEqual(["SIGTERM"]);
     expect(disposals).toBe(1);
@@ -1026,7 +968,6 @@ it("requires the Windows Job Object to close before releasing an exited session"
   const session = {
     id: "windows-job-settlement",
     exited: true,
-    verifiedInferior: () => "none_observed" as const,
     launched: { process: { kill: () => true } },
     supervisor: {
       waitForExit: async () => true,
@@ -1045,7 +986,7 @@ it("requires the Windows Job Object to close before releasing an exited session"
   expect(disposals).toBe(0);
   expect(
     await stopOwnedDebuggerProcess(session, "GDB", { platform: "win32" }),
-  ).toEqual({ status: "already_exited", inferior: { state: "none_observed" } });
+  ).toEqual({ status: "already_exited" });
   expect(closeWaits).toBe(2);
   expect(disposals).toBe(1);
 });
@@ -1058,7 +999,6 @@ it("disposes supervision when a process had already exited", async () => {
     {
       id: "already-exited",
       exited: true,
-      verifiedInferior: () => "none_observed" as const,
       launched: { process: { kill: () => true } },
       supervisor: {
         waitForExit: async () => false,
@@ -1078,10 +1018,7 @@ it("disposes supervision when a process had already exited", async () => {
     { platform: "linux" },
   );
 
-  expect(result).toEqual({
-    status: "already_exited",
-    inferior: { state: "none_observed" },
-  });
+  expect(result).toEqual({ status: "already_exited" });
   expect(disposals).toBe(1);
   expect(outputUnrefs).toBe(1);
   expect(lifecycle).toEqual(["unref", "dispose"]);
@@ -1094,7 +1031,6 @@ it("uses the host platform when an exited debugger is stopped without options", 
     {
       id: "already-exited-default-platform",
       exited: true,
-      verifiedInferior: () => "none_observed" as const,
       launched: { process: { kill: () => true } },
       supervisor: {
         waitForExit: async () => true,
@@ -1113,10 +1049,7 @@ it("uses the host platform when an exited debugger is stopped without options", 
     "GDB",
   );
 
-  expect(result).toEqual({
-    status: "already_exited",
-    inferior: { state: "none_observed" },
-  });
+  expect(result).toEqual({ status: "already_exited" });
   expect(outputCloseWaits).toBe(1);
   expect(outputUnrefs).toBe(process.platform === "win32" ? 0 : 1);
 });
@@ -1154,7 +1087,6 @@ it.skipIf(process.platform === "win32")(
         {
           id: "leader-exited-with-inferior",
           exited: true,
-          verifiedInferior: () => "none_observed" as const,
           launched: { process: child },
           supervisor,
         },
@@ -1162,10 +1094,7 @@ it.skipIf(process.platform === "win32")(
         { platform: "linux" },
       );
 
-      expect(result).toEqual({
-        status: "already_exited",
-        inferior: { state: "none_observed" },
-      });
+      expect(result).toEqual({ status: "already_exited" });
       expect(supervisor.snapshot().stdout.text).toContain(
         "late-stdout-sentinel",
       );
@@ -1203,7 +1132,6 @@ it.skipIf(process.platform === "win32")(
     const session = {
       id: "leader-exited-retrying-inferior",
       exited: true,
-      verifiedInferior: () => "none_observed" as const,
       launched: { process: child },
       supervisor,
     };
@@ -1233,10 +1161,7 @@ it.skipIf(process.platform === "win32")(
       const second = await stopOwnedDebuggerProcess(session, "GDB", {
         platform: "linux",
       });
-      expect(second).toEqual({
-        status: "already_exited",
-        inferior: { state: "none_observed" },
-      });
+      expect(second).toEqual({ status: "already_exited" });
       const snapshot = supervisor.snapshot();
       expect(snapshot.stdout.observedBytes).toBe(
         initialStdoutBytes + 80 * 1024,
@@ -1294,10 +1219,7 @@ it("does not escalate when the debugger exits after SIGTERM", async () => {
     { platform: "linux" },
   );
 
-  expect(result).toEqual({
-    status: "stopped",
-    inferior: { state: "detached" },
-  });
+  expect(result).toEqual({ status: "stopped" });
   expect(signals).toEqual(["SIGTERM"]);
   expect(disposals).toBe(1);
   expect(lifecycle).toEqual(["unref", "dispose"]);
@@ -1343,10 +1265,7 @@ it("disposes supervision when the debugger exits after SIGKILL", async () => {
     { platform: "linux" },
   );
 
-  expect(result).toEqual({
-    status: "stopped",
-    inferior: { state: "detached" },
-  });
+  expect(result).toEqual({ status: "stopped" });
   expect(signals).toEqual(["SIGTERM", "SIGKILL"]);
   expect(disposals).toBe(1);
   expect(lifecycle).toEqual(["unref", "dispose"]);
@@ -1421,7 +1340,7 @@ it.skipIf(process.platform === "win32")(
     expect(probe.exitCode, stopProbe.output).toBe(0);
     await waitFor(() =>
       expect(stopProbe.output).toContain(
-        '{"retried":{"status":"already_exited","inferior":{"state":"none_observed"}}}\n',
+        '{"retried":{"status":"already_exited"}}\n',
       ),
     );
   },
@@ -1481,9 +1400,7 @@ it.skipIf(process.platform === "win32")(
     );
     expect(probe.exitCode, stopProbe.output).toBe(0);
     await waitFor(() =>
-      expect(stopProbe.output).toContain(
-        'probe-result={"status":"stopped","inferior":{"state":"detached"}}',
-      ),
+      expect(stopProbe.output).toContain('probe-result={"status":"stopped"}'),
     );
     expect(terminalExited).toBe(false);
 
@@ -1512,7 +1429,7 @@ it("removes stopped sessions and retains incomplete sessions when closing all", 
               code: "stop-failed",
               reason: "process remains alive",
             }
-          : { status: "stopped", inferior: { state: "none_observed" } },
+          : { status: "stopped" },
       "GDB",
     ),
   ).rejects.toMatchObject({
@@ -1530,8 +1447,8 @@ it("does not remove a replacement session installed under the same key while sto
   const original = closableSession("shared-key");
   const replacement = closableSession("shared-key");
   const sessions = new Map([["shared-key", original]]);
-  let finishStop!: (result: OwnedDebuggerStopResult) => void;
-  const stopping = new Promise<OwnedDebuggerStopResult>((resolve) => {
+  let finishStop!: (result: { readonly status: "stopped" }) => void;
+  const stopping = new Promise<{ readonly status: "stopped" }>((resolve) => {
     finishStop = resolve;
   });
 
@@ -1542,7 +1459,7 @@ it("does not remove a replacement session installed under the same key while sto
   );
   await Promise.resolve();
   sessions.set("shared-key", replacement);
-  finishStop({ status: "stopped", inferior: { state: "none_observed" } });
+  finishStop({ status: "stopped" });
   await closing;
 
   expect(sessions.get("shared-key")).toBe(replacement);
@@ -1553,7 +1470,7 @@ it("closes an empty owned-session collection", async () => {
   await expect(
     closeOwnedDebuggerSessions(
       sessions,
-      async () => ({ status: "stopped", inferior: { state: "none_observed" } }),
+      async () => ({ status: "stopped" }),
       "GDB",
     ),
   ).resolves.toBeUndefined();
@@ -1581,7 +1498,7 @@ it("settles every stop and retains rejected sessions while removing successful o
             code: "stop-failed",
             reason: "still alive",
           };
-        return { status: "stopped", inferior: { state: "none_observed" } };
+        return { status: "stopped" };
       },
       "GDB",
     ),
@@ -1617,8 +1534,7 @@ it("stops retained sessions holding the host and names them, leaving stopped pee
   const failure: unknown = await closeOwnedDebuggerSessions(
     sessions,
     async (session) => {
-      if (session === stopped)
-        return { status: "stopped", inferior: { state: "none_observed" } };
+      if (session === stopped) return { status: "stopped" };
       if (session === rejected) throw new Error("signal failed");
       return {
         status: "incomplete",
@@ -1666,7 +1582,7 @@ it("holds the host again while retrying a retained session and leaves it held on
   expect(order).toEqual(["ref", "stop", "unref"]);
 
   order.length = 0;
-  stopResult = { status: "stopped", inferior: { state: "none_observed" } };
+  stopResult = { status: "stopped" };
   await closeOwnedDebuggerSessions(sessions, stop, "GDB");
   expect(order).toEqual(["ref", "stop"]);
   expect(sessions.size).toBe(0);

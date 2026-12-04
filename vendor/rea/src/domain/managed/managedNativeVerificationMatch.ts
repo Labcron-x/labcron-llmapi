@@ -18,6 +18,9 @@ import type {
 } from "./managedNativeVerificationSchemas.js";
 
 type PinvokeImport = ManagedNativeBoundaryInspection["pinvoke_imports"][number];
+type VerifiedPinvoke = {
+  readonly verification: PinvokeVerification;
+};
 
 export const collectNativeSymbols = (
   observations: readonly ManagedNativeObservationFacts[],
@@ -311,6 +314,10 @@ type PinvokeMatch<
   ? Pick<Verification, PinvokeMatchField>
   : never;
 
+interface PinvokeCandidateMatch {
+  readonly match: PinvokeMatch;
+}
+
 const pinvokeCandidates = (
   managed: PinvokeImport,
   symbols: readonly NativeSymbol[],
@@ -334,7 +341,7 @@ const matchPinvoke = (
   symbols: readonly NativeSymbol[],
   supportedNativeEvidence: number,
   modulePlatformsByEvidenceId: ReadonlyMap<string, ManagedNativePlatform>,
-): PinvokeMatch => {
+): PinvokeCandidateMatch => {
   const allCandidates = pinvokeCandidates(
     managed,
     symbols,
@@ -343,14 +350,16 @@ const matchPinvoke = (
   const [first, ...remaining] = allCandidates;
   if (first === undefined)
     return {
-      status: "unresolved",
-      basis:
-        supportedNativeEvidence > 0
-          ? "no-native-candidate"
-          : "unsupported-native-evidence",
-      confidence: "unknown",
-      matched_native: null,
-      candidates: [],
+      match: {
+        status: "unresolved",
+        basis:
+          supportedNativeEvidence > 0
+            ? "no-native-candidate"
+            : "unsupported-native-evidence",
+        confidence: "unknown",
+        matched_native: null,
+        candidates: [],
+      },
     };
 
   const candidates: [NativeSymbol, ...NativeSymbol[]] = [first, ...remaining];
@@ -378,14 +387,16 @@ const matchPinvoke = (
   const selected = exact ?? decorated ?? first;
   if (exact !== undefined)
     return {
-      status: "verified",
-      basis:
-        selected.source === "macho-export"
-          ? "exact-export-name"
-          : "exact-function-name",
-      confidence: "observed",
-      matched_native: selected,
-      candidates,
+      match: {
+        status: "verified",
+        basis:
+          selected.source === "macho-export"
+            ? "exact-export-name"
+            : "exact-function-name",
+        confidence: "observed",
+        matched_native: selected,
+        candidates,
+      },
     };
   // Preserve an exact-name candidate's uncertainty, but an unrelated unknown
   // module must not displace an observed module match for a decorated name.
@@ -394,26 +405,32 @@ const matchPinvoke = (
     (exactUnknownModule !== undefined || decorated === undefined)
   )
     return {
-      status: "unresolved",
-      basis: "module-identity-unknown",
-      confidence: "unknown",
-      matched_native: unknownModule,
-      candidates,
+      match: {
+        status: "unresolved",
+        basis: "module-identity-unknown",
+        confidence: "unknown",
+        matched_native: unknownModule,
+        candidates,
+      },
     };
   if (decorated !== undefined)
     return {
-      basis: "decorated-name-candidate",
-      status: "inferred",
-      confidence: "inferred",
-      matched_native: selected,
-      candidates,
+      match: {
+        basis: "decorated-name-candidate",
+        status: "inferred",
+        confidence: "inferred",
+        matched_native: selected,
+        candidates,
+      },
     };
   return {
-    status: "contradicted",
-    basis: "module-mismatch",
-    confidence: "unknown",
-    matched_native: selected,
-    candidates,
+    match: {
+      status: "contradicted",
+      basis: "module-mismatch",
+      confidence: "unknown",
+      matched_native: selected,
+      candidates,
+    },
   };
 };
 
@@ -468,7 +485,7 @@ export const verifyPinvoke = ({
   item,
   managedEvidenceId,
   native,
-}: VerifyPinvokeContext): PinvokeVerification => {
+}: VerifyPinvokeContext): VerifiedPinvoke => {
   const managed = {
     token: item.token,
     member_token: item.member_token,
@@ -486,7 +503,7 @@ export const verifyPinvoke = ({
     native.accepted,
     native.modulePlatformsByEvidenceId,
   );
-  const limitations = pinvokeLimitations(selection, item);
+  const limitations = pinvokeLimitations(selection.match, item);
   const context: PinvokeVerificationContext = {
     item_id: `mnv_pinvoke_${digestCanonicalValue(
       {
@@ -494,18 +511,20 @@ export const verifyPinvoke = ({
         token: item.token,
         importName: item.import_name,
         importScope: item.import_scope_name,
-        candidates: selection.candidates,
+        candidates: selection.match.candidates,
       },
       "Managed/native verification",
     )}`,
     managed,
     evidence_links: [
       managedEvidenceId,
-      ...new Set(selection.candidates.map(({ evidence_id: id }) => id)),
+      ...new Set(selection.match.candidates.map(({ evidence_id: id }) => id)),
     ],
     limitations,
   };
-  return { ...context, ...selection };
+  return {
+    verification: { ...context, ...selection.match },
+  };
 };
 
 const countStatuses = (

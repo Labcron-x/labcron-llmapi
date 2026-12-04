@@ -487,26 +487,22 @@ const useItem = async (
   observed.recordItemLimitations?.(operation, result.value);
 };
 
-const analysisWithLimitations = (
-  limitations: (
-    ...args: Parameters<WorkflowAnalysisPort["execute"]>
-  ) => readonly string[],
-): WorkflowAnalysisPort => ({
-  execute: async (...args) =>
-    ok(
-      createAnalysisExecution(null, provider, {
-        limitations: limitations(...args),
-      }),
-    ),
-});
-
 it("bounds per-item caveat retention while preserving inventory caveats", async () => {
   const result = await executeComposedWorkflow(
-    analysisWithLimitations((operation, parameters) =>
-      operation === "list_procedures"
-        ? ["inventory caveat"]
-        : ["shared caveat", `caveat at ${String(parameters.procedure)}`],
-    ),
+    {
+      execute: async (operation, parameters) =>
+        ok(
+          createAnalysisExecution(null, provider, {
+            limitations:
+              operation === "list_procedures"
+                ? ["inventory caveat"]
+                : [
+                    "shared caveat",
+                    `caveat at ${String(parameters.procedure)}`,
+                  ],
+          }),
+        ),
+    },
     async (observed) => {
       await observed.execute("list_procedures", {});
       for (const procedure of ["0x1", "0x2", "0x3"])
@@ -534,10 +530,17 @@ it("bounds per-item caveat retention while preserving inventory caveats", async 
 
 it("spends one budget slot on a caveat that two per-item operations share", async () => {
   const result = await executeComposedWorkflow(
-    analysisWithLimitations((operation, parameters) => [
-      "shared caveat",
-      `${operation} at ${String(parameters.procedure)}`,
-    ]),
+    {
+      execute: async (operation, parameters) =>
+        ok(
+          createAnalysisExecution(null, provider, {
+            limitations: [
+              "shared caveat",
+              `${operation} at ${String(parameters.procedure)}`,
+            ],
+          }),
+        ),
+    },
     async (observed) => {
       await useItem(observed, "procedure_info", "0x1");
       await useItem(observed, "procedure_pseudo_code", "0x1");
@@ -563,9 +566,18 @@ it("spends one budget slot on a caveat that two per-item operations share", asyn
 
 it("counts repeated omitted observations without retaining their text for ranking", async () => {
   const result = await executeComposedWorkflow(
-    analysisWithLimitations((_operation, parameters) => [
-      parameters.procedure === "first" ? "first caveat" : "later caveat",
-    ]),
+    {
+      execute: async (_operation, parameters) =>
+        ok(
+          createAnalysisExecution(null, provider, {
+            limitations: [
+              parameters.procedure === "first"
+                ? "first caveat"
+                : "later caveat",
+            ],
+          }),
+        ),
+    },
     async (observed) => {
       await useItem(observed, "procedure_pseudo_code", "first");
       for (let index = 0; index < 30; index += 1)
@@ -591,13 +603,20 @@ it("counts repeated omitted observations without retaining their text for rankin
 
 it("bounds retained caveat text while preserving smaller later observations", async () => {
   const result = await executeComposedWorkflow(
-    analysisWithLimitations(() => [
-      "x".repeat(9_000),
-      "first",
-      "second",
-      "x".repeat(9_000),
-      "ok",
-    ]),
+    {
+      execute: async () =>
+        ok(
+          createAnalysisExecution(null, provider, {
+            limitations: [
+              "x".repeat(9_000),
+              "first",
+              "second",
+              "x".repeat(9_000),
+              "ok",
+            ],
+          }),
+        ),
+    },
     async (observed) => {
       await useItem(observed, "procedure_pseudo_code", "0x1");
       return ok(null);

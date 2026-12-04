@@ -18,6 +18,7 @@ import { translateArtifactFailure } from "./ArtifactOperationFailure.js";
 import { projectAnalysisError } from "../domain/analysisErrorProjection.js";
 import { constants as bufferConstants } from "node:buffer";
 import {
+  imageFileSizeRemediation,
   projectOwnedArtifactInputFailure,
   projectStableArtifactFailure,
   readerIntegrityFailure,
@@ -185,7 +186,7 @@ it.each([
     expect(projectAnalysisError(generic)).toMatchObject({
       code: "unsupported_target",
       category: "unsupported_target",
-      retry_class: "never",
+      retry: "none",
       details: {
         operation: "inspect_artifact",
         path,
@@ -220,6 +221,16 @@ it("leaves opaque operation errors and decode limits with their owning projectio
     ),
   ).toBeUndefined();
 });
+
+// The provider ceiling test uses a sparse file and is skipped on Windows.
+it.skipIf(process.platform !== "win32")(
+  "names the fixed image ceiling when the selected budget is already maximal",
+  () => {
+    expect(imageFileSizeRemediation(1024, 1024)).toContain(
+      "no runtime override",
+    );
+  },
+);
 
 it.each([
   { effective: 1, required: bufferConstants.MAX_STRING_LENGTH + 1 },
@@ -262,10 +273,9 @@ it("preserves adjustable reader admission facts and gives cleanup priority", () 
   const adjustable = projectAnalysisError(
     translateArtifactFailure("inspect_artifact", "/selected/artifact", failure),
   );
-  // The same arguments hit the same limit: the caller raises it first.
   expect(adjustable).toMatchObject({
-    code: "resource_constraint",
-    retryable: false,
+    code: "partial",
+    retryable: true,
     details: {
       reader_limit: {
         parameter: "artifact_limits.node_sea.argument_count",
@@ -389,7 +399,7 @@ it("keeps a fixed reader ceiling's refusal through cleanup wrapping and public p
       ),
     ),
   ).toMatchObject({
-    code: "resource_constraint",
+    code: "partial",
     retryable: false,
     message: failure.message,
     details: { refusal },
@@ -451,7 +461,7 @@ it("projects a session digest mismatch as admitted identity, not a retryable cha
       integrity_check: "admitted-identity",
     },
   });
-  expect(projected.retry_class).not.toBe("same_call");
+  expect(projected.retry).toBeUndefined();
 });
 
 it("names the failed integrity check through cleanup wrapping and public projection", () => {
@@ -558,7 +568,7 @@ it("reports a reader integrity failure as changed only for a changed check", () 
   expect(projectAnalysisError(changed)).toMatchObject({
     code: "artifact_changed",
     retryable: true,
-    retry_class: "same_call",
+    retry: "backoff",
     message: expect.stringContaining("changed during acquisition"),
     details: {
       path: "/target",
@@ -593,7 +603,7 @@ it("reports a reader integrity failure as changed only for a changed check", () 
       integrity_check: "admitted-identity",
     },
   });
-  expect(stale.retry_class).not.toBe("same_call");
+  expect(stale.retry).toBeUndefined();
 });
 
 // A reader's target reasons mean the bytes; only `path` names the

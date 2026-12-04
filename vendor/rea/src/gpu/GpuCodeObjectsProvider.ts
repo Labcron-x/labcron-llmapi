@@ -4,16 +4,18 @@ import {
   ArtifactReaderFailure,
   withArtifactRegularFile,
   bindArtifactFileCleanup,
-  withArtifactCleanupFailure,
   artifactFilePrimaryFacts,
   artifactFileCancellationError,
   artifactFileCompletion,
-  projectSelectedArtifactFileFailure,
+  selectedFileTargetError,
 } from "../resources/index.js";
 import { GPU_CODE_OBJECTS_PROVIDER_IDENTITY } from "./GpuCodeObjectsProviderIdentity.js";
 import { lstat, type FileHandle } from "node:fs/promises";
 import type { GpuCodeObjectsPort } from "../ports/gpu/GpuCodeObjectsPort.js";
-import { createGpuCodeObjectsEvidence } from "../domain/gpu/gpuCodeObjectsEvidence.js";
+import {
+  createGpuCodeObjectsEvidence,
+  createGpuCodeObjectsPartialEvidence,
+} from "../domain/gpu/gpuCodeObjectsEvidence.js";
 import type { ExecutionOptions } from "../ports/AnalysisProvider.js";
 import type {
   GpuCodeObjects,
@@ -39,6 +41,7 @@ import {
 } from "../domain/compression/zstandardFrameAllowance.js";
 import { ProviderAdapterError } from "../domain/providerAdapterError.js";
 import { err, ok, type Result } from "../domain/result.js";
+import { analysisErrorWithCleanupFailure } from "../domain/analysisErrorCleanup.js";
 import {
   BinaryResourceFailure,
   binaryResourceCeiling,
@@ -65,7 +68,6 @@ import {
   sameRegularFileState,
 } from "../filesystem/RegularFile.js";
 import { errorMessage } from "../kernel/errorMessage.js";
-import { hostDescriptorPressure } from "../process/hostDescriptorPressure.js";
 
 const OPERATION = "inspect_gpu_code_objects";
 
@@ -174,7 +176,6 @@ export class GpuCodeObjectsProvider implements GpuCodeObjectsPort {
         ),
       );
     } catch (cause) {
-      const providerId = this.identity.id;
       const { cause: primary, origin } = artifactFilePrimaryFacts(cause);
       // Malformed and truncated bytes are a malformed target; unsupported
       // bytes are an unsupported target, as for every other format parser.
@@ -189,14 +190,6 @@ export class GpuCodeObjectsProvider implements GpuCodeObjectsPort {
           : cause instanceof ZstandardFrameAllowanceError
             ? cause
             : undefined;
-      const selectedFile = isSelectedRegularFileError(primary)
-        ? projectSelectedArtifactFileFailure(
-            primary,
-            OPERATION,
-            input.path,
-            "GPU artifact",
-          )
-        : undefined;
       let error: AnalysisError;
       if (frameAllowance !== undefined)
         error = projectZstandardFrameAllowance(OPERATION, frameAllowance);
@@ -233,7 +226,8 @@ export class GpuCodeObjectsProvider implements GpuCodeObjectsPort {
           primary.code,
           { cause: primary },
         );
-      else if (selectedFile !== undefined) error = selectedFile;
+      else if (isSelectedRegularFileError(primary))
+        error = selectedFileTargetError(input.path, primary, cause);
       else if (
         origin === "owned-or-classified" &&
         primary instanceof ArtifactReaderFailure &&
@@ -265,25 +259,26 @@ export class GpuCodeObjectsProvider implements GpuCodeObjectsPort {
           },
         );
       }
-      // Other coded I/O failures remain host failures; descriptor pressure
-      // is occupied host capacity.
+      // Other coded I/O failures remain host failures (for example, EMFILE).
       else
-        error =
-          hostDescriptorPressure(OPERATION, primary, { path: input.path }) ??
-          new ProviderAdapterError(providerId, OPERATION, {
-            cause,
-            diagnostics: {
-              path: input.path,
-              reason: errorMessage(primary),
-            },
-          });
+        error = new ProviderAdapterError(this.identity.id, OPERATION, {
+          cause,
+          diagnostics: {
+            path: input.path,
+            reason: errorMessage(primary),
+          },
+        });
       if (
         cause instanceof ArtifactReaderFailure &&
         cause.cleanup !== undefined
       ) {
-        error = withArtifactCleanupFailure(cause, error, providerId, OPERATION);
-      } else {
-        bindArtifactFileCleanup(cause, error);
+        const cleanup = new ProviderCleanupError(
+          this.identity.id,
+          cause.cleanup.resources,
+          { reason: cause.cleanup.reason },
+          { cause, operation: OPERATION },
+        );
+        error = analysisErrorWithCleanupFailure(error, cleanup, OPERATION);
       }
       const completed = artifactFileCompletion(cause);
       if (completed !== undefined) {
@@ -318,9 +313,10 @@ export class GpuCodeObjectsProvider implements GpuCodeObjectsPort {
           ],
         });
         error.retainPartialObservation(
-          createGpuCodeObjectsEvidence(partial, this.identity, input),
+          createGpuCodeObjectsPartialEvidence(partial, this.identity, input),
         );
       }
+      bindArtifactFileCleanup(cause, error);
       return err(error);
     } finally {
       this.#busy = false;

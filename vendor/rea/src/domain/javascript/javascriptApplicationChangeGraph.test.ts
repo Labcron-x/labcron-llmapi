@@ -6,7 +6,6 @@ import {
   type JavaScriptApplicationGraph,
 } from "./javascriptApplicationGraph.js";
 import {
-  graphComparisonInput,
   artifactEvidence,
   completeCoverage,
   fixtureNode,
@@ -65,9 +64,20 @@ describe("application change graph", () => {
   it("anchors each changed_from edge to its own right-hand observation", () => {
     const left = buildGraph(LEFT_SHA, 1);
     const right = buildGraph(RIGHT_SHA, 2);
-    const result = compareJavaScriptApplicationVersions(
-      graphComparisonInput(left, right),
-    );
+    const result = compareJavaScriptApplicationVersions({
+      left: {
+        evidenceId: `ev_${"1".repeat(64)}`,
+        rootArtifactSha256: LEFT_SHA,
+        graph: left,
+      },
+      right: {
+        evidenceId: `ev_${"2".repeat(64)}`,
+        rootArtifactSha256: RIGHT_SHA,
+        graph: right,
+      },
+      leftNativeEvidence: [],
+      rightNativeEvidence: [],
+    });
     const changedFrom = result.graph.edges.filter(
       ({ relation }) => relation === "changed_from",
     );

@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { evidenceFileTarget } from "../evidence.js";
 import { invalidAnalysisView } from "./analysisViewErrors.js";
 import { z } from "zod";
@@ -74,7 +73,9 @@ export const projectDartAotView = (
     },
   };
   const shared = {
-    ...viewParentIdentity(parent, "inspect_dart_aot"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "inspect_dart_aot" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: report.target.path, sha256: report.target.sha256 },
     limitations: [...parent.limitations],
     unknowns: [

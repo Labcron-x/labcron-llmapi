@@ -9,7 +9,6 @@ import {
   createReferenceSourcePathLookup,
   isPortableAbsoluteReferenceTarget,
 } from "./referenceSourcePathIdentity.js";
-import { firstNonIncreasingIndex } from "./canonicalOrdering.js";
 import { compareUnicodeCodePoints } from "./unicodeCodePointOrder.js";
 import { digestSchema, prefixedDigestSchema } from "./digests.js";
 import { nonEmptyTextSchema } from "./textSchemas.js";
@@ -197,20 +196,15 @@ const graphShape = {
   limitations: z.array(nonEmptyTextSchema),
 };
 
-/** A graph whose fields and invariants hold, before its commitment is checked. */
-export const historicalSourceGraphStructureSchema = z
+const historicalSourceGraphStructureSchema = z
   .strictObject(graphShape)
   .superRefine(checkGraphInvariants);
 
-/** Whether a structurally valid graph's root commitment matches its entries. */
-export const historicalSourceGraphCommitmentHolds = (
-  graph: z.infer<typeof historicalSourceGraphStructureSchema>,
-): boolean =>
-  computeRootSha256(graph.entries, graph.exclusions) === graph.root_sha256;
-
 export const historicalSourceGraphSchema =
   historicalSourceGraphStructureSchema.superRefine((graph, context) => {
-    if (!historicalSourceGraphCommitmentHolds(graph))
+    if (
+      computeRootSha256(graph.entries, graph.exclusions) !== graph.root_sha256
+    )
       context.addIssue({
         code: "custom",
         message: "Historical source root commitment does not match entries",
@@ -287,13 +281,18 @@ const checkSortedUnique = (
   field: string,
   context: z.RefinementCtx,
 ): void => {
-  const index = firstNonIncreasingIndex(values);
-  if (index !== undefined)
-    context.addIssue({
-      code: "custom",
-      message: `${field} must be sorted and unique by Unicode code point`,
-      path: [field, index],
-    });
+  for (let index = 1; index < values.length; index += 1)
+    if (
+      compareUnicodeCodePoints(values[index - 1] ?? "", values[index] ?? "") >=
+      0
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: `${field} must be sorted and unique by Unicode code point`,
+        path: [field, index],
+      });
+      return;
+    }
 };
 
 /** Derive the canonical language index from inventoried source files. */
@@ -476,23 +475,30 @@ function checkGraphInvariants(
     context,
   );
 
-  for (const [field, derive, message] of [
-    [
-      "languages",
-      historicalSourceLanguages,
-      "languages must be derived from file entries",
-    ],
-    [
-      "manifests",
-      historicalSourceManifests,
-      "manifests must be derived from classified file entries",
-    ],
-  ] as const)
-    if (
-      canonicalJson(graph[field], "Reference source graph") !==
-      canonicalJson(derive(graph.entries), "Reference source graph")
+  if (
+    canonicalJson(graph.languages, "Reference source graph") !==
+    canonicalJson(
+      historicalSourceLanguages(graph.entries),
+      "Reference source graph",
     )
-      context.addIssue({ code: "custom", message, path: [field] });
+  )
+    context.addIssue({
+      code: "custom",
+      message: "languages must be derived from file entries",
+      path: ["languages"],
+    });
+  if (
+    canonicalJson(graph.manifests, "Reference source graph") !==
+    canonicalJson(
+      historicalSourceManifests(graph.entries),
+      "Reference source graph",
+    )
+  )
+    context.addIssue({
+      code: "custom",
+      message: "manifests must be derived from classified file entries",
+      path: ["manifests"],
+    });
 
   const paths = new Set(graph.entries.map(({ path }) => path));
   checkRelationships(graph, paths, context);

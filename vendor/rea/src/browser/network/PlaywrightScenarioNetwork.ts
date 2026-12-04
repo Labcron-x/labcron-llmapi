@@ -484,28 +484,36 @@ export class PlaywrightScenarioNetwork {
   private omitOmittedTransactionPhase(
     request: ScenarioNetworkRequest,
     kind: UnindexedNetworkEvent["kind"],
-    phase: string = kind,
   ): void {
     if (!this.omittedRequests.has(request)) return;
+    if (!this.observeOmittedTransactionPhase(request, kind)) return;
+    this.options.omitEvent(kind, "max-network-transactions");
+  }
+
+  private observeOmittedTransactionPhase(
+    request: ScenarioNetworkRequest,
+    phase: string,
+  ): boolean {
     let observed = this.omittedPhases.get(request);
     if (observed === undefined) {
       observed = new Set();
       this.omittedPhases.set(request, observed);
     }
-    if (observed.has(phase)) return;
+    if (observed.has(phase)) return false;
     observed.add(phase);
-    this.options.omitEvent(kind, "max-network-transactions");
+    return true;
   }
 
   private omitOmittedTransactionContent(
     request: ScenarioNetworkRequest,
     phase: "request" | "response",
   ): void {
-    this.omitOmittedTransactionPhase(
-      request,
-      "network-content",
-      `network-content:${phase}`,
-    );
+    if (!this.omittedRequests.has(request)) return;
+    if (
+      !this.observeOmittedTransactionPhase(request, `network-content:${phase}`)
+    )
+      return;
+    this.options.omitEvent("network-content", "max-network-transactions");
   }
 
   private admitMetadata(

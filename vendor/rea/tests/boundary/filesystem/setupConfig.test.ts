@@ -30,14 +30,6 @@ import { CURRENT_ENTRYPOINT_PATH } from "../../../src/process/CurrentEntrypointP
 
 const registrationCommand = currentClientRegistrationCommand();
 
-const cursorJsonClient = (configPath: string) =>
-  ({
-    name: "cursor",
-    registrationProfile: supportedClientRegistrationProfile("cursor"),
-    configPath,
-    format: "json",
-  }) as const;
-
 it.skipIf(process.platform === "win32")(
   "preserves an aligned caller launcher alias without writes or a backup",
   async () => {
@@ -72,9 +64,7 @@ it.skipIf(process.platform === "win32")(
       await configureClientConfiguration(client, {}, [real, "mcp"]),
     ).toEqual({ status: "unchanged" });
     expect(await readFile(configPath, "utf8")).toBe(original);
-    await expect(readFile(`${configPath}.rea.backup`)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(readFile(`${configPath}.rea.backup`)).rejects.toThrow();
     const other = join(home, "another-launcher");
     await writeFile(other, "different launcher\n");
     expect(
@@ -274,9 +264,12 @@ describe("JSON client configuration transaction: writing configuration through s
     const original =
       '{"theme":"dark","mcpServers":{"other":{"command":"other"}}}\n';
     await writeFile(configPath, original);
-    const result = await configureClientConfiguration(
-      cursorJsonClient(configPath),
-    );
+    const result = await configureClientConfiguration({
+      name: "cursor",
+      registrationProfile: supportedClientRegistrationProfile("cursor"),
+      configPath,
+      format: "json",
+    });
     expect(result.status).toBe("configured");
     expect(await readFile(`${configPath}.rea.backup`, "utf8")).toBe(original);
     expect(JSON.parse(await readFile(configPath, "utf8"))).toMatchObject({
@@ -300,7 +293,12 @@ describe("JSON client configuration transaction: writing configuration through s
     await symlink(targetPath, configPath);
 
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath)),
+      await configureClientConfiguration({
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json",
+      }),
     ).toMatchObject({ status: "configured" });
     expect((await lstat(configPath)).isSymbolicLink()).toBe(true);
     expect(await readFile(`${configPath}.rea.backup`, "utf8")).toBe(original);
@@ -314,7 +312,12 @@ describe("JSON client configuration transaction: writing configuration through s
       },
     });
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath)),
+      await configureClientConfiguration({
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json",
+      }),
     ).toEqual({
       status: "unchanged",
     });
@@ -326,7 +329,12 @@ describe("JSON client configuration transaction: writing configuration through s
     await symlink(join(directory, "missing.json"), configPath);
 
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath)),
+      await configureClientConfiguration({
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json",
+      }),
     ).toEqual({
       status: "failed",
       reason: "path",
@@ -334,7 +342,7 @@ describe("JSON client configuration transaction: writing configuration through s
     expect((await lstat(configPath)).isSymbolicLink()).toBe(true);
     await expect(
       readFile(`${configPath}.rea.backup`, "utf8"),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    ).rejects.toThrow();
   });
 });
 
@@ -347,13 +355,18 @@ describe("JSON client configuration transaction: keeping matching configuration 
       `${JSON.stringify({ mcpServers: { rea: { command: registrationCommand[0], args: registrationCommand.slice(1) } } })}\n`,
     );
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath)),
+      await configureClientConfiguration({
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json",
+      }),
     ).toEqual({
       status: "unchanged",
     });
     await expect(
       readFile(`${configPath}.rea.backup`, "utf8"),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    ).rejects.toThrow();
   });
 
   it("does not rewrite an equivalent configuration with reordered environment keys", async () => {
@@ -376,14 +389,22 @@ describe("JSON client configuration transaction: keeping matching configuration 
     );
 
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath), {
-        GHIDRA_INSTALL_DIR: "/opt/ghidra",
-        JAVA_HOME: "/usr/lib/jvm/jdk-21",
-      }),
+      await configureClientConfiguration(
+        {
+          name: "cursor",
+          registrationProfile: supportedClientRegistrationProfile("cursor"),
+          configPath,
+          format: "json",
+        },
+        {
+          GHIDRA_INSTALL_DIR: "/opt/ghidra",
+          JAVA_HOME: "/usr/lib/jvm/jdk-21",
+        },
+      ),
     ).toEqual({ status: "unchanged" });
     await expect(
       readFile(`${configPath}.rea.backup`, "utf8"),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    ).rejects.toThrow();
   });
 });
 
@@ -396,7 +417,12 @@ describe("JSON client configuration migration and provider paths", () => {
     await writeFile(configPath, original);
 
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath)),
+      await configureClientConfiguration({
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json",
+      }),
     ).toEqual(expect.objectContaining({ status: "configured" }));
 
     expect(JSON.parse(await readFile(configPath, "utf8"))).toEqual({
@@ -416,7 +442,12 @@ describe("JSON client configuration migration and provider paths", () => {
     const directory = await createTestTempDirectory("rea-setup-");
     const configPath = join(directory, "mcp.json");
     const hopperPath = "/Applications/Hopper v6.app/Contents/MacOS/hopper";
-    const client = cursorJsonClient(configPath);
+    const client = {
+      name: "cursor",
+      registrationProfile: supportedClientRegistrationProfile("cursor"),
+      configPath,
+      format: "json",
+    } as const;
     const original = "{}\n";
     await writeFile(configPath, original);
     expect(
@@ -453,7 +484,12 @@ describe("JSON client configuration migration and provider paths", () => {
   it("adds exact BYO Ghidra and Java paths without installing dependencies", async () => {
     const directory = await createTestTempDirectory("rea-setup-");
     const configPath = join(directory, "mcp.json");
-    const client = cursorJsonClient(configPath);
+    const client = {
+      name: "cursor",
+      registrationProfile: supportedClientRegistrationProfile("cursor"),
+      configPath,
+      format: "json",
+    } as const;
     const environment = {
       GHIDRA_INSTALL_DIR: "/opt/ghidra_12.1.4_PUBLIC",
       JAVA_HOME: "/usr/lib/jvm/jdk-21",
@@ -486,7 +522,12 @@ describe("invalid JSON client configuration preservation", () => {
     const configPath = join(directory, "mcp.json");
     await writeFile(configPath, "not-json");
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath)),
+      await configureClientConfiguration({
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json",
+      }),
     ).toEqual({
       status: "failed",
       reason: "readback",
@@ -500,7 +541,12 @@ describe("invalid JSON client configuration preservation", () => {
     const configPath = join(directory, "mcp.json");
     await writeFile(configPath, original);
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath)),
+      await configureClientConfiguration({
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json",
+      }),
     ).toEqual({
       status: "failed",
       reason: "readback",
@@ -508,7 +554,7 @@ describe("invalid JSON client configuration preservation", () => {
     expect(await readFile(configPath, "utf8")).toBe(original);
     await expect(
       readFile(`${configPath}.rea.backup`, "utf8"),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    ).rejects.toThrow();
   });
 
   it("preserves a non-object mcpServers value", async () => {
@@ -518,7 +564,12 @@ describe("invalid JSON client configuration preservation", () => {
     const original = `{"mcpServers":${servers}}`;
     await writeFile(configPath, original);
     expect(
-      await configureClientConfiguration(cursorJsonClient(configPath)),
+      await configureClientConfiguration({
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json",
+      }),
     ).toEqual({
       status: "failed",
       reason: "readback",
@@ -526,7 +577,7 @@ describe("invalid JSON client configuration preservation", () => {
     expect(await readFile(configPath, "utf8")).toBe(original);
     await expect(
       readFile(`${configPath}.rea.backup`, "utf8"),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    ).rejects.toThrow();
   });
 });
 
@@ -535,13 +586,13 @@ describe("JSON client configuration shape diagnostics", () => {
     {
       format: "json" as const,
       original:
-        '{"__proto__":{"mcpServers":{"rea":{"command":"npx","args":["-y","rea-agents@6.6.0","mcp"]}}}}',
+        '{"__proto__":{"mcpServers":{"rea":{"command":"rea","args":["mcp"]}}}}',
       serversKey: "mcpServers",
     },
     {
       format: "opencode" as const,
       original:
-        '{"mcp":{"__proto__":{"servers":{"rea":{"type":"local","command":["npx","-y","rea-agents@6.6.0","mcp"]}}}}}',
+        '{"mcp":{"__proto__":{"servers":{"rea":{"type":"local","command":["rea","mcp"]}}}}}',
       serversKey: "mcp",
     },
   ])(
@@ -559,26 +610,16 @@ describe("JSON client configuration shape diagnostics", () => {
       };
       await writeFile(configPath, original);
       expect(
-        await inspectClientConfiguration(client, {}, [
-          "npx",
-          "-y",
-          "rea-agents@6.6.0",
-          "mcp",
-        ]),
+        await inspectClientConfiguration(client, {}, ["rea", "mcp"]),
       ).toMatchObject({ status: "update" });
       expect(
-        await configureClientConfiguration(client, {}, [
-          "npx",
-          "-y",
-          "rea-agents@6.6.0",
-          "mcp",
-        ]),
+        await configureClientConfiguration(client, {}, ["rea", "mcp"]),
       ).toMatchObject({ status: "configured" });
       const document = JSON.parse(await readFile(configPath, "utf8"));
       expect(Object.hasOwn(document, serversKey)).toBe(true);
       expect(Object.hasOwn(document[serversKey], "rea")).toBe(true);
       expect(document[serversKey].rea.command).toEqual(
-        format === "json" ? "npx" : ["npx", "-y", "rea-agents@6.6.0", "mcp"],
+        format === "json" ? "rea" : ["rea", "mcp"],
       );
       const originalDocument = JSON.parse(original);
       expect(
@@ -590,12 +631,7 @@ describe("JSON client configuration shape diagnostics", () => {
       );
       expect(await readFile(`${configPath}.rea.backup`, "utf8")).toBe(original);
       expect(
-        await inspectClientConfiguration(client, {}, [
-          "npx",
-          "-y",
-          "rea-agents@6.6.0",
-          "mcp",
-        ]),
+        await inspectClientConfiguration(client, {}, ["rea", "mcp"]),
       ).toMatchObject({ status: "already_current" });
     },
   );
@@ -609,7 +645,12 @@ describe("JSON client configuration shape diagnostics", () => {
     async (original, problem) => {
       const directory = await createTestTempDirectory("rea-setup-shape-");
       const configPath = join(directory, "mcp.json");
-      const client = cursorJsonClient(configPath);
+      const client = {
+        name: "cursor",
+        registrationProfile: supportedClientRegistrationProfile("cursor"),
+        configPath,
+        format: "json" as const,
+      };
       await writeFile(configPath, original);
       const read = await readConfigurationFile(configPath, "json");
       if (read.ok) throw new Error("expected malformed configuration");
@@ -618,12 +659,7 @@ describe("JSON client configuration shape diagnostics", () => {
       expect(read.error.detail).toContain(problem);
       expect(read.error.detail).toContain("object");
       expect(
-        await inspectClientConfiguration(client, {}, [
-          "npx",
-          "-y",
-          "rea-agents@6.6.0",
-          "mcp",
-        ]),
+        await inspectClientConfiguration(client, {}, ["rea", "mcp"]),
       ).toEqual({
         status: "invalid",
         remediation: read.error.detail,
@@ -733,8 +769,7 @@ it("keeps setup and registration diagnostics blocked for an unrecognized Claude 
     "claude_desktop_config.json",
   );
   await mkdir(join(environment.APPDATA, "Claude"), { recursive: true });
-  const original =
-    '{"mcpServers":{"rea":{"command":"npx","args":["-y","rea-agents@6.6.0","mcp"]}}}\n';
+  const original = '{"mcpServers":{"rea":{"command":"rea","args":["mcp"]}}}\n';
   await writeFile(config, original);
   const client = supportedClients(home, "win32", environment).find(
     (client) => client.name === "claude_desktop",

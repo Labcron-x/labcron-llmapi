@@ -927,11 +927,16 @@ describe("compare_wasm_interfaces Evidence attribution", () => {
           },
         });
 
-        // The shared Evidence input owner reports an identity mismatch as an
-        // integrity failure and names the argument through details.side.
         expect(parseMcpToolError(response).error).toMatchObject({
-          code: "evidence_integrity_mismatch",
-          details: { side },
+          code: "invalid_request",
+          details: {
+            issues: [
+              expect.objectContaining({
+                path: [side],
+                reason: "invalid_value",
+              }),
+            ],
+          },
         });
         expect(session.exportEvidenceBundle().records).toEqual([]);
       });

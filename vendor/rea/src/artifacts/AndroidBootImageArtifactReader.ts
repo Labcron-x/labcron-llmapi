@@ -1,9 +1,14 @@
-import { androidParserFailure } from "./AndroidParserFailure.js";
 import type { FileHandle } from "node:fs/promises";
-import { malformedInput } from "../domain/parseFailure.js";
+import {
+  malformedInput,
+  type ParseFailureError,
+} from "../domain/parseFailure.js";
 
 import { readArtifactFileBytes } from "./ArtifactFileRange.js";
-import { artifactParseFailure } from "../resources/index.js";
+import {
+  artifactFixedLimitFailure,
+  artifactParseFailure,
+} from "../resources/index.js";
 import {
   PositionalArtifactReader,
   type PositionalArtifactEntries,
@@ -253,7 +258,25 @@ export class AndroidBootImageArtifactReader extends PositionalArtifactReader<And
 const formatFailure = (detail: string): unknown =>
   artifactParseFailure(malformedInput(ANDROID_BOOT_FORMAT, detail), undefined);
 
-const parseFailure = androidParserFailure(ANDROID_BOOT_FIXED_LIMITS);
+const parseFailure = (failure: ParseFailureError): unknown => {
+  const facts = failure.failure;
+  if (facts.kind === "limit") {
+    const ceiling = ANDROID_BOOT_FIXED_LIMITS.get(facts.limit.name);
+    if (ceiling !== undefined)
+      return artifactFixedLimitFailure(
+        {
+          name: ceiling.name,
+          kind: "parser",
+          limit: facts.limit.maximum,
+          unit: ceiling.unit,
+        },
+        failure.message,
+        "capacity",
+        { cause: failure },
+      );
+  }
+  return artifactParseFailure(failure, undefined, () => "capacity");
+};
 
 const entryFor = (
   plan: AndroidBootComponentPlan,

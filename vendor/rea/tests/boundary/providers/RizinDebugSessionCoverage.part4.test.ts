@@ -68,10 +68,7 @@ it.skipIf(process.platform === "win32")(
     const { manager, started } = await startInjected(
       injected.spawnProcess,
       {
-        stopProcess: async () => ({
-          status: "stopped",
-          inferior: { state: "none_observed" },
-        }),
+        stopProcess: async () => ({ status: "stopped" }),
       },
       { REA_DEBUGGER_COMMAND_DEADLINE_MS: "1000" },
     );

@@ -101,32 +101,28 @@ afterEach(() => {
   closeFault.handles = [];
 });
 
-const wakaruReportStdout = JSON.stringify({
-  detected_formats: [],
-  safety: "safe",
-  modules: [],
-  warnings: [],
-  total: 0,
-  failed: 0,
-  elapsed_ms: 1,
-});
-const wakaruReportExecution = (
-  stderr: string,
-): Parameters<typeof parseWakaruReports>[0]["execution"] => ({
-  exit_code: 0,
-  signal: null,
-  stdout: wakaruReportStdout,
-  stderr,
-  command: "/wakaru",
-  arguments: [],
-  resource_limiter: "/prlimit",
-});
-
 it("retains command output when the provenance file changes during its read", async () => {
   const { path } = await selectedFile();
   closeFault.replaceAfterRead = true;
+  const stdout = JSON.stringify({
+    detected_formats: [],
+    safety: "safe",
+    modules: [],
+    warnings: [],
+    total: 0,
+    failed: 0,
+    elapsed_ms: 1,
+  });
   const failure: unknown = await parseWakaruReports({
-    execution: wakaruReportExecution("engine diagnostic"),
+    execution: {
+      exit_code: 0,
+      signal: null,
+      stdout,
+      stderr: "engine diagnostic",
+      command: "/wakaru",
+      arguments: [],
+      resource_limiter: "/prlimit",
+    },
     provenancePath: path,
     snapshots: new Map(),
     files: [],
@@ -136,7 +132,7 @@ it("retains command output when the provenance file changes during its read", as
     throw new Error("Expected changed artifact");
   expect(failure.path).toBe(path);
   expect(failure.capturedOutput).toMatchObject({
-    stdout: wakaruReportStdout,
+    stdout,
     stderr: "engine diagnostic",
     exit_code: 0,
     signal: null,
@@ -162,8 +158,25 @@ it("retains report output and observed file hash when cancellation arrives durin
   closeFault.path = path;
   const controller = new AbortController();
   closeFault.cancel = controller;
+  const stdout = JSON.stringify({
+    detected_formats: [],
+    safety: "safe",
+    modules: [],
+    warnings: [],
+    total: 0,
+    failed: 0,
+    elapsed_ms: 1,
+  });
   const failure: unknown = await parseWakaruReports({
-    execution: wakaruReportExecution(""),
+    execution: {
+      exit_code: 0,
+      signal: null,
+      stdout,
+      stderr: "",
+      command: "/wakaru",
+      arguments: [],
+      resource_limiter: "/prlimit",
+    },
     provenancePath: path,
     snapshots: new Map(),
     files: [{ relativePath: "provenance.json" }],
@@ -179,7 +192,7 @@ it("retains report output and observed file hash when cancellation arrives durin
     bytes: bytes.length,
   });
   expect(failure.capturedOutput).toMatchObject({
-    stdout: wakaruReportStdout,
+    stdout,
     stderr: "",
     exit_code: 0,
   });
@@ -189,8 +202,25 @@ it("retains command output and the exact provenance cleanup owner", async () => 
   const { path } = await selectedFile();
   closeFault.denied = true;
   const resources = new ArtifactResourceScope();
+  const stdout = JSON.stringify({
+    detected_formats: [],
+    safety: "safe",
+    modules: [],
+    warnings: [],
+    total: 0,
+    failed: 0,
+    elapsed_ms: 1,
+  });
   const failure: unknown = await parseWakaruReports({
-    execution: wakaruReportExecution("engine diagnostic"),
+    execution: {
+      exit_code: 0,
+      signal: null,
+      stdout,
+      stderr: "engine diagnostic",
+      command: "/wakaru",
+      arguments: [],
+      resource_limiter: "/prlimit",
+    },
     provenancePath: path,
     snapshots: new Map(),
     files: [],
@@ -198,7 +228,7 @@ it("retains command output and the exact provenance cleanup owner", async () => 
   }).catch((cause: unknown) => cause);
   expect(failure).toMatchObject({
     capturedOutput: {
-      stdout: wakaruReportStdout,
+      stdout,
       stderr: "engine diagnostic",
       exit_code: 0,
       signal: null,

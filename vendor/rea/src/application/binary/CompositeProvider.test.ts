@@ -1,4 +1,3 @@
-import { noProviderEffects } from "../../../tests/fixtures/analysisExecution.js";
 import { expect, it, vi } from "vitest";
 
 import {
@@ -32,7 +31,15 @@ const operationCapability = (
   operation,
   available: true,
   reason: null,
-  effects: noProviderEffects(),
+  effects: {
+    mutatesArtifact: false,
+    launchesProcess: false,
+    mayShowUi: false,
+    mayAccessNetwork: false,
+    mayWriteFilesystem: false,
+    changesPermissions: false,
+    requiresRoot: false,
+  },
   limitations: [],
 });
 

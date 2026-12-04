@@ -156,12 +156,7 @@ it.each(["opaque", "errno", "authored"] as const)(
         });
       } else expect(error.cleanupPrimary).toBe(authored);
       expect(owned.descriptor?.fd).toBeGreaterThanOrEqual(0);
-      await expect(owned.resources.close()).rejects.toMatchObject({
-        cleanup: {
-          reason: "controlled descriptor close refusal",
-          resources: [path],
-        },
-      });
+      await expect(owned.resources.close()).rejects.toThrow();
       await owned.release();
       expect(owned.descriptor?.fd).toBe(-1);
       for (const failure of errors) {

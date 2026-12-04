@@ -11,19 +11,22 @@ function prefersMarkdown(accept) {
       const q = quality === undefined ? 1 : Number(quality.slice(2));
       return {
         type: type.trim(),
-        q: q >= 0 && q <= 1 ? q : 0,
+        q: Number.isFinite(q) && q >= 0 && q <= 1 ? q : 0,
       };
     });
-  const quality = (types) => {
-    for (const match of types) {
+  const quality = (type) => {
+    for (const match of [type, "text/*", "*/*"]) {
       const matches = ranges.filter((range) => range.type === match);
       if (matches.length) return Math.max(...matches.map((range) => range.q));
     }
     return 0;
   };
   // Wildcards alone never opt a browser into Markdown; HTML wins ties.
-  const markdown = quality(["text/markdown"]);
-  return markdown > 0 && markdown > quality(["text/html", "text/*", "*/*"]);
+  return (
+    ranges.some((range) => range.type === "text/markdown") &&
+    quality("text/markdown") > 0 &&
+    quality("text/markdown") > quality("text/html")
+  );
 }
 
 function advertiseMarkdown(response, path) {

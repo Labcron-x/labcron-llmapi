@@ -50,20 +50,19 @@ export default {
     const sourceCode = context.sourceCode;
     const filename = context.physicalFilename ?? context.filename;
     const variable = (node) => findBinding(sourceCode, node);
-    const imported = (node, kind = "ImportSpecifier") => {
+    const imported = (node) => {
       if (node?.type !== "Identifier") return undefined;
       const definition = variable(node)?.defs[0];
-      if (definition?.type !== "ImportBinding" || definition.node.type !== kind)
-        return undefined;
+      if (definition?.type !== "ImportBinding") return undefined;
       const declaration = definition.parent ?? definition.node.parent;
       const specifier = declaration.source?.value;
       const path = resolveImportSource(filename, specifier)?.replace(
         /\.(?:[cm]?[jt]s)$/u,
         "",
       );
-      if (path === undefined) return undefined;
-      const { imported: original } = definition.node;
-      return { path, name: original?.name ?? original?.value };
+      const expected = catalogs.get(path);
+      if (expected === undefined) return undefined;
+      return { definition, expected };
     };
     const isCatalog = (raw, seen = new Set()) => {
       const node = unwrap(raw);
@@ -73,8 +72,15 @@ export default {
         if (!binding || seen.has(binding)) return false;
         seen.add(binding);
         const identity = imported(node);
-        if (identity)
-          return catalogs.get(identity.path)?.has(identity.name) ?? false;
+        if (identity) {
+          const specifier = identity.definition.node;
+          return (
+            specifier.type === "ImportSpecifier" &&
+            identity.expected.has(
+              specifier.imported.name ?? specifier.imported.value,
+            )
+          );
+        }
         const definition = binding.defs[0];
         return (
           definition?.type === "Variable" &&
@@ -86,12 +92,13 @@ export default {
       if (node.type === "MemberExpression" || node.type === "TSQualifiedName") {
         const object =
           node.type === "MemberExpression" ? node.object : node.left;
-        const identity = imported(object, "ImportNamespaceSpecifier");
-        if (identity === undefined) return false;
+        const identity = imported(object);
+        if (identity?.definition.node.type !== "ImportNamespaceSpecifier")
+          return false;
         const property =
           node.type === "MemberExpression" ? node.property : node.right;
         const name = node.computed ? property.value : property.name;
-        return catalogs.get(identity.path)?.has(name) ?? false;
+        return identity.expected.has(name);
       }
       return false;
     };
@@ -138,14 +145,27 @@ export default {
     };
     const bindingFields = new Set(["name", "inputSchema", "outputSchema"]);
     const isRegistrationOptions = (node) => {
-      const identity = imported(node);
+      if (node?.type !== "Identifier") return false;
+      const definition = variable(node)?.defs[0];
+      if (
+        definition?.type !== "ImportBinding" ||
+        definition.node.type !== "ImportSpecifier"
+      )
+        return false;
+      const declaration = definition.parent ?? definition.node.parent;
+      const specifier = declaration.source?.value;
+      const path = resolveImportSource(filename, specifier)?.replace(
+        /\.(?:[cm]?[jt]s)$/u,
+        "",
+      );
+      const name =
+        definition.node.imported.name ?? definition.node.imported.value;
       return (
-        identity?.path ===
-          resolve(root, "src/server/toolRegistrationOptions") &&
+        path === resolve(root, "src/server/toolRegistrationOptions") &&
         [
           "toolRegistrationOptions",
           "applicationToolRegistrationOptions",
-        ].includes(identity.name)
+        ].includes(name)
       );
     };
     const reported = new Set();

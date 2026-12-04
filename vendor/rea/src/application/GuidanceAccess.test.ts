@@ -11,11 +11,6 @@ const guideFixture = async (path: string): Promise<string> =>
     ? moduleGuide
     : `# ${path}\n\nGeneral module guidance for pagination.\n`;
 
-const searchFixtureGuides = (
-  input: Parameters<typeof searchGuidanceWithReader>[0],
-  resources: ArtifactResourceScope,
-) => searchGuidanceWithReader(input, guideFixture, resources);
-
 const valueOf = async (
   request: ReturnType<typeof searchGuidanceWithReader>,
 ) => {
@@ -28,21 +23,33 @@ it("returns an honest no-match result and rejects empty queries and invalid boun
   const resources = new ArtifactResourceScope();
   expect(
     await valueOf(
-      searchFixtureGuides({ query: "unlikely qzxv term" }, resources),
+      searchGuidanceWithReader(
+        { query: "unlikely qzxv term" },
+        guideFixture,
+        resources,
+      ),
     ),
   ).toMatchObject({
     status: "no_matches",
     total_matches: 0,
     message: expect.stringContaining("does not indicate"),
   });
-  expect(await searchFixtureGuides({ query: "  " }, resources)).toMatchObject({
-    ok: false,
-  });
   expect(
-    await searchFixtureGuides({ query: "x".repeat(2049) }, resources),
+    await searchGuidanceWithReader({ query: "  " }, guideFixture, resources),
   ).toMatchObject({ ok: false });
   expect(
-    await searchFixtureGuides({ query: "module", limit: 21 }, resources),
+    await searchGuidanceWithReader(
+      { query: "x".repeat(2049) },
+      guideFixture,
+      resources,
+    ),
+  ).toMatchObject({ ok: false });
+  expect(
+    await searchGuidanceWithReader(
+      { query: "module", limit: 21 },
+      guideFixture,
+      resources,
+    ),
   ).toMatchObject({ ok: false });
 });
 
@@ -81,7 +88,11 @@ it("refuses a combined guide bundle that exceeds the byte allowance", async () =
 it("walks the exact ordered guidance results with finite continuation", async () => {
   const resources = new ArtifactResourceScope();
   const complete = await valueOf(
-    searchFixtureGuides({ query: "module", limit: 20 }, resources),
+    searchGuidanceWithReader(
+      { query: "module", limit: 20 },
+      guideFixture,
+      resources,
+    ),
   );
   if (complete.status !== "matches") throw new Error("Expected guide matches");
   expect(complete.has_more).toBe(false);
@@ -92,7 +103,11 @@ it("walks the exact ordered guidance results with finite continuation", async ()
     if (offset > 0 && cursor === undefined)
       throw new Error("Expected the next guidance page");
     const page = await valueOf(
-      searchFixtureGuides({ query: "module", limit, cursor }, resources),
+      searchGuidanceWithReader(
+        { query: "module", limit, cursor },
+        guideFixture,
+        resources,
+      ),
     );
     if (page.status !== "matches") throw new Error("Expected guide matches");
     const hasMore = offset + limit < complete.matches.length;
@@ -111,7 +126,11 @@ it("walks the exact ordered guidance results with finite continuation", async ()
 it("rejects malformed locators and reports changed or missing installed guides", async () => {
   const resources = new ArtifactResourceScope();
   const first = await valueOf(
-    searchFixtureGuides({ query: "module", limit: 1 }, resources),
+    searchGuidanceWithReader(
+      { query: "module", limit: 1 },
+      guideFixture,
+      resources,
+    ),
   );
   if (
     first.status !== "matches" ||
@@ -143,11 +162,16 @@ it("rejects malformed locators and reports changed or missing installed guides",
     ),
   ).toMatchObject({ ok: true, value: { status: "stale_continuation" } });
   expect(
-    await searchFixtureGuides({ query: "different query", cursor }, resources),
+    await searchGuidanceWithReader(
+      { query: "different query", cursor },
+      guideFixture,
+      resources,
+    ),
   ).toMatchObject({ ok: false });
   expect(
-    await searchFixtureGuides(
+    await searchGuidanceWithReader(
       { query: "module", cursor: "garbage" },
+      guideFixture,
       resources,
     ),
   ).toMatchObject({ ok: false });

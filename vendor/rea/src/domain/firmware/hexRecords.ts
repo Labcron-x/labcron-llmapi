@@ -1,10 +1,6 @@
 import type { HexRecordsMetadata } from "../formatMetadata/firmwareMetadata.js";
 import { err, ok, type Result } from "../result.js";
-import {
-  mergeArenaRuns,
-  type ArenaRun,
-  type RunConflict,
-} from "./addressRuns.js";
+import { mergeArenaRuns, type RunConflict } from "./addressRuns.js";
 import type { RegionDecodeFailure, RegionDecoder } from "./regionDecoder.js";
 import {
   COLON,
@@ -50,6 +46,16 @@ export interface HexRecordImage {
   readonly regions: readonly HexRecordRegion[];
   readonly terminated: boolean;
   readonly limitations: readonly string[];
+}
+
+/** Consecutive records whose addresses continue each other. */
+interface RecordRun {
+  readonly address: number;
+  readonly offset: number;
+  length: number;
+  recordCount: number;
+  readonly firstLine: number;
+  lastLine: number;
 }
 
 interface DeclaredValue<Value> {
@@ -101,7 +107,7 @@ class StreamingHexRecordDecoder implements RegionDecoder<HexRecordImage> {
   readonly #encoding: HexRecordEncoding;
   readonly #line: Uint8Array;
   readonly #scratch: Uint8Array;
-  readonly #runs: ArenaRun[] = [];
+  readonly #runs: RecordRun[] = [];
   #arena: Uint8Array;
   #arenaWriteOffset = 0;
   #lineLength = 0;
@@ -353,8 +359,8 @@ class StreamingHexRecordDecoder implements RegionDecoder<HexRecordImage> {
     const run = this.#runs.at(-1);
     if (run !== undefined && run.address + run.length === address) {
       run.length += data.length;
-      run.sourceCount += 1;
-      run.lastSource = this.#lineNumber;
+      run.recordCount += 1;
+      run.lastLine = this.#lineNumber;
     } else {
       if (this.#runs.length >= HEX_RECORD_MAX_RUNS)
         return err({
@@ -366,9 +372,9 @@ class StreamingHexRecordDecoder implements RegionDecoder<HexRecordImage> {
         address,
         offset: this.#arenaWriteOffset,
         length: data.length,
-        sourceCount: 1,
-        firstSource: this.#lineNumber,
-        lastSource: this.#lineNumber,
+        recordCount: 1,
+        firstLine: this.#lineNumber,
+        lastLine: this.#lineNumber,
       });
     }
     this.#arena.set(data, this.#arenaWriteOffset);
@@ -462,14 +468,14 @@ const startRecord = (
     ? record
     : null;
 
-const lineSpan = (run: ArenaRun): string =>
-  run.firstSource === run.lastSource
-    ? `line ${String(run.firstSource)}`
-    : `lines ${String(run.firstSource)}-${String(run.lastSource)}`;
+const lineSpan = (run: RecordRun): string =>
+  run.firstLine === run.lastLine
+    ? `line ${String(run.firstLine)}`
+    : `lines ${String(run.firstLine)}-${String(run.lastLine)}`;
 
 /** Merge runs sorted by address; overlaps must repeat the same byte values. */
 const mergeRuns = (
-  runs: readonly ArenaRun[],
+  runs: readonly RecordRun[],
   arena: Uint8Array,
 ): Result<
   { regions: HexRecordRegion[]; duplicateBytes: number },
@@ -478,13 +484,16 @@ const mergeRuns = (
   const merged = mergeArenaRuns(runs, arena);
   if (!merged.ok) return err(conflict(merged.error));
   return ok({
-    regions: merged.value.ranges.map((range) => ({
-      start: range.start,
-      end: range.end,
-      bytes: range.bytes,
-      recordCount: range.sourceCount,
-      firstLine: range.firstSource,
-      lastLine: range.lastSource,
+    regions: merged.value.ranges.map(({ start, bytes, runs: group }) => ({
+      start,
+      end: start + bytes.length - 1,
+      bytes,
+      recordCount: group.reduce((sum, run) => sum + run.recordCount, 0),
+      firstLine: group.reduce(
+        (line, run) => Math.min(line, run.firstLine),
+        Number.MAX_SAFE_INTEGER,
+      ),
+      lastLine: group.reduce((line, run) => Math.max(line, run.lastLine), 0),
     })),
     duplicateBytes: merged.value.duplicateBytes,
   });
@@ -496,7 +505,7 @@ const conflict = ({
   run,
   existing,
   incoming,
-}: RunConflict<ArenaRun>): RegionDecodeFailure => ({
+}: RunConflict<RecordRun>): RegionDecodeFailure => ({
   kind: "malformed",
   message: `address 0x${hex(address, 8)} written with different values at ${lineSpan(writer)} (0x${hex(existing, 2)}) and ${lineSpan(run)} (0x${hex(incoming, 2)})`,
 });

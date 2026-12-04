@@ -1,7 +1,5 @@
-export function fixedCeilingFacts(
+export function fixedCeilingDeclarations(
   content: string,
   path: string,
-): {
-  readonly declarations: Map<string, number>;
-  readonly authoredOnlyRefusals: number;
-};
+): Map<string, number>;
+export function authoredOnlyRefusalCount(content: string, path: string): number;

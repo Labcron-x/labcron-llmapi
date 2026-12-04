@@ -19,7 +19,6 @@ import {
 import {
   PROVIDER_FAILURE_STAGES,
   PROVIDER_OPERATION_STATES,
-  PROVIDER_REQUEST_CALLER_STATES,
   PROVIDER_RETRY_ACTIONS,
 } from "../domain/providerOperationHealth.js";
 import {
@@ -257,7 +256,7 @@ export const analysisActivity = z.object({
           request_id: z.int().min(1),
           operation: z.string().min(1),
           elapsed_ms: z.int().min(0),
-          caller_state: z.enum(PROVIDER_REQUEST_CALLER_STATES),
+          caller_state: z.enum(["waiting", "cancelled"]),
         })
         .nullable(),
       queued_requests: z.int().min(0),

@@ -133,15 +133,6 @@ try {
   const ajv = new Ajv2020({ strict: false, validateFormats: false });
   assert.ok(ajv.validateSchema(advertised.inputSchema));
   assert.ok(ajv.validateSchema(canonicalOutputSchema(advertised.name)));
-  const inspectMcp = async (input) => {
-    const reply = await callTool({
-      name: "inspect_wasm_artifact",
-      arguments: { ...input, detail: "complete" },
-    });
-    assert.notEqual(reply.isError, true, mcpTextValue(reply));
-    assertCanonicalOutput(ajv, advertised, reply);
-    return parseEvidence(requireMcpOutput(reply, "inspect_wasm_artifact"));
-  };
   const inspectCli = async (input) => {
     try {
       return JSON.parse(
@@ -302,7 +293,13 @@ try {
     const cliValue = await inspectCli(input);
     assert.equal(cliValue.category, undefined, JSON.stringify(cliValue));
     const cli = parseEvidence(cliValue);
-    const mcp = await inspectMcp(input);
+    const reply = await callTool({
+      name: "inspect_wasm_artifact",
+      arguments: { ...input, detail: "complete" },
+    });
+    assert.notEqual(reply.isError, true, mcpTextValue(reply));
+    assertCanonicalOutput(ajv, advertised, reply);
+    const mcp = parseEvidence(requireMcpOutput(reply, "inspect_wasm_artifact"));
     assert.equal(cli.evidence_id, mcp.evidence_id);
     assertEvidenceParity(cli, mcp, input);
     const report = mcp.normalized_result;
@@ -534,7 +531,13 @@ try {
       );
     const input = { path, glue_paths: [], candidate_paths: [] };
     const cli = parseEvidence(await inspectCli(input));
-    const mcp = await inspectMcp(input);
+    const reply = await callTool({
+      name: "inspect_wasm_artifact",
+      arguments: { ...input, detail: "complete" },
+    });
+    assert.notEqual(reply.isError, true, mcpTextValue(reply));
+    assertCanonicalOutput(ajv, advertised, reply);
+    const mcp = parseEvidence(requireMcpOutput(reply, "inspect_wasm_artifact"));
     assertEvidenceParity(cli, mcp, input);
     const report = mcp.normalized_result;
     assert.equal(report.validation, "valid");
@@ -591,7 +594,13 @@ try {
     await writeFile(path, original);
     const input = { path, glue_paths: [], candidate_paths: [] };
     const cli = parseEvidence(await inspectCli(input));
-    const mcp = await inspectMcp(input);
+    const reply = await callTool({
+      name: "inspect_wasm_artifact",
+      arguments: { ...input, detail: "complete" },
+    });
+    assert.notEqual(reply.isError, true, mcpTextValue(reply));
+    assertCanonicalOutput(ajv, advertised, reply);
+    const mcp = parseEvidence(requireMcpOutput(reply, "inspect_wasm_artifact"));
     assertEvidenceParity(cli, mcp, input);
     const report = mcp.normalized_result;
     assert.equal(report.artifact.sha256, sha256(original));

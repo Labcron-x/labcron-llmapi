@@ -3,10 +3,7 @@ import {
   readPeImage,
   readPeImageFromReader,
 } from "../../domain/native/peImage.js";
-import {
-  dosMzWithHeaderPadding,
-  pe,
-} from "../../domain/binaryTarget.fixture.js";
+import { pe } from "../../domain/binaryTarget.fixture.js";
 import { parseMzHeaderEvidence } from "../../domain/dosMz.js";
 import { BinaryFormatFailure } from "../../domain/binaryContainer.js";
 import { readBinaryContainer } from "../../domain/native/readBinaryContainer.js";
@@ -58,7 +55,14 @@ it("classifies a confirmed overlapping PE as an unsupported layout", () => {
 });
 
 it("reports complete DOS MZ images as outside the PE reader", () => {
-  const bytes = dosMzWithHeaderPadding();
+  const bytes = Buffer.alloc(128);
+  bytes.write("MZ", 0, "ascii");
+  bytes.writeUInt16LE(128, 2);
+  bytes.writeUInt16LE(1, 4);
+  bytes.writeUInt16LE(2, 6);
+  bytes.writeUInt16LE(4, 8);
+  bytes.writeUInt16LE(28, 24);
+  bytes.write("ABCD", 60, "ascii");
   expect(() => readPeImage(bytes)).toThrow(
     "DOS MZ images are outside the supported ELF, PE and thin Mach-O formats",
   );

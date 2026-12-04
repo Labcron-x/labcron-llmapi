@@ -144,7 +144,7 @@ describe.skipIf(process.platform !== "darwin")(
           const expectedRefusal = {
             code: "unsupported_target",
             category: "unsupported_target",
-            retry_class: "never",
+            retry: "none",
             details: {
               path,
               failure_kind: "unsupported",

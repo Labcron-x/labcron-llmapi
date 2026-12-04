@@ -137,9 +137,7 @@ export const runCliCommand = async (
     ? availableUpdate(cli.name, PRODUCT_IDENTITY.packageVersion, environment)
     : undefined;
   const cta =
-    update === undefined
-      ? undefined
-      : updateNoticeCta(cli.name, update, environment);
+    update === undefined ? undefined : updateNoticeCta(cli.name, update);
   const sensitive =
     entry.definition.options?.shape.sensitiveValue === undefined
       ? []

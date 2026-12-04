@@ -1,5 +1,3 @@
-import { expectInvalidInspectionInputs } from "../../../tests/support/expectInvalidInspectionInputs.js";
-import { lateCancellationEvidence } from "../../../tests/support/lateCancellationEvidence.js";
 import { expect, it } from "vitest";
 
 import { OciImageLayoutService } from "./OciImageLayoutService.js";
@@ -9,18 +7,17 @@ import {
 } from "../../domain/oci/imageLayout.js";
 import { createOciImageLayoutEvidence } from "../../domain/oci/imageLayoutEvidence.js";
 import { err, ok } from "../../domain/result.js";
-import { AnalysisOutputError } from "../../domain/analysisErrorCore.js";
+import {
+  AnalysisCancelledError,
+  AnalysisInputError,
+  AnalysisOutputError,
+} from "../../domain/analysisErrorCore.js";
 
 const identity = {
   id: "fixture-oci-image-layout",
   name: "Source-owned OCI image-layout reader seam",
   version: "1",
 };
-
-const ociService = (
-  inspect: OciImageLayoutService["provider"]["inspect"],
-): OciImageLayoutService =>
-  new OciImageLayoutService({ close: async () => {}, identity, inspect });
 
 const report: OciImageLayout = {
   artifact: {
@@ -54,51 +51,94 @@ const report: OciImageLayout = {
   ],
 };
 
-it("rejects relative paths, extra arguments, and NUL paths before reading", async () => {
-  await expectInvalidInspectionInputs(
-    report,
-    "busybox.oci",
-    ociService,
-    "/artifacts/busybox\0.oci",
-  );
+it("rejects a relative path and extra arguments before reading", async () => {
+  let calls = 0;
+  const service = new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: () => {
+      calls += 1;
+      return Promise.resolve(ok(report));
+    },
+  });
+  const relative = await service.inspect({ path: "busybox.oci" });
+  const extra = await service.inspect({
+    path: report.artifact.path,
+    extra: true,
+  });
+  const nul = await service.inspect({ path: "/artifacts/busybox\0.oci" });
+  expect(relative.ok).toBe(false);
+  expect(extra.ok).toBe(false);
+  expect(nul.ok).toBe(false);
+  if (!relative.ok)
+    expect(relative.error).toMatchObject({
+      _tag: "AnalysisInputError",
+      issues: [{ path: ["path"] }],
+    });
+  if (!extra.ok) expect(extra.error).toBeInstanceOf(AnalysisInputError);
+  if (!nul.ok)
+    expect(nul.error).toMatchObject({
+      _tag: "AnalysisInputError",
+      issues: [{ path: ["path"] }],
+    });
+  expect(calls).toBe(0);
 });
 
 it("retains completed Evidence and caller selections on late cancellation", async () => {
-  const evidence = await lateCancellationEvidence(
-    report,
-    { source: "caller-request", operation: "cancel" },
-    ociService,
-  );
-  expect(evidence).toMatchObject({
-    operation: "inspect_oci_image_layout",
-    parameters: { path: report.artifact.path },
-    normalized_result: report,
+  const controller = new AbortController();
+  const reason = { source: "caller-request", operation: "cancel" };
+  const service = new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: () => {
+      controller.abort(reason);
+      return Promise.resolve(ok(report));
+    },
   });
+  const result = await service.inspect(
+    { path: report.artifact.path },
+    { signal: controller.signal },
+  );
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(result.error).toBeInstanceOf(AnalysisCancelledError);
+    expect(result.error.cause).toBe(reason);
+    expect(result.error.partialObservation).toMatchObject({
+      operation: "inspect_oci_image_layout",
+      parameters: { path: report.artifact.path },
+      normalized_result: report,
+    });
+  }
 });
 
 it("keeps caller selections in Evidence recovered from a cleanup failure", async () => {
   const resolved = inspectOciImageLayoutInputSchema.parse({
     path: report.artifact.path,
   });
-  const service = ociService(() =>
-    Promise.resolve(
-      err(
-        new AnalysisOutputError("inspect_oci_image_layout", "cleanup", {
-          partialObservation: createOciImageLayoutEvidence(
-            identity,
-            resolved,
-            report,
-          ),
-        }),
+  const service = new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: () =>
+      Promise.resolve(
+        err(
+          new AnalysisOutputError("inspect_oci_image_layout", "cleanup", {
+            partialObservation: createOciImageLayoutEvidence(
+              identity,
+              resolved,
+              report,
+            ),
+          }),
+        ),
       ),
-    ),
-  );
+  });
   const result = await service.inspect({ path: report.artifact.path });
   expect(result.ok).toBe(false);
   if (result.ok) return;
-  const success = await ociService(async () => ok(report)).inspect({
-    path: report.artifact.path,
-  });
+  const success = await new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: async () => ok(report),
+  }).inspect({ path: report.artifact.path });
   if (!success.ok) throw success.error;
   expect(result.error.partialObservation).toEqual(success.value);
 });
@@ -112,7 +152,11 @@ it.each([undefined, true, false])(
         ? {}
         : { include_env_values: includeEnvValues }),
     };
-    const service = ociService(async () => ok(report));
+    const service = new OciImageLayoutService({
+      close: async () => {},
+      identity,
+      inspect: async () => ok(report),
+    });
     const result = await service.inspect(input);
     if (!result.ok) throw result.error;
     expect(result.value.parameters).toEqual(input);
@@ -145,13 +189,16 @@ it("accepts JSON reads up to the per-document budget for every manifest and conf
     history: [],
     layers: [],
   }));
-  const service = ociService(async () =>
-    ok({
-      ...report,
-      images,
-      coverage: { ...report.coverage, json_bytes_read: jsonBytes * 8 },
-    }),
-  );
+  const service = new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: async () =>
+      ok({
+        ...report,
+        images,
+        coverage: { ...report.coverage, json_bytes_read: jsonBytes * 8 },
+      }),
+  });
   // The root index, its three entries and three manifests decode seven
   // descriptors.
   const result = await service.inspect({
@@ -164,12 +211,15 @@ it("accepts JSON reads up to the per-document budget for every manifest and conf
 
 it("accepts cumulative JSON reads beyond a 32-bit counter within the budget", async () => {
   const jsonBytesRead = 0xffffffff + 1;
-  const service = ociService(async () =>
-    ok({
-      ...report,
-      coverage: { ...report.coverage, json_bytes_read: jsonBytesRead },
-    }),
-  );
+  const service = new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: async () =>
+      ok({
+        ...report,
+        coverage: { ...report.coverage, json_bytes_read: jsonBytesRead },
+      }),
+  });
   const result = await service.inspect({
     path: report.artifact.path,
     max_json_bytes: 16 * 1024 * 1024,
@@ -182,12 +232,15 @@ it("accepts cumulative JSON reads beyond a 32-bit counter within the budget", as
 });
 
 it("rejects JSON reads beyond what the descriptor budget allows", async () => {
-  const service = ociService(async () =>
-    ok({
-      ...report,
-      coverage: { ...report.coverage, json_bytes_read: 1024 * 8 + 1 },
-    }),
-  );
+  const service = new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: async () =>
+      ok({
+        ...report,
+        coverage: { ...report.coverage, json_bytes_read: 1024 * 8 + 1 },
+      }),
+  });
   const result = await service.inspect({
     path: report.artifact.path,
     max_json_bytes: 1024,
@@ -197,15 +250,21 @@ it("rejects JSON reads beyond what the descriptor budget allows", async () => {
 });
 
 it("rejects malformed provider output and artifact identity changes", async () => {
-  const malformed = await ociService(async () =>
-    ok({ ...report, limitations: [] } as unknown as OciImageLayout),
-  ).inspect({ path: report.artifact.path });
-  const changed = await ociService(async () =>
-    ok({
-      ...report,
-      artifact: { ...report.artifact, path: "/artifacts/other.oci" },
-    }),
-  ).inspect({ path: report.artifact.path });
+  const malformed = await new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: async () =>
+      ok({ ...report, limitations: [] } as unknown as OciImageLayout),
+  }).inspect({ path: report.artifact.path });
+  const changed = await new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: async () =>
+      ok({
+        ...report,
+        artifact: { ...report.artifact, path: "/artifacts/other.oci" },
+      }),
+  }).inspect({ path: report.artifact.path });
   for (const result of [malformed, changed]) {
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -232,9 +291,11 @@ it("rebuilds caller selections on cleanupPrimary sharing the retained Evidence a
     "cleanup",
     { cleanupPrimary: primary, partialObservation: retained },
   );
-  const rebuilt = await ociService(async () => err(wrapped)).inspect({
-    path: report.artifact.path,
-  });
+  const rebuilt = await new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: async () => err(wrapped),
+  }).inspect({ path: report.artifact.path });
   expect(rebuilt.ok).toBe(false);
   if (!rebuilt.ok) {
     expect(rebuilt.error.partialObservation).toMatchObject({
@@ -259,9 +320,11 @@ it("rebuilds caller selections on cleanupPrimary sharing the retained Evidence a
     "cleanup",
     { partialObservation: foreignEvidence },
   );
-  const foreignResult = await ociService(async () =>
-    err(foreignFailure),
-  ).inspect({ path: report.artifact.path });
+  const foreignResult = await new OciImageLayoutService({
+    close: async () => {},
+    identity,
+    inspect: async () => err(foreignFailure),
+  }).inspect({ path: report.artifact.path });
   expect(foreignResult.ok).toBe(false);
   if (!foreignResult.ok)
     expect(foreignResult.error.partialObservation).toBe(foreignEvidence);

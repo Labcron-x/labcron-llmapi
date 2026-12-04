@@ -40,7 +40,6 @@ describe("parseClientConfiguration shape diagnostics", () => {
     ["zcode", "JSON"],
     ["toml", "TOML"],
     ["grok", "TOML"],
-    ["vibe", "TOML"],
     ["goose", "YAML"],
     ["hermes", "YAML"],
   ] as const)("names %s configuration syntax %s", (format, name) => {

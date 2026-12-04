@@ -7,7 +7,6 @@ import {
 } from "../../domain/analysisErrorCore.js";
 import type { DebPackage } from "../../domain/deb/debPackage.js";
 import { ok } from "../../domain/result.js";
-import type { DebPackagePort } from "../../ports/deb/DebPackagePort.js";
 import { DebPackageService } from "./DebPackageService.js";
 
 const identity = {
@@ -97,15 +96,15 @@ const report: DebPackage = {
   ],
 };
 
-const serviceFor = (
-  inspect: DebPackagePort["inspect"] = () => Promise.resolve(ok(report)),
-) => new DebPackageService({ close: async () => {}, identity, inspect });
-
 it("rejects a relative path and extra arguments before reading", async () => {
   let calls = 0;
-  const service = serviceFor(() => {
-    calls += 1;
-    return Promise.resolve(ok(report));
+  const service = new DebPackageService({
+    close: async () => {},
+    identity,
+    inspect: () => {
+      calls += 1;
+      return Promise.resolve(ok(report));
+    },
   });
   const relative = await service.inspect({ path: "hello.deb" });
   const extra = await service.inspect({
@@ -120,7 +119,11 @@ it("rejects a relative path and extra arguments before reading", async () => {
 });
 
 it("records the selected artifact as observed Evidence", async () => {
-  const result = await serviceFor().inspect({ path: report.artifact.path });
+  const result = await new DebPackageService({
+    close: async () => {},
+    identity,
+    inspect: () => Promise.resolve(ok(report)),
+  }).inspect({ path: report.artifact.path });
   if (!result.ok) throw result.error;
   expect(result.value).toMatchObject({
     confidence: "observed",
@@ -135,10 +138,11 @@ it("records the selected artifact as observed Evidence", async () => {
 });
 
 it("records only the budgets the caller selected", async () => {
-  const result = await serviceFor().inspect({
-    path: report.artifact.path,
-    max_data_entries: 8,
-  });
+  const result = await new DebPackageService({
+    close: async () => {},
+    identity,
+    inspect: () => Promise.resolve(ok(report)),
+  }).inspect({ path: report.artifact.path, max_data_entries: 8 });
   if (!result.ok) throw result.error;
   expect(result.value.parameters).toEqual({
     path: report.artifact.path,
@@ -149,9 +153,13 @@ it("records only the budgets the caller selected", async () => {
 it("retains completed Debian package Evidence on late cancellation", async () => {
   const controller = new AbortController();
   const reason = new AnalysisInputError("opaque caller metadata");
-  const service = serviceFor(() => {
-    controller.abort(reason);
-    return Promise.resolve(ok(report));
+  const service = new DebPackageService({
+    close: async () => {},
+    identity,
+    inspect: () => {
+      controller.abort(reason);
+      return Promise.resolve(ok(report));
+    },
   });
   const result = await service.inspect(
     { path: report.artifact.path },
@@ -170,9 +178,13 @@ it("retains completed Debian package Evidence on late cancellation", async () =>
 it("retains a pre-admission cancellation reason without calling the provider", async () => {
   const reason = new Error("caller stopped before Debian package admission");
   let calls = 0;
-  const service = serviceFor(async () => {
-    calls += 1;
-    return ok(report);
+  const service = new DebPackageService({
+    close: async () => {},
+    identity,
+    inspect: async () => {
+      calls += 1;
+      return ok(report);
+    },
   });
   const result = await service.inspect(
     { path: report.artifact.path },
@@ -187,12 +199,16 @@ it("retains a pre-admission cancellation reason without calling the provider", a
 
 it("preserves malformed provider output instead of relabeling it as a late abort", async () => {
   const controller = new AbortController();
-  const service = serviceFor(async () => {
-    controller.abort(new Error("later caller stop"));
-    return ok({
-      ...report,
-      artifact: { ...report.artifact, path: "/different.deb" },
-    });
+  const service = new DebPackageService({
+    close: async () => {},
+    identity,
+    inspect: async () => {
+      controller.abort(new Error("later caller stop"));
+      return ok({
+        ...report,
+        artifact: { ...report.artifact, path: "/different.deb" },
+      });
+    },
   });
   const result = await service.inspect(
     { path: report.artifact.path },

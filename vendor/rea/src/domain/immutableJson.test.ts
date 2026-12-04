@@ -8,7 +8,6 @@ import {
   immutableJsonSnapshotMember,
   isImmutableJsonSnapshot,
 } from "./immutableJson.js";
-import { proxySnapshotFixture } from "./immutableJson.fixture.js";
 
 describe("owned immutable JSON snapshots", () => {
   it("never borrows a member that sealing did not visit", () => {
@@ -174,14 +173,23 @@ describe("owned immutable JSON snapshots", () => {
   });
 
   it("rejects proxy snapshots before reflecting on their mutable behavior", () => {
-    const { proxy, reflected } = proxySnapshotFixture();
+    let reflected = false;
+    const proxy = new Proxy(
+      { value: 1 },
+      {
+        getPrototypeOf() {
+          reflected = true;
+          throw new Error("must not reflect on a proxy");
+        },
+      },
+    );
     const root = { child: proxy };
     for (const input of [proxy, root]) {
       expect(() => freezeJsonSnapshot(input)).toThrow("proxies");
       expect(isImmutableJsonSnapshot(input)).toBe(false);
     }
     expect(Object.isFrozen(root)).toBe(false);
-    expect(reflected()).toBe(false);
+    expect(reflected).toBe(false);
   });
 });
 
@@ -240,11 +248,20 @@ describe("borrowing a parsed JSON snapshot", () => {
   });
 
   it("declines parser-introduced proxies without reflecting on them", () => {
-    const { proxy: parsed, reflected } = proxySnapshotFixture();
+    let reflected = false;
+    const parsed = new Proxy(
+      { value: 1 },
+      {
+        getPrototypeOf() {
+          reflected = true;
+          throw new Error("must not reflect on a proxy");
+        },
+      },
+    );
     expect(
       canBorrowParsedJsonSnapshot(freezeJsonSnapshot({ value: 1 }), parsed),
     ).toBe(false);
-    expect(reflected()).toBe(false);
+    expect(reflected).toBe(false);
   });
 
   it("compares deeply nested snapshots without depending on the call stack", () => {

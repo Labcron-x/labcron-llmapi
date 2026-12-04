@@ -17,9 +17,11 @@ export const createOciImageLayoutEvidence = (
   report: OciImageLayout,
 ): Evidence =>
   createEvidence(
-    // The snapshot commits to the two layout documents. This operation
-    // does not observe a complete content-addressed directory identity.
-    { kind: "unknown", reason: "not-observed" },
+    {
+      path: report.artifact.path,
+      format: "directory",
+      sha256: report.artifact.snapshot_sha256,
+    },
     provider,
     {
       operation: INSPECT_OCI_IMAGE_LAYOUT_OPERATION,

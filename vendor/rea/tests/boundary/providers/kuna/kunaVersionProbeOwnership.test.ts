@@ -20,7 +20,6 @@ import { OwnedFileHandle } from "../../../../src/filesystem/OwnedFileHandle.js";
 import { RegularFileCleanupFailure } from "../../../../src/filesystem/OwnedRegularFile.js";
 import { createTestTempDirectory } from "../../../fixtures/temporaryDirectory.js";
 import { makeLauncher, ownedGroupCleanup } from "./kunaVersionProbeProcess.js";
-import { expectProcessRunning } from "../../../support/process/observePosixProcess.js";
 
 const writeProbe = async (
   root: string,
@@ -348,7 +347,7 @@ it.skipIf(process.platform === "win32")(
       expect(launcher.launches).toBe(2);
       expect(scope.hasPending).toBe(false);
       expect(primary.cleanupIncomplete).toBe(false);
-      await expectProcessRunning(unrelated.pid);
+      expect(() => process.kill(unrelated.pid!, 0)).not.toThrow();
     } finally {
       allowCleanup = true;
       await scope.close();

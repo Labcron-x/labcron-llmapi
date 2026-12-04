@@ -35,36 +35,55 @@ export function classifyFailure({
   ancestry,
   blobs,
 }) {
-  const gates = {
-    run_or_job_not_a_completed_failure: () =>
+  const failedGate = firstFailure([
+    () => [
       !isCompletedFailure(run) ||
-      job?.status !== "completed" ||
-      !isFailedConclusion(job?.conclusion),
-    run_event_or_repository_identity_unverified: () =>
+        job?.status !== "completed" ||
+        !isFailedConclusion(job?.conclusion),
+      "run_or_job_not_a_completed_failure",
+    ],
+    () => [
       !isEligiblePullRun(run, repository) ||
-      !isEligibleMainRun(mainRun, defaultBranch, repository),
-    failed_job_not_the_same_static_gate: () =>
+        !isEligibleMainRun(mainRun, defaultBranch, repository),
+      "run_event_or_repository_identity_unverified",
+    ],
+    () => [
       job?.name !== mainJob?.name ||
-      !Object.hasOwn(STATIC_EVIDENCE_ARTIFACTS, job?.name ?? ""),
-    structured_diagnostics_missing_or_invalid: () =>
+        !Object.hasOwn(STATIC_EVIDENCE_ARTIFACTS, job?.name ?? ""),
+      "failed_job_not_the_same_static_gate",
+    ],
+    () => [
       !Array.isArray(diagnostics) ||
-      diagnostics.length === 0 ||
-      !Array.isArray(mainDiagnostics),
-    static_task_context_missing_or_invalid: () =>
+        diagnostics.length === 0 ||
+        !Array.isArray(mainDiagnostics),
+      "structured_diagnostics_missing_or_invalid",
+    ],
+    () => [
       !validContext(context) || !validContext(mainContext),
-    checkout_sources_not_verified_against_api_commits: () =>
+      "static_task_context_missing_or_invalid",
+    ],
+    () => [
       executionSourcesVerified !== true,
-    task_or_toolchain_identity_differs: () =>
+      "checkout_sources_not_verified_against_api_commits",
+    ],
+    () => [
       !sameExecutionContext(context, mainContext),
-    main_head_not_proven_ancestor_of_tested_base: () =>
+      "task_or_toolchain_identity_differs",
+    ],
+    () => [
       ancestry?.status !== "ahead" && ancestry?.status !== "identical",
-    main_head_is_not_the_verified_merge_base: () =>
+      "main_head_not_proven_ancestor_of_tested_base",
+    ],
+    () => [
       ancestry?.mergeBaseSha !== mainRun?.head_sha,
-    owning_task_hash_differs: () =>
+      "main_head_is_not_the_verified_merge_base",
+    ],
+    () => [
       !sameTaskHashes(diagnostics, context, mainContext),
-  };
-  for (const [reason, failed] of Object.entries(gates))
-    if (failed()) return outcome("unknown", reason);
+      "owning_task_hash_differs",
+    ],
+  ]);
+  if (failedGate) return outcome("unknown", failedGate.reason);
   const keys = diagnostics.map(diagnosticKey);
   const mainKeys = new Set(mainDiagnostics.map(diagnosticKey).filter(Boolean));
   if (keys.some((key) => key === null))
@@ -415,6 +434,13 @@ function isCompletedFailure(run) {
 }
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function firstFailure(checks) {
+  for (const check of checks) {
+    const [failed, reason] = check();
+    if (failed) return { reason };
+  }
+  return null;
 }
 function outcome(classification, reason) {
   return { classification, reason };

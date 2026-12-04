@@ -191,9 +191,12 @@ it("pages matching original indices and omits dependency vectors unless selected
     normalizedResult: freezeOwnedJsonTreeSnapshot(value),
     sealedResult: true,
   };
-  const packagePage = () =>
-    ({ kind: "rust", collection: "packages", offset: 0, limit: 1 }) as const;
-  const first = projectAnalysisView(source, packagePage());
+  const first = projectAnalysisView(source, {
+    kind: "rust",
+    collection: "packages",
+    offset: 0,
+    limit: 1,
+  });
   if (!first.ok || first.value.kind !== "rust")
     throw new Error("Rust page failed");
   expect(first.value.page.rows).toEqual([
@@ -213,8 +216,10 @@ it("pages matching original indices and omits dependency vectors unless selected
     next_offset: 1,
   });
   const next = projectAnalysisView(source, {
-    ...packagePage(),
+    kind: "rust",
+    collection: "packages",
     offset: 1,
+    limit: 1,
     fields: [],
   });
   if (!next.ok || next.value.kind !== "rust")
@@ -253,7 +258,13 @@ it("pages matching original indices and omits dependency vectors unless selected
       },
     });
   expect(
-    projectAnalysisView(source, { ...packagePage(), versions: [] }),
+    projectAnalysisView(source, {
+      kind: "rust",
+      collection: "packages",
+      offset: 0,
+      limit: 1,
+      versions: [],
+    }),
   ).toMatchObject({
     ok: true,
     value: {

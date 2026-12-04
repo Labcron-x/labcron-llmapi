@@ -2,10 +2,7 @@ import { unknownTarget } from "../domain/targetIdentity.js";
 import { isDeepStrictEqual } from "node:util";
 import { digestCanonicalValue } from "../domain/canonicalDigest.js";
 import type { ProviderIdentity } from "../ports/AnalysisProvider.js";
-import {
-  scenarioWithRedactedLiteralCredentials,
-  type BrowserScenario,
-} from "../domain/browserScenario.js";
+import type { BrowserScenario } from "../domain/browserScenario.js";
 import type { BrowserScenarioCapture } from "../domain/browserScenarioCapture.js";
 import {
   createEvidence,
@@ -20,14 +17,12 @@ export interface BrowserScenarioEvidenceReport {
   readonly facts: BrowserScenarioCapture;
 }
 
-/** Recorded parameters and their digest never contain redacted literal credentials. */
 const browserScenarioParameters = (
   scenario: BrowserScenario,
 ): EvidenceObservation["parameters"] => {
-  const recorded = scenarioWithRedactedLiteralCredentials(scenario);
   return {
-    ...jsonObjectSchema.parse(recorded),
-    scenario_sha256: digestCanonicalValue(recorded, "Browser scenario"),
+    ...jsonObjectSchema.parse(scenario),
+    scenario_sha256: digestCanonicalValue(scenario, "Browser scenario"),
   };
 };
 

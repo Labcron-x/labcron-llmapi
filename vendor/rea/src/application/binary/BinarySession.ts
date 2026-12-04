@@ -25,6 +25,7 @@ import {
 import {
   AnalysisCancelledError,
   AnalysisCapabilityUnavailableError,
+  AnalysisOutputError,
   isAborted,
   cancelledBy,
   OwnerCancellation,
@@ -117,14 +118,7 @@ import type {
   ActiveBundleResourceSession,
   BundleResourceClientFactory,
 } from "./BundleResourceSession.js";
-import { invariantViolation } from "../../domain/internalInvariant.js";
-import { overwriteExceptOpenTarget } from "./openTargetOverwrite.js";
-import {
-  admitActiveTargetOperation,
-  admitExternalMutation,
-  sessionRefusalError,
-  type SessionLane,
-} from "./sessionAdmission.js";
+import { BUNDLE_RESOURCE_OPERATIONS } from "../../ports/BundleResourceOperations.js";
 import {
   deliverSessionLimitations,
   type SessionLimitationDelivery,
@@ -809,10 +803,14 @@ export class BinarySession
         ),
       );
     return this.#serialize(async (admittedThrough) => {
-      // Transitions are serialized, so the lane cannot change before dispatch.
-      const refusal = admitExternalMutation(this.#lane());
-      if (refusal !== undefined)
-        return err(sessionRefusalError(operationName, refusal));
+      if (this.#activeBundleResources !== undefined)
+        return err(
+          new AnalysisCapabilityUnavailableError(
+            "bundle-resources",
+            operationName,
+            "External mutation requires an active executable analysis target.",
+          ),
+        );
       if (isAborted(signal)) return err(cancelledBy(operationName, signal));
       await this.#drainCalls(admittedThrough);
       if (isAborted(signal)) return err(cancelledBy(operationName, signal));
@@ -861,6 +859,13 @@ export class BinarySession
       if (isAborted(signal)) return err(cancelledBy(operationName, signal));
 
       const activeAtDispatch = this.#active;
+      if (activeAtDispatch?.route.binding?.identity.id === "ghidra")
+        return err(
+          new AnalysisOutputError(
+            operationName,
+            "Close the active Ghidra session explicitly before an external mutation; rebinding would discard its ephemeral analysis edits.",
+          ),
+        );
       // A protocol reply does not prove that background writers have stopped.
       // Retire the old analysis and require an explicit fresh open rather than
       // silently binding a snapshot while an unrestricted command can still write.
@@ -1044,10 +1049,7 @@ export class BinarySession
         const written = await writeEvidenceBundle(
           bundle,
           options.savePath,
-          overwriteExceptOpenTarget(
-            options.overwrite ?? false,
-            this.activeTarget(),
-          ),
+          options.overwrite ?? false,
           this.fileResources,
           options.signal,
           "reset_investigation",
@@ -1094,22 +1096,6 @@ export class BinarySession
       this.#lastCloseCleanupFailure = closed.error;
     }
     return closed;
-  }
-
-  /** What the session holds now, as session admission reads it. */
-  sessionLane(): SessionLane {
-    return this.#lane();
-  }
-
-  #lane(): SessionLane {
-    if (this.#activeBundleResources !== undefined)
-      return { kind: "bundle_resources" };
-    if (this.#active === undefined)
-      return { kind: "none", cleanupRetry: this.#statusCleanupRetry() };
-    return {
-      kind: "analysis",
-      bindingId: this.#active.route.binding?.identity.id,
-    };
   }
 
   /** Only a retired target's known close owner can offer this status retry. */
@@ -1567,11 +1553,16 @@ export class BinarySession
       transition,
     );
     if (!transitioned.ok) return transitioned;
-    const admission = admitActiveTargetOperation(name, this.#lane());
-    if (admission !== undefined)
-      return err(sessionRefusalError(name, admission));
     const resources = this.#activeBundleResources;
     if (resources !== undefined) {
+      if (!BUNDLE_RESOURCE_OPERATIONS.has(name))
+        return err(
+          new AnalysisCapabilityUnavailableError(
+            "bundle-resources",
+            name,
+            "This operation requires an executable analysis target; the active session contains only app resource access.",
+          ),
+        );
       const result = unrecordedExecution(
         await resources.client.execute(name, arguments_, options),
       );
@@ -1580,10 +1571,6 @@ export class BinarySession
       return ok(execution);
     }
     const sessionBinding = this.#active;
-    if (sessionBinding === undefined)
-      throw invariantViolation(
-        `Session admission admitted ${name} without a target`,
-      );
     const prepared = prepareSessionExecution({
       active: sessionBinding,
       operation: name,

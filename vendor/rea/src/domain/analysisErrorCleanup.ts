@@ -2,10 +2,7 @@ import type { JsonValue } from "./jsonValue.js";
 import { ProviderAdapterError } from "./providerAdapterError.js";
 import { ProviderCleanupError } from "./providerCleanupError.js";
 import { childFailureDiagnostics } from "./analysisErrorProjection.js";
-import type {
-  AnalysisError,
-  AnalysisErrorOptions,
-} from "./analysisErrorBase.js";
+import type { AnalysisError } from "./analysisErrorBase.js";
 import {
   analysisErrorUserMessage,
   composedCallerGuidance,
@@ -156,7 +153,6 @@ export const providerCleanupErrorFromCloseRejections = (
     readonly operation: string;
     readonly message: string;
     readonly remediationAction?: string;
-    readonly invocationDiagnostics?: AnalysisErrorOptions["invocationDiagnostics"];
   },
 ): ProviderCleanupError => {
   const owners = rejections.flatMap(({ cleanupOwner }) =>
@@ -178,9 +174,6 @@ export const providerCleanupErrorFromCloseRejections = (
     diagnostics,
     {
       operation: options.operation,
-      ...(options.invocationDiagnostics === undefined
-        ? {}
-        : { invocationDiagnostics: options.invocationDiagnostics }),
       cause: new AggregateError(
         rejections.map(({ cause }) => cause),
         options.message,

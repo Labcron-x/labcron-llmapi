@@ -180,7 +180,24 @@ describe("JavaScript export return-shape comparison", () => {
 
 describe("JavaScript export source-owned parser comparison", () => {
   it("reports the heading depth addition and unresolved text from source-owned parser fixtures", async () => {
-    const [left, right] = await sourceOwnedParsers();
+    const root = await temporaryRoot();
+    const leftRoot = join(root, "left");
+    const rightRoot = join(root, "right");
+    await Promise.all([mkdir(leftRoot), mkdir(rightRoot)]);
+    await Promise.all([
+      copyFile(
+        resolve("tests/fixtures/replay/parser.mjs"),
+        join(leftRoot, "parser.mjs"),
+      ),
+      copyFile(
+        resolve("tests/fixtures/replay/parser-v2.mjs"),
+        join(rightRoot, "parser.mjs"),
+      ),
+    ]);
+    const [left, right] = await Promise.all([
+      analyzeGraph(leftRoot),
+      analyzeGraph(rightRoot),
+    ]);
 
     const first = compare(left, right);
     const second = compare(left, right);

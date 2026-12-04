@@ -17,7 +17,6 @@ import {
   nativeDataTypeDefinitionsInputSchema,
   nativeDataTypeDefinitionsSchema,
   nativeDataTypeSchema,
-  NATIVE_DATA_TYPE_SELECTOR_RULE,
 } from "../domain/native/nativeDataType.js";
 import {
   nativeInstructionSchema,
@@ -89,7 +88,7 @@ const inputSchemas = {
     .strict()
     .refine(
       (value) => (value.type === null) !== (value.address === null),
-      NATIVE_DATA_TYPE_SELECTOR_RULE,
+      "Supply exactly one of type or address",
     ),
   inspect_native_instruction: z
     .object({ document, address: ghidraInputAddressSchema })

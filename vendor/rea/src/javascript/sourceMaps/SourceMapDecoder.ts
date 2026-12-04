@@ -24,7 +24,6 @@ import { sourceMapCodecInputSchema } from "./SourceMapCodecProtocol.js";
 import {
   runSourceMapCommand,
   type SourceMapCleanupOwner,
-  type SourceMapCodecSession,
   type SourceMapCleanupRetention,
   type SourceMapDecoderDependencies,
 } from "./SourceMapCommand.js";
@@ -41,14 +40,7 @@ export class SourceMapDecoder implements WebSourceMapPort {
   readonly #closeState = new QueuedProviderClose();
   #pendingCleanup: SourceMapCleanupOwner | undefined;
 
-  readonly #session: SourceMapCodecSession | undefined;
-
-  constructor(
-    readonly dependencies: SourceMapDecoderDependencies = {},
-    reuseCodec = false,
-  ) {
-    this.#session = reuseCodec ? {} : undefined;
-  }
+  constructor(readonly dependencies: SourceMapDecoderDependencies = {}) {}
   /** Return complete point evidence after process and private-root cleanup. */
   async trace(
     input: Parameters<WebSourceMapPort["trace"]>[0],
@@ -157,7 +149,6 @@ export class SourceMapDecoder implements WebSourceMapPort {
       retainedCleanup,
       input.decodeTimeoutMs ?? DEFAULT_WEB_SOURCE_MAP_DECODE_TIMEOUT_MS,
       limits,
-      this.#session,
     );
     if (retainedCleanup.owner !== undefined)
       this.#pendingCleanup = retainedCleanup.owner;
@@ -165,15 +156,7 @@ export class SourceMapDecoder implements WebSourceMapPort {
   }
 
   async close(): Promise<void> {
-    return this.#closeState.closeAfter(this.#tail, async () => {
-      const pending = await this.#retryCleanup();
-      if (pending !== undefined) return pending;
-      const codec = this.#session?.codec;
-      const failure = await codec?.close();
-      if (failure === undefined && this.#session !== undefined)
-        this.#session.codec = undefined;
-      return failure;
-    });
+    return this.#closeState.closeAfter(this.#tail, () => this.#retryCleanup());
   }
 
   async #retryCleanup(): Promise<AnalysisError | undefined> {

@@ -67,19 +67,21 @@ export const scriptPythonMagic = (
 };
 
 const entryMetadata = (
-  entry: CArchiveEntry | PyzEntry,
-  containerName: string | null,
+  source: Pick<
+    PyInstallerEntryMetadata,
+    | "container"
+    | "container_name"
+    | "index"
+    | "source_name"
+    | "type_code"
+    | "relative_offset"
+    | "compression_flag"
+  >,
   bytecode: boolean,
   header: Buffer | undefined,
 ): PyInstallerEntryMetadata => ({
   kind: "pyinstaller-entry",
-  container: containerName === null ? "carchive" : "pyz",
-  container_name: containerName,
-  index: entry.index,
-  source_name: entry.name,
-  type_code: entry.typeCode,
-  relative_offset: entry.offset,
-  compression_flag: entry.compressionFlag,
+  ...source,
   bytecode_header: bytecode
     ? header === undefined
       ? "unknown"
@@ -103,8 +105,15 @@ export const cArchiveEntryMetadata = (
   encryptionMarker = false,
 ): PyInstallerEntryMetadata => ({
   ...entryMetadata(
-    entry,
-    null,
+    {
+      container: "carchive",
+      container_name: null,
+      index: entry.index,
+      source_name: entry.name,
+      type_code: entry.typeCode,
+      relative_offset: entry.offset,
+      compression_flag: entry.compressionFlag,
+    },
     entry.role === "script" || isCArchivePythonModule(entry),
     header,
   ),
@@ -154,8 +163,15 @@ export const pyzEntryMetadata = (
   encryptionMarker: boolean,
 ): PyInstallerEntryMetadata => ({
   ...entryMetadata(
-    entry,
-    container.name,
+    {
+      container: "pyz",
+      container_name: container.name,
+      index: entry.index,
+      source_name: entry.name,
+      type_code: entry.typeCode,
+      relative_offset: entry.offset,
+      compression_flag: entry.compressionFlag,
+    },
     entry.role === "module" || entry.role === "package",
     header,
   ),

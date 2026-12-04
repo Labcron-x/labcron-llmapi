@@ -25,7 +25,6 @@ import { readJsonObjectMembersFile } from "../JsonFiles.js";
 import {
   writeTextFile,
   type ArtifactResourceScope,
-  type TextFileOverwrite,
 } from "../../resources/index.js";
 import type { JsonObjectMemberReader } from "../JsonInputFile.js";
 
@@ -154,7 +153,7 @@ const snapshotEntryReader = (kind: "provider" | "workflow") => {
 export const writeAnalysisSnapshot = async (
   snapshot: AnalysisSnapshot,
   path: string,
-  overwrite: TextFileOverwrite,
+  overwrite: boolean,
   resources: ArtifactResourceScope,
 ): Promise<
   Result<{ readonly path: string; readonly bytes: number }, SnapshotFailure>

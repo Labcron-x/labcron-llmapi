@@ -8,7 +8,6 @@ import {
   marshalCode,
   pythonPycFixture,
   pythonPycHeader,
-  pythonPycWithCode,
 } from "../../src/python/PythonPyc.fixture.js";
 import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
 import { cliTest } from "../support/cli/cliFixture.js";
@@ -318,10 +317,13 @@ cliTest(
       name: "inner",
       firstlineno: -7,
     });
-    const bytes = pythonPycWithCode(3531, "py311", {
-      firstlineno: -1,
-      consts: [nested],
-    });
+    const bytes = Buffer.concat([
+      pythonPycHeader(3531),
+      marshalCode("py311", {
+        firstlineno: -1,
+        consts: [nested],
+      }),
+    ]);
     await writeFile(path, bytes);
     const result = await cli.run({
       arguments: ["inspect-python-pyc", path, "--json"],
@@ -367,9 +369,12 @@ cliTest(
       const path = join(root, `${testCase.name}.pyc`);
       await writeFile(
         path,
-        pythonPycWithCode(3531, "py311", {
-          constsObject: Buffer.from(testCase.consts, "hex"),
-        }),
+        Buffer.concat([
+          pythonPycHeader(3531),
+          marshalCode("py311", {
+            constsObject: Buffer.from(testCase.consts, "hex"),
+          }),
+        ]),
       );
       const result = await cli.run({
         arguments: ["inspect-python-pyc", path, "--json"],
@@ -443,9 +448,10 @@ cliTest(
       const path = join(root, `${testCase.name}.pyc`);
       await writeFile(
         path,
-        pythonPycWithCode(testCase.magic, testCase.layout, {
-          consts: [frozenSet, dict],
-        }),
+        Buffer.concat([
+          pythonPycHeader(testCase.magic),
+          marshalCode(testCase.layout, { consts: [frozenSet, dict] }),
+        ]),
       );
       const result = await cli.run({
         arguments: ["inspect-python-pyc", path, "--json"],
@@ -468,12 +474,15 @@ cliTest(
       const rawPath = join(root, `raw-${testCase.name}.pyc`);
       await writeFile(
         rawPath,
-        pythonPycWithCode(testCase.magic, testCase.layout, {
-          name: "f",
-          flags: 0x40,
-          freevars: testCase.freevars,
-          cellvars: testCase.cellvars,
-        }),
+        Buffer.concat([
+          pythonPycHeader(testCase.magic),
+          marshalCode(testCase.layout, {
+            name: "f",
+            flags: 0x40,
+            freevars: testCase.freevars,
+            cellvars: testCase.cellvars,
+          }),
+        ]),
       );
       const rawResult = await cli.run({
         arguments: ["inspect-python-pyc", rawPath, "--json"],
@@ -490,13 +499,16 @@ cliTest(
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-python-pyc-cli-rel-");
     const path = join(root, "sample.pyc");
-    const bytes = pythonPycWithCode(3394, "py37", {
-      flags: 0,
-      consts: [
-        ...[42n, -1n, -(1n << 63n), (1n << 63n) - 1n].map(marshalInt64),
-        Buffer.from([0x69, 0xd6, 0xff, 0xff, 0xff]),
-      ],
-    });
+    const bytes = Buffer.concat([
+      pythonPycHeader(3394),
+      marshalCode("py37", {
+        flags: 0,
+        consts: [
+          ...[42n, -1n, -(1n << 63n), (1n << 63n) - 1n].map(marshalInt64),
+          Buffer.from([0x69, 0xd6, 0xff, 0xff, 0xff]),
+        ],
+      }),
+    ]);
     await writeFile(path, bytes);
     const result = await cli.run({
       arguments: ["inspect-python-pyc", "sample.pyc", "--json"],
@@ -612,7 +624,10 @@ cliTest(
       scalar,
       separate,
     ].map(marshalUtf8);
-    const bytes = pythonPycWithCode(3531, "py311", { consts });
+    const bytes = Buffer.concat([
+      pythonPycHeader(3531),
+      marshalCode("py311", { consts }),
+    ]);
     const root = await createTestTempDirectory("rea-python-pyc-preview-");
     const path = join(root, "unicode.pyc");
     await writeFile(path, bytes);
@@ -658,7 +673,10 @@ cliTest(
       name,
       ...Array.from({ length: 100 }, () => Buffer.from([0x72, 0, 0, 0, 0])),
     ]);
-    const bytes = pythonPycWithCode(3531, "py311", { namesObject });
+    const bytes = Buffer.concat([
+      pythonPycHeader(3531),
+      marshalCode("py311", { namesObject }),
+    ]);
     await writeFile(path, bytes);
 
     for (const [flag, field, boundary, maximum, resource] of [
@@ -684,43 +702,13 @@ cliTest(
       expect.soft(result.json, flag).toMatchObject({
         code: "resource_constraint",
         retryable: false,
-        details: {
-          resource,
-          reported_limits: { boundary, maximum },
-          limit: { parameter: field, effective_value: maximum, cli_flag: flag },
-        },
+        details: { resource, reported_limits: { boundary, maximum } },
         remediation: {
-          action: expect.stringContaining(`Pass a larger ${flag}`),
+          action: expect.stringContaining(
+            `Raise ${field} (${flag}) above ${maximum}`,
+          ),
         },
       });
     }
-  },
-);
-
-cliTest(
-  "adds the CLI flag to a pyc budget refusal's structured limit",
-  async ({ cli }) => {
-    const directory = await createTestTempDirectory("rea-pyc-cli-limit-");
-    const path = join(directory, "sample.pyc");
-    await writeFile(path, pythonPycFixture("py311", { nested: true }));
-    const refused = await cli.run({
-      arguments: ["inspect-python-pyc", path, "--max-objects", "1", "--json"],
-    });
-    expect(refused.exitCode).toBe(1);
-    expect(refused.json).toMatchObject({
-      code: "resource_constraint",
-      details: {
-        limit: {
-          control_kind: "parameter",
-          parameter: "max_objects",
-          effective_value: 1,
-          cli_flag: "--max-objects",
-        },
-      },
-    });
-    // The CLI spells the control as its flag.
-    expect(
-      (refused.json as { remediation: { action: string } }).remediation.action,
-    ).toContain("Pass a larger --max-objects");
   },
 );

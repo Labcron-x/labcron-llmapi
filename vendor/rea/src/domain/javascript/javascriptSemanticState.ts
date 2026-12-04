@@ -496,11 +496,7 @@ const semanticWithRequireLookup = (
     }
   }
   if (ownRequire) {
-    const unscopablesValue = finalSemanticWithProperty(
-      object,
-      semanticUnscopablesKey,
-      (key, computed) => semanticWithPropertyName(key, computed, state),
-    );
+    const unscopablesValue = finalSemanticWithSymbolProperty(object, state);
     if (unscopablesValue === "unknown") return "unknown";
     if (unscopablesValue === undefined)
       return prototypeIsNull ||
@@ -510,7 +506,7 @@ const semanticWithRequireLookup = (
     const unscopables = unwrapJavaScriptExpression(unscopablesValue).node;
     if (!t.isObjectExpression(unscopables))
       return isSemanticWithPrimitive(unscopables) ? "captures" : "unknown";
-    const entry = finalSemanticWithProperty(unscopables, "require");
+    const entry = finalSemanticWithStringProperty(unscopables, "require");
     if (entry === "unknown") return "unknown";
     if (entry === undefined) {
       const prototype = semanticWithPrototypeKind(unscopables);
@@ -550,6 +546,25 @@ const semanticWithPropertyName = (
   return semanticStaticPropertyKey(key, computed);
 };
 
+const finalSemanticWithSymbolProperty = (
+  object: t.ObjectExpression,
+  state: JavaScriptSemanticAnalysisState,
+): t.Node | undefined | "unknown" => {
+  for (let index = object.properties.length - 1; index >= 0; index -= 1) {
+    const property = object.properties[index];
+    if (property === undefined || t.isSpreadElement(property)) return "unknown";
+    const name = semanticWithPropertyName(
+      property.key,
+      property.computed,
+      state,
+    );
+    if (name === semanticUnscopablesKey)
+      return t.isObjectProperty(property) ? property.value : "unknown";
+    if (name === null && property.computed) return "unknown";
+  }
+  return undefined;
+};
+
 const semanticWithPrototypeKind = (
   object: t.ObjectExpression,
 ): "null" | "ordinary" | "other" => {
@@ -567,21 +582,14 @@ const semanticWithPrototypeKind = (
   return "ordinary";
 };
 
-const finalSemanticWithProperty = (
+const finalSemanticWithStringProperty = (
   object: t.ObjectExpression,
-  sought: string | typeof semanticUnscopablesKey,
-  keyOf: (
-    key: t.Node,
-    computed: boolean,
-  ) =>
-    | string
-    | typeof semanticUnscopablesKey
-    | null = semanticStaticPropertyKey,
+  sought: string,
 ): t.Node | undefined | "unknown" => {
   for (let index = object.properties.length - 1; index >= 0; index -= 1) {
     const property = object.properties[index];
     if (property === undefined || t.isSpreadElement(property)) return "unknown";
-    const name = keyOf(property.key, property.computed);
+    const name = semanticStaticPropertyKey(property.key, property.computed);
     if (name === sought)
       return t.isObjectProperty(property) ? property.value : "unknown";
     if (name === null && property.computed) return "unknown";

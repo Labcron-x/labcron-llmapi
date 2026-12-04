@@ -526,13 +526,7 @@ const finalizeHierarchyCoverage = (
     )
       ? "serialized_archive_content_unexamined"
       : null);
-  const decodeCoverage = (facet: string, reason: string | null) => ({
-    facet,
-    status: reason === null ? ("complete" as const) : ("partial" as const),
-    reason,
-    examined: counts.attempted,
-    omitted: counts.omitted,
-  });
+  const archiveDecodePartial = archiveDecodeReason !== null;
   return {
     ...result,
     documents: result.documents.map((document) => ({
@@ -574,13 +568,31 @@ const finalizeHierarchyCoverage = (
                 : facet.omitted + (omittedConnections ?? 0),
           };
         }),
-        decodeCoverage("archive_decode", archiveDecodeReason),
-        decodeCoverage("archive_object_decode", archiveObjectDecodeReason),
+        {
+          facet: "archive_decode",
+          status:
+            archiveDecodeReason === null
+              ? ("complete" as const)
+              : ("partial" as const),
+          reason: archiveDecodeReason,
+          examined: counts.attempted,
+          omitted: counts.omitted,
+        },
+        {
+          facet: "archive_object_decode",
+          status:
+            archiveObjectDecodeReason === null
+              ? ("complete" as const)
+              : ("partial" as const),
+          reason: archiveObjectDecodeReason,
+          examined: counts.attempted,
+          omitted: counts.omitted,
+        },
       ],
       truncated:
         result.graph.truncated ||
         counts.omitted > 0 ||
-        archiveDecodeReason !== null ||
+        archiveDecodePartial ||
         unresolvedConnections.size > 0,
     },
     limitations: [

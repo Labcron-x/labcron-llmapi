@@ -123,8 +123,8 @@ cliTest(
     });
     expect(refused.exitCode).toBe(1);
     expect(refused.json).toMatchObject({
-      code: "resource_constraint",
-      retryable: false,
+      code: "partial",
+      retryable: true,
       details: {
         reader_limit: {
           parameter: "artifact_limits.android_sparse_image.chunk_count",

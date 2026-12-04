@@ -42,7 +42,7 @@ const {
   ).href,
   import.meta.url,
 );
-const { assertAgentEvaluationReportPassed, summarizeAgentEvaluation } =
+const { assertAgentEvaluationReportPassed, summarizeFactualCorrectness } =
   await tsImport(
     new URL(
       "../tests/evaluation/model-evals/AgentEvaluationReport.ts",
@@ -358,7 +358,7 @@ await withVerifierCleanup(
       );
     }
 
-    const { factualCorrectness, totals } = summarizeAgentEvaluation(results);
+    const factualCorrectness = summarizeFactualCorrectness(results);
     const summary = {
       schemaVersion: 4,
       evaluationScope: "routing_workflow_and_configured_fixture_claims",
@@ -375,7 +375,42 @@ await withVerifierCleanup(
         authentication: "caller_auth_only_removed_after_run",
       },
       scenarios: results,
-      totals,
+      totals: {
+        scenarios: results.length,
+        naturalUse: results.filter(({ naturalUse }) => naturalUse).length,
+        correctFirstTool: results.filter(
+          ({ correctFirstTool }) => correctFirstTool,
+        ).length,
+        repeatedCallCount: results.reduce(
+          (total, { repeatedCallCount }) => total + repeatedCallCount,
+          0,
+        ),
+        inputValidationFailureCount: results.reduce(
+          (total, { inputValidationFailureCount }) =>
+            total + inputValidationFailureCount,
+          0,
+        ),
+        requiredToolSubsequence: results.filter(
+          ({ requiredToolSubsequenceMet }) => requiredToolSubsequenceMet,
+        ).length,
+        inputTokens: results.reduce(
+          (total, { inputTokens }) => total + inputTokens,
+          0,
+        ),
+        cachedInputTokens: results.reduce(
+          (total, { cachedInputTokens }) => total + cachedInputTokens,
+          0,
+        ),
+        answerHeuristicsMet: results.filter(({ answerHeuristicsMet }) =>
+          Boolean(answerHeuristicsMet),
+        ).length,
+        epistemicCuePresent: results.filter(({ epistemicCuePresent }) =>
+          Boolean(epistemicCuePresent),
+        ).length,
+        factualScenariosPassed: factualCorrectness.counts.passed,
+        factualScenariosFailed: factualCorrectness.counts.failed,
+        factualScenariosNotAssessed: factualCorrectness.counts.notAssessed,
+      },
     };
     const encoded = `${JSON.stringify(summary, null, 2)}\n`;
     process.stdout.write(encoded);

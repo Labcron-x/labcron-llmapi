@@ -84,7 +84,6 @@ describe("address navigation refusals", () => {
             category: "unsupported_provider",
             message: `The selected provider does not declare ${name}.`,
             retryable: false,
-            retry_class: "never",
             remediation: {
               action: remediationFor(name, GHIDRA_ALTERNATIVES),
             },
@@ -227,7 +226,6 @@ describe("address navigation refusal alternatives", () => {
         category: "unsupported_provider",
         message: `The selected provider does not declare ${name}.`,
         retryable: false,
-        retry_class: "never",
         remediation: { action: expect.stringContaining("binary_session") },
         details: {
           provider_id: "fixture",

@@ -82,10 +82,7 @@ import {
   type ElfProgramDeclaration,
   type NativeSection,
 } from "../../domain/native/nativeSectionDirectory.js";
-import {
-  readByteSourceSlice,
-  type ByteSource,
-} from "../../domain/byteSource.js";
+import type { ByteSource } from "../../domain/byteSource.js";
 
 const ET_EXEC = 2;
 const ET_DYN = 3;
@@ -253,6 +250,10 @@ export const readElfHardeningFromHandle = async (
   assertArtifactReadActive(signal);
   await assertElfDeclaredRangesFromReader(source);
   assertArtifactReadActive(signal);
+  const readRange = (offset: number, length: number): Promise<Buffer> =>
+    source.prefix !== undefined && offset + length <= source.prefix.length
+      ? Promise.resolve(source.prefix.subarray(offset, offset + length))
+      : source.readRange(offset, length);
   const steps = elfHardeningSteps(
     source.size,
     directory,
@@ -262,8 +263,8 @@ export const readElfHardeningFromHandle = async (
   let next = steps.next();
   while (!next.done) {
     assertArtifactReadActive(signal);
-    const { offset, length } = next.value;
-    next = steps.next(await readByteSourceSlice(source, offset, length));
+    const step = next.value;
+    next = steps.next(await readRange(step.offset, step.length));
   }
   return next.value;
 };

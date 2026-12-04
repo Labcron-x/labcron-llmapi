@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
 import { AnalysisSettings } from "./AnalysisSettings.js";
-import { AnalysisInputError } from "../domain/analysisErrorCore.js";
 import { projectAnalysisError } from "../domain/analysisErrorProjection.js";
 import {
   DEFAULT_ASAR_MAX_HEADER_BYTES,
@@ -27,16 +26,6 @@ import {
 } from "../config/runtimeAnalysisSettings.js";
 import { parseConfig } from "../config/parseConfig.js";
 
-/** The settings an inspection selects, failing the test on a refusal. */
-const inspected = (
-  store: AnalysisSettings,
-  input?: Parameters<AnalysisSettings["inspect"]>[0],
-) => {
-  const result = store.inspect(input);
-  if (!result.ok) throw result.error;
-  return result.value;
-};
-
 it.each([
   ["inspect_native_api", [64, 7]],
   ["trace_native_ui_action", []],
@@ -48,22 +37,23 @@ it.each([
       REA_GHIDRA_DECOMPILE_MAX_PAYLOAD_MIB: "64",
     });
     expect(
-      inspected(store, {
-        provider: "ghidra",
-        operation,
-        settings: [
-          "ghidra.decompile_max_payload_mib",
-          "ghidra.decompile_timeout_seconds",
-        ],
-      }).settings.map(({ value }) => value),
+      store
+        .inspect({
+          provider: "ghidra",
+          operation,
+          settings: [
+            "ghidra.decompile_max_payload_mib",
+            "ghidra.decompile_timeout_seconds",
+          ],
+        })
+        .settings.map(({ value }) => value),
     ).toEqual(values);
   },
 );
 
 it("updates atomically, restores launch values, and refuses stale or invalid writes", () => {
   const store = new AnalysisSettings({ REA_ASAR_MAX_HEADER_BYTES: "20000000" });
-  const inspect = () =>
-    inspected(store, { settings: ["asar.max_header_bytes"] });
+  const inspect = () => store.inspect({ settings: ["asar.max_header_bytes"] });
   expect(inspect().settings[0]).toMatchObject({
     value: 20000000,
     source: "setting",
@@ -114,23 +104,7 @@ it("updates atomically, restores launch values, and refuses stale or invalid wri
     ok: true,
     value: { revision: 2, settings: [{ value: 20000000, source: "setting" }] },
   });
-  expect(inspected(new AnalysisSettings({})).revision).toBe(0);
-});
-
-it("refuses an unknown operation while keeping known tools with no settings", () => {
-  const store = new AnalysisSettings({});
-  const refused = store.inspect({ operation: "nonexistent" });
-  if (refused.ok) throw new Error("Expected an unknown operation refusal");
-  expect(refused.error).toBeInstanceOf(AnalysisInputError);
-  expect(refused.error.issues).toEqual([
-    expect.objectContaining({ path: ["operation"], reason: "invalid_value" }),
-  ]);
-  expect(
-    inspected(store, { operation: "trace_native_ui_action" }).settings,
-  ).toEqual([]);
-  expect(
-    inspected(store, { operation: "inventory_artifact" }).settings.length,
-  ).toBeGreaterThan(0);
+  expect(new AnalysisSettings({}).inspect().revision).toBe(0);
 });
 
 it("keeps accepted operations and their typed provider views stable across concurrent updates", async () => {
@@ -212,7 +186,7 @@ it("lists artifact.member_count for the ZIP consumers outside artifact inventory
     { provider: "jadx", operation: "inspect_android_jni_bindings" },
   ] as const)
     expect(
-      inspected(store, scope).settings.map(({ setting }) => setting),
+      store.inspect(scope).settings.map(({ setting }) => setting),
     ).toContain("artifact.member_count");
 });
 
@@ -236,7 +210,7 @@ it("lists zstd.max_frames for every operation that enforces the cap", () => {
     "inspect_android_jni_bindings",
   ])
     expect(
-      inspected(store, { operation }).settings.map(({ setting }) => setting),
+      store.inspect({ operation }).settings.map(({ setting }) => setting),
     ).toContain("zstd.max_frames");
   for (const provider of [
     "gpu-code-objects",
@@ -254,12 +228,12 @@ it("lists zstd.max_frames for every operation that enforces the cap", () => {
     "jadx",
   ])
     expect(
-      inspected(store, { provider }).settings.map(({ setting }) => setting),
+      store.inspect({ provider }).settings.map(({ setting }) => setting),
     ).toContain("zstd.max_frames");
   expect(
-    inspected(store, { operation: "inspect_binary_layout" }).settings.map(
-      ({ setting }) => setting,
-    ),
+    store
+      .inspect({ operation: "inspect_binary_layout" })
+      .settings.map(({ setting }) => setting),
   ).not.toContain("zstd.max_frames");
 });
 
@@ -271,9 +245,9 @@ it("exposes shared provider controls and preserves the explicit unbounded decomp
   const store = new AnalysisSettings(environment);
   for (const provider of ["ghidra", "hopper"] as const)
     expect(
-      inspected(store, { provider, operation: "open_binary" }).settings.map(
-        ({ setting }) => setting,
-      ),
+      store
+        .inspect({ provider, operation: "open_binary" })
+        .settings.map(({ setting }) => setting),
     ).toEqual(
       expect.arrayContaining([
         `${provider}.startup_timeout_ms`,
@@ -285,10 +259,9 @@ it("exposes shared provider controls and preserves the explicit unbounded decomp
   const config = runtimeAnalysisConfig(parsed.value, store.read);
   expect(config.ghidraDecompileMaxPayloadMiB).toBe(64);
   expect(
-    inspected(store, {
-      provider: "ghidra",
-      operation: "search_strings",
-    }).settings.map(({ setting }) => setting),
+    store
+      .inspect({ provider: "ghidra", operation: "search_strings" })
+      .settings.map(({ setting }) => setting),
   ).toEqual([
     "ghidra.startup_timeout_ms",
     "bridge.max_request_bytes",
@@ -296,20 +269,19 @@ it("exposes shared provider controls and preserves the explicit unbounded decomp
   ]);
   for (const operation of ["list_cutter_sessions", "cutter_command"] as const)
     expect(
-      inspected(store, { provider: "cutter", operation }).settings.map(
-        ({ setting }) => setting,
-      ),
+      store
+        .inspect({ provider: "cutter", operation })
+        .settings.map(({ setting }) => setting),
     ).toContain("bridge.max_request_bytes");
   expect(
-    inspected(store, {
-      provider: "ida",
-      operation: "search_strings",
-    }).settings.map(({ setting }) => setting),
+    store
+      .inspect({ provider: "ida", operation: "search_strings" })
+      .settings.map(({ setting }) => setting),
   ).toEqual(["regex.matching_deadline_ms", "regex.worker_heap_request_mib"]);
   expect(
-    inspected(store, { operation: "inventory_artifact" }).settings.map(
-      ({ setting }) => setting,
-    ),
+    store
+      .inspect({ operation: "inventory_artifact" })
+      .settings.map(({ setting }) => setting),
   ).toEqual([
     "artifact.member_count",
     "asar.max_listing_bytes",
@@ -326,7 +298,7 @@ it("exposes shared provider controls and preserves the explicit unbounded decomp
     "capture_process_scenario",
   ]) {
     expect(
-      inspected(store, { operation }).settings.map(({ setting }) => setting),
+      store.inspect({ operation }).settings.map(({ setting }) => setting),
     ).toEqual(
       expect.arrayContaining([
         "windows.change_time_drift_ms",
@@ -336,10 +308,9 @@ it("exposes shared provider controls and preserves the explicit unbounded decomp
     );
   }
   expect(
-    inspected(store, {
-      provider: "jadx",
-      operation: "inspect_android_package",
-    }).settings.map(({ setting }) => setting),
+    store
+      .inspect({ provider: "jadx", operation: "inspect_android_package" })
+      .settings.map(({ setting }) => setting),
   ).toEqual(
     expect.arrayContaining([
       "windows.change_time_drift_ms",
@@ -353,9 +324,9 @@ it("exposes shared provider controls and preserves the explicit unbounded decomp
     "analyze_function",
   ] as const)
     expect(
-      inspected(store, { provider: "kuna", operation }).settings.map(
-        ({ setting }) => setting,
-      ),
+      store
+        .inspect({ provider: "kuna", operation })
+        .settings.map(({ setting }) => setting),
     ).toContain("kuna.project_timeout_ms");
   expect(
     store.update({
@@ -376,7 +347,7 @@ it("exposes shared provider controls and preserves the explicit unbounded decomp
   expect(config.ghidraDecompileTimeoutSeconds).toBeUndefined();
   expect(config.ghidraDecompileMaxPayloadMiB).toBeUndefined();
   expect(
-    inspected(store, { settings: ["ghidra.decompile_timeout_seconds"] })
+    store.inspect({ settings: ["ghidra.decompile_timeout_seconds"] })
       .settings[0],
   ).toMatchObject({ value: null, launch_value: 7, source: "runtime" });
   for (const [setting, value] of [
@@ -394,7 +365,7 @@ it("exposes shared provider controls and preserves the explicit unbounded decomp
       store.update({ changes: [{ setting, action: "set", value }] }).ok,
     ).toBe(false);
   }
-  expect(inspected(store).revision).toBe(1);
+  expect(store.inspect().revision).toBe(1);
   expect(
     store.update({
       changes: [
@@ -613,8 +584,8 @@ it("retains an invalid capture heap seed through override and reset", () => {
 it("includes producer.output_bytes when filtering inspect_analysis_settings by sigrok-recording", () => {
   const store = new AnalysisSettings({});
   expect(
-    inspected(store, { provider: "sigrok-recording" }).settings.map(
-      ({ setting }) => setting,
-    ),
+    store
+      .inspect({ provider: "sigrok-recording" })
+      .settings.map(({ setting }) => setting),
   ).toContain("producer.output_bytes");
 });

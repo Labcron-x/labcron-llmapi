@@ -294,25 +294,6 @@ class BlobCursor {
     return { offset: this.#takeOffset(length), length };
   }
 
-  #budgetedTextReader(
-    field: "asset_name_bytes" | "argument_bytes",
-  ): (minimumTailBytes: number) => string {
-    let totalBytes = 0;
-    const charge = (bytes: number): void => {
-      totalBytes += bytes;
-      if (totalBytes > this.limits[field])
-        throw artifactReaderLimitFailure(
-          `artifact_limits.node_sea.${field}`,
-          this.limits[field],
-          "bytes",
-          totalBytes,
-          "memory",
-        );
-    };
-    return (minimumTailBytes) =>
-      this.text(true, NODE_SEA_INVALID_UTF8, minimumTailBytes, charge);
-  }
-
   async assets(
     minimumTailBytes: number,
     signal?: AbortSignal,
@@ -324,14 +305,30 @@ class BlobCursor {
     );
     const seen = new Set<string>();
     const assets: NodeSeaAsset[] = [];
-    const readName = this.#budgetedTextReader("asset_name_bytes");
+    let nameBytes = 0;
+    const charge = (bytes: number): void => {
+      nameBytes += bytes;
+      if (nameBytes > this.limits.asset_name_bytes)
+        throw artifactReaderLimitFailure(
+          "artifact_limits.node_sea.asset_name_bytes",
+          this.limits.asset_name_bytes,
+          "bytes",
+          nameBytes,
+          "memory",
+        );
+    };
     for (let index = 0; index < count; index += 1) {
       if (index % 256 === 0) {
         await setImmediate();
         assertArtifactReadActive(signal);
       }
       const tail = (count - index - 1) * MIN_ASSET_ROW_BYTES + minimumTailBytes;
-      const name = readName(SIZE_BYTES + tail);
+      const name = this.text(
+        true,
+        NODE_SEA_INVALID_UTF8,
+        SIZE_BYTES + tail,
+        charge,
+      );
       if (seen.has(name))
         throw formatFailure(`Node SEA asset name collides: ${name}`);
       seen.add(name);
@@ -343,14 +340,25 @@ class BlobCursor {
   async execArgv(signal?: AbortSignal): Promise<string[]> {
     const count = this.#count("argument_count", SIZE_BYTES, 0);
     const values: string[] = [];
-    const readArgument = this.#budgetedTextReader("argument_bytes");
+    let textBytes = 0;
+    const charge = (bytes: number): void => {
+      textBytes += bytes;
+      if (textBytes > this.limits.argument_bytes)
+        throw artifactReaderLimitFailure(
+          "artifact_limits.node_sea.argument_bytes",
+          this.limits.argument_bytes,
+          "bytes",
+          textBytes,
+          "memory",
+        );
+    };
     for (let index = 0; index < count; index += 1) {
       if (index % 256 === 0) {
         await setImmediate();
         assertArtifactReadActive(signal);
       }
       const tail = (count - index - 1) * SIZE_BYTES;
-      values.push(readArgument(tail));
+      values.push(this.text(true, NODE_SEA_INVALID_UTF8, tail, charge));
     }
     return values;
   }

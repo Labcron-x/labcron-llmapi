@@ -115,10 +115,7 @@ it.each(projectedModuleWrites)(
       },
     };
     if (expected) expect(runInNewContext(body, context).join).toBe(path.join);
-    else
-      expect(() => runInNewContext(body, context)).toThrow(
-        "Cannot read properties of undefined (reading 'call')",
-      );
+    else expect(() => runInNewContext(body, context)).toThrow();
     const result = analyzeJavaScriptStaticSource(body);
     expect(result.parse_error_count).toBe(0);
     expect(result.references).toEqual(
@@ -141,7 +138,7 @@ it.each(["selected.require=module.require;", "expose(selected);"])(
           value.require = host.require;
         },
       }),
-    ).toThrow("Cannot read properties of undefined (reading 'call')");
+    ).toThrow();
     expect(analyzeJavaScriptStaticSource(body).references).toEqual([]);
   },
 );

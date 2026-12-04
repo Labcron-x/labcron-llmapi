@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import {
   invalidAnalysisViewSubject,
   invalidAnalysisView,
@@ -10,7 +9,7 @@ import { jsonValueSchema } from "../jsonValue.js";
 import { ok } from "../result.js";
 import type { AnalysisViewParent } from "./analysisViewParent.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type NativeFacetAnalysisView,
   type SummaryAnalysisView,
@@ -44,7 +43,9 @@ const parentFields = (
       ...api.residual_unknowns,
     );
   return {
-    ...viewParentIdentity(parent, "analyze_function"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "analyze_function" as const,
+    parent_digest: parent.evidenceId.slice(3),
     procedure_address: dossier.procedure.address,
     artifact,
     limitations: uniqueSorted([
@@ -221,17 +222,17 @@ const summaryView = (
 export const projectNativeFunctionView = (
   parent: AnalysisViewParent,
   dossier: FunctionDossier,
-  admitted: AdmittedView,
+  view: AdmittedView,
 ) => {
-  const view = ownedView<SummaryAnalysisView | NativeFacetAnalysisView>(
-    admitted,
-    "summary",
-    "native",
-  );
-  if (view === undefined)
+  if (view.kind !== "native" && view.kind !== "summary")
     return invalidAnalysisView(
       "analyze_function Evidence requires a native or summary view.",
     );
+  assertOwnedView<SummaryAnalysisView | NativeFacetAnalysisView>(
+    view,
+    "summary",
+    "native",
+  );
   const artifact = parent.artifact;
   if (!artifact)
     return invalidAnalysisViewSubject(

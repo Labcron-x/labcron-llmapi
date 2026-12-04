@@ -159,12 +159,11 @@ const declaredPattern = (expression: RegExp): string => {
 };
 
 /**
- * Declare a pattern that the schema's own later check already enforces, such
- * as an argv token grammar or a transform that refuses text outside it. The
- * advertisement states the accepted set without a second runtime check, so the
- * refusal keeps that check's message.
+ * Declare the pattern an argv token grammar accepts. The grammar's own check
+ * still rejects every token the pattern excludes, so the advertisement states
+ * the accepted set without adding a second runtime check.
  */
-export const declaredCheckedPattern = <Schema extends z.ZodString>(
+export const declaredTokenPattern = <Schema extends z.ZodString>(
   schema: Schema,
   pattern: RegExp,
 ): Schema => schema.meta({ pattern: declaredPattern(pattern) });

@@ -223,8 +223,8 @@ it("filters endpoints by values, script_keys, mechanisms, and field projections"
   expect(item.location).toMatchObject({ script_key: "vendor.js" });
 });
 
-const mergedEndpointParent = (ordersScriptKey: string) =>
-  makeParent({
+it("returns merged endpoint occurrences and script_keys on an unfiltered page", () => {
+  const parent = makeParent({
     observations: {
       ...sampleWebBundleAnalysis().observations,
       endpoints: [
@@ -238,14 +238,12 @@ const mergedEndpointParent = (ordersScriptKey: string) =>
         {
           value: "/api/orders",
           mechanism: "call:sendBeacon",
-          location: { script_key: ordersScriptKey, line: 85, column: 4 },
+          location: { script_key: "app.js", line: 85, column: 4 },
         },
       ],
     },
   });
 
-it("returns merged endpoint occurrences and script_keys on an unfiltered page", () => {
-  const parent = mergedEndpointParent("app.js");
   const page = query(parent, {
     kind: "web-bundle",
     collection: "endpoints",
@@ -270,7 +268,26 @@ it("returns merged endpoint occurrences and script_keys on an unfiltered page", 
 });
 
 it("matches a merged endpoint by any retained script key", () => {
-  const parent = mergedEndpointParent("vendor.js");
+  const parent = makeParent({
+    observations: {
+      ...sampleWebBundleAnalysis().observations,
+      endpoints: [
+        {
+          value: "/api/shared",
+          mechanism: "call:fetch",
+          location: { script_key: "app.js", line: 10, column: 2 },
+          occurrences: 2,
+          script_keys: ["app.js", "vendor.js"],
+        },
+        {
+          value: "/api/orders",
+          mechanism: "call:sendBeacon",
+          location: { script_key: "vendor.js", line: 85, column: 4 },
+        },
+      ],
+    },
+  });
+
   const bySecondScript = query(parent, {
     kind: "web-bundle",
     collection: "endpoints",

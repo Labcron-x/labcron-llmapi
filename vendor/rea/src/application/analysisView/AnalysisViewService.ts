@@ -50,10 +50,6 @@ import {
   isImmutableJsonSnapshot,
 } from "../../domain/immutableJson.js";
 import { err, ok, type Result } from "../../domain/result.js";
-import { currentAgentResultBudget } from "../../domain/agentResultBudget.js";
-import { DEFAULT_AGENT_RESULT_BUDGET_BYTES } from "../../domain/analysisResourceLimits.js";
-import { jsonValueByteLength } from "../../domain/jsonValueByteLength.js";
-import { jsonStringByteLength } from "../../domain/jsonStringByteLength.js";
 import {
   readEvidenceFileSource,
   type EvidenceFileReadOptions,
@@ -75,18 +71,7 @@ export interface ReadyAnalysisViewInput {
 /** Source acquisition controls shared by CLI and MCP; bundles are selected by the CLI. */
 export interface AnalysisViewReadOptions extends EvidenceFileReadOptions {
   readonly evidenceBundlePath?: string;
-  /** REA_AGENT_RESULT_BUDGET_BYTES from the environment the adapter captured. */
-  readonly agentBudgetSeed?: string | undefined;
 }
-
-/**
- * Compact JSON bytes one view answer may use: the effective agent result
- * budget, or the default when an invalid seed leaves delivery unbudgeted.
- * It sizes an evidence-json page whose `limit` is omitted.
- */
-const viewBudgetBytes = (agentBudgetSeed: string | undefined): number =>
-  currentAgentResultBudget(agentBudgetSeed)?.bytes ??
-  DEFAULT_AGENT_RESULT_BUDGET_BYTES;
 
 /** Validate one view request, resolve its selected source, then project completed Evidence. */
 export const inspectAnalysisView = async (
@@ -101,34 +86,18 @@ export const inspectAnalysisView = async (
     options.signal,
   );
   if (!parsed.ok) return parsed;
-  const budgetBytes = viewBudgetBytes(options.agentBudgetSeed);
   if (options.evidenceBundlePath !== undefined)
-    return inspectBundleView(
-      parsed.value,
-      options.evidenceBundlePath,
-      budgetBytes,
-      options,
-    );
+    return inspectBundleView(parsed.value, options.evidenceBundlePath, options);
   const source = parsed.value.source;
   if (source.kind === "evidence-file")
-    return inspectFileView(
-      { ...parsed.value, source },
-      lookup,
-      budgetBytes,
-      options,
-    );
+    return inspectFileView({ ...parsed.value, source }, lookup, options);
   if (pagesFormatRecords(parsed.value.view))
     return inspectFormatRecordPage(
       { ...parsed.value, source },
       lookup,
-      budgetBytes,
       options,
     );
-  return projectReadyAnalysisView(
-    { ...parsed.value, source },
-    lookup,
-    budgetBytes,
-  );
+  return inspectAnalysisViewValidated({ ...parsed.value, source }, lookup);
 };
 
 const pagesFormatRecords = (view: AnalysisViewRequest): boolean =>
@@ -143,8 +112,7 @@ const pagesFormatRecords = (view: AnalysisViewRequest): boolean =>
 const inspectFormatRecordPage = async (
   input: ReadyAnalysisViewInput,
   lookup: EvidenceLookup | undefined,
-  budgetBytes: number,
-  { signal, resources }: EvidenceFileReadOptions,
+  { signal, resources }: AnalysisViewReadOptions,
 ): Promise<Result<Evidence, AnalysisError>> => {
   const projection = prepareAnalysisViewProjection(input.view);
   if (input.source.kind === "inline") {
@@ -158,14 +126,15 @@ const inspectFormatRecordPage = async (
   if (!target.ok) return target;
   const view = input.view;
   if (view.kind !== "inventory" || view.collection !== "format_record_headers")
-    return projectResolvedAnalysisView(input, projection, parent, budgetBytes);
+    return projectResolvedAnalysisView(input, projection, parent);
   // The caller names the file; Evidence's subject path is display metadata
   // and never selects what is opened. The digest binds the two.
   const project = (
     items: Awaited<ReturnType<typeof readFormatRecordHeaderPage>>,
   ) =>
-    projectResolvedAnalysisView(input, projection, parent, budgetBytes, {
-      formatRecordPage: { items, total: target.value.total },
+    projectResolvedAnalysisView(input, projection, parent, undefined, {
+      items,
+      total: target.value.total,
     });
   let projected: Result<Evidence, AnalysisError> | undefined;
   try {
@@ -215,9 +184,8 @@ const inspectFileView = async (
       { kind: "evidence-file" }
     >;
   },
-  lookup: EvidenceLookup | undefined,
-  budgetBytes: number,
-  options: EvidenceFileReadOptions,
+  lookup?: EvidenceLookup,
+  options: EvidenceFileReadOptions = {},
 ): Promise<Result<Evidence, AnalysisError>> => {
   const loaded = await readEvidenceFileSource(
     input.source.path,
@@ -242,8 +210,8 @@ const inspectFileView = async (
   const fileLookup: EvidenceLookup = (evidenceId) =>
     evidenceId === id ? admitted.value : lookup?.(evidenceId);
   const projected = pagesFormatRecords(input.view)
-    ? await inspectFormatRecordPage(retained, fileLookup, budgetBytes, options)
-    : projectReadyAnalysisView(retained, fileLookup, budgetBytes);
+    ? await inspectFormatRecordPage(retained, fileLookup, options)
+    : inspectAnalysisViewValidated(retained, fileLookup);
   await dispatchQueuedInterrupts();
   if (!projected.ok) return projected;
   return cancelledFileViewResult(projected, options.signal, projected.value);
@@ -253,7 +221,6 @@ const inspectFileView = async (
 const inspectBundleView = async (
   input: InspectAnalysisViewInput,
   bundlePath: string,
-  budgetBytes: number,
   { resources, signal }: EvidenceFileReadOptions,
 ): Promise<Result<Evidence, AnalysisError>> => {
   if (input.source.kind !== "retained-evidence")
@@ -286,10 +253,9 @@ const inspectBundleView = async (
       : undefined,
   );
   if (!admitted.ok) return admitted;
-  const projected = projectReadyAnalysisView(
+  const projected = inspectAnalysisViewValidated(
     { source: input.source, view: input.view },
     (id) => admitted.value.records.find((record) => record.evidence_id === id),
-    budgetBytes,
   );
   await dispatchQueuedInterrupts();
   if (!projected.ok) return projected;
@@ -328,22 +294,10 @@ const cancelledFileViewResult = <T>(
   );
 };
 
-/**
- * Project a parsed request whose selected source is inline or retained.
- * `agentBudgetSeed` is the adapter's captured launch seed, which with a
- * runtime override sizes an evidence-json page.
- */
+/** Project a parsed request whose selected source is inline or retained. */
 export const inspectAnalysisViewValidated = (
   input: ReadyAnalysisViewInput,
   lookup?: EvidenceLookup,
-  agentBudgetSeed?: string,
-): Result<Evidence, AnalysisError> =>
-  projectReadyAnalysisView(input, lookup, viewBudgetBytes(agentBudgetSeed));
-
-const projectReadyAnalysisView = (
-  input: ReadyAnalysisViewInput,
-  lookup: EvidenceLookup | undefined,
-  budgetBytes: number,
 ): Result<Evidence, AnalysisError> => {
   const projection = prepareAnalysisViewProjection(input.view);
   if (input.source.kind === "inline") {
@@ -352,78 +306,32 @@ const projectReadyAnalysisView = (
   }
   const resolved = resolveAnalysisViewSource(input.source, lookup);
   if (!resolved.ok) return resolved;
-  return projectResolvedAnalysisView(
-    input,
-    projection,
-    resolved.value,
-    budgetBytes,
-  );
+  return projectResolvedAnalysisView(input, projection, resolved.value);
 };
 
-/**
- * Keep payload ownership separate from this delivery's display-only subject.
- * An evidence-json page whose `limit` is omitted is the largest whose view
- * Evidence fits `budgetBytes` of compact JSON.
- */
+/** Keep payload ownership separate from this delivery's display-only subject. */
 const projectResolvedAnalysisView = (
   input: ReadyAnalysisViewInput,
   projection: ReturnType<typeof prepareAnalysisViewProjection>,
   parent: Evidence,
-  budgetBytes: number,
-  {
-    selectedTarget,
-    formatRecordPage,
-  }: {
-    readonly selectedTarget?: EvidenceSubjectTarget | undefined;
-    readonly formatRecordPage?: AnalysisViewParent["formatRecordPage"];
-  } = {},
+  selectedTarget?: EvidenceSubjectTarget,
+  formatRecordPage?: AnalysisViewParent["formatRecordPage"],
 ): Result<Evidence, AnalysisError> => {
   const presentation =
     selectedTarget === undefined
       ? parent
       : rebindEvidenceToTargetPath(parent, selectedTarget);
-  const viewParent = {
+  const projected = projection.project({
     ...analysisViewParentOf(parent, presentation),
     ...(formatRecordPage === undefined ? {} : { formatRecordPage }),
-  };
-  const project = (pageBytes: number): Result<Evidence, AnalysisError> => {
-    const projected = projection.project(viewParent, pageBytes);
-    if (!projected.ok) return projected;
-    const identity = validateAnalysisViewSubject(
-      parent.subject,
-      projected.value.artifact?.sha256,
-    );
-    if (!identity.ok) return identity;
-    return ok(createAnalysisViewEvidence(input, presentation, projected.value));
-  };
-  return input.view.kind === "evidence-json" && input.view.limit === undefined
-    ? evidenceJsonPageWithin(budgetBytes, project)
-    : project(budgetBytes);
-};
-
-/**
- * The largest evidence-json page whose view Evidence fits `budgetBytes`. The
- * Evidence around the page (identity, subject, source, coverage) is measured,
- * not estimated: a page over the budget shrinks by its excess and is
- * projected again, which settles once its coverage digits stop changing.
- * When that Evidence alone leaves no room, the page holds one character, over
- * the budget, so paging still progresses.
- */
-const evidenceJsonPageWithin = (
-  budgetBytes: number,
-  project: (pageBytes: number) => Result<Evidence, AnalysisError>,
-): Result<Evidence, AnalysisError> => {
-  let pageBytes = budgetBytes;
-  for (;;) {
-    const page = project(pageBytes);
-    if (!page.ok) return page;
-    const excess = jsonValueByteLength(page.value) - budgetBytes;
-    if (excess <= 0 || pageBytes === 1) return page;
-    const { text } = page.value.normalized_result as { readonly text: string };
-    // Escaped text bytes, less the string's quotes.
-    const textBytes = jsonStringByteLength(text) - 2;
-    pageBytes = Math.max(1, Math.min(pageBytes - 1, textBytes - excess));
-  }
+  });
+  if (!projected.ok) return projected;
+  const identity = validateAnalysisViewSubject(
+    parent.subject,
+    projected.value.artifact?.sha256,
+  );
+  if (!identity.ok) return identity;
+  return ok(createAnalysisViewEvidence(input, presentation, projected.value));
 };
 
 /** The projection's view of one parent Evidence, with this delivery's subject. */
@@ -470,8 +378,7 @@ export const summarizeOverBudgetEvidence = (
     { source, view },
     prepareAnalysisViewProjection(view),
     evidence,
-    viewBudgetBytes(undefined),
-    { selectedTarget: evidenceSubjectTarget(evidence.subject) },
+    evidenceSubjectTarget(evidence.subject),
   );
 };
 
@@ -555,8 +462,7 @@ export const projectRetainedAnalysis = (
     { source, view },
     prepareAnalysisViewProjection(view),
     retained.value,
-    viewBudgetBytes(undefined),
-    { selectedTarget: evidenceSubjectTarget(evidence.subject) },
+    evidenceSubjectTarget(evidence.subject),
   );
   if (!projected.ok) projected.error.retainPartialObservation(source);
   return projected;

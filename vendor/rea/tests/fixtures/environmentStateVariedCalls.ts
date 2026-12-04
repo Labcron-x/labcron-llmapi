@@ -4,12 +4,6 @@ import type { JsonValue } from "../../src/domain/jsonValue.js";
 
 type Entity = { readonly [key: string]: JsonValue };
 
-const bundle = (id: number, name: string, order: number | string): Entity => ({
-  id,
-  name,
-  order,
-});
-
 /** Two contact updates, the second sending only the email the first sent with a name and a city. */
 export const FEWER_MEMBERS_ROWS: readonly TimedCaptureRow[] = (() => {
   const contact = (
@@ -53,6 +47,11 @@ export const FEWER_MEMBERS_ROWS: readonly TimedCaptureRow[] = (() => {
 
 /** Bundle creates: the first sends its order, the second leaves it to the application, which numbers it next. */
 export const NUMBERED_UNLESS_SENT_ROWS: readonly TimedCaptureRow[] = (() => {
+  const bundle = (id: number, name: string, order: number): Entity => ({
+    id,
+    name,
+    order,
+  });
   const [alpha, bravo] = [bundle(1, "Alpha", 0), bundle(2, "Bravo", 1)];
   const [charlie, delta] = [bundle(3, "Charlie", 5), bundle(4, "Delta", 6)];
   return [
@@ -119,6 +118,11 @@ export const DONE_MIXED_ROWS: readonly TimedCaptureRow[] = DONE_CLOCK_ROWS.map(
 
 /** Bundles numbered unless an order is sent: 2 left out, 9 and 4 sent, the 9 deleted, then one left out the application numbers 5. */
 export const SENT_THEN_DELETED_ROWS: readonly TimedCaptureRow[] = (() => {
+  const bundle = (id: number, name: string, order: number): Entity => ({
+    id,
+    name,
+    order,
+  });
   const seeds = [bundle(1, "Alpha", 0), bundle(2, "Bravo", 1)];
   const [charlie, delta, echo, foxtrot] = [
     bundle(3, "Charlie", 2),
@@ -194,6 +198,11 @@ export const PUT_CLEARS_ROWS: readonly TimedCaptureRow[] = (() => {
 
 /** Bundle creates the other way round: the first leaves its order to the application, the second sends one. */
 export const NUMBERED_THEN_SENT_ROWS: readonly TimedCaptureRow[] = (() => {
+  const bundle = (id: number, name: string, order: number): Entity => ({
+    id,
+    name,
+    order,
+  });
   const [alpha, bravo] = [bundle(1, "Alpha", 0), bundle(2, "Bravo", 1)];
   const [charlie, delta] = [bundle(3, "Charlie", 2), bundle(4, "Delta", 9)];
   return [
@@ -277,6 +286,11 @@ export const CLEARED_THEN_KEPT_ROWS = ownerPuts(true);
 
 /** Bundle creates: the first sends order 5, the second leaves it out and the application stores 5, the third leaves it out and gets 6. */
 export const DEFAULT_THEN_NUMBERED_ROWS: readonly TimedCaptureRow[] = (() => {
+  const bundle = (id: number, name: string, order: number): Entity => ({
+    id,
+    name,
+    order,
+  });
   const [alpha, bravo] = [bundle(1, "Alpha", 0), bundle(2, "Bravo", 1)];
   const [charlie, delta, echo] = [
     bundle(3, "Charlie", 5),
@@ -377,6 +391,11 @@ export const OWNER_CLEARED_THEN_NAMED_ROWS = ownerReferencePuts(true);
 
 /** Bundle creates with a string order: the first leaves it out and the application numbers it "2", the second sends "" and stores it. */
 export const NUMBERED_THEN_BLANK_ROWS: readonly TimedCaptureRow[] = (() => {
+  const bundle = (id: number, name: string, order: string): Entity => ({
+    id,
+    name,
+    order,
+  });
   const [alpha, bravo] = [bundle(1, "Alpha", "0"), bundle(2, "Bravo", "1")];
   const [charlie, delta] = [bundle(3, "Charlie", "2"), bundle(4, "Delta", "")];
   return [
@@ -395,6 +414,11 @@ export const NUMBERED_THEN_BLANK_ROWS: readonly TimedCaptureRow[] = (() => {
 /** Bundle creates: the first sends order 9 and is deleted, the second leaves it out and the application numbers it 2. */
 export const SENT_DELETED_THEN_NUMBERED_ROWS: readonly TimedCaptureRow[] =
   (() => {
+    const bundle = (id: number, name: string, order: number): Entity => ({
+      id,
+      name,
+      order,
+    });
     const [alpha, bravo] = [bundle(1, "Alpha", 0), bundle(2, "Bravo", 1)];
     const [charlie, delta] = [bundle(3, "Charlie", 9), bundle(4, "Delta", 2)];
     return [
@@ -414,6 +438,11 @@ export const SENT_DELETED_THEN_NUMBERED_ROWS: readonly TimedCaptureRow[] =
 
 /** Bundles numbered per project: a create in project 1 sends order 9, one in project 2 leaves it out and gets 1. */
 export const SENT_IN_ANOTHER_PROJECT_ROWS: readonly TimedCaptureRow[] = (() => {
+  const bundle = (id: number, name: string, order: number): Entity => ({
+    id,
+    name,
+    order,
+  });
   const [alpha, bravo] = [bundle(1, "Alpha", 0), bundle(2, "Bravo", 0)];
   const [charlie, delta] = [bundle(3, "Charlie", 9), bundle(4, "Delta", 1)];
   return [

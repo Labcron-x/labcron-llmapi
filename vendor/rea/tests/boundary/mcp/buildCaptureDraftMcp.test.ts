@@ -16,8 +16,7 @@ import {
   BUILD_REQUEST as REQUEST,
   buildCaptureFakes,
 } from "../../fixtures/buildCaptureFakes.js";
-import { startBuildComputer } from "../../fixtures/buildComputerMcp.js";
-import { callOk } from "../../support/mcp/toolResult.js";
+import { callOk, startBuildComputer } from "../../fixtures/buildComputerMcp.js";
 
 const LIST = "Documents/list.xml";
 const SEED = `<list><cat key="1" name="Dairy"/><cat key="2" name="Bakery"/><item name="milk" cat="1" qty="1"/><item name="bread" cat="2" qty="2"/></list>`;

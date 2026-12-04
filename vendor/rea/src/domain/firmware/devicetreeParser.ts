@@ -19,8 +19,7 @@ export const devicetreeLimitFailure = (
 ): ParseFailureError<"limit"> =>
   decodeLimit(
     DEVICETREE_FORMAT,
-    // The shared limit projection owns recovery, including whether this limit can still be raised.
-    `Devicetree exceeds ${limit} (${String(maximum)}).`,
+    `Devicetree exceeds ${limit} (${String(maximum)}); raise that caller-selected limit within its schema ceiling or select a smaller blob.`,
     { name: limit, maximum },
   );
 
@@ -119,6 +118,7 @@ export const parseDevicetree = (
   >();
   const nodes: Devicetree["nodes"] = [];
   const stack: { node: Devicetree["nodes"][number]; children: boolean }[] = [];
+  const paths = new Set<string>();
   let properties = 0,
     finished = false;
   cursor = header.off_dt_struct;
@@ -162,7 +162,8 @@ export const parseDevicetree = (
       const path = parent
         ? `${parent.node.path === "/" ? "" : parent.node.path}/${name.value}`
         : "/";
-      if (propertiesByPath.has(path)) malformed("Duplicate FDT node path");
+      if (paths.has(path)) malformed("Duplicate FDT node path");
+      paths.add(path);
       const node = {
         path,
         parent: parent?.node.path ?? null,
@@ -259,6 +260,7 @@ export const parseDevicetree = (
     } else if (token !== 4) malformed(`Unknown FDT token ${token}`);
   }
   if (!finished) malformed("Missing FDT_END");
+  const byPath = new Map(nodes.map((n) => [n.path, n]));
   const prop = (path: string, name: string) =>
     propertiesByPath.get(path)?.get(name);
   const singleString = (path: string, name: string) => {
@@ -317,20 +319,6 @@ export const parseDevicetree = (
     for (const handle of declared)
       if (handle !== 0 && handle !== 0xffffffff) {
         const existing = handles.get(handle);
-        // A handle claimed by another node leaves both declarations unresolved, and the
-        // reader says which pair it refused rather than dropping the reference silently.
-        if (
-          unambiguous &&
-          existing !== undefined &&
-          existing !== null &&
-          existing !== node.path
-        ) {
-          // Both paths appear in the sentence, so both are charged.
-          admit((existing.length + node.path.length) * 2 + 256);
-          limitations.push(
-            `phandle 0x${handle.toString(16)} is declared by both ${existing} and ${node.path}; references to it are unresolved.`,
-          );
-        }
         handles.set(
           handle,
           unambiguous && (existing === undefined || existing === node.path)
@@ -403,7 +391,6 @@ export const parseDevicetree = (
         });
       }
     }
-  const aliasNames = propertiesByPath.get("/aliases")?.keys() ?? [];
   const report: Devicetree = {
     artifact,
     header,
@@ -416,9 +403,9 @@ export const parseDevicetree = (
       model: singleString("/", "model"),
       bootargs: singleString("/chosen", "bootargs"),
       stdout_path: singleString("/chosen", "stdout-path"),
-      aliases: Array.from(aliasNames, (name) => ({
-        name,
-        path: singleString("/aliases", name),
+      aliases: (byPath.get("/aliases")?.properties ?? []).map((p) => ({
+        name: p.name,
+        path: singleString("/aliases", p.name),
       })),
     },
     coverage: {

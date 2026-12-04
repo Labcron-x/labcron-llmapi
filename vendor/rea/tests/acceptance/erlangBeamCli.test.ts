@@ -12,19 +12,11 @@ import {
 } from "../../src/erlang/Beam.fixture.js";
 import { connectLocalToolsMcp } from "../fixtures/localToolsMcp.js";
 import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
-import { cliTest, type TestCli } from "../support/cli/cliFixture.js";
+import { cliTest } from "../support/cli/cliFixture.js";
 
 const completeBeamEvidenceSchema = toolContract(
   "inspect_erlang_beam",
 ).outputSchema.safeExtend({ normalized_result: erlangBeamSchema });
-
-const inspectBeam = async (cli: TestCli, path: string) => {
-  const result = await cli.run({
-    arguments: ["inspect-erlang-beam", path, "--json"],
-  });
-  expect(result.exitCode, result.stderr).toBe(0);
-  return completeBeamEvidenceSchema.parse(result.json);
-};
 
 const oneAtomBeam = (paddingByte: number): Buffer => {
   const bytes = Buffer.alloc(28);
@@ -174,7 +166,13 @@ cliTest(
     ]) {
       const path = join(root, `${label}.beam`);
       await writeFile(path, bytes);
-      const { normalized_result: report } = await inspectBeam(cli, path);
+      const output = await cli.run({
+        arguments: ["inspect-erlang-beam", path, "--json"],
+      });
+      expect(output.exitCode, output.stderr).toBe(0);
+      const report = completeBeamEvidenceSchema.parse(
+        output.json,
+      ).normalized_result;
       const reply = await call("inspect_erlang_beam", { path });
       expect(reply.isError, JSON.stringify(reply)).not.toBe(true);
       expect(
@@ -223,7 +221,13 @@ cliTest(
     repeated.writeUInt32BE(repeated.length - 8, 4);
     const path = join(root, "repeated.beam");
     await writeFile(path, repeated);
-    const { normalized_result: report } = await inspectBeam(cli, path);
+    const result = await cli.run({
+      arguments: ["inspect-erlang-beam", path, "--json"],
+    });
+    expect(result.exitCode, result.stderr).toBe(0);
+    const report = completeBeamEvidenceSchema.parse(
+      result.json,
+    ).normalized_result;
     expect(report.module).toBe("rea_beam_fixture");
     expect(report.exports).toContainEqual({
       function_index: 2,
@@ -258,8 +262,15 @@ cliTest(
     await writeFile(controlPath, controlBytes);
     await writeFile(extendedPath, extendedBytes);
 
-    const control = await inspectBeam(cli, controlPath);
-    const extended = await inspectBeam(cli, extendedPath);
+    const inspect = async (path: string) => {
+      const result = await cli.run({
+        arguments: ["inspect-erlang-beam", path, "--json"],
+      });
+      expect(result.exitCode, result.stderr).toBe(0);
+      return completeBeamEvidenceSchema.parse(result.json);
+    };
+    const control = await inspect(controlPath);
+    const extended = await inspect(extendedPath);
     // Golden facts from beam_lib:chunks/2 on the compiler-produced OTP 29 file.
     expect(control.normalized_result.module).toBe("rea_beam_fixture");
     expect(control.normalized_result.atoms?.map((atom) => atom.name)).toEqual([
@@ -333,8 +344,15 @@ cliTest(
     await writeFile(cleanPath, oneAtomBeam(0));
     await writeFile(paddedPath, oneAtomBeam(0x7f));
 
-    const clean = await inspectBeam(cli, cleanPath);
-    const padded = await inspectBeam(cli, paddedPath);
+    const inspect = async (path: string) => {
+      const result = await cli.run({
+        arguments: ["inspect-erlang-beam", path, "--json"],
+      });
+      expect(result.exitCode, result.stderr).toBe(0);
+      return completeBeamEvidenceSchema.parse(result.json);
+    };
+    const clean = await inspect(cleanPath);
+    const padded = await inspect(paddedPath);
     expect(padded.normalized_result.module).toBe("m");
     expect(padded.normalized_result.chunks).toEqual(
       clean.normalized_result.chunks,
@@ -357,7 +375,13 @@ cliTest(
     // Move one byte of alignment padding into the AtU8 payload.
     bytes.writeUInt32BE(7, 16);
     await writeFile(path, bytes);
-    const { normalized_result: report } = await inspectBeam(cli, path);
+    const result = await cli.run({
+      arguments: ["inspect-erlang-beam", path, "--json"],
+    });
+    expect(result.exitCode, result.stderr).toBe(0);
+    const report = completeBeamEvidenceSchema.parse(
+      result.json,
+    ).normalized_result;
     expect(report).toMatchObject({
       module: "m",
       chunks: [{ name: "AtU8", payload: { location: { bytes: 7 } } }],
@@ -387,8 +411,15 @@ cliTest(
     await writeFile(controlPath, formBytes);
     await writeFile(trailingPath, Buffer.concat([formBytes, trailer]));
 
-    const control = await inspectBeam(cli, controlPath);
-    const trailing = await inspectBeam(cli, trailingPath);
+    const inspect = async (path: string) => {
+      const result = await cli.run({
+        arguments: ["inspect-erlang-beam", path, "--json"],
+      });
+      expect(result.exitCode, result.stderr).toBe(0);
+      return completeBeamEvidenceSchema.parse(result.json);
+    };
+    const control = await inspect(controlPath);
+    const trailing = await inspect(trailingPath);
     expect(trailing.normalized_result.form).toEqual(
       control.normalized_result.form,
     );

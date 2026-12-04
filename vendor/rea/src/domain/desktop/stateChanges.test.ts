@@ -5,25 +5,6 @@ import { diffNamedMembers, diffStateViews } from "./stateChanges.js";
 import { keyfileView } from "./stateFormats.js";
 import { locatePointer, resolvePointer } from "./viewPointer.js";
 
-const xmlArchive = (
-  name: string,
-  sha256: string,
-  root: JsonValue,
-): JsonValue => ({
-  entries: [
-    {
-      name,
-      size: 1,
-      sha256,
-      format: "xml",
-      view: { root, truncated: false },
-      view_error: null,
-    },
-  ],
-  entry_count: 1,
-  truncated: false,
-});
-
 describe("diffStateViews", () => {
   it("reports added and removed lines as a multiset", () => {
     const difference = diffStateViews(
@@ -484,12 +465,23 @@ describe("diffStateViews zip member pairing", () => {
       attributes,
       children: [],
     });
-    const archive = (items: JsonValue[]): JsonValue =>
-      xmlArchive("list.xml", String(items.length), {
-        name: "list",
-        attributes: {},
-        children: items,
-      });
+    const archive = (items: JsonValue[]): JsonValue => ({
+      entries: [
+        {
+          name: "list.xml",
+          size: 1,
+          sha256: String(items.length),
+          format: "xml",
+          view: {
+            root: { name: "list", attributes: {}, children: items },
+            truncated: false,
+          },
+          view_error: null,
+        },
+      ],
+      entry_count: 1,
+      truncated: false,
+    });
 
     const difference = diffStateViews(
       "zip",
@@ -520,12 +512,27 @@ describe("diffStateViews zip member pairing by identity", () => {
       attributes,
       children: [],
     });
-    const archive = (color: string): JsonValue =>
-      xmlArchive("list.xml", color, {
-        name: "list",
-        attributes: {},
-        children: [item({ color, id: "1" }), item({ id: "2" })],
-      });
+    const archive = (color: string): JsonValue => ({
+      entries: [
+        {
+          name: "list.xml",
+          size: 1,
+          sha256: color,
+          format: "xml",
+          view: {
+            root: {
+              name: "list",
+              attributes: {},
+              children: [item({ color, id: "1" }), item({ id: "2" })],
+            },
+            truncated: false,
+          },
+          view_error: null,
+        },
+      ],
+      entry_count: 1,
+      truncated: false,
+    });
 
     expect(
       diffStateViews("zip", archive("red"), archive("green")),
@@ -541,15 +548,30 @@ describe("diffStateViews zip member pairing by identity", () => {
   });
 
   it("counts every attribute of an identified element, so a selector it shares names nothing removed", () => {
-    const archive = (first: string, second: string): JsonValue =>
-      xmlArchive("list.xml", first, {
-        name: "list",
-        attributes: {},
-        children: [
-          { name: "item", attributes: { id: "1", color: first } },
-          { name: "item", attributes: { color: second } },
-        ],
-      });
+    const archive = (first: string, second: string): JsonValue => ({
+      entries: [
+        {
+          name: "list.xml",
+          size: 1,
+          sha256: first,
+          format: "xml",
+          view: {
+            root: {
+              name: "list",
+              attributes: {},
+              children: [
+                { name: "item", attributes: { id: "1", color: first } },
+                { name: "item", attributes: { color: second } },
+              ],
+            },
+            truncated: false,
+          },
+          view_error: null,
+        },
+      ],
+      entry_count: 1,
+      truncated: false,
+    });
 
     expect(
       diffStateViews("zip", archive("red", "blue"), archive("blue", "red")),
@@ -566,22 +588,37 @@ describe("diffStateViews zip member pairing by identity", () => {
   });
 
   it("keys an Inkscape group by its label when an identified group shares its fill", () => {
-    const archive = (transform: string): JsonValue =>
-      xmlArchive("poster.svg", transform, {
-        name: "svg",
-        attributes: {},
-        children: [
-          {
-            name: "g",
-            attributes: {
-              fill: "red",
-              "inkscape:label": "note",
-              transform,
+    const archive = (transform: string): JsonValue => ({
+      entries: [
+        {
+          name: "poster.svg",
+          size: 1,
+          sha256: transform,
+          format: "xml",
+          view: {
+            root: {
+              name: "svg",
+              attributes: {},
+              children: [
+                {
+                  name: "g",
+                  attributes: {
+                    fill: "red",
+                    "inkscape:label": "note",
+                    transform,
+                  },
+                },
+                { name: "g", attributes: { fill: "red", id: "layer" } },
+              ],
             },
+            truncated: false,
           },
-          { name: "g", attributes: { fill: "red", id: "layer" } },
-        ],
-      });
+          view_error: null,
+        },
+      ],
+      entry_count: 1,
+      truncated: false,
+    });
 
     expect(
       diffStateViews("zip", archive("scale(1)"), archive("scale(2)")),

@@ -1,4 +1,3 @@
-import type { z } from "zod";
 import { FLUTTER_PROVIDER_IDENTITY } from "./FlutterProviderIdentity.js";
 import {
   artifactFileCancellationCause,
@@ -40,7 +39,6 @@ import {
   dartPoolPolicy,
   type DartPoolBudget,
   type DartPoolPolicy,
-  type flutterResultSchemas,
   type FlutterRequest,
 } from "../domain/flutter/flutterBuildAnalysis.js";
 import {
@@ -146,34 +144,49 @@ interface OwnedSnapshot {
   readonly sha256: string;
 }
 
-type AbiFacts = z.output<
-  (typeof flutterResultSchemas)["identify_flutter_build"]
->["abis"][number];
-type LibraryFacts = Omit<AbiFacts, "abi"> & {
-  readonly buildIdFailures: readonly string[];
-};
+interface LibraryFacts {
+  readonly libapp: {
+    present: boolean;
+    bytes: number | null;
+    sha256: string | null;
+    elfHeaderValid: boolean | null;
+    sources: number;
+    candidates: readonly string[];
+  };
+  readonly libflutter: {
+    present: boolean;
+    bytes: number | null;
+    sha256: string | null;
+    buildId: string | null;
+    buildIdCandidates: readonly string[];
+    buildIdFailures: readonly string[];
+    dartVersion: string | null;
+    dartVersionCapped: boolean;
+    toolchainLines: readonly string[];
+    toolchainCapped: boolean;
+  };
+}
 
 const emptyFacts = (): LibraryFacts => ({
-  buildIdFailures: [],
   libapp: {
     present: false,
     bytes: null,
     sha256: null,
-    elf_header_valid: null,
-    snapshot_hash_sources: 0,
-    snapshot_hash_candidates: [],
-    snapshot_hash: null,
+    elfHeaderValid: null,
+    sources: 0,
+    candidates: [],
   },
   libflutter: {
     present: false,
     bytes: null,
     sha256: null,
-    build_id: null,
-    build_id_candidates: [],
-    dart_version: null,
-    dart_version_capped: false,
-    toolchain_lines: [],
-    toolchain_capped: false,
+    buildId: null,
+    buildIdCandidates: [],
+    buildIdFailures: [],
+    dartVersion: null,
+    dartVersionCapped: false,
+    toolchainLines: [],
+    toolchainCapped: false,
   },
 });
 
@@ -1052,13 +1065,11 @@ export class FlutterBuildProvider {
             present: true,
             bytes,
             sha256: digest,
-            elf_header_valid:
+            elfHeaderValid:
               readElfHeader(headerPrefix.subarray(0, headerBytes), bytes)
                 .header !== undefined,
-            snapshot_hash_sources: scan.sources,
-            snapshot_hash_candidates: [...scan.candidates],
-            snapshot_hash:
-              scan.candidates.length === 1 ? scan.candidates[0]! : null,
+            sources: scan.sources,
+            candidates: scan.candidates,
           },
         });
       } else {
@@ -1071,26 +1082,48 @@ export class FlutterBuildProvider {
         await this.releaseResource(snapshot.root, engineFile!);
         facts.set(abi, {
           ...current,
-          buildIdFailures: buildIds.failures.map((failure) => failure.reason),
           libflutter: {
             present: true,
             bytes,
             sha256: digest,
-            build_id:
+            buildId:
               buildIds.failures.length === 0 && buildIds.candidates.length === 1
                 ? buildIds.candidates[0]!
                 : null,
-            build_id_candidates: [...buildIds.candidates],
-            dart_version: labeled.dartVersion,
-            dart_version_capped: labeled.dartVersionCapped,
-            toolchain_lines: [...labeled.toolchainLines],
-            toolchain_capped: labeled.toolchainCapped,
+            buildIdCandidates: buildIds.candidates,
+            buildIdFailures: buildIds.failures.map((failure) => failure.reason),
+            ...labeled,
           },
         });
       }
     }
     const abis = [...facts.entries()]
-      .map(([abi, { libapp, libflutter }]) => ({ abi, libapp, libflutter }))
+      .map(([abi, value]) => ({
+        abi,
+        libapp: {
+          present: value.libapp.present,
+          bytes: value.libapp.bytes,
+          sha256: value.libapp.sha256,
+          elf_header_valid: value.libapp.elfHeaderValid,
+          snapshot_hash_sources: value.libapp.sources,
+          snapshot_hash_candidates: [...value.libapp.candidates],
+          snapshot_hash:
+            value.libapp.candidates.length === 1
+              ? value.libapp.candidates[0]!
+              : null,
+        },
+        libflutter: {
+          present: value.libflutter.present,
+          bytes: value.libflutter.bytes,
+          sha256: value.libflutter.sha256,
+          build_id: value.libflutter.buildId,
+          build_id_candidates: [...value.libflutter.buildIdCandidates],
+          dart_version: value.libflutter.dartVersion,
+          dart_version_capped: value.libflutter.dartVersionCapped,
+          toolchain_lines: [...value.libflutter.toolchainLines],
+          toolchain_capped: value.libflutter.toolchainCapped,
+        },
+      }))
       .sort((left, right) => compareUnicodeCodePoints(left.abi, right.abi));
     const flutterDetected = abis.some((entry) => entry.libapp.present);
     const partial =
@@ -1106,8 +1139,8 @@ export class FlutterBuildProvider {
       ) ||
       [...facts.values()].some(
         (value) =>
-          value.buildIdFailures.length > 0 ||
-          value.libflutter.build_id_candidates.length > 1,
+          value.libflutter.buildIdFailures.length > 0 ||
+          value.libflutter.buildIdCandidates.length > 1,
       );
     return ok(
       createAnalysisExecution(
@@ -1127,10 +1160,10 @@ export class FlutterBuildProvider {
             "Unlabeled Dart version values are identified by their printable-string shape, not a symbol or other source identity; a matching unrelated string may be reported and a null value means no supported pattern was found",
             "Engine build IDs come only from ELF-declared PT_NOTE/SHT_NOTE records; conflicting or incompletely examined notes preserve candidates and report partial coverage",
             ...[...facts].flatMap(([abi, value]) => [
-              ...value.buildIdFailures.map(
+              ...value.libflutter.buildIdFailures.map(
                 (reason) => `lib/${abi}/libflutter.so: ${reason}`,
               ),
-              ...(value.libflutter.build_id_candidates.length > 1
+              ...(value.libflutter.buildIdCandidates.length > 1
                 ? [`lib/${abi}/libflutter.so has conflicting GNU build IDs`]
                 : []),
             ]),

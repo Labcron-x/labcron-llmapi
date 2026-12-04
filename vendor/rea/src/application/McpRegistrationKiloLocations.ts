@@ -1,7 +1,6 @@
 import { dirname, join, relative } from "node:path";
 import { err, ok, type Result } from "../domain/result.js";
 import { ConfigurationError } from "../domain/configurationErrors.js";
-import { isPathWithinRoot } from "../domain/localPath.js";
 import {
   directoryFiles,
   kiloExplicitDirectory,
@@ -15,7 +14,10 @@ import {
   type KiloFileLayer,
   type KiloLocationContext,
 } from "./KiloClientLocation.js";
-import { resolveKiloRegistrationWorktree } from "./McpRegistrationGit.js";
+import {
+  resolveKiloRegistrationWorktree,
+  pathWithin,
+} from "./McpRegistrationGit.js";
 import {
   selectedPath,
   rootContext,
@@ -96,9 +98,7 @@ export const kiloProjectLocation = async (
     if (!exists.ok) return exists;
     layers.push({
       path: explicit,
-      authority: isPathWithinRoot(worktree.root, explicit)
-        ? "project"
-        : "readonly",
+      authority: pathWithin(worktree.root, explicit) ? "project" : "readonly",
     });
   }
   // ConfigPaths.files reverses nearest-first [jsonc,json] matches, first Kilo then OpenCode.
@@ -142,9 +142,7 @@ export const kiloProjectLocation = async (
   if (custom !== undefined)
     directories.push({
       path: custom,
-      authority: isPathWithinRoot(worktree.root, custom)
-        ? "project"
-        : "readonly",
+      authority: pathWithin(worktree.root, custom) ? "project" : "readonly",
     });
   const directoryLayers = await directoryFiles(directories, custom);
   if (!directoryLayers.ok) return directoryLayers;

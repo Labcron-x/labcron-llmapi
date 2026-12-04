@@ -10,25 +10,6 @@ export async function verifyPackageInstall({
   environment,
   commands,
 }) {
-  const readInstalledCapability = async (installedPrefix) => {
-    const capabilityUrl = pathToFileURL(
-      join(
-        installedPrefix,
-        "lib/node_modules/rea-agents/dist/process/capture/ProcessCaptureCapability.js",
-      ),
-    ).href;
-    const { stdout } = await commands.exec(
-      process.execPath,
-      [
-        "--input-type=module",
-        "--eval",
-        `const { probeProcessCaptureCapability } = await import(${JSON.stringify(capabilityUrl)}); process.stdout.write(JSON.stringify(await probeProcessCaptureCapability()));`,
-      ],
-      { env: environment },
-    );
-    return JSON.parse(stdout);
-  };
-
   await commands.execNpm(
     [
       "install",
@@ -52,7 +33,25 @@ export async function verifyPackageInstall({
     )
   )
     throw new Error("packaged rea-agents alias did not expose setup");
-  const processCaptureCapability = await readInstalledCapability(prefix);
+  const processCaptureCapabilityUrl = pathToFileURL(
+    join(
+      prefix,
+      "lib/node_modules/rea-agents/dist/process/capture/ProcessCaptureCapability.js",
+    ),
+  ).href;
+  const processCaptureCapability = JSON.parse(
+    (
+      await commands.exec(
+        process.execPath,
+        [
+          "--input-type=module",
+          "--eval",
+          `const { probeProcessCaptureCapability } = await import(${JSON.stringify(processCaptureCapabilityUrl)}); process.stdout.write(JSON.stringify(await probeProcessCaptureCapability()));`,
+        ],
+        { env: environment },
+      )
+    ).stdout,
+  );
   if (processCaptureCapability.available !== true)
     throw new Error(
       `packaged PTY backend failed without lifecycle scripts: ${JSON.stringify(processCaptureCapability)}`,
@@ -81,7 +80,25 @@ export async function verifyPackageInstall({
     ),
     { recursive: true, force: true },
   );
-  const noOptionalCapability = await readInstalledCapability(noOptionalPrefix);
+  const noOptionalCapabilityUrl = pathToFileURL(
+    join(
+      noOptionalPrefix,
+      "lib/node_modules/rea-agents/dist/process/capture/ProcessCaptureCapability.js",
+    ),
+  ).href;
+  const noOptionalCapability = JSON.parse(
+    (
+      await commands.exec(
+        process.execPath,
+        [
+          "--input-type=module",
+          "--eval",
+          `const { probeProcessCaptureCapability } = await import(${JSON.stringify(noOptionalCapabilityUrl)}); process.stdout.write(JSON.stringify(await probeProcessCaptureCapability()));`,
+        ],
+        { env: environment },
+      )
+    ).stdout,
+  );
   if (
     !(await commands.run(noOptionalCli, ["--help"], environment)).includes(
       "setup",

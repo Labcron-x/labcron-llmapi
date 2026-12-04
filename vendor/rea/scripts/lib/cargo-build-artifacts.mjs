@@ -6,7 +6,7 @@
  * instead of reconstructing the path.
  */
 export function cargoExecutableArtifact(messages, targetName) {
-  const executables = new Set();
+  const executables = [];
   for (const line of messages.split("\n")) {
     const text = line.trim();
     if (!text.startsWith("{")) continue;
@@ -23,13 +23,14 @@ export function cargoExecutableArtifact(messages, targetName) {
       message.target.kind.includes("bin") &&
       typeof message.executable === "string"
     )
-      executables.add(message.executable);
+      executables.push(message.executable);
   }
-  if (executables.size !== 1)
+  const unique = [...new Set(executables)];
+  if (unique.length !== 1)
     throw new Error(
-      executables.size === 0
+      unique.length === 0
         ? `Cargo reported no executable for binary target ${targetName}.`
-        : `Cargo reported multiple executables for binary target ${targetName}: ${[...executables].join(", ")}`,
+        : `Cargo reported multiple executables for binary target ${targetName}: ${unique.join(", ")}`,
     );
-  return executables.values().next().value;
+  return unique[0];
 }

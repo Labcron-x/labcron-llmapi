@@ -43,11 +43,6 @@ const fileProjection = (file = source(), nodes = 200, unknowns = 200) => {
   return step.value;
 };
 
-const projectionWithUnknownLimits = (
-  totalUnknowns: number,
-  fileUnknowns: number,
-) => createJavaScriptSemanticGraphProjection({ totalUnknowns, fileUnknowns });
-
 it("bounds unknowns independently of retained nodes and accounts for examined omissions", () => {
   const complete = fileProjection();
   const bounded = fileProjection(source(), 200, 2);
@@ -61,7 +56,10 @@ it("bounds unknowns independently of retained nodes and accounts for examined om
       0,
     ),
   ).toBe(complete.unknowns.length - 2);
-  const projection = projectionWithUnknownLimits(2, 2);
+  const projection = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 2,
+    fileUnknowns: 2,
+  });
   projection.adoptFileProjection(bounded);
   const graph = projection.finish(digest, application);
   expect(graph.coverage).toMatchObject({
@@ -105,7 +103,10 @@ it("keeps unknowns bounded even after their semantic nodes are dropped", () => {
 });
 
 it("enforces per-file and total unknown capacities across transferred files", () => {
-  const projection = projectionWithUnknownLimits(3, 2);
+  const projection = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 3,
+    fileUnknowns: 2,
+  });
   for (const path of ["a.js", "b.js", "c.js"]) {
     const capacity = projection.remainingFileCapacity();
     const file = source(path);
@@ -150,7 +151,10 @@ it("enforces per-file and total unknown capacities across transferred files", ()
 });
 
 it("names only the unknown ceiling that stopped retention", () => {
-  const perFile = projectionWithUnknownLimits(50, 2);
+  const perFile = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 50,
+    fileUnknowns: 2,
+  });
   perFile.projectFile(source(), analyzeJavaScriptSemantics(text));
   const perFileGraph = perFile.finish(digest, application);
   expect(perFileGraph.limitations.join("\n")).toContain(
@@ -168,7 +172,10 @@ it("names only the unknown ceiling that stopped retention", () => {
     ]),
   );
 
-  const total = projectionWithUnknownLimits(2, 50);
+  const total = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 2,
+    fileUnknowns: 50,
+  });
   total.projectFile(source(), analyzeJavaScriptSemantics(text));
   const totalLimitation = total
     .finish(digest, application)
@@ -176,7 +183,10 @@ it("names only the unknown ceiling that stopped retention", () => {
   expect(totalLimitation).toContain("max_semantic_unknowns is 2");
   expect(totalLimitation).not.toContain("max_semantic_unknowns_per_file is 50");
 
-  const unavailable = projectionWithUnknownLimits(20, 2);
+  const unavailable = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 20,
+    fileUnknowns: 2,
+  });
   unavailable.recordUnavailableFile(
     source(),
     "Source unavailable",
@@ -193,7 +203,10 @@ it("names only the unknown ceiling that stopped retention", () => {
 });
 
 it("rejects excess transferred unknowns before adopting any file facts", () => {
-  const projection = projectionWithUnknownLimits(1, 1);
+  const projection = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 1,
+    fileUnknowns: 1,
+  });
   const before = projection.remainingFileCapacity();
   expect(() => projection.adoptFileProjection(fileProjection())).toThrow(
     "Transferred semantic unknowns exceed",
@@ -202,7 +215,10 @@ it("rejects excess transferred unknowns before adopting any file facts", () => {
 });
 
 it("bounds unavailable-file frontiers through the same owner", () => {
-  const projection = projectionWithUnknownLimits(2, 2);
+  const projection = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 2,
+    fileUnknowns: 2,
+  });
   projection.recordUnavailableFile(
     source(),
     "Source unavailable",
@@ -278,8 +294,14 @@ it("preserves omission-free graph identity and refuses contradictory omission co
 });
 
 it("applies the same unknown admission in direct and transferred construction", () => {
-  const direct = projectionWithUnknownLimits(3, 2);
-  const transferred = projectionWithUnknownLimits(3, 2);
+  const direct = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 3,
+    fileUnknowns: 2,
+  });
+  const transferred = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 3,
+    fileUnknowns: 2,
+  });
   for (const name of ["a.js", "b.js"]) {
     const file = source(name);
     direct.projectFile(file, analyzeJavaScriptSemantics(text));
@@ -302,7 +324,10 @@ it("bounds reads within unmodeled nested operator operands", () => {
   const bounded = fileProjection(source("app.js", body), 200, 1);
   expect(bounded.unknowns.length).toBeLessThanOrEqual(1);
   expect(bounded.omittedUnknownOccurrences?.length).toBeGreaterThan(0);
-  const projection = projectionWithUnknownLimits(1, 1);
+  const projection = createJavaScriptSemanticGraphProjection({
+    totalUnknowns: 1,
+    fileUnknowns: 1,
+  });
   projection.adoptFileProjection(bounded);
   const graph = projection.finish(digest, application);
   expect(graph.coverage.truncated).toBe(true);

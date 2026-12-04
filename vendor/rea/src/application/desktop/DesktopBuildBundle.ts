@@ -63,8 +63,6 @@ const readAptKey = async (path: string): Promise<Buffer> => {
   const refuse = (reason: string, cause?: unknown) =>
     new AnalysisInputError(START, {
       userMessage: `The apt key file ${path} ${reason}.`,
-      remediationAction:
-        "Name an apt key file that is a readable regular file of a signing key's size, then start the build computer again.",
       conformsToInputContract: true,
       ...(cause === undefined ? {} : { cause }),
     });

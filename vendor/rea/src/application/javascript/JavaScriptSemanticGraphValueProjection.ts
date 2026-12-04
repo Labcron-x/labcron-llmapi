@@ -3,7 +3,6 @@ import {
   semanticPropertyPointer,
 } from "../../domain/javascript/javascriptSemanticSlots.js";
 import { digestCanonicalValue } from "../../domain/canonicalDigest.js";
-import { semanticPrimitiveCandidates } from "../../domain/javascript/javascriptSemanticPrimitives.js";
 import type { JavaScriptSemanticBinding } from "../../domain/javascript/javascriptSemanticIr.js";
 import type {
   JavaScriptSemanticProperty,
@@ -97,7 +96,14 @@ const projectInitializerCandidates = (
 };
 
 /** Retain initializer descendants as candidates without asserting the unknown receiver still exists. */
-const projectUnknownInitializer = (input: {
+const projectUnknownInitializer = ({
+  context,
+  binding,
+  initial,
+  unknown,
+  target,
+  path,
+}: {
   context: SemanticFlowProjectionContext;
   binding: JavaScriptSemanticBinding;
   initial: JavaScriptSemanticValue;
@@ -108,15 +114,26 @@ const projectUnknownInitializer = (input: {
   target: ReturnType<typeof semanticPropertySlot>;
   path: readonly string[];
 }): void => {
-  const { context, binding, initial, unknown, target, path } = input;
   if (target === null) return;
-  for (const value of semanticPrimitiveCandidates(initial) ?? []) {
-    const literal = addLiteralDefinition(
-      input,
+  const values =
+    initial.status === "literal"
+      ? [initial.value]
+      : initial.status === "union"
+        ? initial.values
+        : [];
+  for (const value of values) {
+    const literal = addLiteralNode(
+      context,
+      binding,
       value,
       `property:${semanticPropertyPointer(path)}`,
-      "candidate",
     );
+    addSemanticGraphRelation(context.state, {
+      source: literal,
+      target,
+      relation: "defines",
+      resolution: "candidate",
+    });
     if (literal !== null)
       addSemanticGraphUnknown(context.state, {
         node_id: literal.node_id,
@@ -176,11 +193,24 @@ const projectValue = (input: ValueProjectionInput): void => {
   const role =
     path.length === 0 ? "binding" : `property:${semanticPropertyPointer(path)}`;
   if (target === null) return;
-  if (value.status === "literal")
-    addLiteralDefinition(input, value.value, role, "resolved");
-  else if (value.status === "union")
-    for (const primitive of value.values)
-      addLiteralDefinition(input, primitive, role, "candidate");
+  if (value.status === "literal") {
+    const literal = addLiteralNode(context, binding, value.value, role);
+    addSemanticGraphRelation(context.state, {
+      source: literal,
+      target,
+      relation: "defines",
+      resolution: "resolved",
+    });
+  } else if (value.status === "union")
+    for (const primitive of value.values) {
+      const literal = addLiteralNode(context, binding, primitive, role);
+      addSemanticGraphRelation(context.state, {
+        source: literal,
+        target,
+        relation: "defines",
+        resolution: "candidate",
+      });
+    }
   else if (value.status === "object" || value.status === "array") {
     const container = semanticContainer(value);
     for (const property of container.slots) {
@@ -248,22 +278,18 @@ const projectValue = (input: ValueProjectionInput): void => {
   }
 };
 
-const addLiteralDefinition = (
-  {
-    context,
-    binding,
-    target,
-  }: Pick<ValueProjectionInput, "context" | "binding" | "target">,
+const addLiteralNode = (
+  context: SemanticFlowProjectionContext,
+  binding: JavaScriptSemanticBinding,
   value: string | number | boolean | null,
   role: string,
-  resolution: "resolved" | "candidate",
 ) => {
   const encodedValue = JSON.stringify(value);
   const valueDigest = `value-sha256:${digestCanonicalValue(value, "Semantic literal")}`;
   const valueKey =
     encodedValue.length <= valueDigest.length ? encodedValue : valueDigest;
   const stringLabel = "string literal";
-  const literal = retainSemanticGraphNode(context.state, context.file, {
+  return retainSemanticGraphNode(context.state, context.file, {
     kind: "literal",
     // Identity needs an exact value commitment, not another payload copy.
     // Keep the complete literal in properties for queries and Evidence export.
@@ -277,13 +303,6 @@ const addLiteralDefinition = (
       context.bindingNodes.get(binding.bindingId)?.function_node_id ?? null,
     properties: { value },
   });
-  addSemanticGraphRelation(context.state, {
-    source: literal,
-    target,
-    relation: "defines",
-    resolution,
-  });
-  return literal;
 };
 
 /** Create one canonical slot for a root binding and exact static property path. */

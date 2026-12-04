@@ -619,12 +619,18 @@ export const serveStreamableHttp = async (
     if (bound === null || typeof bound === "string")
       throw new TypeError("MCP HTTP listener has no TCP address");
     const endpoint = new URL(endpointUrl(bound));
-    // Configuration supplies canonical names; the listener does not reinterpret them.
-    const declaredHosts = options.allowedHosts ?? [];
     const loopbackHosts = hostHeaderAllowlist(host, bound.address);
-    if (loopbackHosts === undefined && declaredHosts.length === 0)
-      throw new StreamableHttpHostAllowlistError(bound.address);
-    allowedHosts = [...new Set([...(loopbackHosts ?? []), ...declaredHosts])];
+    if (loopbackHosts !== undefined) {
+      allowedHosts = loopbackHosts;
+    } else {
+      // Configuration supplies canonical names; the listener does not reinterpret them.
+      if (
+        options.allowedHosts === undefined ||
+        options.allowedHosts.length === 0
+      )
+        throw new StreamableHttpHostAllowlistError(bound.address);
+      allowedHosts = [...options.allowedHosts];
+    }
     const announcedHost = allowedHosts.includes(endpoint.hostname)
       ? endpoint.hostname
       : allowedHosts[0];

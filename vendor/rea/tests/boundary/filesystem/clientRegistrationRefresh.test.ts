@@ -3,10 +3,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { configureClientConfiguration } from "../../../src/application/SetupClientConfiguration.js";
-import {
-  ownedPackageCommand,
-  ownedPackageRegistration,
-} from "../../fixtures/ownedPackageRegistration.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { supportedClientRegistrationProfile } from "../../fixtures/clientRegistrationProfile.js";
 
@@ -24,13 +20,14 @@ it.each([90, 120])(
       format: "grok",
     } as const;
     expect(
-      await configureClientConfiguration(client, {}, ownedPackageCommand),
+      await configureClientConfiguration(client, {}, ["rea", "mcp"]),
     ).toMatchObject({ status: "configured" });
     const refreshed = await readFile(configPath, "utf8");
-    expect(parseToml(refreshed, { integersAsBigInt: true })).toEqual({
+    expect(parseToml(refreshed, { integersAsBigInt: true })).toMatchObject({
       mcp_servers: {
         rea: {
-          ...ownedPackageRegistration,
+          command: "rea",
+          args: ["mcp"],
           startup_timeout_sec: BigInt(timeout),
           custom_policy: "caller",
           env: { PATH: "/caller/bin:/usr/bin", CUSTOM: "preserved" },
@@ -39,7 +36,7 @@ it.each([90, 120])(
     });
     expect(await readFile(`${configPath}.rea.backup`, "utf8")).toBe(source);
     expect(
-      await configureClientConfiguration(client, {}, ownedPackageCommand),
+      await configureClientConfiguration(client, {}, ["rea", "mcp"]),
     ).toEqual({ status: "unchanged" });
     expect(await readFile(configPath, "utf8")).toBe(refreshed);
     expect(await readFile(`${configPath}.rea.backup`, "utf8")).toBe(source);

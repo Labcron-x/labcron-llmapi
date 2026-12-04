@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
+  access,
   chmod,
   mkdir,
   readFile,
@@ -34,7 +35,6 @@ import {
   type QueryRunner,
 } from "./HostQuery.js";
 import { inspectLinuxApplication } from "./LinuxApplicationInventory.js";
-import { expectRemoved } from "../../tests/support/expectRemoved.js";
 
 const NOBLE = "http://ports.ubuntu.com/ubuntu-ports noble/main arm64 Packages";
 const PPA =
@@ -472,7 +472,7 @@ describe.skipIf(process.platform === "win32")("vendor repositories", () => {
     );
     // The candidate keyrings were private copies, removed afterwards.
     expect(keyrings.every((keyring) => !keyring.startsWith(root))).toBe(true);
-    await expectRemoved(keyrings[0]);
+    await expect(access(keyrings[0] ?? "")).rejects.toThrow();
   });
 
   it("retains only the verifying key of a keyring that holds several", async () => {
@@ -632,7 +632,7 @@ describe.skipIf(process.platform === "win32")(
       expect(signingKeys.get(sha256(armored))?.equals(armored)).toBe(true);
       expect(keyrings).toHaveLength(1);
       expect(keyrings[0]?.startsWith(root)).toBe(false);
-      await expectRemoved(keyrings[0]);
+      await expect(access(keyrings[0] ?? "")).rejects.toThrow();
       const install = exportInstall(installed, "typora", "arm64");
       expect(install.ok && install.value.sources).toEqual([
         {

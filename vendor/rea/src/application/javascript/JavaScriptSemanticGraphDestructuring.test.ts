@@ -6,12 +6,6 @@ import {
 import { parseJavaScriptSource } from "../../domain/javascript/javascriptSourceParser.js";
 import { graphForJavaScript } from "../../../tests/fixtures/javascriptSemanticGraph.js";
 
-const findBinding = (
-  graph: ReturnType<typeof graphForJavaScript>,
-  name: string | undefined,
-) =>
-  graph.nodes.find(({ kind, label }) => kind === "binding" && label === name);
-
 it.each([
   [
     "reflected prototype",
@@ -79,7 +73,9 @@ it.each([
     const graph = graphForJavaScript(
       `${edit} const pairs=[["before"]];const [[selected]]=pairs;pairs[0][0]="later";`,
     );
-    const target = findBinding(graph, "selected");
+    const target = graph.nodes.find(
+      (node) => node.kind === "binding" && node.label === "selected",
+    );
     const relation = graph.relations.find(
       (edge) =>
         edge.relation === "destructures" &&
@@ -154,7 +150,9 @@ it.each([
   "tracks %s in an array literal",
   (_name, source, path, resolution) => {
     const graph = graphForJavaScript(source);
-    const target = findBinding(graph, "selected");
+    const target = graph.nodes.find(
+      (node) => node.kind === "binding" && node.label === "selected",
+    );
     const relation = graph.relations.find(
       (edge) =>
         edge.relation === "destructures" &&
@@ -205,7 +203,9 @@ it.each([
     const {mode: selected} = tail;
     ${after}
   `);
-    const target = findBinding(graph, "selected");
+    const target = graph.nodes.find(
+      (node) => node.kind === "binding" && node.label === "selected",
+    );
     expect(
       graph.relations.find(
         (edge) =>
@@ -227,7 +227,9 @@ it.each([
     const graph = graphForJavaScript(
       `const a={mode:"a"},b={mode:"b"};const items=[...[a],b];items[${index}].mode="changed";const {mode:selected}=${receiver};`,
     );
-    const target = findBinding(graph, "selected");
+    const target = graph.nodes.find(
+      (node) => node.kind === "binding" && node.label === "selected",
+    );
     const relation = graph.relations.find(
       (edge) =>
         edge.relation === "destructures" &&
@@ -252,7 +254,9 @@ it.each([
     ${read}
     config.mode = "loose";
   `);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     expect(
       graph.relations.find(
         (edge) =>
@@ -322,7 +326,9 @@ it.each([
   "leaves a dependency uncertain after an effectful earlier pattern lookup",
   (source) => {
     const graph = graphForJavaScript(source + 'config.mode = "loose";');
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     expect(
       graph.relations.find(
         (edge) =>
@@ -390,7 +396,9 @@ it.each(["{}", "unknownSource"])(
     const graph = graphForJavaScript(
       `const source = ${source}; const { a: [selected] = [1] } = source;`,
     );
-    const target = findBinding(graph, "selected");
+    const target = graph.nodes.find(
+      (node) => node.kind === "binding" && node.label === "selected",
+    );
     const relation = graph.relations.find(
       (item) =>
         item.relation === "destructures" &&
@@ -693,7 +701,9 @@ it.each([
     ${change}
     const [selected] = config;
   `);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     expect(
       graph.relations.find(
         (relation) =>
@@ -764,7 +774,9 @@ it.each([
     config[0] = 2;
     config[1] = 2;
   `);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     expect(
       graph.relations.find(
         (edge) =>
@@ -919,7 +931,9 @@ it.each([
       const alias = base;
       ${reads}
     `);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     const relation = graph.relations.find(
       (edge) =>
         edge.relation === "destructures" &&
@@ -956,7 +970,9 @@ it.each([
   ],
 ] as const)("leaves %s uncertain in the const alias proof", (_name, source) => {
   const graph = graphForJavaScript(source);
-  const selected = findBinding(graph, "selected");
+  const selected = graph.nodes.find(
+    ({ kind, label }) => kind === "binding" && label === "selected",
+  );
   expect(
     graph.relations.find(
       (edge) =>
@@ -1046,7 +1062,9 @@ it.each([
   "preserves exactly the proved array elision dependencies for %s",
   (_name, initial, source, pointer, resolution) => {
     const graph = graphForJavaScript(`const config = ${initial}; ${source}`);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     const edges = graph.relations.filter(
       ({ relation }) => relation === "destructures",
     );
@@ -1221,7 +1239,9 @@ it.each([
   "uses the projected array's own data and iteration for %s",
   (_name, setup, read, propertyPath, resolution) => {
     const graph = graphForJavaScript(`${setup} ${read}`);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     const edge = graph.relations.find(
       ({ relation, target_node_id }) =>
         relation === "destructures" && target_node_id === selected?.node_id,
@@ -1341,7 +1361,9 @@ it.each([
   "composes the outer iterator with read-time own-data paths for %s",
   (_name, source, path, resolution) => {
     const graph = graphForJavaScript(source);
-    const binding = findBinding(graph, "selected");
+    const binding = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     const relation = graph.relations.find(
       ({ relation, target_node_id }) =>
         relation === "destructures" && target_node_id === binding?.node_id,
@@ -1416,7 +1438,9 @@ it.each([
       const {label:before,items:[first],items:{0:primitive,1:{mode:selected}}}=box;
     `);
     const edge = (name: string) => {
-      const binding = findBinding(graph, name);
+      const binding = graph.nodes.find(
+        (n) => n.kind === "binding" && n.label === name,
+      );
       return graph.relations.find(
         (r) =>
           r.relation === "destructures" &&
@@ -1456,7 +1480,9 @@ it.each([
       ["first", "resolved"],
       ["selected", resolution],
     ]) {
-      const binding = findBinding(graph, name);
+      const binding = graph.nodes.find(
+        (n) => n.kind === "binding" && n.label === name,
+      );
       expect(
         graph.relations.find(
           (r) =>
@@ -1477,7 +1503,9 @@ it.each([
     Object.getPrototypeOf([].values()).return = ${closeHandler};
     const {items:[${pattern}],items:{0:{mode:selected}}}=box;
   `);
-  const selected = findBinding(graph, "selected");
+  const selected = graph.nodes.find(
+    (n) => n.kind === "binding" && n.label === "selected",
+  );
   expect(
     graph.relations.find(
       (r) =>
@@ -1537,7 +1565,9 @@ it.each([
       ["first", first],
       ["second", second],
     ]) {
-      const binding = findBinding(graph, name);
+      const binding = graph.nodes.find(
+        (n) => n.kind === "binding" && n.label === name,
+      );
       expect(
         graph.relations.find(
           (r) =>
@@ -1577,7 +1607,9 @@ it.each([
     const items=[0,{mode:"inherited"}]; ${closeNextObject}
     ${pattern}
   `);
-    const binding = findBinding(graph, "selected");
+    const binding = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     expect(
       graph.relations.find(
         (r) =>
@@ -1607,7 +1639,9 @@ it.each([
     function hook(){const next=this.next().value;if(next)delete next.mode;return {};}
     const {${prefix}, items:{1:{mode:selected}}}=box;
   `);
-    const binding = findBinding(graph, "selected");
+    const binding = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     expect(
       graph.relations.find(
         (r) =>
@@ -1629,7 +1663,9 @@ it.each([
     ${closeNextObject}
     const {${prefix},next:{mode:selected}}=box;
   `);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     expect(
       graph.relations.find(
         (r) =>
@@ -1646,7 +1682,9 @@ it("keeps consumed objects uncertain when an earlier default also stores them in
     ${closeNextObject}
     const {none=(box.items[1]=box.items[0]),items:[used],items:{0:{mode:selected}}}=box;
   `);
-  const selected = findBinding(graph, "selected");
+  const selected = graph.nodes.find(
+    (n) => n.kind === "binding" && n.label === "selected",
+  );
   expect(
     graph.relations.find(
       (r) =>
@@ -1707,7 +1745,9 @@ it.each([
     try { ${pattern} } catch {}
     const {${key}:{mode:selected}}=items;
   `);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     expect(
       graph.relations.find(
         (r) =>
@@ -1763,7 +1803,9 @@ it.each([
     ${hook}
     const {${pattern},next:{mode:selected}}=box;
   `);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     expect(
       graph.relations.find(
         (r) =>
@@ -1793,7 +1835,9 @@ it.each([
     const box={items:[0],next:{mode:"before"}};
     const {none=(box.items=${store}),items:[used],next:{mode:selected}}=box;
   `);
-    const binding = findBinding(graph, "selected");
+    const binding = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     expect(
       graph.relations.find(
         (r) =>
@@ -1832,7 +1876,9 @@ it.each([
       ["before", before],
       ["after", "candidate"],
     ]) {
-      const binding = findBinding(graph, name);
+      const binding = graph.nodes.find(
+        (n) => n.kind === "binding" && n.label === name,
+      );
       expect(
         graph.relations.find(
           (r) =>
@@ -1856,7 +1902,9 @@ it.each([
     const replacement={child:box.parent.next,[Symbol.iterator](){delete this.child.mode;return [0].values();}};
     const {none=(box.parent.items=replacement),items:[used],next:{mode:selected}}=${source};
   `);
-    const binding = findBinding(graph, "selected");
+    const binding = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     const relation = graph.relations.find(
       (r) =>
         r.target_node_id === binding?.node_id && r.relation === "destructures",
@@ -2187,7 +2235,9 @@ it.each([
   "owns nested native arrays through an object pattern for %s",
   (_name, code, path, resolution) => {
     const graph = graphForJavaScript(code);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     const relation = graph.relations.find(
       (r) =>
         r.relation === "destructures" && r.target_node_id === selected?.node_id,
@@ -2397,7 +2447,9 @@ it.each([
   "composes one native array inside another for %s",
   (_name, code, path, resolution) => {
     const graph = graphForJavaScript(code);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      (n) => n.kind === "binding" && n.label === "selected",
+    );
     const relation = graph.relations.find(
       (r) =>
         r.relation === "destructures" && r.target_node_id === selected?.node_id,
@@ -2423,7 +2475,9 @@ it("keeps a retained alias unknown after a possible close on a captured receiver
     const { mode: selected } = kept;
     box.pairs = [];
   `);
-  const target = findBinding(graph, "selected");
+  const target = graph.nodes.find(
+    (node) => node.kind === "binding" && node.label === "selected",
+  );
   expect(target).toBeDefined();
   const relation = graph.relations.find(
     (edge) =>
@@ -2494,7 +2548,9 @@ it.each([
   (_name, source, resolution, status) => {
     const semantics = analyzeJavaScriptSemantics(source);
     const graph = graphForJavaScript(source, semantics);
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     expect(selected).toBeDefined();
     expect(
       graph.relations.find(
@@ -2744,7 +2800,9 @@ it.each([
       source,
       file == null ? undefined : analyzeParsedJavaScriptSemantics(file),
     );
-    const selected = findBinding(graph, "selected");
+    const selected = graph.nodes.find(
+      ({ kind, label }) => kind === "binding" && label === "selected",
+    );
     expect(selected).toBeDefined();
     const edge = graph.relations.find(
       (relation) =>

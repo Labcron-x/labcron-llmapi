@@ -15,7 +15,6 @@ import { DesktopBuildComputers } from "./DesktopBuildComputers.js";
 import { DesktopBuildCapture } from "./DesktopBuildCapture.js";
 import { DesktopRemoteTaskReaders } from "./DesktopRemoteTaskReaders.js";
 import { readHostFile } from "../../desktop/HostFileRead.js";
-import { ProviderCleanupError } from "../../domain/providerCleanupError.js";
 
 it("resolves the original failed start's cleanup after its retained computer closes", async () => {
   const release = vi
@@ -424,7 +423,7 @@ it("tears the computer down when a remote task reader is terminally uncertain, a
         ],
         new AbortController().signal,
       ),
-    ).rejects.toThrow(ProviderCleanupError);
+    ).rejects.toThrow();
     const closed = await computers.close(id);
     expect(closed.ok).toBe(true);
     expect(computerClose).toHaveBeenCalledTimes(1);

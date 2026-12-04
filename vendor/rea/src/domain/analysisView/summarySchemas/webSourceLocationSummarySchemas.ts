@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  producerSummarySchema,
+  summaryViewResultBase,
   viewResultBaseFields,
 } from "../analysisViewBase.js";
 import { nullableCollectionViewCoverageSchema } from "../analysisViewCoverage.js";
@@ -12,10 +12,11 @@ import {
   webSourceLocationViewRequestSchema,
 } from "../webSourceLocationView.js";
 
-export const webSourceLocationSummaryViewResultSchema = producerSummarySchema(
-  "trace_web_source_location",
-  webSourceLocationSummarySchema,
-);
+export const webSourceLocationSummaryViewResultSchema = z.strictObject({
+  ...summaryViewResultBase,
+  parent_operation: z.literal("trace_web_source_location"),
+  summary: webSourceLocationSummarySchema,
+});
 
 export const webSourceLocationMatchesViewResultSchema = z.strictObject({
   ...viewResultBaseFields,

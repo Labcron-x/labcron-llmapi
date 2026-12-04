@@ -26,16 +26,6 @@ const unusedManagedEvidence = (): never => {
   throw new Error("No managed comparison runs in this test");
 };
 
-const capturedResultOutput = (argv: readonly string[], missing: string) => {
-  const { destination, text: readText } = captureOutput();
-  const output = createCliResultOutput(
-    parseCliOutputArguments(argv),
-    destination,
-  );
-  if (output === undefined) throw new Error(missing);
-  return { output, readText };
-};
-
 const collect = async (
   value: unknown,
   format: "json" | "jsonl" = "json",
@@ -87,31 +77,6 @@ it("waits for pending raw output before exit", async () => {
   expect(complete).toBe(true);
   expect(destination.writableEnded).toBe(false);
 });
-
-const serveLoggedFixture = async <Value>(
-  argv: string[],
-  value: Value,
-  expectedExitCode?: number,
-  isFailure?: (value: Value) => boolean,
-) => {
-  const { output, readText } = capturedResultOutput(
-    argv,
-    "Missing JSON output surface",
-  );
-  const cli = createCommandCli(output);
-  registerCliCommand(cli, "fixture", {
-    run: () =>
-      logCliCommand(silentLogger, "fixture", async () => value, isFailure),
-  });
-  const previousExitCode = process.exitCode;
-  try {
-    await cli.serve(argv, { stdout: () => undefined });
-    expect(process.exitCode).toBe(expectedExitCode ?? previousExitCode);
-  } finally {
-    process.exitCode = previousExitCode;
-  }
-  return readText();
-};
 
 describe("incremental CLI JSON", () => {
   it.each([
@@ -235,10 +200,13 @@ describe("incremental CLI JSON", () => {
 
 describe("CLI command output wrapping", () => {
   it("delivers a registered command through the result owner", async () => {
-    const { output, readText } = capturedResultOutput(
-      ["--format", "json", "--full-output"],
-      "Missing structured output surface",
+    const { destination, text: readText } = captureOutput();
+    const output = createCliResultOutput(
+      parseCliOutputArguments(["--format", "json", "--full-output"]),
+      destination,
     );
+    if (output === undefined)
+      throw new Error("Missing structured output surface");
 
     const cli = createCommandCli(output);
     registerCliCommand(cli, "fixture", {
@@ -266,6 +234,7 @@ describe("CLI result output surface", () => {
   it.each(["json", "yaml", "toon", "md"] as const)(
     "places typed analysis failures in the full-output error envelope (%s)",
     async (format) => {
+      const { destination, text: readText } = captureOutput();
       const failure = {
         error: "Analysis failed",
         code: "target_unavailable",
@@ -286,10 +255,12 @@ describe("CLI result output surface", () => {
         "--filter-output",
         "message",
       ];
-      const { output, readText } = capturedResultOutput(
-        argv,
-        "Missing structured output surface",
+      const output = createCliResultOutput(
+        parseCliOutputArguments(argv),
+        destination,
       );
+      if (output === undefined)
+        throw new Error("Missing structured output surface");
       const cli = createCommandCli(output);
       registerManagedCommands(cli, silentLogger, {
         runProviderAnalysis: async () => ({ ok: false, error: failure }),
@@ -358,13 +329,31 @@ describe("CLI result output surface", () => {
       isFailure: undefined,
     },
   ])("preserves $name as a full-output error payload", async (scenario) => {
-    const text = await serveLoggedFixture(
-      ["fixture", "--json", "--full-output"],
-      scenario.value,
-      1,
-      scenario.isFailure,
+    const { destination, text: readText } = captureOutput();
+    const argv = ["fixture", "--json", "--full-output"];
+    const output = createCliResultOutput(
+      parseCliOutputArguments(argv),
+      destination,
     );
-    expect(JSON.parse(text)).toMatchObject({
+    if (output === undefined) throw new Error("Missing JSON output surface");
+    const cli = createCommandCli(output);
+    registerCliCommand(cli, "fixture", {
+      run: () =>
+        logCliCommand(
+          silentLogger,
+          "fixture",
+          async () => scenario.value,
+          scenario.isFailure,
+        ),
+    });
+    const previousExitCode = process.exitCode;
+    try {
+      await cli.serve(argv, { stdout: () => undefined });
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+    expect(JSON.parse(readText())).toMatchObject({
       ok: false,
       error: scenario.value,
     });
@@ -374,13 +363,9 @@ describe("CLI result output surface", () => {
 it.each([
   { flags: ["--json", "--filter-output", "healthy"], expected: "false" },
   {
-    flags: ["--json", "--filter-output", "checks[0].name"],
-    expected: { checks: [{ name: "provider" }] },
-  },
-  {
     flags: ["--json", "--filter-output", "checks[0].name", "--token-count"],
-    // Nested selections retain their path and array shape in JSON output.
-    expected: String(estimateTokenCount('{"checks":[{"name":"provider"}]}\n')),
+    // The estimate for the selected `"provider"`, not the whole report.
+    expected: String(estimateTokenCount('"provider"\n')),
   },
   {
     flags: ["--json", "--full-output", "--filter-output", "healthy"],
@@ -411,16 +396,29 @@ it.each([
 ])(
   "applies $flags to an unhealthy doctor report and keeps exit 1",
   async ({ flags, expected, selectsDetail }) => {
-    const text = (
-      await serveLoggedFixture(
-        ["fixture", ...flags],
-        {
+    const { destination, text: readText } = captureOutput();
+    const argv = ["fixture", ...flags];
+    const output = createCliResultOutput(
+      parseCliOutputArguments(argv),
+      destination,
+    );
+    if (output === undefined) throw new Error("Missing JSON output surface");
+    const cli = createCommandCli(output);
+    registerCliCommand(cli, "fixture", {
+      run: () =>
+        logCliCommand(silentLogger, "fixture", async () => ({
           healthy: false,
           checks: [{ name: "provider", ok: false, detail: "x".repeat(400) }],
-        },
-        1,
-      )
-    ).trim();
+        })),
+    });
+    const previousExitCode = process.exitCode;
+    try {
+      await cli.serve(argv, { stdout: () => undefined });
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+    const text = readText().trim();
     // The selection replaces the report; its detail reaches output only when
     // the selection includes it.
     if (selectsDetail !== true) expect(text).not.toContain("x".repeat(400));
@@ -433,6 +431,7 @@ it.each([
 
 describe("full-output token windows", () => {
   it("preserves token-window metadata when truncating a TOON failure", async () => {
+    const { destination, text: readText } = captureOutput();
     const argv = [
       "inspect-managed-artifact",
       "missing.dll",
@@ -442,10 +441,11 @@ describe("full-output token windows", () => {
       "--token-limit",
       "3",
     ];
-    const { output, readText } = capturedResultOutput(
-      argv,
-      "Missing TOON output surface",
+    const output = createCliResultOutput(
+      parseCliOutputArguments(argv),
+      destination,
     );
+    if (output === undefined) throw new Error("Missing TOON output surface");
     const cli = createCommandCli(output);
     registerManagedCommands(cli, silentLogger, {
       runProviderAnalysis: async () => ({
@@ -477,6 +477,7 @@ describe("full-output token windows", () => {
 
 describe("logger classification handoff", () => {
   it("honors an explicit success for data containing error-shaped fields", async () => {
+    const { destination, text: readText } = captureOutput();
     const result = {
       error: {
         code: "target_unavailable",
@@ -487,13 +488,30 @@ describe("logger classification handoff", () => {
       },
       source: "captured-metadata",
     };
-    const text = await serveLoggedFixture(
-      ["fixture", "--json", "--full-output"],
-      result,
-      undefined,
-      () => false,
+    const argv = ["fixture", "--json", "--full-output"];
+    const output = createCliResultOutput(
+      parseCliOutputArguments(argv),
+      destination,
     );
-    expect(JSON.parse(text)).toMatchObject({
+    if (output === undefined) throw new Error("Missing JSON output surface");
+    const cli = createCommandCli(output);
+    registerCliCommand(cli, "fixture", {
+      run: () =>
+        logCliCommand(
+          silentLogger,
+          "fixture",
+          async () => result,
+          () => false,
+        ),
+    });
+    const previousExitCode = process.exitCode;
+    try {
+      await cli.serve(argv, { stdout: () => undefined });
+      expect(process.exitCode).toBe(previousExitCode);
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+    expect(JSON.parse(readText())).toMatchObject({
       ok: true,
       data: result,
     });
@@ -502,6 +520,7 @@ describe("logger classification handoff", () => {
 
 describe("full-output token counts", () => {
   it("counts the full failure payload before applying output filters", async () => {
+    const { destination, text: readText } = captureOutput();
     const failure = {
       code: "target_unavailable",
       category: "unavailable",
@@ -519,10 +538,11 @@ describe("full-output token counts", () => {
       "--filter-output",
       "message",
     ];
-    const { output, readText } = capturedResultOutput(
-      argv,
-      "Missing JSON output surface",
+    const output = createCliResultOutput(
+      parseCliOutputArguments(argv),
+      destination,
     );
+    if (output === undefined) throw new Error("Missing JSON output surface");
     await output.write(failure, {
       command: "inspect-managed-artifact",
       duration: "0ms",
@@ -577,8 +597,9 @@ describe("full-output token counts", () => {
   });
 
   it("normalizes exhausted failure window display coordinates", async () => {
-    const { output, readText } = capturedResultOutput(
-      [
+    const { destination, text: readText } = captureOutput();
+    const output = createCliResultOutput(
+      parseCliOutputArguments([
         "fixture",
         "--format",
         "toon",
@@ -587,9 +608,10 @@ describe("full-output token counts", () => {
         "100000",
         "--token-limit",
         "3",
-      ],
-      "Missing output surface",
+      ]),
+      destination,
     );
+    if (output === undefined) throw new Error("Missing output surface");
     await output.write(
       {
         code: "target_unavailable",
@@ -761,10 +783,17 @@ describe("streamed CLI filtered selections", () => {
   ] as const)(
     "keeps the selected value of --filter-output %s in %s",
     async (filter, format, expected) => {
-      const { output, readText } = capturedResultOutput(
-        ["--format", format, "--filter-output", filter],
-        "Missing JSON output surface",
+      const { destination, text: readText } = captureOutput();
+      const output = createCliResultOutput(
+        parseCliOutputArguments([
+          "--format",
+          format,
+          "--filter-output",
+          filter,
+        ]),
+        destination,
       );
+      if (output === undefined) throw new Error("Missing JSON output surface");
       await output.write(
         { raw_result: null, nested: { value: null }, count: 0, enabled: false },
         { command: "fixture", duration: "1ms" },

@@ -1,11 +1,7 @@
 {
   "schemas": {
-    "input compact": "e16d54b6d8a76fa9",
+    "input compact": "71abd7cd93c5b515",
     "output compact": "9cda19dfa1310afa"
   },
-  "patterns": {
-    "input": [
-      "^[^\\x00]*(?:\\x00[^\\x00]*)*[^\\x09-\\x0d ][^\\x00]*(?:\\x00[^\\x00]*)*$"
-    ]
-  }
+  "patterns": {}
 }

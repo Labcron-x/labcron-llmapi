@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
   artifactFileCleanupError,
   ArtifactReaderFailure,
-  stableArtifactInputOptions,
+  stableArtifactInputRecovery,
   artifactFileCancellationError,
   artifactFilePrimaryFacts,
   type ArtifactFilePrimaryFacts,
@@ -279,7 +279,12 @@ const selectedFileError = (
   const selected = (message: string) =>
     new AnalysisInputError(
       context.operation,
-      stableArtifactInputOptions(cause),
+      {
+        cause,
+        ...(cause instanceof ArtifactReaderFailure
+          ? stableArtifactInputRecovery(cause)
+          : {}),
+      },
       [{ path: context.field, reason: "invalid_value", message }],
     );
   if (

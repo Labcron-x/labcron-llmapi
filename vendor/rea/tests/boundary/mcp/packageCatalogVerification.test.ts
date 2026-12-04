@@ -89,19 +89,23 @@ it("verifies canonical names, converted schemas and session metadata together", 
         callTool: async () => matchingOmission,
       }),
     ).rejects.toThrow("invalid canonical tool catalog");
-    const verifyWithToolRows = (rows: () => typeof tools.tools) =>
+    await expect(
       verifyCompleteToolCatalog({
         ...client,
-        listTools: async () => ({ ...tools, tools: rows() }),
-      });
-    await expect(
-      verifyWithToolRows(() => [...tools.tools, omitted]),
+        listTools: async () => ({ ...tools, tools: [...tools.tools, omitted] }),
+      }),
     ).rejects.toThrow("invalid canonical tool catalog");
     await expect(
-      verifyWithToolRows(() => [
-        { ...omitted, name: "unknown_tool" },
-        ...tools.tools.slice(1),
-      ]),
+      verifyCompleteToolCatalog({
+        ...client,
+        listTools: async () => ({
+          ...tools,
+          tools: [
+            { ...omitted, name: "unknown_tool" },
+            ...tools.tools.slice(1),
+          ],
+        }),
+      }),
     ).rejects.toThrow("invalid canonical tool catalog");
 
     for (const kind of ["inputSchema", "outputSchema"] as const) {
@@ -114,7 +118,13 @@ it("verifies canonical names, converted schemas and session metadata together", 
         },
       };
       await expect(
-        verifyWithToolRows(() => [malformed, ...tools.tools.slice(1)]),
+        verifyCompleteToolCatalog({
+          ...client,
+          listTools: async () => ({
+            ...tools,
+            tools: [malformed, ...tools.tools.slice(1)],
+          }),
+        }),
       ).rejects.toThrow(`invalid ${omitted.name}.${kind}`);
     }
     await expect(
@@ -125,9 +135,13 @@ it("verifies canonical names, converted schemas and session metadata together", 
     ).rejects.toThrow("tool inventory diverged from session metadata");
     // Optional output schemas remain valid for clients using that output profile.
     await expect(
-      verifyWithToolRows(() =>
-        tools.tools.map(({ outputSchema: _output, ...tool }) => tool),
-      ),
+      verifyCompleteToolCatalog({
+        ...client,
+        listTools: async () => ({
+          ...tools,
+          tools: tools.tools.map(({ outputSchema: _output, ...tool }) => tool),
+        }),
+      }),
     ).resolves.toEqual(canonical);
   } finally {
     await harness.close();

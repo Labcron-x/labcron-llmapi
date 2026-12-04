@@ -4,11 +4,8 @@ import { err, ok, type Result } from "../../domain/result.js";
 import {
   inspectEvidenceLinks,
   selectEvidenceRecords,
-  selectExactEvidenceRecord,
-  type EvidenceRecordLookup,
   summarizeEvidenceBundle,
   type EvidenceBundleSummary,
-  type EvidenceInspectionRecords,
   type EvidenceLinkInspection,
   type EvidenceRecordFilters,
   type EvidenceRecordSelection,
@@ -27,12 +24,7 @@ const DELIVERY_FIELDS = [
 
 /** Select complete delivery, discovery metadata, complete records, or link membership. */
 export const inspectEvidenceBundle = (
-  source:
-    | EvidenceBundle
-    | (EvidenceRecordLookup & {
-        immutableEvidenceBundle(): EvidenceBundle;
-        evidenceInspectionRecords(): EvidenceInspectionRecords;
-      }),
+  bundle: EvidenceBundle,
   options: {
     readonly detail: InspectionDetail;
     readonly filters?: EvidenceRecordFilters | undefined;
@@ -84,28 +76,6 @@ export const inspectEvidenceBundle = (
         }),
       ),
     );
-  if (
-    "immutableEvidenceBundle" in source &&
-    options.detail === "records" &&
-    options.filters?.evidence_id !== undefined
-  )
-    return ok(
-      selectExactEvidenceRecord(
-        source,
-        { ...options.filters, evidence_id: options.filters.evidence_id },
-        { offset: options.offset, limit: options.limit },
-      ),
-    );
-  if (options.detail === "complete")
-    return ok(
-      "immutableEvidenceBundle" in source
-        ? source.immutableEvidenceBundle()
-        : source,
-    );
-  const bundle =
-    "evidenceInspectionRecords" in source
-      ? source.evidenceInspectionRecords()
-      : source;
   if (options.detail === "records")
     return ok(
       selectEvidenceRecords(bundle, options.filters, {
@@ -124,9 +94,11 @@ export const inspectEvidenceBundle = (
       }),
     );
   return ok(
-    summarizeEvidenceBundle(bundle, options.filters, {
-      offset: options.offset,
-      limit: options.limit,
-    }),
+    options.detail === "summary"
+      ? summarizeEvidenceBundle(bundle, options.filters, {
+          offset: options.offset,
+          limit: options.limit,
+        })
+      : bundle,
   );
 };

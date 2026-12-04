@@ -1,8 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
-import {
-  PLACEHOLDER_COVERAGE,
-  selectByteBoundedViewRows,
-} from "./byteBoundedViewRows.js";
 import { isRecord } from "../../kernel/isRecord.js";
 import {
   projectProtobufCapturePage,
@@ -30,7 +25,7 @@ import {
 } from "../webNetworkCapture.js";
 import type { AnalysisViewParent } from "./analysisViewParent.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type SummaryAnalysisView,
 } from "./analysisViewShape.js";
@@ -489,23 +484,30 @@ const parseCaptureParent = (
 /** Page immutable retained facts; no capture file, provider or network is consulted. */
 export const projectWebNetworkCaptureView = (
   parent: AnalysisViewParent,
-  admitted: AdmittedView,
+  view: AdmittedView,
 ) => {
-  const view = ownedView<
+  if (
+    view.kind !== "summary" &&
+    view.kind !== "capture" &&
+    view.kind !== "protobuf" &&
+    view.kind !== "qlog"
+  )
+    return invalidAnalysisView(
+      "Historical captures support summary, capture record pages, qlog fact pages and admitted api-surface, environment-manifest, environment-state or environment-coverage views.",
+    );
+  assertOwnedView<
     | SummaryAnalysisView
     | z.output<typeof captureViewRequestSchema>
     | z.output<typeof protobufViewRequestSchema>
     | z.output<typeof qlogViewRequestSchema>
-  >(admitted, "summary", "capture", "protobuf", "qlog");
-  if (view === undefined)
-    return invalidAnalysisView(
-      "Historical captures support summary, capture record pages, qlog fact pages and admitted api-surface, environment-manifest, environment-state or environment-coverage views.",
-    );
+  >(view, "summary", "capture", "protobuf", "qlog");
   const parsed = parseCaptureParent(parent);
   if (!parsed.ok) return parsed;
   const report = parsed.value;
   const shared = {
-    ...viewParentIdentity(parent, "inspect_web_network_capture"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "inspect_web_network_capture" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: report.artifact.path, sha256: report.artifact.sha256 },
     limitations: [
       ...new Set([
@@ -522,8 +524,9 @@ export const projectWebNetworkCaptureView = (
     ],
   };
   if (view.kind === "protobuf")
-    return projectProtobufCapturePage(report, view, {
+    return ok({
       ...shared,
+      ...projectProtobufCapturePage(report, view),
       unknowns: [
         ...shared.unknowns,
         "Decoding covers selected retained bodies only. Exhausting wire fields does not establish schema completeness or business meaning; compressed bodies and unsupported schema facets remain unknown.",
@@ -559,18 +562,35 @@ export const projectWebNetworkCaptureView = (
         "Qlog fact views require retained qlog Evidence.",
         "kind",
       );
-    return projectQlogCapturePage(report.qlog, view, {
-      ...shared,
-      limitations: [
-        ...shared.limitations,
-        "Qlog fact pages retain all-recorded-events-before-selection scope. Exhausting a page does not establish network completeness, body recovery, retransmission or actual loss.",
-      ],
-    });
+    const projected = projectQlogCapturePage(report.qlog, view);
+    return projected.ok
+      ? ok({
+          kind: "qlog" as const,
+          view,
+          ...shared,
+          ...projected.value,
+          limitations: [
+            ...shared.limitations,
+            "Qlog fact pages retain all-recorded-events-before-selection scope. Exhausting a page does not establish network completeness, body recovery, retransmission or actual loss.",
+          ],
+        })
+      : projected;
   }
-  const envelope = {
+  const records = report.records.slice(view.offset, view.offset + view.limit);
+  return ok({
     kind: "capture" as const,
     view,
     ...shared,
+    items: captureViewItemsSchema.parse(
+      view.detail === "complete"
+        ? records
+        : records.map((record) => preview(record, report.format)),
+    ),
+    coverage: pageViewCoverage(
+      view.offset,
+      records.length,
+      report.records.length,
+    ),
     limitations: [
       ...shared.limitations,
       ...(view.detail === "preview"
@@ -579,26 +599,5 @@ export const projectWebNetworkCaptureView = (
           ]
         : []),
     ],
-  };
-  const selected = selectByteBoundedViewRows(
-    report.records,
-    view,
-    {
-      matches: undefined,
-      project: (record) =>
-        view.detail === "complete" ? record : preview(record, report.format),
-    },
-    {
-      parentEvidenceId: parent.evidenceId,
-      envelope: { ...envelope, items: [], coverage: PLACEHOLDER_COVERAGE },
-      facet: "capture record",
-    },
-  );
-  if (!selected.ok) return selected;
-  const { rows, total } = selected.value;
-  return ok({
-    ...envelope,
-    items: captureViewItemsSchema.parse(rows),
-    coverage: pageViewCoverage(view.offset, rows.length, total),
   });
 };

@@ -27,12 +27,6 @@ const record = (
   },
 });
 
-const getTool = (
-  name: string,
-  path_template: string,
-  record_ordinals: readonly number[],
-) => ({ name, method: "GET" as const, path_template, record_ordinals });
-
 /** The creation limit of `/api/projects` over list reads and a POST returning `created`, in ordinal order. */
 const projectsLimit = (
   reads: readonly StateRecordFacts[],
@@ -55,11 +49,12 @@ const projectsLimit = (
       ),
       type: "/api/projects",
       tools: [
-        getTool(
-          "get_projects",
-          "/api/projects",
-          reads.map((read) => read.ordinal),
-        ),
+        {
+          name: "get_projects",
+          method: "GET",
+          path_template: "/api/projects",
+          record_ordinals: reads.map((read) => read.ordinal),
+        },
       ],
       records: new Map([...reads, post].map((at) => [at.ordinal, at])),
       position: (at) => at.ordinal,
@@ -88,8 +83,18 @@ describe("short-id creation limits", () => {
             "recorded-start-time",
           ),
           tools: [
-            getTool("list", "/api/projects", [0]),
-            getTool("item", "/api/projects/{id}", [2]),
+            {
+              name: "list",
+              method: "GET",
+              path_template: "/api/projects",
+              record_ordinals: [0],
+            },
+            {
+              name: "item",
+              method: "GET",
+              path_template: "/api/projects/{id}",
+              record_ordinals: [2],
+            },
           ],
           records: new Map(
             [earlier, post, later].map((entry) => [entry.ordinal, entry]),
@@ -125,7 +130,14 @@ describe("creation limits", () => {
           "recorded-start-time",
         ),
         type: "/api/metrics",
-        tools: [getTool("get_metrics", "/api/metrics", [0, 2])],
+        tools: [
+          {
+            name: "get_metrics",
+            method: "GET",
+            path_template: "/api/metrics",
+            record_ordinals: [0, 2],
+          },
+        ],
         records: new Map([list, post, later].map((at) => [at.ordinal, at])),
         position: (at) => at.ordinal,
         withBody: (ordinal, use) => use(bodies.get(ordinal)),
@@ -221,8 +233,18 @@ describe("the entity identities creation limits use", () => {
         ),
         type: "/api/projects",
         tools: [
-          getTool("get_projects_by_id", "/api/projects/{id}", [0]),
-          getTool("get_projects", "/api/projects", [2]),
+          {
+            name: "get_projects_by_id",
+            method: "GET",
+            path_template: "/api/projects/{id}",
+            record_ordinals: [0],
+          },
+          {
+            name: "get_projects",
+            method: "GET",
+            path_template: "/api/projects",
+            record_ordinals: [2],
+          },
         ],
         records: new Map([item, post, later].map((at) => [at.ordinal, at])),
         position: (at) => at.ordinal,
@@ -328,11 +350,12 @@ describe("the reads creation limits parse", () => {
         ),
         type: "/api/projects",
         tools: [
-          getTool(
-            "get_projects",
-            "/api/projects",
-            reads.map((read) => read.ordinal),
-          ),
+          {
+            name: "get_projects",
+            method: "GET",
+            path_template: "/api/projects",
+            record_ordinals: reads.map((read) => read.ordinal),
+          },
         ],
         records: new Map([...reads, post, until].map((at) => [at.ordinal, at])),
         position: (at) => at.ordinal,

@@ -21,9 +21,7 @@ import {
   ArtifactReaderFailure,
 } from "../resources/index.js";
 import {
-  cancelledReferenceSourceImport,
   DEFAULT_REFERENCE_SOURCE_IGNORE_PATTERNS,
-  referenceSourceImportFailure,
   type ReferenceSourceImportError,
   type ReferenceSourceImportOptions,
 } from "./ReferenceSourceImportTypes.js";
@@ -43,6 +41,15 @@ export interface PreparedReferenceSourceImport {
   ) => Promise<Result<undefined, ReferenceSourceReaderError>>;
   readonly secrets: ReturnType<typeof ignore>;
 }
+
+const failure = (
+  code: ReferenceSourceImportError["code"],
+  message: string,
+): ReferenceSourceImportError => ({
+  tag: "reference-source-import",
+  code,
+  message,
+});
 
 class IgnorePolicyReadCancelled extends Error {
   constructor(readonly reason: unknown) {
@@ -78,21 +85,30 @@ const resolveRoot = async (
   signal?: AbortSignal,
 ): Promise<Result<string, ReferenceSourceImportError>> => {
   if (isAborted(signal))
-    return err(cancelledReferenceSourceImport(signal.reason));
+    return err({
+      ...failure("cancelled", "Reference source import cancelled"),
+      cause: signal?.reason,
+    });
   try {
     const metadata = await stat(requestedRoot);
     if (isAborted(signal))
-      return err(cancelledReferenceSourceImport(signal.reason));
+      return err({
+        ...failure("cancelled", "Reference source import cancelled"),
+        cause: signal?.reason,
+      });
     if (!metadata.isDirectory())
       return err(
-        referenceSourceImportFailure(
+        failure(
           "invalid-root",
           `Reference source root is not a directory: ${requestedRoot}`,
         ),
       );
     const canonicalRoot = await realpath(requestedRoot);
     if (isAborted(signal))
-      return err(cancelledReferenceSourceImport(signal.reason));
+      return err({
+        ...failure("cancelled", "Reference source import cancelled"),
+        cause: signal?.reason,
+      });
     return ok(canonicalRoot);
   } catch (cause: unknown) {
     const rootFailure = rootFilesystemFailure(
@@ -101,7 +117,7 @@ const resolveRoot = async (
     );
     if (rootFailure === undefined) throw cause;
     return err({
-      ...referenceSourceImportFailure(rootFailure.code, rootFailure.message),
+      ...failure(rootFailure.code, rootFailure.message),
       ...(rootFailure.remediationAction === undefined
         ? {}
         : { remediationAction: rootFailure.remediationAction }),
@@ -161,7 +177,7 @@ const readPolicyFile = async (
               : cause.cleanupCause);
           const primaryCause = ignorePolicyCause(primary);
           return err({
-            ...referenceSourceImportFailure(
+            ...failure(
               isIgnorePolicyCancellation(primary) ? "cancelled" : "io",
               `Reference source ignore policy could not be read at ${policyPath}: ${errorMessage(primaryCause)}`,
             ),
@@ -184,7 +200,7 @@ const readPolicyFile = async (
   } catch (cause: unknown) {
     const causeValue = ignorePolicyCause(cause);
     return err({
-      ...referenceSourceImportFailure(
+      ...failure(
         isIgnorePolicyCancellation(cause) ? "cancelled" : "io",
         `Reference source policy could not be read at ${policyPath}: ${errorMessage(causeValue)}`,
       ),
@@ -238,7 +254,7 @@ const readIgnoreCase = async (
     // The installed Git parser applies the core.ignorecase boolean schema.
     if (typeof value === "boolean") return ok(value);
     return err(
-      referenceSourceImportFailure(
+      failure(
         "io",
         `Invalid core.ignorecase in ${join(location.commonDirectory, "config")}`,
       ),
@@ -249,15 +265,15 @@ const readIgnoreCase = async (
       isIgnorePolicyCancellation(cause) ||
       cause instanceof ReferenceSourceGitDirectoryCancelled
     )
-      return err(
-        cancelledReferenceSourceImport(
+      return err({
+        ...failure("cancelled", "Reference source import cancelled"),
+        cause:
           cause instanceof ReferenceSourceGitDirectoryCancelled
             ? cause.reason
             : ignorePolicyCause(cause),
-        ),
-      );
+      });
     return err({
-      ...referenceSourceImportFailure(
+      ...failure(
         "io",
         `Reference source Git policy could not be read: ${errorMessage(cause)}`,
       ),
@@ -368,7 +384,7 @@ export const prepareReferenceSourceImport = async (
       } catch (cause: unknown) {
         const causeValue = ignorePolicyCause(cause);
         return err({
-          ...referenceSourceImportFailure(
+          ...failure(
             isIgnorePolicyCancellation(cause) ? "cancelled" : "io",
             `Reference source ignore policy could not be read at ${join(root.value, ".gitignore")}: ${errorMessage(causeValue)}`,
           ),
@@ -379,7 +395,7 @@ export const prepareReferenceSourceImport = async (
   } catch (cause: unknown) {
     if (!(cause instanceof ArtifactReaderFailure)) throw cause;
     return err({
-      ...referenceSourceImportFailure(
+      ...failure(
         cause.reason === "cancelled" ? "cancelled" : "io",
         cause.message,
       ),

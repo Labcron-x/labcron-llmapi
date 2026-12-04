@@ -39,15 +39,7 @@ export const outputDirectoryAdmissionRefusal = (
     ? cause
     : new AnalysisInputError(
         operation,
-        {
-          cause,
-          userMessage: refusal.message,
-          // The value is a schema-valid path; the filesystem refused it. The
-          // issue names the field in each adapter's own spelling.
-          conformsToInputContract: true,
-          remediationAction:
-            "Choose a different destination path that resolves what the issue message reports, and rerun the call. REA never overwrites caller files.",
-        },
+        { cause, userMessage: refusal.message },
         [{ path: [field], reason: "invalid_value", message: refusal.message }],
       );
 };

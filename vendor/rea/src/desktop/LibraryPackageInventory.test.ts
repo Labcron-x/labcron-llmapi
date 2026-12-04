@@ -11,30 +11,6 @@ import { inspectLibraryPackages } from "./LibraryPackageInventory.js";
 import { elfImage } from "../domain/desktop/elfImage.fixture.js";
 import { createTestTempDirectory } from "../../tests/fixtures/temporaryDirectory.js";
 
-const inspectWithOwners = async (
-  executable: string,
-  ownerForPath: (path: string) => string,
-) => {
-  const queried: string[] = [];
-  const result = await inspectLibraryPackages(
-    executable,
-    "app",
-    async (command, args) => {
-      if (command === "ldconfig") return { stdout: "", exitCode: 0 };
-      const paths = args.slice(1);
-      queried.push(...paths);
-      return {
-        stdout: paths
-          .map((path) => `${ownerForPath(path)}: ${path}`)
-          .join("\n"),
-        exitCode: 0,
-      };
-    },
-    undefined,
-  );
-  return { queried, result };
-};
-
 it("reports why the selected executable could not supply library dependencies", async () => {
   const root = await createTestTempDirectory("rea-library-table-framing-");
   const executable = join(root, "app");
@@ -93,8 +69,25 @@ it.skipIf(process.platform === "win32").each(["/", "/.", "/.."])(
       writeFile(invalid, elfImage({})),
       writeFile(valid, elfImage({})),
     ]);
-    const { result, queried } = await inspectWithOwners(executable, (path) =>
-      path === valid ? "valid-owner" : "invalid-owner",
+    const queried: string[] = [];
+    const result = await inspectLibraryPackages(
+      executable,
+      "app",
+      async (command, args) => {
+        if (command === "ldconfig") return { stdout: "", exitCode: 0 };
+        queried.push(...args.slice(1));
+        return {
+          stdout: args
+            .slice(1)
+            .map(
+              (path) =>
+                `${path === valid ? "valid-owner" : "invalid-owner"}: ${path}`,
+            )
+            .join("\n"),
+          exitCode: 0,
+        };
+      },
+      undefined,
     );
     expect(result.library_packages).toEqual(["valid-owner"]);
     expect(result.library_packages_reason).toContain(request);
@@ -126,8 +119,25 @@ it.skipIf(process.platform === "win32").each([true, false])(
     ]);
     if (hardLinked) await link(a, b);
     else await writeFile(b, parent);
-    const { result, queried } = await inspectWithOwners(executable, (path) =>
-      path === childB ? "second-child" : "first-owner",
+    const queried: string[] = [];
+    const result = await inspectLibraryPackages(
+      executable,
+      "app",
+      async (command, args) => {
+        if (command === "ldconfig") return { stdout: "", exitCode: 0 };
+        queried.push(...args.slice(1));
+        return {
+          stdout: args
+            .slice(1)
+            .map(
+              (path) =>
+                `${path === childB ? "second-child" : "first-owner"}: ${path}`,
+            )
+            .join("\n"),
+          exitCode: 0,
+        };
+      },
+      undefined,
     );
     expect(result.library_packages).toEqual(
       hardLinked ? ["first-owner"] : ["first-owner", "second-child"],
@@ -201,9 +211,20 @@ it.skipIf(process.platform === "win32")(
       ),
       writeFile(library, candidate),
     ]);
-    const { result } = await inspectWithOwners(
+    const result = await inspectLibraryPackages(
       executable,
-      () => "native-owner",
+      "app",
+      async (command, args) =>
+        command === "ldconfig"
+          ? { stdout: "", exitCode: 0 }
+          : {
+              stdout: args
+                .slice(1)
+                .map((path) => `native-owner: ${path}`)
+                .join("\n"),
+              exitCode: 0,
+            },
+      undefined,
     );
     expect(result).toEqual({
       library_packages: ["native-owner"],
@@ -235,8 +256,25 @@ it.skipIf(process.platform === "win32")(
       writeFile(rejected, elfImage({ machine: 62, needed: ["libdecoy.so"] })),
       writeFile(selected, elfImage({})),
     ]);
-    const { result, queried } = await inspectWithOwners(executable, (path) =>
-      path === selected ? "native-owner" : "foreign-owner",
+    const queried: string[] = [];
+    const result = await inspectLibraryPackages(
+      executable,
+      "app",
+      async (command, args) => {
+        if (command === "ldconfig") return { stdout: "", exitCode: 0 };
+        queried.push(...args.slice(1));
+        return {
+          stdout: args
+            .slice(1)
+            .map(
+              (path) =>
+                `${path === selected ? "native-owner" : "foreign-owner"}: ${path}`,
+            )
+            .join("\n"),
+          exitCode: 0,
+        };
+      },
+      undefined,
     );
     expect(result).toEqual({
       library_packages: ["native-owner"],

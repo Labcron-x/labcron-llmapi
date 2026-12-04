@@ -30,10 +30,7 @@ import type { JsonValue } from "../../../src/domain/jsonValue.js";
 import { err, ok, type Result } from "../../../src/domain/result.js";
 import { toolContract } from "../../../src/contracts/toolContracts.js";
 import { expandToolAvailability } from "../../../src/contracts/toolOutputSchemaPrimitives.js";
-import {
-  noProviderEffects,
-  createFixtureProviderIdentity,
-} from "../../fixtures/analysisExecution.js";
+import { createFixtureProviderIdentity } from "../../fixtures/analysisExecution.js";
 import { parseMcpToolError } from "../../fixtures/mcpToolError.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { createSessionMcpHarness } from "./sessionMcpHarness.js";
@@ -566,7 +563,15 @@ const assertSuccessfulRoute = (
   );
 };
 
-const capabilityEffects = noProviderEffects();
+const capabilityEffects = {
+  mutatesArtifact: false,
+  launchesProcess: false,
+  mayShowUi: false,
+  mayAccessNetwork: false,
+  mayWriteFilesystem: false,
+  changesPermissions: false,
+  requiresRoot: false,
+};
 
 const providerOperations = new Set<AnalysisOperation>([
   "decode_interface_builder",

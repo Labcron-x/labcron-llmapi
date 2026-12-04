@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
 import {
-  graphComparisonInput,
   artifactEvidence,
   completeCoverage,
   fixtureNode,
@@ -115,7 +114,21 @@ const graph = (
 const compare = (
   left: JavaScriptApplicationGraph,
   right: JavaScriptApplicationGraph,
-) => compareJavaScriptApplicationVersions(graphComparisonInput(left, right));
+) =>
+  compareJavaScriptApplicationVersions({
+    left: {
+      evidenceId: `ev_${"1".repeat(64)}`,
+      rootArtifactSha256: "a".repeat(64),
+      graph: left,
+    },
+    right: {
+      evidenceId: `ev_${"2".repeat(64)}`,
+      rootArtifactSha256: "b".repeat(64),
+      graph: right,
+    },
+    leftNativeEvidence: [],
+    rightNativeEvidence: [],
+  });
 const partialCoverage: JavaScriptApplicationGraph["coverage"] = {
   ...completeCoverage,
   status: "partial",

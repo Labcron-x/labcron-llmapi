@@ -141,30 +141,40 @@ export const formatLlmsFull = (
   commands: readonly CliCommandEntry[],
 ): string => commands.map((command) => commandBody(cli, command)).join("\n\n");
 
-const commandInputSchemas = ({
-  args,
-  options,
-}: CliCommandEntry["definition"]) => ({
-  ...(args === undefined ? {} : { args: commandInputJsonSchema(args) }),
-  ...(options === undefined
-    ? {}
-    : { options: commandInputJsonSchema(options) }),
-});
-
-/** The structured `--llms` index or `--llms-full` manifest. */
-export const llmsManifest = (
+/** The `--llms` document for a structured format: names and descriptions. */
+export const llmsIndexManifest = (
   commands: readonly CliCommandEntry[],
   globals: z.ZodObject,
-  full: boolean,
 ) => ({
   version: MANIFEST_VERSION,
   commands: commands.map(({ name, definition }) => ({
     name,
     ...(definition.description ? { description: definition.description } : {}),
-    ...(full &&
-    (definition.args !== undefined || definition.options !== undefined)
-      ? { schema: commandInputSchemas(definition) }
-      : {}),
+  })),
+  globals: commandInputJsonSchema(globals),
+});
+
+/** The `--llms-full` document for a structured format: each command's input schemas. */
+export const llmsFullManifest = (
+  commands: readonly CliCommandEntry[],
+  globals: z.ZodObject,
+) => ({
+  version: MANIFEST_VERSION,
+  commands: commands.map(({ name, definition }) => ({
+    name,
+    ...(definition.description ? { description: definition.description } : {}),
+    ...(definition.args === undefined && definition.options === undefined
+      ? {}
+      : {
+          schema: {
+            ...(definition.args === undefined
+              ? {}
+              : { args: commandInputJsonSchema(definition.args) }),
+            ...(definition.options === undefined
+              ? {}
+              : { options: commandInputJsonSchema(definition.options) }),
+          },
+        }),
   })),
   globals: commandInputJsonSchema(globals),
 });
@@ -174,6 +184,11 @@ export const commandSchemaDocument = (
   { definition }: CliCommandEntry,
   globals: z.ZodObject,
 ) => ({
-  ...commandInputSchemas(definition),
+  ...(definition.args === undefined
+    ? {}
+    : { args: commandInputJsonSchema(definition.args) }),
+  ...(definition.options === undefined
+    ? {}
+    : { options: commandInputJsonSchema(definition.options) }),
   globals: commandInputJsonSchema(globals),
 });

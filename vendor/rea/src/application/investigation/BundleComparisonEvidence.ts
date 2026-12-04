@@ -70,10 +70,14 @@ export const bundleComparisonExecution = ({
     if (cause instanceof AnalysisError) return err(cause);
     throw cause;
   }
-  const byId = new Map<string, EvidenceBundle["records"][number]>();
-  for (const bundle of [left, right])
-    for (const record of bundle.records) byId.set(record.evidence_id, record);
-  const sources = [...byId.values()];
+  const sources = [
+    ...new Map(
+      [...left.records, ...right.records].map((record) => [
+        record.evidence_id,
+        record,
+      ]),
+    ).values(),
+  ];
   const evidence = createEvidence(
     unknownTarget("derived-from-linked-evidence"),
     BUNDLE_COMPARISON_PROVIDER,
@@ -89,7 +93,7 @@ export const bundleComparisonExecution = ({
       confidence: "derived",
       authority: "analyst-inference",
       limitations: comparison.limitations,
-      evidenceLinks: [...byId.keys()],
+      evidenceLinks: sources.map(({ evidence_id }) => evidence_id),
     },
   );
   return ok({ evidence, sources, unknown: undefined });

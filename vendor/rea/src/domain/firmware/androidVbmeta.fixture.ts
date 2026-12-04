@@ -362,8 +362,8 @@ export const androidVbmetaRefusals = () =>
         Buffer.alloc(DEFAULTS.authentication_block_bytes + 64),
       ]),
       kind: "limit",
-      code: "resource_constraint",
-      category: "resource_constraint",
+      code: "partial",
+      category: "partial",
     },
     {
       name: "descriptors-over-cap",
@@ -375,7 +375,7 @@ export const androidVbmetaRefusals = () =>
         Buffer.alloc(DEFAULTS.descriptor_bytes + 64),
       ]),
       kind: "limit",
-      code: "resource_constraint",
-      category: "resource_constraint",
+      code: "partial",
+      category: "partial",
     },
   ] as const;

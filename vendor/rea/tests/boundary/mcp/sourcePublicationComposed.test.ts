@@ -17,14 +17,11 @@ import { compareApplicationVersionsEvidence } from "../../../src/application/jav
 import { createToolResultDelivery } from "../../../src/server/toolResult.js";
 import { recoveryOmissionRemediation } from "../../../src/domain/analysisErrorProjection.js";
 
-const sourceOnlyRouter = () =>
-  createTestProviderRouter(() => {
-    throw new Error("no provider needed");
-  });
-
 it("preserves the source when an inline result with unknown retention exceeds delivery", async () => {
   const session = new BinarySession(
-    sourceOnlyRouter(),
+    createTestProviderRouter(() => {
+      throw new Error("no provider needed");
+    }),
     new InvestigationRecords({ maximumRepresentationBytes: 0 }),
   );
   const input = JAVASCRIPT_APPLICATION_VERSION_COMPARISON_EXAMPLE;
@@ -65,7 +62,9 @@ it("preserves the source when an inline result with unknown retention exceeds de
   await full.close();
 
   const boundedSession = new BinarySession(
-    sourceOnlyRouter(),
+    createTestProviderRouter(() => {
+      throw new Error("no provider needed");
+    }),
     new InvestigationRecords({ maximumRepresentationBytes: 0 }),
   );
   const { client } = await createApplicationMcpHarness({
@@ -106,7 +105,9 @@ it("preserves both identities and distinct retention when neither payload fits t
   );
   if (!completed.ok) throw completed.error;
   const session = new BinarySession(
-    sourceOnlyRouter(),
+    createTestProviderRouter(() => {
+      throw new Error("no provider needed");
+    }),
     new InvestigationRecords({ maximumRepresentationBytes: 0 }),
   );
   const { client } = await createApplicationMcpHarness({
@@ -161,7 +162,12 @@ it("does not infer ledger membership from an independently registered reader", a
     maximumRepresentationBytes: sizing.statistics().retainedRepresentationBytes,
   });
   expect(records.recordEvidence(computed.value.evidence).ok).toBe(true);
-  const session = new BinarySession(sourceOnlyRouter(), records);
+  const session = new BinarySession(
+    createTestProviderRouter(() => {
+      throw new Error("no provider needed");
+    }),
+    records,
+  );
   const { client } = await createApplicationMcpHarness({ session });
   const response = await client.callTool({
     name: "compare_application_versions",
@@ -194,7 +200,9 @@ it.each([
   "returns completed $name with honest retention when source recording fails",
   async ({ name, input, kind }) => {
     const session = new BinarySession(
-      sourceOnlyRouter(),
+      createTestProviderRouter(() => {
+        throw new Error("no provider needed");
+      }),
       new InvestigationRecords({ maximumRepresentationBytes: 0 }),
     );
     const { client } = await createApplicationMcpHarness({ session });
@@ -225,7 +233,12 @@ it.each(["zero", "normal"] as const)(
     const records = new InvestigationRecords(
       mode === "zero" ? { maximumRepresentationBytes: 0 } : {},
     );
-    const session = new BinarySession(sourceOnlyRouter(), records);
+    const session = new BinarySession(
+      createTestProviderRouter(() => {
+        throw new Error("no provider needed");
+      }),
+      records,
+    );
     const { client } = await createApplicationMcpHarness({ session });
     const input = { ...FUNCTION_COMPARISON_EXAMPLE };
     const expected = compareFunctionEvidence(input);
@@ -283,7 +296,12 @@ it("reports a preexisting primary when source admission fails", async () => {
     maximumRepresentationBytes: sizing.statistics().retainedRepresentationBytes,
   });
   expect(records.recordEvidence(expected.value.evidence).ok).toBe(true);
-  const session = new BinarySession(sourceOnlyRouter(), records);
+  const session = new BinarySession(
+    createTestProviderRouter(() => {
+      throw new Error("no provider needed");
+    }),
+    records,
+  );
   const { client } = await createApplicationMcpHarness({ session });
   const response = await client.callTool({
     name: "compare_functions",
@@ -323,7 +341,9 @@ it.each([
   "returns the selected $name view when source publication is refused",
   async ({ name, input }) => {
     const session = new BinarySession(
-      sourceOnlyRouter(),
+      createTestProviderRouter(() => {
+        throw new Error("no provider needed");
+      }),
       new InvestigationRecords({ maximumRepresentationBytes: 0 }),
     );
     const { client } = await createApplicationMcpHarness({ session });
@@ -360,10 +380,11 @@ it.each([
 ] as const)(
   "preserves the completed $name parent when a selected view cannot be retained",
   async ({ name, input }) => {
-    const normal = new BinarySession(
-      sourceOnlyRouter(),
-      new InvestigationRecords(),
-    );
+    const router = () =>
+      createTestProviderRouter(() => {
+        throw new Error("no provider needed");
+      });
+    const normal = new BinarySession(router(), new InvestigationRecords());
     const normalHarness = await createApplicationMcpHarness({
       session: normal,
     });
@@ -381,7 +402,7 @@ it.each([
       expect(sizing.recordEvidence(source).ok).toBe(true);
     }
     const session = new BinarySession(
-      sourceOnlyRouter(),
+      router(),
       new InvestigationRecords({
         maximumRepresentationBytes:
           sizing.statistics().retainedRepresentationBytes,

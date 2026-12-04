@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import {
   cliTest,
   createSharedMcpSession,
@@ -9,8 +10,8 @@ import {
 import {
   analyzeJavaScriptDirectory,
   resolveJavaScriptApplicationMcpCall,
-  writeSessionApp,
 } from "../../support/cli/javascriptApplication.js";
+import { writeFixtureFiles } from "../../support/workspace/writeFixtureFiles.js";
 
 const unusedCli = {
   run: async () => {
@@ -48,6 +49,17 @@ test("uses the file session when the case does not own a server", async () => {
   );
   expect(resolved).toBe(shared);
 });
+
+const writeApplication = async (prefix: string): Promise<string> => {
+  const root = await createTestTempDirectory(prefix);
+  await writeFixtureFiles(root, {
+    "package.json": JSON.stringify({ main: "main.cjs" }),
+    "main.cjs":
+      'const { BrowserWindow } = require("electron"); new BrowserWindow().loadFile("index.html");',
+    "index.html": "page",
+  });
+  return root;
+};
 
 let fileSession: SharedMcpCall | undefined;
 
@@ -254,7 +266,7 @@ cliTest(
   async ({ cli }) => {
     const first = await useFileSession(cli);
     expect(await useFileSession(cli)).toBe(first);
-    const root = await writeSessionApp("rea-shared-mcp-");
+    const root = await writeApplication("rea-shared-mcp-");
     const analyzed = await analyzeJavaScriptDirectory("stdio MCP", cli, root);
     expect(
       analyzed.graph.nodes.some(({ kind }) => kind === "electron-renderer"),
@@ -266,7 +278,7 @@ cliTest(
   "reuses that stdio MCP session for a later case in the file",
   async ({ cli }) => {
     await useFileSession(cli);
-    const root = await writeSessionApp("rea-shared-mcp-later-");
+    const root = await writeApplication("rea-shared-mcp-later-");
     const analyzed = await analyzeJavaScriptDirectory("stdio MCP", cli, root);
     expect(
       analyzed.graph.nodes.some(({ kind }) => kind === "electron-renderer"),

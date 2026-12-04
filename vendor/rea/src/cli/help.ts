@@ -45,16 +45,17 @@ export interface CommandHelp {
   readonly globalOptions?: GlobalOptionsHelp | undefined;
 }
 
-/** Two-column rows with the descriptions aligned after the longest name. */
-const alignedRows = (
-  rows: readonly HelpCommandRow[],
-  padEmptyDescriptions = true,
-): string[] => {
-  const width = Math.max(...rows.map(({ name }) => name.length));
-  return rows.map(({ name, description }) =>
-    !padEmptyDescriptions && !description
-      ? `  ${name}`
-      : `  ${name}${" ".repeat(width - name.length)}  ${description ?? ""}`,
+interface Row {
+  readonly label: string;
+  readonly description: string;
+}
+
+/** Two-column rows with the descriptions aligned after the longest label. */
+const alignedRows = (rows: readonly Row[]): string[] => {
+  const width = Math.max(...rows.map((row) => row.label.length));
+  return rows.map(
+    (row) =>
+      `  ${row.label}${" ".repeat(width - row.label.length)}  ${row.description}`,
   );
 };
 
@@ -91,7 +92,7 @@ const shownDefault = (field: z.ZodType, type: string): unknown => {
   return value;
 };
 
-const fieldDescription = (field: z.ZodType, type: string): string => {
+const fieldDescription = (field: z.ZodType, type = typeName(field)): string => {
   const defaultValue = shownDefault(field, type);
   const description = field.description ?? "";
   return defaultValue === undefined
@@ -99,34 +100,38 @@ const fieldDescription = (field: z.ZodType, type: string): string => {
     : `${description} (default: ${String(defaultValue)})`;
 };
 
-const fields = (schema: z.ZodObject | undefined) =>
-  Object.entries(
-    (schema?.shape ?? {}) as Readonly<Record<string, z.ZodType>>,
-  ).map(([key, field]) => ({ key, field, type: typeName(field) }));
-
 const optionRows = (
-  options: z.ZodObject | undefined,
+  options: z.ZodObject,
   alias: Readonly<Record<string, string>> | undefined,
-): HelpCommandRow[] =>
-  fields(options).map(({ key, field, type }) => {
-    const short = alias?.[key];
-    const value = type === "boolean" ? "" : ` <${type}>`;
-    const label = `--${optionFlagName(key)}${short === undefined ? "" : `, -${short}`}${value}`;
-    const description = fieldDescription(field, type);
-    return {
-      name: label,
-      description:
-        type === "array" && !/repeat/i.test(field.description ?? "")
-          ? `${description}${description === "" ? "" : " "}(repeat the flag for each value)`
-          : description,
-    };
-  });
+): Row[] =>
+  Object.entries(options.shape as Readonly<Record<string, z.ZodType>>).map(
+    ([key, field]) => {
+      const type = typeName(field);
+      const short = alias?.[key];
+      const value = type === "boolean" ? "" : ` <${type}>`;
+      const label = `--${optionFlagName(key)}${short === undefined ? "" : `, -${short}`}${value}`;
+      return { label, description: fieldDescription(field, type) };
+    },
+  );
+
+/** A command list's rows, in the order given. */
+const commandRows = (commands: readonly HelpCommandRow[]): string[] => {
+  const width = Math.max(...commands.map((command) => command.name.length));
+  return commands.map((command) =>
+    command.description === undefined || command.description === ""
+      ? `  ${command.name}`
+      : `  ${command.name}${" ".repeat(width - command.name.length)}  ${command.description}`,
+  );
+};
 
 /** `<required>`, `[optional]` and `<variadic...>` placeholders, in argv order. */
-const synopsis = (name: string, args: ReturnType<typeof fields>): string =>
+const synopsis = (name: string, args: z.ZodObject | undefined): string =>
   [
     name,
-    ...args.map(({ key, field, type }) => {
+    ...Object.entries(
+      (args?.shape ?? {}) as Readonly<Record<string, z.ZodType>>,
+    ).map(([key, field]) => {
+      const type = typeName(field);
       const label =
         (type.includes("|") ? type : key) + (type === "array" ? "..." : "");
       return field._zod.optout === "optional" ? `[${label}]` : `<${label}>`;
@@ -134,66 +139,60 @@ const synopsis = (name: string, args: ReturnType<typeof fields>): string =>
   ].join(" ");
 
 /** The global options an entry accepts, sorted by flag. */
-const globalOptionRows = ({
-  formats,
-  root,
-}: GlobalOptionsHelp): HelpCommandRow[] =>
+const globalOptionRows = ({ formats, root }: GlobalOptionsHelp): Row[] =>
   [
     {
-      name: "--filter-output <keys>",
+      label: "--filter-output <keys>",
       description: "Filter output by key paths (e.g. foo,bar.baz,a[0,3])",
     },
-    { name: `--format <${formats.join("|")}>`, description: "Output format" },
+    { label: `--format <${formats.join("|")}>`, description: "Output format" },
     ...(formats.some((format) => format === "csv" || format === "tsv")
       ? [
           {
-            name: "--columns <fields>",
+            label: "--columns <fields>",
             description:
               "Comma-separated row fields for --format csv or tsv, in output order",
           },
         ]
       : []),
-    { name: "--help", description: "Show help" },
-    { name: "--json", description: "Shorthand for --format json" },
+    { label: "--help", description: "Show help" },
+    { label: "--json", description: "Shorthand for --format json" },
     {
-      name: "--llms, --llms-full",
+      label: "--llms, --llms-full",
       description: "Print LLM-readable manifest",
     },
-    { name: "--schema", description: "Show JSON Schema for command" },
+    { label: "--schema", description: "Show JSON Schema for command" },
     {
-      name: "--token-count",
+      label: "--token-count",
       description: "Print token count of output (instead of output)",
     },
-    { name: "--token-limit <n>", description: "Limit output to n tokens" },
+    { label: "--token-limit <n>", description: "Limit output to n tokens" },
     {
-      name: "--token-offset <n>",
+      label: "--token-offset <n>",
       description: "Skip first n tokens of output",
     },
-    { name: "--full-output", description: "Show full output envelope" },
+    { label: "--full-output", description: "Show full output envelope" },
     {
-      name: "--no-retain",
+      label: "--no-retain",
       description: "Write no over-budget result to the retained-Evidence cache",
     },
     ...(root === undefined
       ? []
       : [
-          { name: "--mcp", description: "Start as MCP stdio server" },
-          { name: "--update", description: "Update to latest version" },
-          { name: "--version", description: "Show version" },
+          { label: "--mcp", description: "Start as MCP stdio server" },
+          { label: "--update", description: "Update to latest version" },
+          { label: "--version", description: "Show version" },
         ]),
-  ].sort((left, right) => left.name.localeCompare(right.name));
+  ].sort((left, right) => left.label.localeCompare(right.label));
 
 /** Integrations, custom global options and global options, in that order. */
 const globalOptionsLines = (help: GlobalOptionsHelp | undefined): string[] => {
   if (help === undefined) return [];
   const lines: string[] = [];
   if (help.root !== undefined)
-    lines.push(
-      "",
-      "Integrations:",
-      ...alignedRows(help.root.integrations, false),
-    );
-  const custom = optionRows(help.custom, undefined);
+    lines.push("", "Integrations:", ...commandRows(help.root.integrations));
+  const custom =
+    help.custom === undefined ? [] : optionRows(help.custom, undefined);
   if (custom.length > 0)
     lines.push("", "Custom Global Options:", ...alignedRows(custom));
   lines.push("", "Global Options:", ...alignedRows(globalOptionRows(help)));
@@ -209,19 +208,20 @@ const title = (name: string, help: CommandHelp): string => {
 
 /** Render one command's help, without a trailing newline. */
 export const formatCommandHelp = (name: string, help: CommandHelp): string => {
-  const args = fields(help.args);
   const lines = [
     title(name, help),
     "",
-    `Usage: ${synopsis(name, args)}${help.options === undefined ? "" : " [options]"}`,
+    `Usage: ${synopsis(name, help.args)}${help.options === undefined ? "" : " [options]"}`,
   ];
-  const argumentRows = args.map(({ key, field, type }) => ({
-    name: key,
-    description: fieldDescription(field, type),
+  const args = Object.entries(
+    (help.args?.shape ?? {}) as Readonly<Record<string, z.ZodType>>,
+  ).map(([key, field]) => ({
+    label: key,
+    description: fieldDescription(field),
   }));
-  if (argumentRows.length > 0)
-    lines.push("", "Arguments:", ...alignedRows(argumentRows));
-  const options = optionRows(help.options, help.alias);
+  if (args.length > 0) lines.push("", "Arguments:", ...alignedRows(args));
+  const options =
+    help.options === undefined ? [] : optionRows(help.options, help.alias);
   if (options.length > 0) lines.push("", "Options:", ...alignedRows(options));
   if (help.hint !== undefined) lines.push("", help.hint);
   lines.push(...globalOptionsLines(help.globalOptions));
@@ -237,7 +237,7 @@ export const formatCommandListHelp = (
 ): string => {
   const lines = [title(name, help), "", `Usage: ${name} <command>`];
   if (help.commands.length > 0)
-    lines.push("", "Commands:", ...alignedRows(help.commands, false));
+    lines.push("", "Commands:", ...commandRows(help.commands));
   lines.push(...globalOptionsLines(help.globalOptions));
   return lines.join("\n");
 };

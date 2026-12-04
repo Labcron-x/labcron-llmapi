@@ -73,12 +73,7 @@ const fixture = (
               : err(
                   new AnalysisInputError(
                     "procedure_address",
-                    {
-                      conformsToInputContract: true,
-                      userMessage: "No procedure matches the selector.",
-                      remediationAction:
-                        "Select an observed procedure name or address.",
-                    },
+                    { conformsToInputContract: true },
                     [{ path: ["procedure"], reason: "invalid_value" }],
                   ),
                 ),

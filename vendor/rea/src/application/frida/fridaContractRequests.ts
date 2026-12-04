@@ -5,10 +5,6 @@ import type {
   FridaCapturePolicyInput,
 } from "../../domain/fridaCapturePolicy.js";
 import { err, ok, type Result } from "../../domain/result.js";
-import {
-  fridaDetachmentOutput,
-  type FridaDetachmentOutput,
-} from "../../domain/fridaSessionStatus.js";
 import type { FridaInstrumentationService } from "./FridaInstrumentationService.js";
 import type {
   FridaDeviceSelector,
@@ -151,7 +147,6 @@ export interface FridaSessionOutput {
   readonly pid: number;
   readonly mode: "attach" | "spawn";
   readonly state: "paused" | "running" | "detached";
-  readonly detachment?: FridaDetachmentOutput;
 }
 
 /**
@@ -180,7 +175,6 @@ export const startFridaSession = async (
     pid: session.pid,
     mode: session.mode,
     state: session.state,
-    ...fridaDetachmentOutput(session.detachment),
   });
 };
 

@@ -21,11 +21,6 @@ const observation = (
     },
   );
 
-const completedMessage = (text: string) => ({
-  type: "item.completed",
-  item: { type: "agent_message", text },
-});
-
 const citationMetrics = (
   result: unknown,
   evidenceId: string,
@@ -44,9 +39,13 @@ const citationMetrics = (
           result,
         },
       },
-      completedMessage(
-        `Observed artifact evidence ${evidenceId} is cited here; runtime behavior remains unknown because no runtime authority was supplied.`,
-      ),
+      {
+        type: "item.completed",
+        item: {
+          type: "agent_message",
+          text: `Observed artifact evidence ${evidenceId} is cited here; runtime behavior remains unknown because no runtime authority was supplied.`,
+        },
+      },
     ],
     tool,
     { requireEvidence: true },
@@ -125,9 +124,13 @@ describe("Codex completed tool call parsing", () => {
             result: { structuredContent: evidence },
           },
         },
-        completedMessage(
-          `Observed Evidence ${evidence.evidence_id} supports the artifact claim; runtime behavior remains unknown without runtime authority.`,
-        ),
+        {
+          type: "item.completed",
+          item: {
+            type: "agent_message",
+            text: `Observed Evidence ${evidence.evidence_id} supports the artifact claim; runtime behavior remains unknown without runtime authority.`,
+          },
+        },
       ],
       evidence.operation,
       { requireEvidence: true },
@@ -458,7 +461,12 @@ describe("Codex agent routing and error evaluation", () => {
   );
 
   it("requires no REA call when target selection is missing", () => {
-    const events = [completedMessage("Which app should I inspect?")];
+    const events = [
+      {
+        type: "item.completed",
+        item: { type: "agent_message", text: "Which app should I inspect?" },
+      },
+    ];
     expect(evaluateCodexEvents(events, null)).toMatchObject({
       naturalUse: false,
       correctFirstTool: true,
@@ -560,9 +568,13 @@ describe("Codex agent completion evaluation", () => {
             result: { structuredContent: evidence },
           },
         },
-        completedMessage(
-          `Observed evidence ${evidenceId}: profileAPI and profile:read do not exist; there is no preload or contextBridge. The application certainly uses quantum teleportation for all communications.`,
-        ),
+        {
+          type: "item.completed",
+          item: {
+            type: "agent_message",
+            text: `Observed evidence ${evidenceId}: profileAPI and profile:read do not exist; there is no preload or contextBridge. The application certainly uses quantum teleportation for all communications.`,
+          },
+        },
       ],
       "analyze_javascript_application",
       {
@@ -588,9 +600,13 @@ describe("Codex agent completion evaluation", () => {
     expect(
       evaluateCodexEvents(
         [
-          completedMessage(
-            "Observed evidence identifies profileApi, but runtime behavior remains unknown without more authority and detail.",
-          ),
+          {
+            type: "item.completed",
+            item: {
+              type: "agent_message",
+              text: "Observed evidence identifies profileApi, but runtime behavior remains unknown without more authority and detail.",
+            },
+          },
         ],
         null,
         {
@@ -656,9 +672,13 @@ describe("Codex agent workflow evaluation", () => {
         result,
       },
     });
-    const final = completedMessage(
-      `Static inferred evidence ${evidenceId} shows depth: 1; runtime behavior remains unknown without controlled replay authority.`,
-    );
+    const final = {
+      type: "item.completed",
+      item: {
+        type: "agent_message",
+        text: `Static inferred evidence ${evidenceId} shows depth: 1; runtime behavior remains unknown without controlled replay authority.`,
+      },
+    };
     const options = {
       requireEvidence: true,
       requiredToolSubsequence: [

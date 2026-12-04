@@ -10,19 +10,6 @@ import {
   type DesktopRoleFacts,
 } from "./stateRoles.js";
 
-const desktopRoleFacts = (
-  overrides: Partial<DesktopRoleFacts>,
-): DesktopRoleFacts => ({
-  home: "/home/ada",
-  stateDirectories: [],
-  stateTails: [],
-  selectedRoots: [],
-  selections: [],
-  titles: [],
-  openedFiles: new Set(),
-  ...overrides,
-});
-
 describe("stateRole", () => {
   it("ranks application evidence above documents and shared desktop files", () => {
     expect(stateRole(["state_directory"])).toBe("application_state");
@@ -131,9 +118,15 @@ describe("roleFacts", () => {
 
 describe("stateReasons", () => {
   it("matches a window title only where the file name stands on its own", () => {
-    const facts = desktopRoleFacts({
+    const facts: DesktopRoleFacts = {
+      home: "/home/ada",
+      stateDirectories: [],
+      stateTails: [],
+      selectedRoots: [],
+      selections: [],
       titles: ["*today.txt (~/Documents/plan.md) - Notes"],
-    });
+      openedFiles: new Set(),
+    };
     const reasons = (path: string) => stateReasons(facts, path, [], false);
 
     expect(reasons("/home/ada/Documents/today.txt")).toEqual([
@@ -153,10 +146,15 @@ describe("stateReasons", () => {
     ["notes.txt📄", ["opened_by_application", "named_in_window_title"]],
   ])("attributes an opened file using the boundary in %s", (name, reasons) => {
     const path = "/home/ada/notes.txt";
-    const facts = desktopRoleFacts({
+    const facts: DesktopRoleFacts = {
+      home: "/home/ada",
+      stateDirectories: [],
+      stateTails: [],
+      selectedRoots: [],
+      selections: [],
       titles: [`${name} - Editor`],
       openedFiles: new Set([path]),
-    });
+    };
     expect(stateReasons(facts, path, [], false)).toEqual(reasons);
   });
 
@@ -191,20 +189,30 @@ describe("stateReasons", () => {
   it("matches the selected symlink spelling when the window names it", () => {
     const physical = "/home/ada/Music/blob.mscz";
     const selected = "/home/ada/.scores/current.mscz";
-    const facts = desktopRoleFacts({
+    const facts: DesktopRoleFacts = {
+      home: "/home/ada",
+      stateDirectories: [],
+      stateTails: [],
       selectedRoots: [physical],
       selections: [{ path: selected, physical }],
       titles: ["current.mscz - MuseScore"],
-    });
+      openedFiles: new Set(),
+    };
     const reasons = stateReasons(facts, physical, [], false);
     expect(reasons).toContain("named_in_window_title");
     expect(stateRole(reasons, ".scores/current.mscz")).toBe("document");
   });
 
   it("marks the desktop Trash, where a file the user deleted keeps its name", () => {
-    const facts = desktopRoleFacts({
+    const facts: DesktopRoleFacts = {
+      home: "/home/ada",
+      stateDirectories: [],
+      stateTails: [],
+      selectedRoots: [],
+      selections: [],
       titles: ["poster.svg - Inkscape"],
-    });
+      openedFiles: new Set(),
+    };
     const reasons = (path: string) => stateReasons(facts, path, [], false);
 
     expect(reasons("/home/ada/.local/share/Trash/files/poster.svg")).toEqual([
@@ -222,10 +230,15 @@ describe("stateReasons", () => {
 
 describe("stateReasons for state directories", () => {
   it("counts a folder beside a state directory whose name differs only in letter case, as GIMP's ~/.config/GIMP does", () => {
-    const facts = desktopRoleFacts({
+    const facts: DesktopRoleFacts = {
+      home: "/home/ada",
       stateDirectories: ["/data/ada/.config/gimp"],
       stateTails: [".config/gimp"],
-    });
+      selectedRoots: [],
+      selections: [],
+      titles: [],
+      openedFiles: new Set(),
+    };
     const reasons = (path: string) => stateReasons(facts, path, [], false);
 
     expect(reasons("/data/ada/.config/GIMP/2.10/sessionrc")).toEqual([
@@ -330,10 +343,15 @@ describe("isApplicationDconfGroup", () => {
 
 describe("stateReasons for a state directory the app names with its version", () => {
   it("counts TreeLine's ~/.treeline-3.1 beside ~/.treeline, and a numbered folder alike, never another app's longer name", () => {
-    const facts = desktopRoleFacts({
+    const facts: DesktopRoleFacts = {
+      home: "/home/ada",
       stateDirectories: ["/home/ada/.treeline"],
       stateTails: [".treeline"],
-    });
+      selectedRoots: [],
+      selections: [],
+      titles: [],
+      openedFiles: new Set(),
+    };
     const reasons = (path: string) => stateReasons(facts, path, [], false);
 
     expect(reasons("/home/ada/.treeline-3.1/settings.ini")).toEqual([

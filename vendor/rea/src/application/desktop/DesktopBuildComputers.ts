@@ -134,11 +134,10 @@ export interface BuildComputerSteps {
   readonly turns: DesktopBuildTurns;
 }
 
-/** A computer_id that names no build computer this REA server holds. */
-export const unknownComputer = (operation: string): AnalysisInputError =>
+const unknownComputer = (operation: string) =>
   new AnalysisInputError(operation, {
-    userMessage: "No build computer has this id in this REA server.",
-    remediationAction: "Start one with start_build_computer.",
+    userMessage:
+      "No build computer has this id in this REA server; start one with start_build_computer.",
     conformsToInputContract: true,
   });
 

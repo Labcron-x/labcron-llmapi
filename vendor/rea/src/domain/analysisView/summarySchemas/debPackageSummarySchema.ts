@@ -1,7 +1,9 @@
-import { producerSummarySchema } from "../analysisViewBase.js";
+import { z } from "zod";
+import { summaryViewResultBase } from "../analysisViewBase.js";
 import { debPackageSummarySchema } from "../debPackageView.js";
 
-export const debPackageSummaryViewResultSchema = producerSummarySchema(
-  "inspect_deb_package",
-  debPackageSummarySchema,
-);
+export const debPackageSummaryViewResultSchema = z.strictObject({
+  ...summaryViewResultBase,
+  parent_operation: z.literal("inspect_deb_package"),
+  summary: debPackageSummarySchema,
+});

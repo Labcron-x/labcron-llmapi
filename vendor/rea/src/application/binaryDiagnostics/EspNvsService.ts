@@ -134,22 +134,19 @@ export class EspNvsService {
       return inspected;
     }
 
-    const callerParameters = selectedParameters({
-      ...resolvedProviderInput,
-      max_entries: requestedMaxEntries,
-    });
-    const finish = (report: EspNvsReport, parentId?: string) =>
-      completeProviderEvidence(
+    if (completeReport.entries.length <= requestedMaxEntries) {
+      return completeProviderEvidence(
         createNvsEvidence(
-          report,
+          completeReport,
           this.provider.identity,
-          callerParameters,
-          parentId === undefined ? undefined : [parentId],
+          selectedParameters({
+            ...resolvedProviderInput,
+            max_entries: requestedMaxEntries,
+          }),
         ),
         options?.signal,
       );
-    if (completeReport.entries.length <= requestedMaxEntries)
-      return finish(completeReport);
+    }
 
     const completeEvidence = inspected.value;
     let retainedParentId: string | undefined;
@@ -177,6 +174,17 @@ export class EspNvsService {
       ],
     };
 
-    return finish(boundedReport, retainedParentId);
+    return completeProviderEvidence(
+      createNvsEvidence(
+        boundedReport,
+        this.provider.identity,
+        selectedParameters({
+          ...resolvedProviderInput,
+          max_entries: requestedMaxEntries,
+        }),
+        retainedParentId === undefined ? undefined : [retainedParentId],
+      ),
+      options?.signal,
+    );
   }
 }

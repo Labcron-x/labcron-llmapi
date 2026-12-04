@@ -11,13 +11,6 @@ import {
   type ManagedMetadataLayout,
 } from "./managedMetadataLayout.js";
 
-const availableHeap = (name: string, size: number) =>
-  ({
-    kind: "available",
-    stream: { name, offset: 0, size },
-    issue: null,
-  }) satisfies ManagedMetadataLayout["strings"];
-
 describe("managed metadata heap entries", () => {
   it("admits a metadata root that omits its empty #Blob stream", () => {
     const bytes = Buffer.alloc(108);
@@ -97,9 +90,21 @@ describe("managed metadata heap entries", () => {
       size: bytes.length,
       version: "",
       streamNames: ["#Blob"],
-      strings: availableHeap("#Strings", 0),
-      guid: availableHeap("#GUID", 0),
-      blob: availableHeap("#Blob", bytes.length),
+      strings: {
+        kind: "available",
+        stream: { name: "#Strings", offset: 0, size: 0 },
+        issue: null,
+      },
+      guid: {
+        kind: "available",
+        stream: { name: "#GUID", offset: 0, size: 0 },
+        issue: null,
+      },
+      blob: {
+        kind: "available",
+        stream: { name: "#Blob", offset: 0, size: bytes.length },
+        issue: null,
+      },
       userStrings: null,
       tables: new Map(),
       rowCounts: [],
@@ -117,7 +122,11 @@ describe("managed metadata heap entries", () => {
   it("requires a compressed blob length prefix to fit inside #Blob", () => {
     const bytes = Buffer.from([0, 0x80, 0, 0]);
     const layout = {
-      blob: availableHeap("#Blob", 2),
+      blob: {
+        kind: "available",
+        stream: { name: "#Blob", offset: 0, size: 2 },
+        issue: null,
+      },
     } as unknown as ManagedMetadataLayout;
     expect(() => readMetadataBlob(bytes, layout, 1)).toThrow(
       expect.objectContaining({
@@ -137,7 +146,11 @@ describe("managed metadata heap entries", () => {
       // #US ends at the end of the artifact, inside a multi-byte length prefix.
       const bytes = Buffer.from([0x00, ...prefix]);
       const layout = {
-        userStrings: availableHeap("#US", bytes.length),
+        userStrings: {
+          kind: "available",
+          stream: { name: "#US", offset: 0, size: bytes.length },
+          issue: null,
+        },
       } as unknown as ManagedMetadataLayout;
 
       expect(() =>
@@ -164,8 +177,16 @@ it("does not re-charge the decode budget on metadata string cache hits", () => {
     size: strBytes.length,
     version: "",
     streamNames: ["#Strings"],
-    strings: availableHeap("#Strings", strBytes.length),
-    guid: availableHeap("#GUID", 0),
+    strings: {
+      kind: "available",
+      stream: { name: "#Strings", offset: 0, size: strBytes.length },
+      issue: null,
+    },
+    guid: {
+      kind: "available",
+      stream: { name: "#GUID", offset: 0, size: 0 },
+      issue: null,
+    },
     blob: null,
     userStrings: null,
     tables: new Map(),

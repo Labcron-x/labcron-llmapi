@@ -246,22 +246,6 @@ const getSemanticLabelCaseCache = (
   return built;
 };
 
-const semanticDiscoveryPage = (
-  graph: JavaScriptSemanticGraph,
-  offset: number,
-  limit: number,
-  total: number,
-  matches: SemanticDiscoveryMatch[],
-) => ({
-  source_graph_id: graph.graph_id,
-  source_coverage: graph.coverage.status,
-  total,
-  offset,
-  limit,
-  next_offset: offset + matches.length < total ? offset + matches.length : null,
-  matches,
-});
-
 /** Semantic discovery is independent of the application graph traversal. */
 const discoverSemanticLabels = (
   input: ApplicationFeatureTraceProjectionInput,
@@ -279,7 +263,16 @@ const discoverSemanticLabels = (
     if (mode === "exact") {
       const all = cache.byExact.get(query) ?? [];
       const matches = all.slice(offset, offset + limit);
-      return semanticDiscoveryPage(graph, offset, limit, all.length, matches);
+      return {
+        source_graph_id: graph.graph_id,
+        source_coverage: graph.coverage.status,
+        total: all.length,
+        offset,
+        limit,
+        next_offset:
+          offset + matches.length < all.length ? offset + matches.length : null,
+        matches,
+      };
     }
     const matches: SemanticDiscoveryMatch[] = [];
     let total = 0;
@@ -288,7 +281,16 @@ const discoverSemanticLabels = (
       if (total >= offset && matches.length < limit) matches.push(entry.match);
       total += 1;
     }
-    return semanticDiscoveryPage(graph, offset, limit, total, matches);
+    return {
+      source_graph_id: graph.graph_id,
+      source_coverage: graph.coverage.status,
+      total,
+      offset,
+      limit,
+      next_offset:
+        offset + matches.length < total ? offset + matches.length : null,
+      matches,
+    };
   }
   const matches: SemanticDiscoveryMatch[] = [];
   let total = 0;
@@ -303,7 +305,16 @@ const discoverSemanticLabels = (
       });
     total += 1;
   }
-  return semanticDiscoveryPage(graph, offset, limit, total, matches);
+  return {
+    source_graph_id: graph.graph_id,
+    source_coverage: graph.coverage.status,
+    total,
+    offset,
+    limit,
+    next_offset:
+      offset + matches.length < total ? offset + matches.length : null,
+    matches,
+  };
 };
 
 const nodeMatchesSemanticLabel = (

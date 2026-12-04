@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 
 import { analyzeJavaScriptSemantics } from "./javascriptSemanticAnalysis.js";
-import { responseConsumers } from "./javascriptSemanticResponseConsumers.fixture.js";
 
 it.each([
   ["response.json();", "/original"],
@@ -26,7 +25,9 @@ it.each([
       (operation) => operation.kind === "request",
     );
     expect(request?.endpoint).toBe("/original");
-    const consumers = responseConsumers(result);
+    const consumers = result.requestOperations.filter(
+      (operation) => operation.kind === "response-consumer",
+    );
     expect(consumers).toHaveLength(1);
     expect(consumers[0]).toMatchObject({
       endpoint,
@@ -40,7 +41,11 @@ it("does not prove an incoming response was initialized by a conditional request
   const result = analyzeJavaScriptSemantics(
     "let response;if(flag)response=await fetch('/original');response.json();",
   );
-  expect(responseConsumers(result)).toEqual([
+  expect(
+    result.requestOperations.filter(
+      (operation) => operation.kind === "response-consumer",
+    ),
+  ).toEqual([
     expect.objectContaining({ endpoint: null, resolution: "partial" }),
   ]);
 });
@@ -57,7 +62,11 @@ it.each([
         (operation) => operation.kind === "request",
       ),
     ).toEqual([expect.objectContaining({ endpoint: "/original" })]);
-    expect(responseConsumers(result)).toEqual([]);
+    expect(
+      result.requestOperations.filter(
+        (operation) => operation.kind === "response-consumer",
+      ),
+    ).toEqual([]);
   },
 );
 
@@ -65,7 +74,11 @@ it("keeps the existing contract for a response linked to multiple requests", () 
   const result = analyzeJavaScriptSemantics(
     "let response=await fetch('/original');response=await fetch('/other');response.json();",
   );
-  expect(responseConsumers(result)).toEqual([
+  expect(
+    result.requestOperations.filter(
+      (operation) => operation.kind === "response-consumer",
+    ),
+  ).toEqual([
     expect.objectContaining({ endpoint: null, resolution: "partial" }),
   ]);
 });

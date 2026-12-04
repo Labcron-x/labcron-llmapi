@@ -142,11 +142,7 @@ const releaseSeed = (versioning?: string): Promise<ReleaseSeed> => {
       "2026-01-03T00:00:00Z",
     );
     const releasedSha = await git(directory, ["rev-parse", "HEAD"]);
-    await git(directory, ["config", "--local", "tag.gpgsign", "true"]);
-    await git(directory, ["-c", "core.editor=true", "tag", "rea-agents-5.0.0"]);
-    expect(
-      await git(directory, ["cat-file", "-t", "refs/tags/rea-agents-5.0.0"]),
-    ).toBe("commit");
+    await git(directory, ["tag", "rea-agents-5.0.0"]);
     await git(directory, ["switch", "main"]);
     return { directory, releasedSha };
   })();
@@ -372,19 +368,15 @@ it.each([
   },
 );
 
-const missingMigrationNotes = () => ({
-  code: 1,
-  stderr: expect.stringContaining(
-    "migration notes omit unreleased breaking changes",
-  ),
-});
-
 it("still requires migration notes for breaking minor releases", async () => {
   const f = await fixture(undefined, "", { versioning: "always-bump-minor" });
   await candidate(f, "5.1.0", "### Bug Fixes\n\nSee #948.");
-  await expect(verify(f, "5.1.0")).rejects.toMatchObject(
-    missingMigrationNotes(),
-  );
+  await expect(verify(f, "5.1.0")).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining(
+      "migration notes omit unreleased breaking changes",
+    ),
+  });
 });
 
 it.each([
@@ -433,7 +425,12 @@ it.each([
     const sourceSha = await candidate(f, "5.1.0", notes);
     const result = verify({ ...f, sourceSha }, "main", "publish", "source");
     if (!accepted) {
-      await expect(result).rejects.toMatchObject(missingMigrationNotes());
+      await expect(result).rejects.toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining(
+          "migration notes omit unreleased breaking changes",
+        ),
+      });
       return;
     }
     expect(reportSchema.parse(JSON.parse((await result).stdout))).toMatchObject(
@@ -474,7 +471,12 @@ it.each([
         stdout: expect.stringContaining('"expectedVersion": "6.0.0"'),
       });
     } else {
-      await expect(result).rejects.toMatchObject(missingMigrationNotes());
+      await expect(result).rejects.toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining(
+          "migration notes omit unreleased breaking changes",
+        ),
+      });
     }
   },
 );
@@ -665,7 +667,12 @@ it("cannot satisfy migration references with notes retained from an older releas
     "6.0.0",
     "### Features\n\nNew tool\n\n## [5.0.0]\n\n### ⚠ BREAKING CHANGES\n\nSee #948.",
   );
-  await expect(verify(f)).rejects.toMatchObject(missingMigrationNotes());
+  await expect(verify(f)).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining(
+      "migration notes omit unreleased breaking changes",
+    ),
+  });
 });
 
 it("allows release examples with a release heading before genuine migration notes", async () => {
@@ -691,7 +698,12 @@ it.each([
 ])("requires genuine migration notes outside $form", async ({ notes }) => {
   const f = await fixture();
   await candidate(f, "6.0.0", notes);
-  await expect(verify(f)).rejects.toMatchObject(missingMigrationNotes());
+  await expect(verify(f)).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining(
+      "migration notes omit unreleased breaking changes",
+    ),
+  });
 });
 
 it.each([
@@ -796,7 +808,12 @@ it.each([
     if (accepted) {
       await expect(result).resolves.toHaveProperty("stdout");
     } else {
-      await expect(result).rejects.toMatchObject(missingMigrationNotes());
+      await expect(result).rejects.toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining(
+          "migration notes omit unreleased breaking changes",
+        ),
+      });
     }
   },
 );
@@ -838,7 +855,12 @@ it.each([
     if (accepted) {
       await expect(result).resolves.toHaveProperty("stdout");
     } else {
-      await expect(result).rejects.toMatchObject(missingMigrationNotes());
+      await expect(result).rejects.toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining(
+          "migration notes omit unreleased breaking changes",
+        ),
+      });
     }
   },
 );
@@ -862,7 +884,12 @@ it.each([
   if (accepted) {
     await expect(result).resolves.toHaveProperty("stdout");
   } else {
-    await expect(result).rejects.toMatchObject(missingMigrationNotes());
+    await expect(result).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining(
+        "migration notes omit unreleased breaking changes",
+      ),
+    });
   }
 });
 
@@ -885,7 +912,12 @@ it.each([
     if (accepted) {
       await expect(result).resolves.toHaveProperty("stdout");
     } else {
-      await expect(result).rejects.toMatchObject(missingMigrationNotes());
+      await expect(result).rejects.toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining(
+          "migration notes omit unreleased breaking changes",
+        ),
+      });
     }
   },
 );

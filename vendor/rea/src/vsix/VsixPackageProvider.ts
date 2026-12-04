@@ -10,7 +10,6 @@ import {
   readStableArtifact,
   translateArtifactFailure,
   type StableArtifactSnapshot,
-  selectedFileRequirement,
 } from "../resources/index.js";
 import {
   classifyProviderFailure,
@@ -42,20 +41,13 @@ import { parseVsixPackage } from "./VsixPackageParser.js";
 
 const OPERATION = "inspect_vsix_package";
 
-/**
- * The typed limit of an exhausted per-call budget, so the shared refusal
- * owner states the recovery. The parser names a requirement only when the
- * package declares it, so a present one is the `required_value`.
- */
-const budgetRecovery = (
-  parameter: VsixPackageBudget,
-  selected: number,
-  required?: number | bigint,
-) => ({
-  limit: {
-    ...vsixPackageBudgetLimit(parameter, selected),
-    ...(typeof required === "number" ? { required_value: required } : {}),
-  },
+/** The refusal options for an exhausted per-call budget. */
+const budgetRecovery = (parameter: VsixPackageBudget, selected: number) => ({
+  limit: vsixPackageBudgetLimit(parameter, selected),
+  remediationAction:
+    selected >= VSIX_PACKAGE_BUDGETS[parameter].maximum
+      ? `${parameter} is at this operation's maximum of ${String(VSIX_PACKAGE_BUDGETS[parameter].maximum)}; select a complete artifact within that bound.`
+      : `Raise ${parameter} above ${String(selected)}, up to ${String(VSIX_PACKAGE_BUDGETS[parameter].maximum)}, or select a smaller artifact. The budget applies on the next call; repeating the unchanged request does not raise it.`,
 });
 
 const vsixFileSizeFailure = (
@@ -75,10 +67,7 @@ const vsixFileSizeFailure = (
     {
       ...details,
       retryable: false,
-      limit: {
-        ...vsixPackageBudgetLimit("max_file_bytes", input.max_file_bytes),
-        ...selectedFileRequirement(cause),
-      },
+      ...budgetRecovery("max_file_bytes", input.max_file_bytes),
     },
   );
 
@@ -115,15 +104,13 @@ const vsixParseLimit = (
     {
       path: input.path,
       retryable: false,
-      // parseLimitConstraint preserves the measured bound in
-      // details.reported_limits; budgetRecovery decides what it establishes.
+      // Early-stop parse limits (such as ZIP entry enumeration and streaming
+      // manifest reads) only know a lower bound, which parseLimitConstraint
+      // preserves in details.reported_limits; omit required_value unless the
+      // complete total admitting the whole request is known.
       ...(parameter === undefined
         ? {}
-        : budgetRecovery(
-            parameter,
-            cause.failure.limit.maximum,
-            cause.failure.limit.required,
-          )),
+        : budgetRecovery(parameter, cause.failure.limit.maximum)),
     },
   );
 };

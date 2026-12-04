@@ -1,7 +1,3 @@
-import {
-  androidPackageComponent,
-  androidPackageReport,
-} from "../../fixtures/androidPackageReport.js";
 import { unknownTarget } from "../../../src/domain/targetIdentity.js";
 import { fileIdentity } from "../../fixtures/evidenceSubject.js";
 import {
@@ -92,7 +88,7 @@ async function assertAndroidPackageSelectedFacetContract(options: {
   }
 }
 
-const createJniSummaryContractFixture = async (descriptor = "(I)I") => {
+const createJniSummaryContractFixture = async () => {
   const root = await createTestTempDirectory("rea-jni-default-summary-");
   const apk = join(root, "selected.apk");
   await writeOrderedZip(apk, ["AndroidManifest.xml", "classes.dex"]);
@@ -110,7 +106,7 @@ const createJniSummaryContractFixture = async (descriptor = "(I)I") => {
       source_index: index,
       class_name,
       method_name: index === 0 ? "readNative" : "notSelected",
-      descriptor,
+      descriptor: "(I)I",
       dex_entry: "classes.dex",
       dex_entry_index: 1,
       class_index: index,
@@ -618,17 +614,61 @@ it("delivers the selected retained page in one analysis and reads it later witho
     {
       operation: "inspect_android_package",
       parameters: { path: "/never-reopened.apk" },
-      result: androidPackageReport(
-        [
-          androidPackageComponent("example.Main", {
-            declared_name: ".Main",
-            exported: true,
-            intent_filter_count: 1,
-            actions: ["VIEW"],
-          }),
-        ],
-        { engineDigest: "b".repeat(64), classCount: 1, complete: true },
-      ),
+      result: {
+        engine: {
+          name: "jadx",
+          version: null,
+          artifact_sha256: "b".repeat(64),
+          source_revision: null,
+          worker_count: 1,
+          heap_limit_mib: null,
+        },
+        package_name: "example",
+        version_name: null,
+        version_code: null,
+        min_sdk: null,
+        target_sdk: "35",
+        permissions: [],
+        manifest: {
+          status: "complete",
+          text: "<manifest/>",
+          reported_total_bytes: 11,
+        },
+        components: {
+          status: "complete",
+          limitations: [],
+          items: [
+            {
+              kind: "activity",
+              declared_name: ".Main",
+              name: "example.Main",
+              exported: true,
+              exported_default: null,
+              permission: null,
+              permission_source: "none",
+              intent_filter_count: 1,
+              actions: ["VIEW"],
+              categories: [],
+              foreground_service_type: null,
+              authorities: null,
+              target_activity: null,
+              declaration_coverage: "complete",
+              declaration_index: 0,
+              location: null,
+              enabled: null,
+              enabled_declaration: null,
+              process: null,
+              grant_uri_permissions: null,
+              grant_uri_permissions_declaration: null,
+              intent_filters: [],
+              meta_data: [],
+            },
+          ],
+        },
+        class_count: 1,
+        resource_count: 0,
+        signature_verification: "not_performed",
+      },
     },
   );
   const provider = {
@@ -686,54 +726,4 @@ it("delivers the selected retained page in one analysis and reads it later witho
   expect(later.value.normalized_result).toEqual(first);
   expect(execute).toHaveBeenCalledTimes(1);
   expect(provider.execute).not.toHaveBeenCalled();
-});
-
-it("continues retained JNI declarations when a page exceeds its byte allowance", async () => {
-  const descriptor = "(" + "I".repeat(560_000) + ")I";
-  const { client, apk, selection, declarations, execute } =
-    await createJniSummaryContractFixture(descriptor);
-  const response = await client.callTool({
-    name: "inspect_android_jni_bindings",
-    arguments: { path: apk, ...selection },
-  });
-  expect(response.isError).not.toBe(true);
-  const summary = androidJniSummaryViewResultSchema.parse(
-    parseEvidence(response.structuredContent).normalized_result,
-  );
-  await unlink(apk);
-  const page = async (offset: number) => {
-    const reply = await client.callTool({
-      name: "inspect_analysis_view",
-      arguments: {
-        source: {
-          kind: "retained-evidence",
-          evidence_id: summary.parent_evidence_id,
-        },
-        view: {
-          kind: "android-jni",
-          collection: "declarations",
-          indices: [1, 0],
-          fields: ["declaration_id", "descriptor"],
-          limit: 2,
-          offset,
-        },
-      },
-    });
-    expect(reply.isError).not.toBe(true);
-    return androidJniPageViewResultSchema.parse(
-      parseEvidence(reply.structuredContent).normalized_result,
-    );
-  };
-  const first = await page(0);
-  expect(first.coverage).toMatchObject({ total: 2, next_offset: 1 });
-  const second = await page(first.coverage.next_offset!);
-  expect(second.coverage).toMatchObject({ total: 2, next_offset: null });
-  expect([...first.items, ...second.items]).toEqual(
-    declarations.map(({ declaration_id }, row_index) => ({
-      declaration_id,
-      descriptor,
-      row_index,
-    })),
-  );
-  expect(execute).toHaveBeenCalledOnce();
 });

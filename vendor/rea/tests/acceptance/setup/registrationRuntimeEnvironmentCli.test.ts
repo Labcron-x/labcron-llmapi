@@ -1024,15 +1024,15 @@ cliTest(
     const replacement = join(home, "replacement-ida.json");
     await saveIdaSetting(replacement, 1_200_000);
     const doctor = await run(["doctor"], undefined);
-    expect(doctor.exitCode, doctor.stdout).toBe(1);
+    expect(doctor.exitCode, doctor.stdout).toBe(0);
     expect(doctor.json).toMatchObject({
       identity: {
         registrations: [
           expect.objectContaining({
             client: "codex",
-            state: "stale",
+            state: "aligned",
             advisory: expect.stringContaining(
-              "Setup writes tool_timeout_sec = 1320;",
+              "tool_timeout_sec = 1320 seconds",
             ),
           }),
         ],
@@ -1048,9 +1048,9 @@ cliTest(
         registrations: [
           expect.objectContaining({
             client: "codex",
-            state: "stale",
+            state: "aligned",
             advisory: expect.stringContaining(
-              "Setup writes tool_timeout_sec = 1920;",
+              "tool_timeout_sec = 1920 seconds",
             ),
           }),
         ],
@@ -1158,21 +1158,19 @@ for (const [client, provider] of [
 
       // Only the stored client's provider path identifies this changed budget;
       // the doctor/setup process has no IDA configuration in its environment.
-      // A longer budget makes the registered deadline too short: doctor reports
-      // it stale and setup raises it.
       await writeRegistration(2_400_001);
       const doctor = await run(["doctor", "--client", client, "--json"]);
-      expect(doctor.exitCode, doctor.stdout).toBe(1);
+      expect(doctor.exitCode, doctor.stdout).toBe(0);
       expect(doctor.json).toMatchObject({
         identity: {
           registrations: expect.arrayContaining([
             expect.objectContaining({
               client,
-              state: "stale",
+              state: "aligned",
               advisory: expect.stringContaining(
                 client === "codex"
-                  ? "Setup writes tool_timeout_sec = 2521;"
-                  : "Setup writes toolTimeoutMs = 2520001;",
+                  ? "tool_timeout_sec = 2521 seconds"
+                  : "toolTimeoutMs = 2520001 ms",
               ),
             }),
           ]),
@@ -1182,27 +1180,13 @@ for (const [client, provider] of [
       expect(repeated.exitCode, repeated.stdout).toBe(0);
       expect(repeated.json).toMatchObject({
         status: "ready",
-        appliedActions: [`configured_${client}`],
+        plannedActions: [],
+        appliedActions: [],
       });
-      const raised = await readFile(config, "utf8");
-      expect(
-        effectiveClientServer(
-          expectResultValue(
-            parseClientConfiguration(
-              raised,
-              client === "codex" ? "toml" : "kimi",
-            ),
-          ),
-          "rea",
-        ),
-      ).toMatchObject(
-        client === "codex"
-          ? { tool_timeout_sec: 2521n }
-          : { toolTimeoutMs: 2_520_001 },
-      );
-      expect(await readFile(`${config}.rea.backup`, "utf8")).toBe(text);
-      const realigned = await run(["doctor", "--client", client, "--json"]);
-      expect(realigned.exitCode, realigned.stdout).toBe(0);
+      expect(await readFile(config, "utf8")).toBe(text);
+      await expect(access(`${config}.rea.backup`)).rejects.toMatchObject({
+        code: "ENOENT",
+      });
       if (provider === "ida") {
         await writeRegistration(0);
         const invalidDoctor = await run([
@@ -1226,8 +1210,10 @@ for (const [client, provider] of [
         const invalidSetup = await run(setupArguments);
         expect(invalidSetup.exitCode).toBe(1);
         expect(invalidSetup.stdout).toContain("REA_IDA_MCP_CONFIG");
-        expect(await readFile(config, "utf8")).toBe(raised);
-        expect(await readFile(`${config}.rea.backup`, "utf8")).toBe(text);
+        expect(await readFile(config, "utf8")).toBe(text);
+        await expect(access(`${config}.rea.backup`)).rejects.toMatchObject({
+          code: "ENOENT",
+        });
       }
     },
   );

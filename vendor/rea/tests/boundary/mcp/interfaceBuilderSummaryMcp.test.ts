@@ -1,11 +1,11 @@
-import { readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { expect } from "vitest";
 import { z } from "zod";
 
 import { interfaceBuilderAnalysisSchema } from "../../../src/domain/apple/interfaceBuilderGraph.js";
-import { writeInterfaceBuilderBundle } from "../../fixtures/interfaceBuilderBundle.js";
+import { thinMach } from "../../../src/domain/binaryTarget.fixture.js";
 import { parseMcpToolError } from "../../fixtures/mcpToolError.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { mcpTest } from "../../support/mcp/mcpFixture.js";
@@ -41,9 +41,16 @@ const fixtureApp = async (): Promise<string> => {
     await createTestTempDirectory("rea-ib-summary-mcp-"),
     "Fixture.app",
   );
-  const resources = await writeInterfaceBuilderBundle(
-    app,
-    "Fixture",
+  const contents = join(app, "Contents");
+  const resources = join(contents, "Resources");
+  await mkdir(resources, { recursive: true });
+  await mkdir(join(contents, "MacOS"));
+  await writeFile(
+    join(contents, "MacOS", "Fixture"),
+    thinMach(0xfeedfacf, 0x0100000c),
+  );
+  await writeFile(
+    join(contents, "Info.plist"),
     "<plist><dict><key>CFBundleExecutable</key><string>Fixture</string></dict></plist>",
   );
   const nib = await readFile(

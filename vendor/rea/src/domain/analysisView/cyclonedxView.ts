@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { z } from "zod";
 import { digestSchema } from "../digests.js";
 import {
@@ -506,7 +505,9 @@ const projectSizedDocument = (
   return ok({
     kind: "cyclonedx" as const,
     view,
-    ...viewParentIdentity(parent, parentOperation),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: parentOperation,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: report.artifact.path, sha256: report.artifact.sha256 },
     coverage: completeWithinViewCoverage(components.length),
     limitations,
@@ -541,7 +542,15 @@ const goComponentBytes = ({
 const projectGoCycloneDx = (
   parent: AnalysisViewParent,
   view: z.output<typeof cycloneDxViewRequestSchema>,
-): ReturnType<typeof projectSizedDocument> => {
+): Result<
+  ReturnType<typeof projectSizedDocument> extends Result<
+    infer Value,
+    AnalysisError
+  >
+    ? Value
+    : never,
+  AnalysisError
+> => {
   const parsed = parseGoReport(parent);
   if (!parsed.ok) return parsed;
   const report = parsed.value;
@@ -654,7 +663,7 @@ const rustIdentityUnknowns = (packages: readonly RustPackage[]): string[] =>
 const projectRustCycloneDx = (
   parent: AnalysisViewParent,
   view: z.output<typeof cycloneDxViewRequestSchema>,
-): ReturnType<typeof projectSizedDocument> => {
+): ReturnType<typeof projectGoCycloneDx> => {
   const parsed = parseRustReport(parent);
   if (!parsed.ok) return parsed;
   const report = parsed.value;

@@ -3,7 +3,6 @@ import { canonicalOutputSchema } from "../../fixtures/canonicalOutputSchema.js";
 import { createMcpSchemaValidation } from "../../fixtures/mcpSchemaValidation.js";
 import { SdkErrorCode } from "@modelcontextprotocol/client";
 import { packagedJadxBridgeIdentity } from "../../support/packagedJadxBridge.js";
-import { processGroupHasStopped } from "../../support/process/observePosixProcess.js";
 import { ArtifactResourceScope } from "../../../src/resources/ArtifactResourceScope.js";
 import { expect, it as test, onTestFinished, vi } from "vitest";
 import {
@@ -1141,7 +1140,10 @@ it("bounds each upstream call by the selected deadline instead of a fixed limit"
     await session.close();
   }
   expect(pids).toHaveLength(1);
-  for (const pid of pids) expect(await processGroupHasStopped(pid)).toBe(true);
+  for (const pid of pids)
+    expect(() => process.kill(-pid, 0)).toThrowError(
+      expect.objectContaining({ code: "ESRCH" }),
+    );
 });
 
 it("reports missing explicit tools without trying to install or launch them", async () => {

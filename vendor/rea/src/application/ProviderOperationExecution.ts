@@ -1,9 +1,8 @@
 import { z } from "zod";
-import {
-  primaryAnalysisError,
-  type AnalysisError,
-  type AnalysisErrorOptions,
-  type AnalysisPartialObservation,
+import type {
+  AnalysisError,
+  AnalysisErrorOptions,
+  AnalysisPartialObservation,
 } from "../domain/analysisErrorBase.js";
 import {
   AnalysisCancelledError,
@@ -149,38 +148,20 @@ export const completeProviderEvidence = (
   return ok(evidence);
 };
 
-/** Select the observation visible on a failure, then on its primary owner. */
-export const artifactFailureObservation = (failure: AnalysisError) =>
-  failure.partialObservation ??
-  primaryAnalysisError(failure).partialObservation;
-
-/** Share projected partial Evidence with cleanup owners retaining the same source or no observation. */
-export const retainProjectedArtifactObservation = (
-  failure: AnalysisError,
-  source: AnalysisPartialObservation | undefined,
-  evidence: AnalysisPartialObservation,
-  includeEmptyOwners = true,
-): void => {
-  for (
-    let owner: AnalysisError | undefined = failure;
-    owner !== undefined;
-    owner = owner.cleanupPrimary
-  )
-    if (
-      owner.partialObservation === source ||
-      (includeEmptyOwners && owner.partialObservation === undefined)
-    )
-      owner.partialObservation = evidence;
-};
-
 /** Use the admitted Evidence on every failure retaining the same report. */
 export const retainCompletedArtifactEvidence = (
   error: AnalysisError,
-  evidence: AnalysisPartialObservation,
+  evidence: Evidence,
 ): void => {
   const source = error.partialObservation;
-  if (source !== undefined)
-    retainProjectedArtifactObservation(error, source, evidence, false);
+  if (source === undefined) return;
+  for (
+    let owner: AnalysisError | undefined = error;
+    owner !== undefined;
+    owner = owner.cleanupPrimary
+  )
+    if (owner.partialObservation === source)
+      owner.partialObservation = evidence;
 };
 
 /**

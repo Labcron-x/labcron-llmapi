@@ -21,12 +21,6 @@ import {
 } from "./javascriptSemanticValues.js";
 import { parseJavaScriptSource } from "./javascriptSourceParser.js";
 
-const indexFixtureBindings = (source: string, filename: string) => {
-  const parsed = parseJavaScriptSource(source, filename);
-  if (parsed === null) throw new Error("Expected parsed source");
-  return completeSemanticSteps(indexJavaScriptBindingsSteps(parsed.program));
-};
-
 const property = (
   value: JavaScriptSemanticValue,
   name: string,
@@ -46,7 +40,12 @@ it("reuses dependency-aware read snapshots across a reconvergent value chain", (
     ).join(
       "",
     )}const saved=a${depth};${Array.from({ length: depth + 1 }, (_, index) => `a${index}=0;`).join("")}`;
-    const state = indexFixtureBindings(source, "saved-chain.js");
+    const parsed = parseJavaScriptSource(source, "saved-chain.js");
+    if (parsed === null) throw new Error("Expected parsed source");
+    const steps = indexJavaScriptBindingsSteps(parsed.program);
+    let step = steps.next();
+    while (step.done !== true) step = steps.next();
+    const state = step.value;
     const saved = [...state.bindingsById.values()].find(
       ({ name }) => name === "saved",
     );
@@ -75,7 +74,12 @@ it("preserves the remaining depth budget when reusing a read snapshot", () => {
   const source = `let a0=1;${Array.from({ length: depth }, (_, index) => `let a${index + 1}=a${index}+a${index};`).join("")}
 const root={shallow:a${depth},deep:${"[".repeat(nesting)}a${depth}${"]".repeat(nesting)},after:a${depth}};
 ${Array.from({ length: depth + 1 }, (_, index) => `a${index}=0;`).join("")}`;
-  const state = indexFixtureBindings(source, "snapshot-depth.js");
+  const parsed = parseJavaScriptSource(source, "snapshot-depth.js");
+  if (parsed === null) throw new Error("Expected parsed source");
+  const steps = indexJavaScriptBindingsSteps(parsed.program);
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  const state = step.value;
   const root = [...state.bindingsById.values()].find(
     ({ name }) => name === "root",
   );
@@ -102,7 +106,12 @@ it("bounds reconvergent read work when the expression depth budget is exhausted"
   const depth = JAVASCRIPT_SEMANTIC_PRECISION_DEFAULTS.expression_depth;
   const source = `let a0=1;${Array.from({ length: depth }, (_, index) => `let a${index + 1}=a${index}+a${index};`).join("")}
 const saved=a${depth};${Array.from({ length: depth + 1 }, (_, index) => `a${index}=0;`).join("")}`;
-  const state = indexFixtureBindings(source, "snapshot-limit.js");
+  const parsed = parseJavaScriptSource(source, "snapshot-limit.js");
+  if (parsed === null) throw new Error("Expected parsed source");
+  const steps = indexJavaScriptBindingsSteps(parsed.program);
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  const state = step.value;
   const saved = [...state.bindingsById.values()].find(
     ({ name }) => name === "saved",
   );
@@ -129,7 +138,7 @@ const saved=a${depth};${Array.from({ length: depth + 1 }, (_, index) => `a${inde
 it.each([false, true])(
   "isolates captured parameter values from the assigned binding cache (prewarmed: %s)",
   (prewarmed) => {
-    const state = indexFixtureBindings(
+    const parsed = parseJavaScriptSource(
       `export function read(x) {
         const earlier = x;
         x = 2;
@@ -138,6 +147,11 @@ it.each([false, true])(
       }`,
       "captured-parameter.js",
     );
+    if (parsed === null) throw new Error("Expected parsed source");
+    const steps = indexJavaScriptBindingsSteps(parsed.program);
+    let step = steps.next();
+    while (step.done !== true) step = steps.next();
+    const state = step.value;
     const bindings = new Map(
       [...state.bindingsById.values()].map((binding) => [
         binding.name,
@@ -174,7 +188,7 @@ it.each([
 ])(
   "keeps forward object references unknown across read snapshots (prewarmed: %s, rebound: %s)",
   (prewarmed, rebound) => {
-    const state = indexFixtureBindings(
+    const parsed = parseJavaScriptSource(
       `
 ${rebound ? "let" : "const"} a = { shared: common, own: "a" };
 ${rebound ? "let" : "const"} b = { shared: common, own: "b" };
@@ -184,6 +198,11 @@ ${rebound ? "a=0; b=0;" : ""}
 `,
       "cycles.js",
     );
+    if (parsed === null) throw new Error("Expected parsed source");
+    const steps = indexJavaScriptBindingsSteps(parsed.program);
+    let step = steps.next();
+    while (step.done !== true) step = steps.next();
+    const state = step.value;
     const binding = [...state.bindingsById.values()].find(
       (entry) => entry.name === "result",
     );
@@ -218,10 +237,15 @@ it.each([
 ])(
   "invalidates retained %s alias values at the producing mutation boundary",
   (kind, later) => {
-    const state = indexFixtureBindings(
+    const parsed = parseJavaScriptSource(
       `${kind} target = { value: 1 }; const alias = target; const root = { alias }; ${later}`,
       "mutation.js",
     );
+    if (parsed === null) throw new Error("Expected parsed source");
+    const steps = indexJavaScriptBindingsSteps(parsed.program);
+    let step = steps.next();
+    while (step.done !== true) step = steps.next();
+    const state = step.value;
     const target = [...state.bindingsById.values()].find(
       ({ name }) => name === "target",
     );
@@ -261,7 +285,12 @@ function consumer() {
 ${aliases.map((name) => `const ${name} = shared;`).join("\n")}
 const root = ${balancedOr(aliases)};
 }`;
-    const state = indexFixtureBindings(source, "wide.js");
+    const parsed = parseJavaScriptSource(source, "wide.js");
+    if (parsed === null) throw new Error("Expected parsed source");
+    const steps = indexJavaScriptBindingsSteps(parsed.program);
+    let step = steps.next();
+    while (step.done !== true) step = steps.next();
+    const state = step.value;
     const rootBinding = [...state.bindingsById.values()].find(
       ({ name }) => name === "root",
     );
@@ -431,10 +460,15 @@ it("shares identity layout without retaining unions across query lifetimes", () 
 });
 
 it("releases query union ownership when state-owned values are invalidated", () => {
-  const state = indexFixtureBindings(
+  const parsed = parseJavaScriptSource(
     "const a=1; const result=a+a;",
     "queries.js",
   );
+  if (parsed === null) throw new Error("Expected parsed source");
+  const steps = indexJavaScriptBindingsSteps(parsed.program);
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  const state = step.value;
   const result = [...state.bindingsById.values()].find(
     ({ name }) => name === "result",
   );

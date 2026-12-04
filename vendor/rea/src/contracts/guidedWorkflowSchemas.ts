@@ -1,10 +1,6 @@
 import { z } from "zod";
 
 import { presentObjectRoot } from "../domain/schemaAnnotations.js";
-import {
-  NON_BLANK_MESSAGE,
-  NON_BLANK_PATTERN,
-} from "../domain/stringPatterns.js";
 
 /** Transport-independent request grammar; rendering never executes a workflow. */
 export const guidedWorkflowsInputSchema = z.discriminatedUnion("action", [
@@ -13,7 +9,8 @@ export const guidedWorkflowsInputSchema = z.discriminatedUnion("action", [
     action: z.literal("render"),
     workflow_id: z
       .string()
-      .regex(NON_BLANK_PATTERN, NON_BLANK_MESSAGE)
+      .min(1)
+      .refine((value) => value.trim().length > 0)
       .describe("Exact guided workflow identifier from the list result"),
     arguments: z
       .record(z.string(), z.string())

@@ -15,20 +15,6 @@ import {
   parseCliOutputArguments,
 } from "../../../src/cli/cliOutput.js";
 
-const delimitedSelection = (
-  format: "csv" | "tsv",
-  selector: string,
-  columns: string,
-) =>
-  [
-    "--format",
-    format,
-    "--filter-output",
-    selector,
-    "--columns",
-    columns,
-  ] as const;
-
 describe("CLI output argument boundary", () => {
   it("requires an exact row selector and explicit columns for delimited formats", () => {
     expect(
@@ -40,11 +26,12 @@ describe("CLI output argument boundary", () => {
     expect(
       parseCliOutputArguments([
         "rows",
-        ...delimitedSelection(
-          "tsv",
-          "normalized_result.items",
-          "name, version",
-        ),
+        "--format",
+        "tsv",
+        "--filter-output",
+        "normalized_result.items",
+        "--columns",
+        "name, version",
       ]),
     ).toMatchObject({
       columns: ["name", "version"],
@@ -54,19 +41,34 @@ describe("CLI output argument boundary", () => {
       expect(
         parseCliOutputArguments([
           "rows",
-          ...delimitedSelection("csv", "items", fields),
+          "--format",
+          "csv",
+          "--filter-output",
+          "items",
+          "--columns",
+          fields,
         ]).validation,
       ).toMatchObject({ ok: false, code: "INVALID_OUTPUT_VALUE" });
     expect(
       parseCliOutputArguments([
         "rows",
-        ...delimitedSelection("csv", "items", ""),
+        "--format",
+        "csv",
+        "--filter-output",
+        "items",
+        "--columns",
+        "",
       ]).validation,
     ).toMatchObject({ ok: false, code: "MISSING_OUTPUT_VALUE" });
     expect(
       parseCliOutputArguments([
         "rows",
-        ...delimitedSelection("csv", "items", "name"),
+        "--format",
+        "csv",
+        "--filter-output",
+        "items",
+        "--columns",
+        "name",
         "--token-count",
       ]).validation,
     ).toMatchObject({ ok: false, code: "UNSUPPORTED_OUTPUT_COMBINATION" });
@@ -400,31 +402,6 @@ describe("CLI output filter slice validation", () => {
           message: expect.stringContaining("nonnumeric slice bound"),
         },
       });
-    },
-  );
-
-  workspaceCliTest(
-    "rejects non-integer array indices with a CLI filter error",
-    async ({ cli }) => {
-      for (const index of ["1.75", "-1.75", "Infinity"]) {
-        const result = await cli.run({
-          freshProcess: true,
-          arguments: [
-            "providers",
-            "--json",
-            "--filter-output",
-            `capabilities[${index}].provider.id`,
-          ],
-        });
-        expect(result.exitCode).toBe(1);
-        expect(result.json).toMatchObject({
-          ok: false,
-          error: {
-            code: "INVALID_OUTPUT_FILTER",
-            message: expect.stringContaining("finite integer"),
-          },
-        });
-      }
     },
   );
 
@@ -940,7 +917,16 @@ describe("unknown MCP subcommand output", () => {
       expect(manifest.stdout).not.toContain("COMMAND_NOT_FOUND");
       // An output value spelled like a builtin is data, not that builtin.
       for (const arguments_ of [
-        ["mcp", "ad", ...delimitedSelection("csv", "cta.commands", "--llms")],
+        [
+          "mcp",
+          "ad",
+          "--format",
+          "csv",
+          "--filter-output",
+          "cta.commands",
+          "--columns",
+          "--llms",
+        ],
         ["mcp", "ad", "--json", "--filter-output", "--llms"],
       ]) {
         const builtinValue = await cli.run({ arguments: arguments_ });
@@ -954,7 +940,12 @@ describe("unknown MCP subcommand output", () => {
         arguments: [
           "mcp",
           "ad",
-          ...delimitedSelection("csv", "cta.commands", "command"),
+          "--format",
+          "csv",
+          "--filter-output",
+          "cta.commands",
+          "--columns",
+          "command",
         ],
       });
       expect(delimited.exitCode).toBe(1);

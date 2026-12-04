@@ -17,11 +17,6 @@ import {
   uf2Image,
 } from "./uf2.fixture.js";
 
-const standaloneBlock = (
-  address: number,
-  payload: Uint8Array | readonly number[],
-) => uf2Block({ address, payload, blockNo: 0, numBlocks: 1 });
-
 const decode = (bytes: Uint8Array, chunkSize = bytes.length || 1) => {
   const decoder = createUf2Decoder(bytes.length);
   if (!decoder.ok) throw new Error(decoder.error.message);
@@ -44,7 +39,12 @@ const regionFacts = ({ regions }: Uf2Image) =>
   regions.map(({ bytes, ...facts }) => ({ ...facts, length: bytes.length }));
 
 it("recognizes only a complete first block with all three magic numbers", () => {
-  const block = standaloneBlock(0x1000_0000, [1]);
+  const block = uf2Block({
+    address: 0x1000_0000,
+    payload: [1],
+    blockNo: 0,
+    numBlocks: 1,
+  });
   expect(hasUf2Block(block)).toBe(true);
   expect(hasUf2Block(block.subarray(0, 511))).toBe(false);
   for (const magics of [
@@ -440,7 +440,12 @@ it("excludes invalid blocks and a truncated final block, leaving coverage unknow
     numBlocks: 3,
     familyId: RP2040_FAMILY,
   });
-  const wrapping = standaloneBlock(0xffff_ffff, [1, 2]);
+  const wrapping = uf2Block({
+    address: 0xffff_ffff,
+    payload: [1, 2],
+    blockNo: 0,
+    numBlocks: 1,
+  });
   const decoded = image(
     uf2File([
       blocks[0]!,
@@ -537,7 +542,12 @@ it("accepts boundary blocks beside the invalid ones", () => {
         familyId: RP2040_FAMILY,
       }),
       // Blocks without a familyID form their own address space.
-      standaloneBlock(0xffff_ffff - 475, patternBytes(476, 1)),
+      uf2Block({
+        address: 0xffff_ffff - 475,
+        payload: patternBytes(476, 1),
+        blockNo: 0,
+        numBlocks: 1,
+      }),
       uf2Block({
         address: 0x1000_0000,
         payload: [7],
@@ -564,7 +574,12 @@ it("accepts boundary blocks beside the invalid ones", () => {
 });
 
 it("refuses a larger file than its decoder admitted with a typed limit", () => {
-  const block = standaloneBlock(0, [1]);
+  const block = uf2Block({
+    address: 0,
+    payload: [1],
+    blockNo: 0,
+    numBlocks: 1,
+  });
   const decoder = createUf2Decoder(511);
   if (!decoder.ok) throw new Error(decoder.error.message);
   expect(decoder.value.write(block)).toMatchObject({
@@ -580,7 +595,7 @@ it("refuses files above the fixed ceiling and more regions than retained", () =>
   });
   const blocks = (count: number) =>
     Array.from({ length: count }, (_, index) =>
-      standaloneBlock(index * 2, [1]),
+      uf2Block({ address: index * 2, payload: [1], blockNo: 0, numBlocks: 1 }),
     );
   const accepted = decode(uf2File(blocks(65_536)), 512 * 1024);
   if (!accepted.ok) throw new Error(accepted.error.message);
@@ -591,7 +606,12 @@ it("refuses files above the fixed ceiling and more regions than retained", () =>
   });
   // Runs are not capped: blocks in reverse order still merge into one region.
   const reversed = Array.from({ length: 70_000 }, (_, index) =>
-    standaloneBlock((69_999 - index) * 4, [1, 2, 3, 4]),
+    uf2Block({
+      address: (69_999 - index) * 4,
+      payload: [1, 2, 3, 4],
+      blockNo: 0,
+      numBlocks: 1,
+    }),
   );
   const merged = decode(uf2File(reversed), 512 * 1024);
   if (!merged.ok) throw new Error(merged.error.message);

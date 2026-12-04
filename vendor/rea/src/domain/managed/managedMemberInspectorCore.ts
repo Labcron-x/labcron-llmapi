@@ -236,9 +236,9 @@ const readTypeDefinition = (
       namespace === undefined || name === undefined
         ? null
         : fullName(namespace, name),
-    fieldStart: current.field.start,
+    fieldStart: current.field.start.value,
     fieldEnd: current.field.end,
-    methodStart: current.method.start,
+    methodStart: current.method.start.value,
     methodEnd: current.method.end,
   };
 };
@@ -844,17 +844,6 @@ const readTypeSignature = (
   }
 };
 
-const signatureDecodeIssue = (cause: unknown): ManagedParseIssue => {
-  if (
-    cause instanceof ManagedReaderFailure &&
-    (cause.issue.code === "invalid-blob" ||
-      cause.issue.code === "invalid-row" ||
-      cause.issue.code === "unsupported-signature")
-  )
-    return cause.issue;
-  throw cause;
-};
-
 /**
  * Signature decoders report blob-relative offsets; coverage issues use
  * artifact file offsets.
@@ -912,9 +901,14 @@ export const readLocalSignatureFacts = (
       has_context_dependent_types: contextDependent,
     });
   } catch (cause: unknown) {
-    return err(
-      artifactSignatureIssue(signatureDecodeIssue(cause), scope, blobOffset),
-    );
+    if (
+      !(cause instanceof ManagedReaderFailure) ||
+      (cause.issue.code !== "invalid-blob" &&
+        cause.issue.code !== "invalid-row" &&
+        cause.issue.code !== "unsupported-signature")
+    )
+      throw cause;
+    return err(artifactSignatureIssue(cause.issue, scope, blobOffset));
   }
 };
 
@@ -999,8 +993,19 @@ export const specSignatureFacts = (
       nominalGenericType,
     };
   } catch (cause: unknown) {
-    const issue = signatureDecodeIssue(cause);
-    throw managedFailure(issue.code, owner.scope, issue.detail, owner.offset);
+    if (
+      !(cause instanceof ManagedReaderFailure) ||
+      (cause.issue.code !== "invalid-blob" &&
+        cause.issue.code !== "invalid-row" &&
+        cause.issue.code !== "unsupported-signature")
+    )
+      throw cause;
+    throw managedFailure(
+      cause.issue.code,
+      owner.scope,
+      cause.issue.detail,
+      owner.offset,
+    );
   } finally {
     budget.releaseTransient();
   }
@@ -1092,19 +1097,28 @@ const decodeSignature = (
       issue: offset === blob.length ? null : "Trailing signature data",
     };
   } catch (cause: unknown) {
-    const issue = signatureDecodeIssue(cause);
-    if (issue.code === "invalid-row") issueSink?.({ ...issue, scope });
+    if (!(cause instanceof ManagedReaderFailure)) throw cause;
+    if (
+      cause.issue.code !== "invalid-blob" &&
+      cause.issue.code !== "invalid-row" &&
+      cause.issue.code !== "unsupported-signature"
+    )
+      throw cause;
+    if (cause.issue.code === "invalid-row")
+      issueSink?.({ ...cause.issue, scope });
     return {
-      kind: issue.code === "invalid-row" ? kind : "unknown",
+      kind: cause.issue.code === "invalid-row" ? kind : "unknown",
       parse_status:
-        issue.code === "unsupported-signature" ? "unsupported" : "malformed",
+        cause.issue.code === "unsupported-signature"
+          ? "unsupported"
+          : "malformed",
       calling_convention: null,
       generic_parameter_count: null,
       parameter_count: null,
       return_type: null,
       parameter_types: [],
       field_type: null,
-      issue: issue.detail,
+      issue: cause.issue.detail,
     };
   }
 };

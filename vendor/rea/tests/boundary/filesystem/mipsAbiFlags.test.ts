@@ -381,7 +381,7 @@ for (const little of [true, false]) {
     assertMipsCarvedTargetRefusal(
       projectAnalysisError(error),
       await realpath(path),
-      carve,
+      carve.reason,
     );
     assert.deepEqual(await readFile(path), carve.bytes);
   });

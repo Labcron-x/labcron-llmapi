@@ -1,17 +1,16 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { z } from "zod";
 
 import {
   apktoolResultSchemas,
   stringTableSchema,
   type ApktoolDecodeResult,
-  type StringTable,
 } from "../apktool/apktoolResourceAnalysis.js";
 import { apktoolResourcesViewRequestSchema } from "../apktool/apktoolResourcesQuery.js";
+import type { JsonValue } from "../jsonValue.js";
 import { isRecord } from "../../kernel/isRecord.js";
 import { ok } from "../result.js";
 import {
-  byteBoundedItemsPageOwner,
+  PLACEHOLDER_COVERAGE,
   selectByteBoundedViewRows,
 } from "./byteBoundedViewRows.js";
 import { filterSet } from "./selectViewRows.js";
@@ -23,10 +22,10 @@ import {
 import {
   boundedViewLimitations,
   completeWithinViewCoverage,
-  byteBoundedItemsPage,
+  pageViewCoverage,
 } from "./analysisViewCoverage.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type SummaryAnalysisView,
 } from "./analysisViewShape.js";
@@ -75,14 +74,6 @@ const readReport = createAnalysisViewResultReader(decodeSchema);
 
 type StringRow = z.output<typeof apktoolStringRowSchema>;
 
-const decodedTables = (report: ApktoolDecodeResult) =>
-  report.string_tables ?? [report];
-
-const summarizeTable = ({ strings, ...table }: StringTable) => ({
-  ...table,
-  returned_count: strings.length,
-});
-
 /**
  * Every decoded string with the table it came from, built once per retained
  * decode. A decode that reported string_tables owns its rows there; otherwise
@@ -92,7 +83,10 @@ const decodedRows = new WeakMap<ApktoolDecodeResult, readonly StringRow[]>();
 const stringRows = (report: ApktoolDecodeResult): readonly StringRow[] => {
   const known = decodedRows.get(report);
   if (known !== undefined) return known;
-  const rows = decodedTables(report).flatMap((table) =>
+  const tables = report.string_tables ?? [
+    { locale: report.locale, strings: report.strings },
+  ];
+  const rows = tables.flatMap((table) =>
     table.strings.map((row) => ({ locale: table.locale, ...row })),
   );
   decodedRows.set(report, rows);
@@ -114,7 +108,10 @@ const summarize = (
     ...(string_tables === undefined
       ? {}
       : {
-          string_tables: string_tables.map(summarizeTable),
+          string_tables: string_tables.map(({ strings: rows, ...table }) => ({
+            ...table,
+            returned_count: rows.length,
+          })),
         }),
   };
 };
@@ -134,7 +131,11 @@ const stringsPage = <Shared extends object>(
   const rows = stringRows(report);
   const locales = filterSet(view.locales);
   if (locales !== undefined) {
-    const decoded = new Set(decodedTables(report).map((table) => table.locale));
+    const decoded = new Set(
+      (report.string_tables ?? [{ locale: report.locale }]).map(
+        (table) => table.locale,
+      ),
+    );
     const missing = [...locales].filter((locale) => !decoded.has(locale));
     if (missing.length > 0)
       return invalidAnalysisView(
@@ -158,10 +159,11 @@ const stringsPage = <Shared extends object>(
     facet: "strings" as const,
     view,
     // Each selected table's own completeness travels with every page.
-    tables: (report.string_tables ?? []).flatMap((table) =>
-      locales === undefined || locales.has(table.locale)
-        ? [summarizeTable(table)]
-        : [],
+    tables: (report.string_tables ?? []).flatMap(
+      ({ strings: tableRows, ...table }) =>
+        locales === undefined || locales.has(table.locale)
+          ? [{ ...table, returned_count: tableRows.length }]
+          : [],
     ),
     decode_coverage: report.coverage,
   };
@@ -169,32 +171,52 @@ const stringsPage = <Shared extends object>(
     rows,
     view,
     { matches, project: (row) => row },
-    byteBoundedItemsPageOwner(parent.evidenceId, "strings", context),
+    {
+      parentEvidenceId: parent.evidenceId,
+      envelope: {
+        ...context,
+        items: [],
+        byte_limited: false,
+        coverage: PLACEHOLDER_COVERAGE,
+      } as unknown as JsonValue,
+      facet: "strings",
+    },
   );
   if (!page.ok) return page;
-  return ok(byteBoundedItemsPage(context, page.value));
+  return ok({
+    ...context,
+    items: page.value.rows,
+    byte_limited: page.value.byte_limited,
+    coverage: pageViewCoverage(
+      view.offset,
+      page.value.rows.length,
+      page.value.total,
+    ),
+  });
 };
 
 /** Project a retained decode's summary, one strings page or one manifest page. */
 export const projectApktoolResourcesView = (
   parent: AnalysisViewParent,
-  request: AdmittedView,
+  admitted: AdmittedView,
 ) => {
-  const admitted = ownedView<SummaryAnalysisView | ResourcesView>(
-    request,
-    "summary",
-    "android-resources",
-  );
-  if (admitted === undefined)
+  if (admitted.kind !== "android-resources" && admitted.kind !== "summary")
     return invalidAnalysisView(
       "Select an android-resources or summary view.",
       "kind",
     );
+  assertOwnedView<SummaryAnalysisView | ResourcesView>(
+    admitted,
+    "summary",
+    "android-resources",
+  );
   const parsed = readReport(parent);
   if (!parsed.ok) return parsed;
   const report = parsed.value;
   const shared = {
-    ...viewParentIdentity(parent, DECODE_ANDROID_RESOURCES_OPERATION),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: DECODE_ANDROID_RESOURCES_OPERATION,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: report.target.path, sha256: report.target.sha256 },
     limitations: boundedViewLimitations(parent),
     unknowns: [

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { uniqueSortedBy } from "../canonicalOrdering.js";
+import { compareUnicodeCodePoints } from "../unicodeCodePointOrder.js";
 import { logicalPathEscapesRoot } from "../artifactIdentity.js";
 import { evidenceSchema } from "../evidence.js";
 import type { EvidenceRequestFrameInput } from "../evidenceInputContract.js";
@@ -73,9 +73,21 @@ const staticLayerSchema = z.strictObject({
   analysis: evidenceSchema,
   runtime_mappings: z
     .array(runtimeLocationMappingSchema)
-    .overwrite((mappings) => uniqueSortedBy(mappings, runtimeMappingKey))
+    .overwrite(normalizeRuntimeMappings)
     .default([]),
 });
+
+function normalizeRuntimeMappings(
+  mappings: RuntimeLocationMapping[],
+): RuntimeLocationMapping[] {
+  return [
+    ...new Map(
+      mappings.map((mapping) => [runtimeMappingKey(mapping), mapping]),
+    ).values(),
+  ].sort((left, right) =>
+    compareUnicodeCodePoints(runtimeMappingKey(left), runtimeMappingKey(right)),
+  );
+}
 
 function runtimeMappingKey(mapping: RuntimeLocationMapping): string {
   return mapping.kind === "file-root"

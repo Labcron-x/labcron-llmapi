@@ -1,4 +1,3 @@
-import { appendToMapList } from "./appendToMapList.js";
 import { InvalidResidualUnknownGraphError } from "./residualUnknownGraphError.js";
 import { withEvidenceSubjectDeclaration } from "./evidenceSubject.js";
 import { digestSchema } from "./digests.js";
@@ -12,7 +11,6 @@ import { describeValidationFailure } from "./validationFailure.js";
 import { equalJsonText } from "./jsonSerialization.js";
 import { z } from "zod";
 import { canonicalJsonSerializer } from "./canonicalDigest.js";
-import { uniqueSortedBy } from "./canonicalOrdering.js";
 
 import { compareUnicodeCodePoints } from "./unicodeCodePointOrder.js";
 
@@ -132,7 +130,7 @@ export const createEvidenceBundle = (
   );
   return {
     evidence_format: EVIDENCE_FORMAT_REVISION,
-    artifacts: uniqueSortedBy(
+    artifacts: uniqueSorted(
       sortedRecords.flatMap((record) => {
         const file = evidenceFileTarget(record);
         return file === undefined
@@ -145,17 +143,12 @@ export const createEvidenceBundle = (
               }),
             ];
       }),
-      JSON.stringify,
     ),
-    providers: uniqueSortedBy(
-      sortedRecords.map(({ provider }) => provider),
-      JSON.stringify,
-    ),
-    environments: uniqueSortedBy(
+    providers: uniqueSorted(sortedRecords.map(({ provider }) => provider)),
+    environments: uniqueSorted(
       sortedRecords.flatMap(({ environment }) =>
         environment === null ? [] : [environment],
       ),
-      JSON.stringify,
     ),
     scenarios: sortedRecords.flatMap((evidence) =>
       evidence.authority === "controlled-replay"
@@ -187,14 +180,6 @@ export const createEvidenceBundle = (
   };
 };
 
-/** Group every unknown revision by ID in encounter order. */
-export const groupUnknownHistories = (unknowns: readonly ResidualUnknown[]) => {
-  const groups = new Map<string, ResidualUnknown[]>();
-  for (const unknown of unknowns)
-    appendToMapList(groups, unknown.unknown_id, unknown);
-  return groups;
-};
-
 /** Retain target records, their linked sources, and eligible complete unknown histories. */
 export const evidenceBundleForTarget = (
   bundle: EvidenceBundle,
@@ -203,7 +188,12 @@ export const evidenceBundleForTarget = (
   const recordsById = new Map(
     bundle.records.map((record) => [record.evidence_id, record]),
   );
-  const histories = groupUnknownHistories(bundle.unknowns);
+  const histories = new Map<string, ResidualUnknown[]>();
+  for (const unknown of bundle.unknowns) {
+    const history = histories.get(unknown.unknown_id) ?? [];
+    history.push(unknown);
+    histories.set(unknown.unknown_id, history);
+  }
   const retained = new Set<string>();
   const dependents = new Map<string, Set<string>>();
   const relationships = new Map<string, Set<string>>();
@@ -493,7 +483,12 @@ const validateUnknownGraph = (
   const evidenceById = new Map(
     records.map((record) => [record.evidence_id, record]),
   );
-  const histories = groupUnknownHistories(unknowns);
+  const histories = new Map<string, ResidualUnknown[]>();
+  for (const unknown of unknowns) {
+    const history = histories.get(unknown.unknown_id) ?? [];
+    history.push(unknown);
+    histories.set(unknown.unknown_id, history);
+  }
   const unknownById = new Map<string, ResidualUnknown>();
   for (const [id, unordered] of histories) {
     const history = [...unordered].sort(
@@ -744,3 +739,11 @@ export const serializeValidatedEvidenceBundle =
 /** Encode a validated bundle as byte-stable RFC 8785 canonical JSON. */
 export const serializeEvidenceBundle = (bundle: EvidenceBundle): string =>
   serializeValidatedEvidenceBundle(parseEvidenceBundle(bundle));
+
+const uniqueSorted = <Value>(values: readonly Value[]): Value[] => {
+  const unique = new Map<string, Value>();
+  for (const value of values) unique.set(JSON.stringify(value), value);
+  return [...unique.entries()]
+    .sort(([left], [right]) => compareUnicodeCodePoints(left, right))
+    .map(([, value]) => value);
+};

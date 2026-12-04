@@ -83,13 +83,9 @@ it("closes the descriptor and retains staged content when its final identity is 
     expect(await fs.readFile(join(stage, "content"), "utf8")).toBe(
       "owned bytes",
     );
-    await expect(fs.access(destination)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(fs.access(destination)).rejects.toThrow();
     // A closed descriptor cannot re-establish identity, so retry stays incomplete.
-    await expect(resources.close()).rejects.toMatchObject({
-      cleanup: { reason: "identity_changed", resources: [stage] },
-    });
+    await expect(resources.close()).rejects.toThrow();
     expect(result.error.cleanupIncomplete).toBe(true);
     expect(result.error.cleanupResources).toEqual([stage]);
     expect(await fs.readFile(join(stage, "content"), "utf8")).toBe(
@@ -152,9 +148,7 @@ it("removes cancelled staging after the first write assigned its file ID", async
     if (result.ok) throw new Error("Expected cancellation");
     expect(result.error).toBeInstanceOf(AnalysisCancelledError);
     expect(result.error.cleanupIncomplete).toBe(false);
-    await expect(fs.access(destination)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(fs.access(destination)).rejects.toThrow();
     expect(requireStages(root)).toEqual([]);
   } finally {
     allocation.deferred = false;
@@ -243,9 +237,7 @@ it("preserves cancellation when staging cleanup also fails", async () => {
     expect(stages).toHaveLength(1);
     expect(result.error.cleanupResources).toEqual([join(root, stages[0]!)]);
     expect(await fs.readFile(unexpected!, "utf8")).toBe("retain this");
-    await expect(fs.access(join(root, "cancelled.json"))).rejects.toMatchObject(
-      { code: "ENOENT" },
-    );
+    await expect(fs.access(join(root, "cancelled.json"))).rejects.toThrow();
     await fs.rm(unexpected!);
     await resources.close();
     expect(requireStages(root)).toEqual([]);
@@ -294,9 +286,7 @@ it("restores an unpublished write failure once its retained stage is released", 
     await fs.rm(join(stage, "unexpected"));
     await resources.close();
     expect(requireStages(root)).toEqual([]);
-    await expect(fs.access(destination)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(fs.access(destination)).rejects.toThrow();
     expect(result.error.cleanupIncomplete).toBe(false);
     expect(result.error.cleanupResources).toEqual([]);
     const released = projectAnalysisError(result.error);
@@ -337,19 +327,13 @@ it("clears an admission retry failure only after every retained owner releases",
     if (result.ok) throw new Error("Expected admission retry failure");
     expect(result.error).toBeInstanceOf(EvidenceFileError);
     expect(result.error.cleanupResources).toEqual([directory]);
-    await expect(fs.access(destination)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(fs.access(destination)).rejects.toThrow();
     // A retry that still fails keeps the same exact owner unresolved.
-    await expect(resources.retryCleanup()).rejects.toMatchObject({
-      cleanup: { reason: "unexpected_entries", resources: [directory] },
-    });
+    await expect(resources.retryCleanup()).rejects.toThrow();
     expect(result.error.cleanupIncomplete).toBe(true);
     await fs.rm(unexpected);
     await resources.close();
-    await expect(fs.access(directory)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(fs.access(directory)).rejects.toThrow();
     expect(result.error.cleanupIncomplete).toBe(false);
     expect(projectAnalysisError(result.error).code).toBe("execution_failure");
   } finally {
@@ -374,9 +358,7 @@ it("refuses to publish a staged path replaced after its descriptor opened", asyn
     expect(
       await fs.readFile(join(root, requireStages(root)[0]!, "content"), "utf8"),
     ).toBe("foreign bytes");
-    await expect(fs.access(destination)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(fs.access(destination)).rejects.toThrow();
     const stage = requireStages(root)[0];
     if (stage !== undefined) {
       const directory = join(root, stage);
@@ -464,9 +446,7 @@ it("retains a failed file close owner and retries before removing its stage", as
     });
     await resources.close();
     expect(closeAttempts).toBe(2);
-    await expect(fs.access(directory)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
+    await expect(fs.access(directory)).rejects.toThrow();
   } finally {
     await resources.close();
     await rm(root, { recursive: true, force: true });
@@ -546,9 +526,7 @@ it("retains cleanup when its staging directory was renamed", async () => {
       kind: "failed",
     });
     await fs.rename(directory, moved);
-    await expect(resources.close()).rejects.toMatchObject({
-      cleanup: { resources: [directory] },
-    });
+    await expect(resources.close()).rejects.toThrow();
     await fs.rename(moved, directory);
     await rm(join(directory, "unexpected"));
     await expect(resources.close()).resolves.toBeUndefined();

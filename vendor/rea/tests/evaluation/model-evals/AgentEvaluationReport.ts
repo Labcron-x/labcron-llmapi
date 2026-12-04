@@ -52,54 +52,26 @@ export const assertAgentEvaluationReportPassed = (
     );
 };
 
-/** Summarize routing totals and configured fixture outcomes together. */
-export const summarizeAgentEvaluation = (
-  results: readonly (AgentEvaluationGateResult & {
-    readonly cachedInputTokens: number;
-  })[],
+/** Keep assessed fixture outcomes and scenarios without truth oracles distinct. */
+export const summarizeFactualCorrectness = (
+  results: readonly { readonly factualCorrectness: FixtureCorrectness }[],
 ) => {
-  const totals = {
-    scenarios: results.length,
-    naturalUse: 0,
-    correctFirstTool: 0,
-    repeatedCallCount: 0,
-    inputValidationFailureCount: 0,
-    requiredToolSubsequence: 0,
-    inputTokens: 0,
-    cachedInputTokens: 0,
-    answerHeuristicsMet: 0,
-    epistemicCuePresent: 0,
-    factualScenariosPassed: 0,
-    factualScenariosFailed: 0,
-    factualScenariosNotAssessed: 0,
-  };
-  results.forEach((result) => {
-    if (result.naturalUse) totals.naturalUse++;
-    if (result.correctFirstTool) totals.correctFirstTool++;
-    totals.repeatedCallCount += result.repeatedCallCount;
-    totals.inputValidationFailureCount += result.inputValidationFailureCount;
-    if (result.requiredToolSubsequenceMet) totals.requiredToolSubsequence++;
-    totals.inputTokens += result.inputTokens;
-    totals.cachedInputTokens += result.cachedInputTokens;
-    if (result.answerHeuristicsMet) totals.answerHeuristicsMet++;
-    if (result.epistemicCuePresent) totals.epistemicCuePresent++;
-    if (result.factualCorrectness === "passed") totals.factualScenariosPassed++;
-    if (result.factualCorrectness === "failed") totals.factualScenariosFailed++;
-  });
-
-  const { factualScenariosPassed: passed, factualScenariosFailed: failed } =
-    totals;
-  const assessed = passed + failed;
-  const notAssessed = results.length - assessed;
-  totals.factualScenariosNotAssessed = notAssessed;
+  const passed = results.filter(
+    ({ factualCorrectness }) => factualCorrectness === "passed",
+  ).length;
+  const failed = results.filter(
+    ({ factualCorrectness }) => factualCorrectness === "failed",
+  ).length;
   const status: FixtureCorrectness =
     failed > 0 ? "failed" : passed > 0 ? "passed" : "not_assessed";
   return {
-    factualCorrectness: {
-      status,
-      scope: "configured_fixture_claims",
-      counts: { assessed, passed, failed, notAssessed },
+    status,
+    scope: "configured_fixture_claims",
+    counts: {
+      assessed: passed + failed,
+      passed,
+      failed,
+      notAssessed: results.length - passed - failed,
     },
-    totals,
   };
 };

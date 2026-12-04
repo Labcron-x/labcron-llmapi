@@ -71,8 +71,8 @@ it.each(["compact"] as const)(
         artifact_limits: { node_sea: { asset_count: 1 } },
       });
       expect(parseMcpToolError(assetRefusal).error).toMatchObject({
-        code: "resource_constraint",
-        retryable: false,
+        code: "partial",
+        retryable: true,
         details: {
           operation: "inspect_artifact",
           reason: "limit",

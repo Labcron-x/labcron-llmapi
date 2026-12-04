@@ -176,7 +176,9 @@ export async function verifyPackagePack({ root, workspace, commands }) {
       "package is not installable under the Claude plugin dependency policy",
     );
   for (const dependency of Object.keys(packedManifest.dependencies))
-    if (!packedFileSet.has(`package/node_modules/${dependency}/package.json`))
+    if (
+      !packedFiles.includes(`package/node_modules/${dependency}/package.json`)
+    )
       throw new Error(
         `Plugin runtime dependency is not bundled: ${dependency}`,
       );
@@ -194,11 +196,11 @@ export async function verifyPackagePack({ root, workspace, commands }) {
     packedManifest.bin?.["rea-agents"] !== "scripts/rea.mjs"
   )
     throw new Error("package did not expose both rea command entry points");
-  if (!packedFileSet.has("package/scripts/lib/cli-compiled-runtime.mjs"))
+  if (!packedFiles.includes("package/scripts/lib/cli-compiled-runtime.mjs"))
     throw new Error("package omitted the compiled CLI runtime check");
-  if (!packedFileSet.has("package/scripts/lib/cli-process-environment.mjs"))
+  if (!packedFiles.includes("package/scripts/lib/cli-process-environment.mjs"))
     throw new Error("package omitted the CLI process environment owner");
-  if (!packedFileSet.has("package/scripts/lib/runtime-admission.mjs"))
+  if (!packedFiles.includes("package/scripts/lib/runtime-admission.mjs"))
     throw new Error("package omitted the CLI runtime admission owner");
   if (packedFiles.some((path) => path.startsWith("package/.agents/")))
     throw new Error(
@@ -256,7 +258,7 @@ export async function verifyPackagePack({ root, workspace, commands }) {
     for (const icon of icons)
       if (
         icon !== "./assets/rea-plugin.png" ||
-        !packedFileSet.has(`package/${icon.slice(2)}`)
+        !packedFiles.includes(`package/${icon.slice(2)}`)
       )
         throw new Error(`Packaged plugin ${path} is missing its shared icon`);
   }
@@ -279,15 +281,17 @@ export async function verifyPackagePack({ root, workspace, commands }) {
         `${packedManifest.name}@${packedManifest.version}`,
         "mcp",
       ]) ||
-    !packedFileSet.has(`package/${cursorLogo}`) ||
-    !packedFileSet.has(cursorSkill)
+    !packedFiles.includes(`package/${cursorLogo}`) ||
+    !packedFiles.includes(cursorSkill)
   )
     throw new Error(
       "Packaged Cursor plugin does not ship the pinned server, skill, and logo",
     );
-  if (packedFileSet.has("package/.mcp.json"))
+  if (packedFiles.includes("package/.mcp.json"))
     throw new Error("Plugin metadata must not register a project MCP server");
-  if (!packedFileSet.has("package/scripts/plugin-mcp-launcher.mjs"))
+  if (!packedFiles.includes("package/.codex-plugin/mcp.json"))
+    throw new Error("Packaged Codex MCP server declaration is missing");
+  if (!packedFiles.includes("package/scripts/plugin-mcp-launcher.mjs"))
     throw new Error("Packaged plugin launcher is missing");
   if (
     skill.includes(`${packedManifest.name}@latest`) ||

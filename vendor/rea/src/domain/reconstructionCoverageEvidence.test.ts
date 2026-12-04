@@ -5,7 +5,8 @@ import { createEvidence, type Evidence } from "./evidence.js";
 import { createEvidenceBundle } from "./evidenceBundle.js";
 import {
   completeReconstructionCoverageFixture,
-  assertReconstructionCoverageEvaluation as evaluate,
+  assertReconstructionCoverageEvaluation,
+  RECONSTRUCTION_COVERAGE_NOW,
   reconstructionCoverageDataFixture,
   reconstructionVerifierContractFixture,
 } from "./reconstructionCoverage.fixture.js";
@@ -75,6 +76,13 @@ const withPackageProof = (
     })),
   });
 };
+
+const evaluate = (coverage: ReconstructionCoverageData) =>
+  assertReconstructionCoverageEvaluation(
+    coverage,
+    "replacement.cli",
+    RECONSTRUCTION_COVERAGE_NOW,
+  );
 
 it.each([
   ["analyst-inference", "inferred"],

@@ -1,6 +1,6 @@
 import type {
   TargetFailureKind,
-  TargetFailureRetryClass,
+  TargetFailureRetry,
 } from "../../../src/domain/targetFailure.js";
 
 /**
@@ -12,58 +12,58 @@ export const TARGET_FAILURE_CONTRACT = {
   selection: {
     code: "invalid_request",
     category: "invalid_input",
-    retry_class: "change_first",
+    retry: "after_change",
   },
   unrecognized: {
     code: "unsupported_target",
     category: "unsupported_target",
-    retry_class: "never",
+    retry: "none",
   },
   unsupported: {
     code: "unsupported_target",
     category: "unsupported_target",
-    retry_class: "never",
+    retry: "none",
   },
   malformed: {
     code: "unsupported_target",
     category: "unsupported_target",
-    retry_class: "never",
+    retry: "none",
   },
   truncated: {
     code: "unsupported_target",
     category: "unsupported_target",
-    retry_class: "never",
+    retry: "none",
   },
   integrity: {
     code: "target_integrity_mismatch",
     category: "integrity_mismatch",
-    retry_class: "never",
+    retry: "none",
   },
   conflict: {
     code: "input_conflict",
     category: "invalid_input",
-    retry_class: "change_first",
+    retry: "after_change",
   },
   changed: {
     code: "artifact_changed",
     category: "integrity_mismatch",
-    retry_class: "same_call",
+    retry: "backoff",
   },
   access: {
     code: "access_denied",
     category: "unavailable",
-    retry_class: "change_first",
+    retry: "after_change",
   },
   io: {
     code: "host_io_failed",
     category: "execution_failure",
-    retry_class: "never",
+    retry: "none",
   },
 } as const satisfies Record<
   TargetFailureKind,
   {
     readonly code: string;
     readonly category: string;
-    readonly retry_class: TargetFailureRetryClass;
+    readonly retry: TargetFailureRetry;
   }
 >;

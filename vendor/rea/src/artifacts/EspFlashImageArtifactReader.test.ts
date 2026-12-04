@@ -1,4 +1,3 @@
-import { expectPreAdmissionCancellation } from "../../tests/fixtures/artifactReaderLifecycle.js";
 import { collectEntries } from "../../tests/fixtures/artifactEntries.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -485,7 +484,16 @@ describe("ESP flash layout reader identity", () => {
 
   it("honors cancellation before admitting a file with the exact reason", async () => {
     const reader = new EspFlashImageArtifactReader(await writeDump(DUMP));
-    await expectPreAdmissionCancellation(reader);
+    const controller = new AbortController();
+    const reason = { stage: "before admission" };
+    controller.abort(reason);
+    try {
+      await expect(
+        reader.entries(controller.signal)[Symbol.asyncIterator]().next(),
+      ).rejects.toMatchObject({ reason: "cancelled", cause: reason });
+    } finally {
+      await reader.close();
+    }
   });
 });
 

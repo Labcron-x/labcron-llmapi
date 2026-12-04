@@ -13,11 +13,6 @@ import {
 export const managedMetadataTokenSchema = z.string().regex(/^0x[0-9a-f]{8}$/u);
 const offsetSchema = z.int().min(0);
 
-const metadataRowCoordinates = {
-  token: managedMetadataTokenSchema,
-  row_offset: offsetSchema,
-};
-
 /**
  * Parser coverage of one managed inspection. `unavailable` means the parser
  * examined nothing of that kind, unlike `partial`, which records a known gap.
@@ -61,7 +56,8 @@ const assemblyIdentitySchema = z.object({
   flags: z.int().min(0).max(0xffff_ffff),
   hash_algorithm: z.int().min(0).max(0xffff_ffff),
   public_key: publicKeyIdentitySchema,
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
 });
 
 const moduleRowCoordinates = {
@@ -69,7 +65,8 @@ const moduleRowCoordinates = {
   mvid: cliMetadataGuidSchema.nullable(),
   enc_id: cliMetadataGuidSchema.nullable(),
   enc_base_id: cliMetadataGuidSchema.nullable(),
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
 };
 
 const moduleIdentitySchema = z.object({
@@ -127,7 +124,8 @@ const assemblyReferenceSchema = z.object({
   public_key_or_token: publicKeyIdentitySchema,
   hash_value_sha256: digestSchema.nullable(),
   hash_value_length: z.int().min(0),
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
 });
 
 const managedResourceSchema = z.object({
@@ -139,7 +137,8 @@ const managedResourceSchema = z.object({
   declared_offset: z.int().min(0).max(0xffff_ffff),
   data_length: z.int().min(0).nullable(),
   data_sha256: digestSchema.nullable(),
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
 });
 
 const customAttributeSchema = z.object({
@@ -149,7 +148,8 @@ const customAttributeSchema = z.object({
   value_length: z.int().min(0),
   value_sha256: digestSchema,
   decoded_fixed_string: z.string().nullable(),
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
 });
 
 const managedSignatureSchema = z.object({
@@ -172,7 +172,8 @@ const managedSignatureSchema = z.object({
 });
 
 const managedTypeSchema = z.object({
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
   namespace: z.string(),
   name: z.string(),
   full_name: z.string(),
@@ -202,7 +203,8 @@ const managedTypeSchema = z.object({
 
 /** One ExportedType row: a type this assembly exports from another module or forwards. */
 const managedExportedTypeSchema = z.object({
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
   namespace: z.string(),
   name: z.string(),
   flags: z.int().min(0).max(0xffff_ffff),
@@ -212,7 +214,8 @@ const managedExportedTypeSchema = z.object({
 });
 
 const managedFieldSchema = z.object({
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
   declaring_type_token: managedMetadataTokenSchema.nullable(),
   declaring_type: z.string().nullable(),
   name: z.string(),
@@ -310,7 +313,8 @@ const managedMethodBodySchema = z.object({
 });
 
 const managedMethodSchema = z.object({
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
   declaring_type_token: managedMetadataTokenSchema.nullable(),
   declaring_type: z.string().nullable(),
   name: z.string(),
@@ -326,7 +330,8 @@ const managedMethodSchema = z.object({
 const declaringTypeNameSchema = z.string().nullable();
 
 const managedMemberReferenceSchema = z.object({
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
   parent_token: managedMetadataTokenSchema.nullable(),
   parent_name: declaringTypeNameSchema.describe(
     "Name of a TypeDef, TypeRef, or generic-instantiation TypeSpec parent; null for other parents or when unknown",
@@ -346,12 +351,14 @@ const managedUserStringSchema = z.object({
 });
 
 const managedModuleReferenceSchema = z.object({
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
   name: z.string(),
 });
 
 export const managedNativeImportSchema = z.object({
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
   mapping_flags: z.int().min(0).max(0xffff),
   mapping_flags_hex: z.string().regex(/^0x[0-9a-f]{4}$/u),
   member_token: managedMetadataTokenSchema.nullable(),
@@ -383,7 +390,8 @@ export const managedNativeImportSchema = z.object({
 });
 
 const managedNativeImplementationSchema = z.object({
-  ...metadataRowCoordinates,
+  token: managedMetadataTokenSchema,
+  row_offset: offsetSchema,
   name: z.string(),
   rva: z.int().min(0).max(0xffff_ffff),
   flags: z.int().min(0).max(0xffff),

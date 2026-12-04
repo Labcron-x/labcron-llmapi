@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { expect, it, onTestFinished } from "vitest";
 import { createTestTempDirectory } from "../../tests/fixtures/temporaryDirectory.js";
-import { guidBytes } from "../../tests/fixtures/uefiImage.js";
 import { UEFI_FIRMWARE_LIMITS } from "../domain/uefi/uefiLimits.js";
 import {
   uefiRequestSchema,
@@ -30,11 +29,29 @@ const expectOk = <
 
 const NVAR_MAGIC = Buffer.from("NVAR", "ascii");
 
+const uuidLe = (hex: string): Buffer => {
+  const [a, b, c, d, e] = hex.split("-");
+  if (
+    a === undefined ||
+    b === undefined ||
+    c === undefined ||
+    d === undefined ||
+    e === undefined
+  )
+    throw new Error(`invalid GUID ${hex}`);
+  const out = Buffer.alloc(16);
+  out.writeUInt32LE(Number.parseInt(a, 16), 0);
+  out.writeUInt16LE(Number.parseInt(b, 16), 4);
+  out.writeUInt16LE(Number.parseInt(c, 16), 6);
+  Buffer.from(`${d}${e}`, "hex").copy(out, 8);
+  return out;
+};
+
 /** Minimal EDK2 authenticated store from issue #13229 (FV header + BootOrder). */
 const buildSyntheticEdk2Vars = (): Buffer => {
   const buf = Buffer.alloc(0x1000, 0xff);
   buf.fill(0x00, 0, 0x48);
-  guidBytes("fff12b8d-7696-4c8b-a985-2747075b4f50").copy(buf, 16);
+  uuidLe("fff12b8d-7696-4c8b-a985-2747075b4f50").copy(buf, 16);
   buf.writeBigUInt64LE(0x1000n, 32);
   buf.write("_FVH", 40, "ascii");
   buf.writeUInt32LE(0x0004feff, 44);
@@ -48,7 +65,7 @@ const buildSyntheticEdk2Vars = (): Buffer => {
   buf.writeUInt16LE((0x10000 - sum16) & 0xffff, 50);
 
   let off = 0x48;
-  guidBytes("aaf32c78-947b-439a-a180-2e144ec37792").copy(buf, off);
+  uuidLe("aaf32c78-947b-439a-a180-2e144ec37792").copy(buf, off);
   buf.writeUInt32LE(0x1000 - off, off + 16);
   buf.writeUInt8(0x5a, off + 20);
   buf.writeUInt8(0xfe, off + 21);
@@ -66,7 +83,7 @@ const buildSyntheticEdk2Vars = (): Buffer => {
     buf.writeUInt32LE(0x00000007, off + 4);
     buf.writeUInt32LE(nameBuf.length, off + 36);
     buf.writeUInt32LE(data.length, off + 40);
-    guidBytes(guid).copy(buf, off + 44);
+    uuidLe(guid).copy(buf, off + 44);
     let cursor = off + 60;
     nameBuf.copy(buf, cursor);
     cursor += nameBuf.length;
@@ -404,7 +421,7 @@ it("maps EDK2 authenticated BootOrder added and deleted entries from a synthetic
 
 it("maps a non-authenticated gEfiVariableGuid store and in-deleted-transition state", () => {
   const buf = Buffer.alloc(0x200, 0xff);
-  guidBytes("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(buf, 0);
+  uuidLe("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(buf, 0);
   buf.writeUInt32LE(0x200, 16);
   buf.writeUInt8(0x5a, 20);
   buf.writeUInt8(0xfe, 21);
@@ -417,7 +434,7 @@ it("maps a non-authenticated gEfiVariableGuid store and in-deleted-transition st
   buf.writeUInt32LE(0x00000007, off + 4);
   buf.writeUInt32LE(nameBuf.length, off + 8);
   buf.writeUInt32LE(data.length, off + 12);
-  guidBytes("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(buf, off + 16);
+  uuidLe("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(buf, off + 16);
   nameBuf.copy(buf, off + 32);
   data.copy(buf, off + 32 + nameBuf.length);
 
@@ -452,7 +469,7 @@ it("stops after max_stores EDK2 regions", () => {
 
 it("keeps a truncated EDK2 store header with readable variables and partial coverage", () => {
   const full = Buffer.alloc(0x80, 0xff);
-  guidBytes("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(full, 0);
+  uuidLe("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(full, 0);
   full.writeUInt32LE(0x200, 16);
   full.writeUInt8(0x5a, 20);
   full.writeUInt8(0xfe, 21);
@@ -464,7 +481,7 @@ it("keeps a truncated EDK2 store header with readable variables and partial cove
   full.writeUInt32LE(0x7, off + 4);
   full.writeUInt32LE(nameBuf.length, off + 8);
   full.writeUInt32LE(data.length, off + 12);
-  guidBytes("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(full, off + 16);
+  uuidLe("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(full, off + 16);
   nameBuf.copy(full, off + 32);
   data.copy(full, off + 32 + nameBuf.length);
   const image = full.subarray(0, 0x60);
@@ -482,7 +499,7 @@ it("keeps a truncated EDK2 store header with readable variables and partial cove
 
 it("reports a non-erased suffix after 0xffff and a one-byte leftover as gaps", () => {
   const withSuffix = Buffer.alloc(0x40, 0xff);
-  guidBytes("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(withSuffix, 0);
+  uuidLe("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(withSuffix, 0);
   withSuffix.writeUInt32LE(0x40, 16);
   withSuffix.writeUInt8(0x5a, 20);
   withSuffix.writeUInt8(0xfe, 21);
@@ -494,7 +511,7 @@ it("reports a non-erased suffix after 0xffff and a one-byte leftover as gaps", (
   expect(suffixScan.stores).toHaveLength(1);
 
   const odd = Buffer.alloc(29, 0xff);
-  guidBytes("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(odd, 0);
+  uuidLe("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(odd, 0);
   odd.writeUInt32LE(29, 16);
   odd.writeUInt8(0x5a, 20);
   odd.writeUInt8(0xfe, 21);
@@ -507,7 +524,7 @@ it("reports a non-erased suffix after 0xffff and a one-byte leftover as gaps", (
 
 it("keeps an EDK2 variable with a damaged name as name null", () => {
   const buf = Buffer.alloc(0x60, 0xff);
-  guidBytes("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(buf, 0);
+  uuidLe("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(buf, 0);
   buf.writeUInt32LE(0x60, 16);
   buf.writeUInt8(0x5a, 20);
   buf.writeUInt8(0xfe, 21);
@@ -522,7 +539,7 @@ it("keeps an EDK2 variable with a damaged name as name null", () => {
   buf.writeUInt32LE(0x7, off + 4);
   buf.writeUInt32LE(nameBuf.length, off + 8);
   buf.writeUInt32LE(data.length, off + 12);
-  guidBytes("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(buf, off + 16);
+  uuidLe("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(buf, off + 16);
   nameBuf.copy(buf, off + 32);
   data.copy(buf, off + 32 + nameBuf.length);
 
@@ -543,12 +560,12 @@ it("keeps an EDK2 variable with a damaged name as name null", () => {
 it("preserves an enclosing non-authenticated EDK2 store when variable data embeds an authenticated header", () => {
   const image = Buffer.alloc(0x200, 0xff);
   const embedded = Buffer.alloc(28, 0xff);
-  guidBytes("aaf32c78-947b-439a-a180-2e144ec37792").copy(embedded, 0);
+  uuidLe("aaf32c78-947b-439a-a180-2e144ec37792").copy(embedded, 0);
   embedded.writeUInt32LE(0x80, 16);
   embedded.writeUInt8(0x5a, 20);
   embedded.writeUInt8(0xfe, 21);
 
-  guidBytes("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(image, 0);
+  uuidLe("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(image, 0);
   image.writeUInt32LE(0x200, 16);
   image.writeUInt8(0x5a, 20);
   image.writeUInt8(0xfe, 21);
@@ -560,7 +577,7 @@ it("preserves an enclosing non-authenticated EDK2 store when variable data embed
   image.writeUInt32LE(0x7, off + 4);
   image.writeUInt32LE(nameBuf.length, off + 8);
   image.writeUInt32LE(embedded.length, off + 12);
-  guidBytes("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(image, off + 16);
+  uuidLe("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(image, off + 16);
   nameBuf.copy(image, off + 32);
   embedded.copy(image, off + 32 + nameBuf.length);
 
@@ -582,14 +599,14 @@ it("preserves an enclosing non-authenticated EDK2 store when variable data embed
 it("does not let a damaged oversized header hide a valid later EDK2 store", () => {
   const image = Buffer.alloc(0x200, 0xff);
   // Damaged oversized header at offset 0 whose body hits a bad StartId.
-  guidBytes("aaf32c78-947b-439a-a180-2e144ec37792").copy(image, 0);
+  uuidLe("aaf32c78-947b-439a-a180-2e144ec37792").copy(image, 0);
   image.writeUInt32LE(0x200, 16);
   image.writeUInt8(0x5a, 20);
   image.writeUInt8(0xfe, 21);
   image.writeUInt16LE(0x1234, 28);
 
   // Valid non-authenticated store at offset 0x80.
-  guidBytes("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(image, 0x80);
+  uuidLe("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(image, 0x80);
   image.writeUInt32LE(0x180, 0x80 + 16);
   image.writeUInt8(0x5a, 0x80 + 20);
   image.writeUInt8(0xfe, 0x80 + 21);
@@ -600,7 +617,7 @@ it("does not let a damaged oversized header hide a valid later EDK2 store", () =
   image.writeUInt32LE(0x7, varOff + 4);
   image.writeUInt32LE(nameBuf.length, varOff + 8);
   image.writeUInt32LE(2, varOff + 12);
-  guidBytes("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(image, varOff + 16);
+  uuidLe("8be4df61-93ca-11d2-aa0d-00e098032b8c").copy(image, varOff + 16);
   nameBuf.copy(image, varOff + 32);
   Buffer.from([0xaa, 0xbb]).copy(image, varOff + 32 + nameBuf.length);
 
@@ -614,7 +631,7 @@ it("does not let a damaged oversized header hide a valid later EDK2 store", () =
 
 it("scans large erased EDK2 store suffixes in blocks rather than per byte", () => {
   const image = Buffer.alloc(1024 * 1024, 0xff);
-  guidBytes("aaf32c78-947b-439a-a180-2e144ec37792").copy(image, 0);
+  uuidLe("aaf32c78-947b-439a-a180-2e144ec37792").copy(image, 0);
   image.writeUInt32LE(image.length, 16);
   image.writeUInt8(0x5a, 20);
   image.writeUInt8(0xfe, 21);
@@ -690,7 +707,7 @@ const inspectNvram = async (image: Buffer): Promise<UefiNvramInspectResult> => {
 it("does not claim EDK2 absence when a store signature has an unusable header", async () => {
   // A signature whose header lacks the formatted marker is not a store header.
   const image = Buffer.alloc(0x200, 0xff);
-  guidBytes("aaf32c78-947b-439a-a180-2e144ec37792").copy(image, 0x40);
+  uuidLe("aaf32c78-947b-439a-a180-2e144ec37792").copy(image, 0x40);
   image.writeUInt32LE(0x100, 0x40 + 16);
   image.writeUInt8(0xff, 0x40 + 20);
   image.writeUInt8(0xff, 0x40 + 21);
@@ -746,7 +763,7 @@ it("reports EDK2 absence only after a completed search finds no store", async ()
 it("counts store signatures beyond the reported matches", () => {
   const image = Buffer.alloc(0x400, 0x00);
   for (let index = 0; index < 10; index++)
-    guidBytes("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(image, index * 0x40);
+    uuidLe("ddcf3616-3275-4164-98b6-fe85707ffe7d").copy(image, index * 0x40);
   const scan = scanEdk2VariableStores(image, 8);
   expect(scan.rejectedSignatures).toBe(10);
   expect(scan.limitations).toHaveLength(9);
@@ -762,7 +779,7 @@ const writeWorkingBlock = (
 ): void => {
   // FtwInitWorkSpaceHeader: 0xff fill, then Signature and WriteQueueSize.
   image.fill(0xff, offset, offset + 32);
-  guidBytes("9e58292b-7c68-497d-a0ce-6500fd9f1b95").copy(image, offset);
+  uuidLe("9e58292b-7c68-497d-a0ce-6500fd9f1b95").copy(image, offset);
   image.writeUInt32LE(0x12345678, offset + 16);
   image.writeUInt8(0xfe, offset + 20);
   image.writeBigUInt64LE(0xfe0n, offset + 24);
@@ -789,7 +806,7 @@ it("adds no FTW caveat for an erased write queue or a bare signature constant", 
 
   // The GUID constant inside a driver is followed by unrelated bytes.
   const driver = Buffer.concat([store, Buffer.alloc(0x1000, 0x00)]);
-  guidBytes("9e58292b-7c68-497d-a0ce-6500fd9f1b95").copy(driver, 0x1000);
+  uuidLe("9e58292b-7c68-497d-a0ce-6500fd9f1b95").copy(driver, 0x1000);
   expect(scanEdk2VariableStores(driver, 8).limitations).toEqual([]);
 });
 

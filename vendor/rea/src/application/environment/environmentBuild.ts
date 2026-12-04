@@ -362,11 +362,7 @@ export const buildEnvironment = async (
       plan.value.copies.tarball !== null &&
       plan.value.packageSource.kind === "tarball"
     ) {
-      const bytes = await packageTarballBytes(
-        plan.value.packageSource.path,
-        ENVIRONMENT_BUILD_OPERATION,
-        input.signal,
-      );
+      const bytes = await packageTarballBytes(plan.value.packageSource.path);
       if (!bytes.ok) return bytes;
       files.push({ path: plan.value.copies.tarball, bytes: bytes.value });
     }

@@ -1,4 +1,3 @@
-import { contractFactAllowance } from "./contractFactAllowance.js";
 import type { ASTNode } from "graphql";
 import { digestCanonicalValue } from "../canonicalDigest.js";
 import { AnalysisResourceConstraintError } from "../analysisErrorCore.js";
@@ -64,7 +63,7 @@ export class GraphqlInventory {
     this.operations = requestedOperations ? "unavailable" : "not-supplied";
   }
 
-  retain<T>(rows: T[], value: T): void {
+  retain(value: unknown): void {
     this.#bytes += 512 + Buffer.byteLength(JSON.stringify(value)) * 4;
     if (this.#bytes > API_CONTRACT_FACT_BYTES)
       throw new AnalysisResourceConstraintError(
@@ -72,9 +71,11 @@ export class GraphqlInventory {
         "memory",
         "GraphQL facts exceed the 32 MiB retained representation allowance.",
         { retained_fact_allowance: API_CONTRACT_FACT_BYTES },
-        contractFactAllowance,
+        {
+          remediationAction:
+            "Select smaller complete schema/operation documents; reply paging does not raise parser allowances.",
+        },
       );
-    rows.push(value);
   }
 
   diagnostic(
@@ -97,7 +98,8 @@ export class GraphqlInventory {
       source_role: role,
       source,
     };
-    this.retain(this.diagnostics, row);
+    this.retain(row);
+    this.diagnostics.push(row);
   }
 
   finish(incomplete = false): GraphqlContract {

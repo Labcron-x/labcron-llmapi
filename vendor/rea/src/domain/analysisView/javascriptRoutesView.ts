@@ -29,10 +29,6 @@ import {
   analysisViewInputError,
 } from "./analysisViewErrors.js";
 import {
-  viewPageBytesWithDigest,
-  WIDEST_VIEW_PAGE_COVERAGE,
-} from "./analysisViewPageBudget.js";
-import {
   boundedViewLimitations,
   completeWithinViewCoverage,
   pageViewCoverage,
@@ -297,6 +293,9 @@ const matches = (
   value: string | null,
 ): boolean => values === undefined || (value !== null && values.has(value));
 const ranks = { low: 0, medium: 1, high: 2 };
+// Sealing appends this field to a nonempty JSON object after projection.
+const DIGEST_BYTES = jsonValueByteLength({ view_digest: "0".repeat(64) }) - 1;
+const PROJECTION_BYTES = PAGE_BYTES - DIGEST_BYTES;
 const appIdentity = z.object({
   input_path: z.string().min(1),
   root_artifact_sha256: digestSchema,
@@ -407,7 +406,7 @@ export const projectJavaScriptRoutesView = (
       byte_limited: false,
       coverage: completeWithinViewCoverage(inventory.routes.length),
     };
-    return viewPageBytesWithDigest(summary) > PAGE_BYTES
+    return jsonValueByteLength(summary, PROJECTION_BYTES) > PROJECTION_BYTES
       ? tooLarge()
       : ok(summary);
   }
@@ -436,14 +435,25 @@ export const projectJavaScriptRoutesView = (
       refs = new Map<string, JavaScriptRouteInventorySource>();
     // Count the fixed envelope once. Counter widths and status text reserve the
     // largest representation, so growing a page never rescans earlier sources.
-    let bytes = viewPageBytesWithDigest({
-        ...shared,
-        items: [],
-        sources: [],
-        summary: null,
-        byte_limited: false,
-        coverage: WIDEST_VIEW_PAGE_COVERAGE,
-      }),
+    let bytes =
+        DIGEST_BYTES +
+        jsonValueByteLength(
+          {
+            ...shared,
+            items: [],
+            sources: [],
+            summary: null,
+            byte_limited: false,
+            coverage: {
+              status: "complete-within-view",
+              examined: Number.MAX_SAFE_INTEGER,
+              total: Number.MAX_SAFE_INTEGER,
+              next_offset: Number.MAX_SAFE_INTEGER,
+              exhausted: false,
+            },
+          },
+          PROJECTION_BYTES,
+        ),
       byte_limited = false;
     if (bytes > PAGE_BYTES) return tooLarge();
     let total = 0;
@@ -490,7 +500,8 @@ export const projectJavaScriptRoutesView = (
       byte_limited,
       coverage: pageViewCoverage(page.offset, items.length, total),
     };
-    return viewPageBytesWithDigest({ ...result, items }) > PAGE_BYTES
+    return jsonValueByteLength({ ...result, items }, PROJECTION_BYTES) >
+      PROJECTION_BYTES
       ? tooLarge()
       : ok(result);
   };

@@ -1,4 +1,3 @@
-export function isGitHubId(value: unknown): value is string | number;
 export interface WorkflowPath {
   readonly file: string;
   readonly ref: string | null;

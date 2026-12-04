@@ -1,10 +1,7 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
 
-import {
-  formatCommandHelp,
-  formatCommandListHelp,
-} from "../../../src/cli/help.js";
+import { formatCommandHelp } from "../../../src/cli/help.js";
 
 it("renders type placeholders, shown defaults and aliases", () => {
   const options = z.object({
@@ -37,7 +34,7 @@ it("renders type placeholders, shown defaults and aliases", () => {
       "  --limit <number>    Rows (default: 10)",
       "  --mode <fast|full>  Mode",
       "  --level <low|high>  Level",
-      "  --names <array>     Names (repeat the flag for each value)",
+      "  --names <array>     Names",
       "  --dry-run           Dry run",
       "  --yes, -y           Assume yes",
       "  --raw <value>       Raw",
@@ -59,45 +56,4 @@ it("renders type placeholders, shown defaults and aliases", () => {
       "  --token-offset <n>        Skip first n tokens of output",
     ].join("\n"),
   );
-});
-
-it("shows the array repeat hint when only the default mentions repeat", () => {
-  const help = formatCommandHelp("rea sample", {
-    options: z.object({
-      names: z.array(z.string()).default(["repeat"]).describe("Names"),
-      tags: z.array(z.string()).default([]).describe("Repeat for each tag"),
-    }),
-  });
-  expect(help).toContain(
-    "Names (default: repeat) (repeat the flag for each value)",
-  );
-  expect(help.match(/\(repeat the flag for each value\)/g)).toHaveLength(1);
-});
-
-it("preserves blank description spacing by row type", () => {
-  const list = formatCommandListHelp("rea", {
-    commands: [
-      { name: "one" },
-      { name: "longer", description: "Longer" },
-      { name: "two", description: "" },
-    ],
-  });
-  expect(list.split("\n").slice(-3)).toEqual([
-    "  one",
-    "  longer  Longer",
-    "  two",
-  ]);
-  const details = formatCommandHelp("rea sample", {
-    args: z.object({ x: z.string(), long: z.string().describe("Long") }),
-    options: z.object({ x: z.boolean(), long: z.boolean().describe("Long") }),
-  });
-  expect(details.split("\n").slice(-7)).toEqual([
-    "Arguments:",
-    "  x" + " ".repeat(5),
-    "  long  Long",
-    "",
-    "Options:",
-    "  --x" + " ".repeat(5),
-    "  --long  Long",
-  ]);
 });

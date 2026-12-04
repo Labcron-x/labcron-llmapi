@@ -1,4 +1,3 @@
-import { writeFixtureFiles } from "../../support/workspace/writeFixtureFiles.js";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -101,7 +100,11 @@ cliTest(
       "empty.html": "<html></html>",
       "reference.html": reference,
     };
-    await writeFixtureFiles(root, files);
+    await Promise.all(
+      Object.entries(files).map(([path, content]) =>
+        writeFile(join(root, path), content),
+      ),
+    );
     const response = await cli.run({
       arguments: [
         "analyze-javascript-application",

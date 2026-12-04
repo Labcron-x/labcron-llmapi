@@ -70,16 +70,15 @@ export const xmlDraft = (
   return drafted;
 };
 
-/** Which checks pass on a file view, in order. */
+/** Which checks pass on one XML view of a file, in order. */
 export const passing = (
   file: string,
   view: JsonValue,
   checks: readonly DesktopTaskCheckInput[],
-  format: Format = "xml",
 ): boolean[] =>
   evaluateTaskChecks(
     checks.map((check, index) => ({ ...check, id: `c${String(index)}` })),
-    new Map([[file, { format, view }]]),
+    new Map([[file, { format: "xml" as const, view }]]),
   ).map(({ passed }) => passed);
 
 /** The pointer a check reads, when it reads one. */

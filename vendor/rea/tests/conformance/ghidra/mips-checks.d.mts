@@ -52,7 +52,7 @@ export function carveMipsElfBeforeSectionTable(
 export function assertMipsCarvedTargetRefusal(
   error: unknown,
   path: string,
-  carve: { bytes: Buffer; reason: string },
+  reason: string,
 ): void;
 export function assertMipsSoftFloatStorage(
   boundaries: Record<string, unknown>,

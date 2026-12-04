@@ -344,8 +344,8 @@ cliTest(
     });
     expect(result.exitCode).not.toBe(0);
     expect(result.json).toMatchObject({
-      code: "resource_constraint",
-      retryable: false,
+      code: "partial",
+      retryable: true,
       details: {
         reason: "limit",
         boundary: "capacity",

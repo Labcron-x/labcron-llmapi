@@ -11,7 +11,6 @@ import {
   GPU_TOKEN_BYTES_LIMIT,
   type GpuCodeObjectsBudgets,
 } from "../domain/gpu/gpuCodeObjectsBudgets.js";
-import { gpuLocation } from "./GpuObject.js";
 import { rejectGpu } from "./GpuSource.js";
 interface Token {
   readonly value: string;
@@ -540,11 +539,6 @@ export function* readPtxKernels(
         }
       }
     }
-    const location = gpuLocation(
-      { containerId: objectId },
-      token.start,
-      end - token.start,
-    );
     const kernel: GpuKernel = {
       id: `${objectId}/entry@${token.start.toString(16)}`,
       object_id: objectId,
@@ -563,9 +557,21 @@ export function* readPtxKernels(
       },
       shared_bytes: shared,
       private_bytes: null,
-      location,
+      location: {
+        container_id: objectId,
+        offset: token.start,
+        size: end - token.start,
+        section_index: null,
+        section_name: null,
+      },
       sources: {
-        parameters: { ...location },
+        parameters: {
+          container_id: objectId,
+          offset: token.start,
+          size: end - token.start,
+          section_index: null,
+          section_name: null,
+        },
         registers: null,
         shared: null,
         private: null,

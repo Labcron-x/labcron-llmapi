@@ -1,10 +1,19 @@
 import { expect, it } from "vitest";
 
-import { responseReaderFacts } from "./javascriptSemanticResponseConsumers.fixture.js";
+import { analyzeJavaScriptSemantics } from "./javascriptSemanticAnalysis.js";
+
+const responses = (source: string) =>
+  analyzeJavaScriptSemantics(source)
+    .requestOperations.filter(({ kind }) => kind === "response-consumer")
+    .map(({ method, endpoint, resolution }) => ({
+      method,
+      endpoint,
+      resolution,
+    }));
 
 it("keeps the endpoint of a uniquely consumed request response", () => {
   expect(
-    responseReaderFacts(`
+    responses(`
       async function load() {
         const a = await fetch("https://example.test/a");
         const b = await fetch("https://example.test/b");
@@ -27,7 +36,7 @@ it("keeps the endpoint of a uniquely consumed request response", () => {
 
 it("leaves an ambiguous response consumer without an endpoint", () => {
   expect(
-    responseReaderFacts(`
+    responses(`
       async function load(flag) {
         let response = await fetch("https://example.test/a");
         if (flag) response = await fetch("https://example.test/b");
@@ -39,7 +48,7 @@ it("leaves an ambiguous response consumer without an endpoint", () => {
 
 it("leaves a response replaced by a non-request value without an endpoint", () => {
   expect(
-    responseReaderFacts(`
+    responses(`
       async function load(cachedResponse) {
         let response = await fetch("https://example.test/a");
         response = cachedResponse;
@@ -78,7 +87,7 @@ it.each([
 ] as const)(
   "keeps a response endpoint only when its request reaches the read: %s",
   (_name, source, endpoint) => {
-    expect(responseReaderFacts(source)).toEqual([
+    expect(responses(source)).toEqual([
       expect.objectContaining({ method: "json", endpoint }),
     ]);
   },

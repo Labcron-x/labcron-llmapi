@@ -158,9 +158,7 @@ mcpTest(
     // contract and must make handler variants mutually exclusive.
     type Operation = () => Promise<never>;
     type Devicetree = NonNullable<ContractToolBindings["inspect_devicetree"]>;
-    type PeCertificates = NonNullable<
-      ContractToolBindings["inspect_pe_certificates"]
-    >;
+    type PeImports = NonNullable<ContractToolBindings["inspect_pe_imports"]>;
     expectTypeOf<{
       admission: "application";
       summary: Operation;
@@ -173,13 +171,13 @@ mcpTest(
     expectTypeOf<{
       admission: "sdk";
       summary: Operation;
-    }>().not.toExtend<PeCertificates>();
+    }>().not.toExtend<PeImports>();
     expectTypeOf<{
       admission: "sdk";
       session: never;
       derive: () => never;
       run: Operation;
-    }>().not.toExtend<PeCertificates>();
+    }>().not.toExtend<PeImports>();
   },
 );
 

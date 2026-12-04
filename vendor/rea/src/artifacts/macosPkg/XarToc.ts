@@ -212,7 +212,11 @@ const walkFiles = (
       return err(
         macosPkgLimitFailure(
           `XAR TOC declares more than ${String(MACOS_PKG_MAX_TOC_FILES)} files`,
-          { name: "macos_pkg_toc_files", maximum: MACOS_PKG_MAX_TOC_FILES },
+          {
+            name: "macos_pkg_toc_files",
+            maximum: MACOS_PKG_MAX_TOC_FILES,
+            required: state.visitedFiles + 1,
+          },
           "file",
         ),
       );

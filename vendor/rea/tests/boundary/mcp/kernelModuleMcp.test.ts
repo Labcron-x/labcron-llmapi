@@ -62,16 +62,7 @@ fileInspectionTest(
           },
         },
       }),
-    ).toThrow(
-      expect.objectContaining({
-        issues: [
-          expect.objectContaining({
-            code: "invalid_value",
-            path: ["normalized_result", "modinfo", "entries", 0, "reason"],
-          }),
-        ],
-      }),
-    );
+    ).toThrow();
     expect(initial.normalized_result.coverage.status).toBe("partial");
     expect(initial.normalized_result.limitations).toEqual(
       expect.arrayContaining([

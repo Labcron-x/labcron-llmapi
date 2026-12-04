@@ -6,10 +6,6 @@ import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
-import {
-  expectProcessRunning,
-  processHasStopped,
-} from "../../support/process/observePosixProcess.js";
 import { waitForTestPidFile } from "../../support/process/pidFile.js";
 import { processTest } from "../../support/process/processFixture.js";
 import { runningTestDeadline } from "../../support/runningTestDeadline.js";
@@ -19,6 +15,17 @@ const verifier = fileURLToPath(
 );
 
 const finalLine = '{"type":"final","text":"REA_CLIENT_COMPATIBILITY_OK"}\n';
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (cause) {
+    if (cause instanceof Error && "code" in cause && cause.code === "ESRCH")
+      return false;
+    throw cause;
+  }
+};
 
 processTest
   .skipIf(process.platform === "win32")
@@ -82,14 +89,13 @@ if (process.argv.includes("--version")) {
           );
         }),
       ]);
-      await expectProcessRunning(pid);
+      expect(alive(pid)).toBe(true);
       expect(child.kill(signal)).toBe(true);
 
       const status = await result;
-      expect(
-        await processHasStopped(pid),
-        "owned client survived verifier interruption",
-      ).toBe(true);
+      expect(alive(pid), "owned client survived verifier interruption").toBe(
+        false,
+      );
       expect(status).toEqual({ code: 1, terminationSignal: null });
       const receipt = JSON.parse(stdout);
       expect(receipt).toMatchObject({

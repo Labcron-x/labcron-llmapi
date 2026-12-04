@@ -1,4 +1,3 @@
-import { hasUnpairedSurrogate } from "../../kernel/hasUnpairedSurrogate.js";
 import { parseJsonStringLiteral } from "../../domain/jsonDuplicateMember.js";
 
 /** JSON container type a projection declined to materialize. */
@@ -146,37 +145,6 @@ class Parser {
     );
   }
 
-  private objectKey(): string {
-    this.skipWhitespace();
-    if (this.text[this.position] !== '"')
-      throw new LosslessJsonFailure(
-        `Expected a JSON object key at offset ${String(this.position)}`,
-      );
-    const key = this.parseString();
-    this.skipWhitespace();
-    this.expect(":");
-    return key;
-  }
-
-  private consumeContainerEnd(close: "}" | "]"): boolean {
-    this.skipWhitespace();
-    if (this.text[this.position] !== close) return false;
-    this.position += 1;
-    return true;
-  }
-
-  private moreContainerItems(close: "}" | "]"): boolean {
-    if (this.consumeContainerEnd(close)) return false;
-    if (this.text[this.position] !== ",") {
-      const container = close === "}" ? "object" : "array";
-      throw new LosslessJsonFailure(
-        `Expected ',' or '${close}' in JSON ${container} at offset ${String(this.position)}`,
-      );
-    }
-    this.position += 1;
-    return true;
-  }
-
   private parseObject(
     shape: Extract<JsonShape, { kind: "object" | "any" }>,
     depth: number,
@@ -189,10 +157,20 @@ class Parser {
     >;
     const unlisted: string[] = [];
     const unlistedSeen = new Set<string>();
-    if (this.consumeContainerEnd("}"))
+    this.skipWhitespace();
+    if (this.text[this.position] === "}") {
+      this.position += 1;
       return { kind: "object", members, unlisted };
-    do {
-      const key = this.objectKey();
+    }
+    for (;;) {
+      this.skipWhitespace();
+      if (this.text[this.position] !== '"')
+        throw new LosslessJsonFailure(
+          `Expected a JSON object key at offset ${String(this.position)}`,
+        );
+      const key = this.parseString();
+      this.skipWhitespace();
+      this.expect(":");
       const listed = shape.kind === "any" || Object.hasOwn(shape.members, key);
       const memberShape =
         shape.kind === "any" ? ANY : listed ? shape.members[key] : shape.rest;
@@ -215,8 +193,18 @@ class Parser {
         if (!listed && shape.kind === "object") shape.beforeRest?.();
         members[key] = this.parseValue(memberShape, depth);
       }
-    } while (this.moreContainerItems("}"));
-    return { kind: "object", members, unlisted };
+      this.skipWhitespace();
+      const next = this.text[this.position];
+      if (next === "}") {
+        this.position += 1;
+        return { kind: "object", members, unlisted };
+      }
+      if (next !== ",")
+        throw new LosslessJsonFailure(
+          `Expected ',' or '}' in JSON object at offset ${String(this.position)}`,
+        );
+      this.position += 1;
+    }
   }
 
   private parseArray(
@@ -228,12 +216,26 @@ class Parser {
     const items: LosslessJson[] = [];
     const itemShape = shape.kind === "any" ? ANY : shape.items;
     const beforeItem = shape.kind === "array" ? shape.beforeItem : undefined;
-    if (this.consumeContainerEnd("]")) return { kind: "array", items };
-    do {
+    this.skipWhitespace();
+    if (this.text[this.position] === "]") {
+      this.position += 1;
+      return { kind: "array", items };
+    }
+    for (;;) {
       beforeItem?.();
       items.push(this.parseValue(itemShape, depth));
-    } while (this.moreContainerItems("]"));
-    return { kind: "array", items };
+      this.skipWhitespace();
+      const next = this.text[this.position];
+      if (next === "]") {
+        this.position += 1;
+        return { kind: "array", items };
+      }
+      if (next !== ",")
+        throw new LosslessJsonFailure(
+          `Expected ',' or ']' in JSON array at offset ${String(this.position)}`,
+        );
+      this.position += 1;
+    }
   }
 
   /** Validate one value's syntax without retaining it. */
@@ -243,21 +245,56 @@ class Parser {
     if (ch === "{") {
       this.enter(depth + 1);
       this.position += 1;
-      if (this.consumeContainerEnd("}")) return;
-      do {
-        this.objectKey();
+      this.skipWhitespace();
+      if (this.text[this.position] === "}") {
+        this.position += 1;
+        return;
+      }
+      for (;;) {
+        this.skipWhitespace();
+        if (this.text[this.position] !== '"')
+          throw new LosslessJsonFailure(
+            `Expected a JSON object key at offset ${String(this.position)}`,
+          );
+        this.parseString();
+        this.skipWhitespace();
+        this.expect(":");
         this.skipValue(depth + 1);
-      } while (this.moreContainerItems("}"));
-      return;
+        this.skipWhitespace();
+        const next = this.text[this.position];
+        if (next === "}") {
+          this.position += 1;
+          return;
+        }
+        if (next !== ",")
+          throw new LosslessJsonFailure(
+            `Expected ',' or '}' in JSON object at offset ${String(this.position)}`,
+          );
+        this.position += 1;
+      }
     }
     if (ch === "[") {
       this.enter(depth + 1);
       this.position += 1;
-      if (this.consumeContainerEnd("]")) return;
-      do {
+      this.skipWhitespace();
+      if (this.text[this.position] === "]") {
+        this.position += 1;
+        return;
+      }
+      for (;;) {
         this.skipValue(depth + 1);
-      } while (this.moreContainerItems("]"));
-      return;
+        this.skipWhitespace();
+        const next = this.text[this.position];
+        if (next === "]") {
+          this.position += 1;
+          return;
+        }
+        if (next !== ",")
+          throw new LosslessJsonFailure(
+            `Expected ',' or ']' in JSON array at offset ${String(this.position)}`,
+          );
+        this.position += 1;
+      }
     }
     if (ch === '"') {
       this.parseString();
@@ -281,11 +318,33 @@ class Parser {
       : this.text.slice(start + 1, this.position - 1);
     if (typeof decoded !== "string")
       throw new LosslessJsonFailure("Expected a JSON string");
-    if (hasUnpairedSurrogate(decoded))
-      throw new LosslessJsonFailure(
-        "JSON string contains an unpaired surrogate",
-      );
-    return decoded;
+    return this.requirePairedSurrogates(decoded);
+  }
+
+  /**
+   * JSON admits \uXXXX escapes for unpaired surrogates, but the decoded text is
+   * not valid Unicode. Evidence carrying one would report malformed text as
+   * complete, so the parser refuses the string like any other malformed input.
+   * A high surrogate followed by its low surrogate escape stays valid text.
+   */
+  private requirePairedSurrogates(value: string): string {
+    for (let index = 0; index < value.length; index += 1) {
+      const unit = value.charCodeAt(index);
+      if (unit >= 0xd800 && unit <= 0xdbff) {
+        const next = index + 1 < value.length ? value.charCodeAt(index + 1) : 0;
+        if (next < 0xdc00 || next > 0xdfff)
+          throw new LosslessJsonFailure(
+            "JSON string contains an unpaired surrogate",
+          );
+        index += 1;
+        continue;
+      }
+      if (unit >= 0xdc00 && unit <= 0xdfff)
+        throw new LosslessJsonFailure(
+          "JSON string contains an unpaired surrogate",
+        );
+    }
+    return value;
   }
 
   private skipString(): boolean {

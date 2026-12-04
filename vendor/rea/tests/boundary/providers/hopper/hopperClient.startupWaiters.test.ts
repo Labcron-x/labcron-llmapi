@@ -17,7 +17,6 @@ import { ok } from "../../../../src/domain/result.js";
 import { ProviderRunLineage } from "../../../../src/process/ProviderRunLineage.js";
 import { waitForExit } from "../../../support/process/processFixture.js";
 import { waitFor } from "../../../support/testWait.js";
-import { expectRemoved } from "../../../support/expectRemoved.js";
 
 it("preserves a warm provider when an already cancelled caller joins", async () => {
   const launcher = new HopperFixtureLauncher();
@@ -108,7 +107,9 @@ it("retains the final caller's cleanup failure and blocks replacement until clos
     await expect(access(fixture.directories[0] ?? "")).resolves.toBeUndefined();
     allowCleanup = true;
     await expect(client.close()).resolves.toEqual({ ok: true, value: null });
-    await expectRemoved(fixture.directories[0]);
+    await expect(access(fixture.directories[0] ?? "")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
     await expect(client.start()).resolves.toMatchObject({ ok: true });
     expect(fixture.processes).toHaveLength(2);
   } finally {
@@ -231,7 +232,9 @@ it.each(["cancelled", "rejected"] as const)(
       const child = launcher.processes[0];
       if (child === undefined) throw new Error("Missing fixture process");
       expect(await waitForExit(child, 5_000)).toBe(true);
-      await expectRemoved(launcher.directories[0]);
+      await expect(access(launcher.directories[0] ?? "")).rejects.toMatchObject(
+        { code: "ENOENT" },
+      );
       expect(client.isReady()).toBe(false);
       await expect(client.start()).resolves.toMatchObject({ ok: true });
       expect(launcher.processes).toHaveLength(2);

@@ -26,6 +26,7 @@ import {
   metadataRowCursor,
   decodeMetadataCodedIndex,
   metadataToken,
+  readMetadataString,
 } from "../domain/managed/managedMetadataHeaps.js";
 import { managedPeInspectionEnvelope } from "./ManagedPeInspectionEnvelope.js";
 import type { ManagedMetadataInventory } from "../domain/managed/managedMetadataInventory.js";
@@ -77,7 +78,11 @@ export const parseModuleRefs = (
       refs.push({
         token: metadataToken(26, row),
         row_offset: cursor.start,
-        name: cursor.readString(layout),
+        name: readMetadataString(
+          bytes,
+          layout,
+          cursor.readIndex(layout.stringIndexSize),
+        ),
       });
     }, issues);
   }
@@ -200,7 +205,11 @@ export const scanImplMaps = (
         referencedMethodRows.add(memberForwarded.row);
       const memberToken =
         memberForwarded.kind === "valid" ? memberForwarded.token : null;
-      const importName = cursor.readString(layout);
+      const importName = readMetadataString(
+        bytes,
+        layout,
+        cursor.readIndex(layout.stringIndexSize),
+      );
       const importScopeOffset = cursor.offset;
       const importScopeRow = cursor.readIndex(layout.tableIndexSize(26));
       const moduleCount = layout.table(26)?.rowCount ?? 0;

@@ -53,27 +53,29 @@ export const traceSourceMap = (
       const line = matched.line - leaf.offset.line - 1;
       const column = matched.column - (line === 0 ? leaf.offset.column : 0);
       const row = line >= 0 ? rows[line] : undefined;
-      if (row !== undefined) {
-        const start = lowerBoundSegmentIndex(row, column);
-        for (let index = start; index < row.length; index += 1) {
-          const segment = row[index]!;
-          if (segment[0] !== column) break;
-          const match = originalMatch(
-            segment,
-            map,
-            url,
-            inspected.declarations,
-            sourceBase,
-            contentFactsCache,
-          );
-          bytes += Buffer.byteLength(JSON.stringify(match)) + 1;
-          if (bytes > limits.outputBytes)
-            throw sourceMapLimitFailure(
-              `Complete source-map point evidence exceeds output admission; no partial evidence was returned.`,
-              "output_bytes",
-              limits.outputBytes,
+      if (row !== undefined && row.length > 0) {
+        const start = firstSegmentIndexAt(row, column);
+        if (start !== -1) {
+          for (let index = start; index < row.length; index += 1) {
+            const segment = row[index]!;
+            if (segment[0] !== column) break;
+            const match = originalMatch(
+              segment,
+              map,
+              url,
+              inspected.declarations,
+              sourceBase,
+              contentFactsCache,
             );
-          matches.push(match);
+            bytes += Buffer.byteLength(JSON.stringify(match)) + 1;
+            if (bytes > limits.outputBytes)
+              throw sourceMapLimitFailure(
+                `Complete source-map point evidence exceeds output admission; no partial evidence was returned.`,
+                "output_bytes",
+                limits.outputBytes,
+              );
+            matches.push(match);
+          }
         }
       }
     }
@@ -133,11 +135,11 @@ const greatestPosition = (
         // Rows from @jridgewell/trace-mapping are sorted by column; the last entry is greatest.
         column = row[row.length - 1]![0] + lineOffset;
       } else {
-        const target = position.column - lineOffset;
-        const index = lowerBoundSegmentIndex(row, target);
-        const localColumn =
-          row[index]?.[0] === target ? target : row[index - 1]?.[0];
-        if (localColumn !== undefined) column = localColumn + lineOffset;
+        const index = greatestSegmentIndexAtOrBefore(
+          row,
+          position.column - lineOffset,
+        );
+        if (index >= 0) column = row[index]![0] + lineOffset;
       }
       if (column === undefined) continue;
       const absoluteLine = leaf.offset.line + line + 1;
@@ -153,21 +155,48 @@ const greatestPosition = (
   return matched;
 };
 
-/** First index whose generated column is at least the target, or row length. */
-const lowerBoundSegmentIndex = (
+/** Largest index in column-sorted `row` with `segment[0] <= targetColumn`, or `-1`. */
+const greatestSegmentIndexAtOrBefore = (
   row: readonly SourceMapSegment[],
-  target: number,
+  targetColumn: number,
 ): number => {
   let low = 0;
-  let high = row.length;
-  while (low < high) {
+  let high = row.length - 1;
+  let best = -1;
+  while (low <= high) {
     const mid = low + ((high - low) >> 1);
-    if (row[mid]![0] < target) low = mid + 1;
-    else high = mid;
+    if (row[mid]![0] <= targetColumn) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
   }
-  return low;
+  return best;
 };
 
+/** First index in column-sorted `row` with `segment[0] === column`, or `-1`. */
+const firstSegmentIndexAt = (
+  row: readonly SourceMapSegment[],
+  column: number,
+): number => {
+  let low = 0;
+  let high = row.length - 1;
+  let first = -1;
+  while (low <= high) {
+    const mid = low + ((high - low) >> 1);
+    const value = row[mid]![0];
+    if (value === column) {
+      first = mid;
+      high = mid - 1;
+    } else if (value < column) {
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return first;
+};
 const originalMatch = (
   segment: Readonly<SourceMapSegment>,
   map: TraceMap,

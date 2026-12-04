@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { digestSchema } from "../digests.js";
 import { z } from "zod";
 import {
@@ -19,7 +18,7 @@ import type { AnalysisError } from "../analysisErrorBase.js";
 import { filterSet } from "./selectViewRows.js";
 import type { AnalysisViewParent } from "./analysisViewParent.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type SummaryAnalysisView,
 } from "./analysisViewShape.js";
@@ -262,20 +261,22 @@ function* records(
 
 export const projectApkSignatureView = (
   parent: AnalysisViewParent,
-  admitted: AdmittedView,
+  view: AdmittedView,
 ) => {
-  const view = ownedView<
-    SummaryAnalysisView | z.output<typeof apkSignatureViewRequestSchema>
-  >(admitted, "summary", "apk-signature");
-  if (view === undefined)
+  if (view.kind !== "summary" && view.kind !== "apk-signature")
     return invalidAnalysisView(
       "APK Evidence supports summary and apk-signature signer/digest/lineage pages",
     );
+  assertOwnedView<
+    SummaryAnalysisView | z.output<typeof apkSignatureViewRequestSchema>
+  >(view, "summary", "apk-signature");
   const parsed = read(parent);
   if (!parsed.ok) return parsed;
   const { report, summary } = parsed.value;
   const shared = {
-    ...viewParentIdentity(parent, "inspect_apk_signature"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "inspect_apk_signature" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: report.artifact.path, sha256: report.artifact.sha256 },
     limitations: boundedViewLimitations(parent),
     unknowns: boundedViewMessages(

@@ -79,7 +79,6 @@ import { ProviderAdapterError } from "../domain/providerAdapterError.js";
 import { err, ok, type Result } from "../domain/result.js";
 import type { Logger } from "pino";
 import { GhidraClient } from "./GhidraClient.js";
-import { defaultGhidraTransport } from "./GhidraTransport.js";
 import type { GhidraClientOptions } from "./GhidraClientTypes.js";
 import {
   isGhidraFunctionOperation,
@@ -801,7 +800,10 @@ export const createGhidraProviderClient = (input: {
         ? (target.sourcePath ?? target.path)
         : target.path,
     targetSha256: target.sha256,
-    transport: defaultGhidraTransport(installation.platform),
+    transport:
+      installation.platform === "win32"
+        ? "authenticated-loopback-tcp"
+        : "unix-socket",
     providerVersion: prerequisites.value.providerVersion,
     profileDigest: committedProfile.digest,
     ...(["dos-mz", "dos-com"].includes(target.format)
@@ -902,13 +904,6 @@ export const createGhidraProviderClient = (input: {
     };
   };
   let projectHistory: Evidence | undefined;
-  // A rejected handshake owns one close; waiters on that startup share it.
-  let rejectedStartupClose:
-    | {
-        readonly info: GhidraSessionInfo;
-        readonly closed: ReturnType<typeof client.close>;
-      }
-    | undefined;
   const checkSessionObservations = async (
     operation: AnalysisOperation,
     info: GhidraSessionInfo,
@@ -998,15 +993,14 @@ export const createGhidraProviderClient = (input: {
         );
     }
     if (extensionFailure === undefined) return undefined;
-    const failure = extensionFailure;
-    const rejectionClose =
-      rejectedStartupClose?.info === info
-        ? rejectedStartupClose
-        : (rejectedStartupClose = { info, closed: client.close() });
-    const closed = await rejectionClose.closed;
+    const closed = await client.close();
     return closed.ok
-      ? failure
-      : analysisErrorWithCleanupDependencies(failure, closed.error, operation);
+      ? extensionFailure
+      : analysisErrorWithCleanupDependencies(
+          extensionFailure,
+          closed.error,
+          operation,
+        );
   };
   const startSession = async (
     operation: AnalysisOperation,

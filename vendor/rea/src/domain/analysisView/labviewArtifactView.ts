@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { z } from "zod";
 import {
   labviewArtifactSchema,
@@ -7,7 +6,7 @@ import {
 import { ok } from "../result.js";
 import type { AnalysisViewParent } from "./analysisViewParent.js";
 import {
-  ownedView,
+  assertOwnedView,
   type AdmittedView,
   type SummaryAnalysisView,
 } from "./analysisViewShape.js";
@@ -54,15 +53,22 @@ export const labviewArtifactViewItemsSchema = z.union([
   ),
 ]);
 
+const {
+  artifact,
+  container,
+  labview_version,
+  version_coverage,
+  block_diagram,
+  front_panel,
+} = labviewArtifactSchema.shape;
+
 const context = {
-  ...labviewArtifactSchema.pick({
-    artifact: true,
-    container: true,
-    labview_version: true,
-    version_coverage: true,
-    block_diagram: true,
-    front_panel: true,
-  }).shape,
+  artifact,
+  container,
+  labview_version,
+  version_coverage,
+  block_diagram,
+  front_panel,
   block_count: count,
   section_count: count,
 };
@@ -123,15 +129,15 @@ const sectionIndex = (report: LabviewReport): SectionIndex => {
  */
 export const projectLabviewArtifactView = (
   parent: AnalysisViewParent,
-  admitted: AdmittedView,
+  view: AdmittedView,
 ) => {
-  const view = ownedView<
-    SummaryAnalysisView | z.output<typeof labviewArtifactViewRequestSchema>
-  >(admitted, "summary", "labview-artifact");
-  if (view === undefined)
+  if (view.kind !== "summary" && view.kind !== "labview-artifact")
     return invalidAnalysisView(
       "LabVIEW artifact Evidence supports summary and labview-artifact views.",
     );
+  assertOwnedView<
+    SummaryAnalysisView | z.output<typeof labviewArtifactViewRequestSchema>
+  >(view, "summary", "labview-artifact");
   const parsed = readReport(parent);
   if (!parsed.ok) return parsed;
   const r = parsed.value;
@@ -147,7 +153,9 @@ export const projectLabviewArtifactView = (
     section_count: index.blockOf.length,
   };
   const shared = {
-    ...viewParentIdentity(parent, "inspect_labview_artifact"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "inspect_labview_artifact" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: r.artifact.path, sha256: r.artifact.sha256 },
     limitations: boundedViewLimitations(parent, r.limitations),
     unknowns: [],

@@ -1,7 +1,10 @@
 import { access, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { fixedCeilingFacts } from "../../scripts/verify/fixed-ceiling-guard.mjs";
+import {
+  authoredOnlyRefusalCount,
+  fixedCeilingDeclarations,
+} from "../../scripts/verify/fixed-ceiling-guard.mjs";
 import {
   checkAuthoredOnlyBaseline,
   compareAuthoredOnlyRefusals,
@@ -12,7 +15,7 @@ import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
 const PATH = "src/probe/Probe.ts";
 
 it("finds each fixed-ceiling declaration by the allowance it names", () => {
-  const { declarations: found } = fixedCeilingFacts(
+  const found = fixedCeilingDeclarations(
     [
       'const a = fixedAllowanceOptions("The probe table allowance", "count", { limit: 4 });',
       // The producer input helper takes the bytes first and the name second.
@@ -43,7 +46,7 @@ it("counts refusals whose only recovery is authored prose", () => {
     // A conditional chooses between option objects; each branch counts.
     'parseLimitConstraint(op, "capacity", cause, entries ? { remediationAction: "Raise max_entries." } : fixedAllowanceOptions("x", "parser"));',
   ].join("\n");
-  expect(fixedCeilingFacts(authored, PATH).authoredOnlyRefusals).toBe(3);
+  expect(authoredOnlyRefusalCount(authored, PATH)).toBe(3);
   const owned = [
     'new AnalysisResourceConstraintError(op, "memory", m, {}, { limit, remediationAction: "Raise it." });',
     'parseLimitConstraint(op, "memory", cause, { ...fixedAllowanceOptions("x", "parser") });',
@@ -51,7 +54,7 @@ it("counts refusals whose only recovery is authored prose", () => {
     // Options built elsewhere are trusted, as the typed-refusal lint rule trusts them.
     'parseLimitConstraint(op, "memory", cause, recovery(input));',
   ].join("\n");
-  expect(fixedCeilingFacts(owned, PATH).authoredOnlyRefusals).toBe(0);
+  expect(authoredOnlyRefusalCount(owned, PATH)).toBe(0);
 });
 
 it("requires every declaration to be registered with a class and reason", () => {

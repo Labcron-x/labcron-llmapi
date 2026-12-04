@@ -83,8 +83,8 @@ const setCoverage = (capture: Capture, coverage: Coverage): void => {
   });
 };
 
-const compare = async (cli: TestCli, before: Capture, after: Capture) => {
-  const result = await cli.run({
+const compare = async (cli: TestCli, before: Capture, after: Capture) =>
+  await cli.run({
     arguments: [
       "compare-web-captures",
       JSON.stringify({ inspection: before }),
@@ -93,10 +93,6 @@ const compare = async (cli: TestCli, before: Capture, after: Capture) => {
     ],
     environment: process.env,
   });
-  expect(result.exitCode, result.stderr).toBe(0);
-  expect(result.signal).toBeNull();
-  return result.json;
-};
 
 cliTest.for([
   "truncated",
@@ -113,7 +109,11 @@ cliTest.for([
     after.accessibility.text_capture.retained_bytes = 4;
     setCoverage(after, coverage);
 
-    expect(await compare(cli, before, after)).toMatchObject({
+    const result = await compare(cli, before, after);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.signal).toBeNull();
+
+    expect(result.json).toMatchObject({
       operation: "compare_web_captures",
       normalized_result: {
         dimensions: {
@@ -136,7 +136,11 @@ cliTest(
     const after = structuredClone(before);
     after.accessibility.total_nodes += 1;
 
-    expect(await compare(cli, before, after)).toMatchObject({
+    const result = await compare(cli, before, after);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.signal).toBeNull();
+
+    expect(result.json).toMatchObject({
       normalized_result: {
         dimensions: {
           accessibility: { status: "unknown", total_changes: 0, changes: [] },
@@ -159,7 +163,11 @@ cliTest.for([
     before.accessibility.nodes[1]!.role = beforeRole;
     after.accessibility.nodes[1]!.role = afterRole;
 
-    expect(await compare(cli, before, after)).toMatchObject({
+    const result = await compare(cli, before, after);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.signal).toBeNull();
+
+    expect(result.json).toMatchObject({
       normalized_result: {
         dimensions: {
           accessibility: {
@@ -192,7 +200,11 @@ cliTest(
     after.accessibility.nodes[1]!.role = "button";
     after.accessibility.nodes[1]!.name = "Send";
 
-    expect(await compare(cli, before, after)).toMatchObject({
+    const result = await compare(cli, before, after);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.signal).toBeNull();
+
+    expect(result.json).toMatchObject({
       normalized_result: {
         dimensions: {
           accessibility: {
@@ -240,7 +252,11 @@ cliTest(
     });
     after.accessibility.nodes[1]!.role = "menuitem";
 
-    expect(await compare(cli, before, after)).toMatchObject({
+    const result = await compare(cli, before, after);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.signal).toBeNull();
+
+    expect(result.json).toMatchObject({
       normalized_result: {
         dimensions: {
           accessibility: {
@@ -271,7 +287,11 @@ cliTest(
       content_size: 10,
     });
 
-    expect(await compare(cli, before, after)).toMatchObject({
+    const result = await compare(cli, before, after);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.signal).toBeNull();
+
+    expect(result.json).toMatchObject({
       normalized_result: {
         overall_status: "changed",
         dimensions: {

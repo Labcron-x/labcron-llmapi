@@ -156,7 +156,10 @@ export function* projectSemanticExpressionInfluence(
   );
   for (const [index, flow] of context.ir.expressionFlows.entries()) {
     if (index % 64 === 0) yield;
-    const owner = context.callableNodeId(flow.ownerCallableId);
+    const owner =
+      flow.ownerCallableId === null
+        ? null
+        : (context.callableNodes.get(flow.ownerCallableId)?.node_id ?? null);
     const node = retainSemanticGraphNode(context.state, context.file, {
       kind: "expression",
       roleKey: `operator:${index}`,

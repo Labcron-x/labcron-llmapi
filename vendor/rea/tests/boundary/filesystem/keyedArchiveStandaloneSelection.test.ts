@@ -1,7 +1,7 @@
-import { xmlKeyedArchiveLeaf } from "../../fixtures/keyedArchiveXmlLeaf.js";
 import { createHash } from "node:crypto";
 import { chmod, symlink, truncate, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { build } from "plist";
 import { expect, it } from "vitest";
 
 import { ArtifactProvider } from "../../../src/artifacts/ArtifactProvider.js";
@@ -17,7 +17,12 @@ it.skipIf(process.platform === "win32")(
     const stored = join(root, "stored.plist");
     const other = join(root, "other.plist");
     const aliases = [join(root, "chosen.plist"), join(root, "second.plist")];
-    const bytes = xmlKeyedArchiveLeaf;
+    const bytes = build({
+      $archiver: "NSKeyedArchiver",
+      $version: 100000,
+      $objects: ["$null", "leaf"],
+      $top: { root: { CF$UID: 1 } },
+    });
     await writeFile(stored, bytes);
     await writeFile(other, bytes);
     for (const alias of aliases) await symlink(stored, alias);

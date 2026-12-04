@@ -56,9 +56,9 @@ const serviceFor = (value: NativeInitializers) =>
     inspect: () => Promise.resolve(ok(value)),
   });
 
-const readArm64Fixture = () => {
+const selectedArm64Report = async () => {
   const bytes = machoArm64FatInitializers();
-  return readNativeInitializers(
+  const selected = await readNativeInitializers(
     bytes,
     { ...report.artifact, bytes: bytes.length },
     {
@@ -68,10 +68,6 @@ const readArm64Fixture = () => {
       architecture: "arm64",
     },
   );
-};
-
-const selectedArm64Report = async () => {
-  const selected = await readArm64Fixture();
   if (selected.slice === null)
     throw new Error("Expected the authored universal slice");
   return { ...selected, slice: selected.slice };
@@ -116,7 +112,17 @@ it("records the selected image and each slot range as Evidence", async () => {
 it.each(["arm64", "x86_64", undefined] as const)(
   "binds a universal initializer report to the caller's architecture %s",
   async (architecture) => {
-    const parsed = await readArm64Fixture();
+    const bytes = machoArm64FatInitializers();
+    const parsed = await readNativeInitializers(
+      bytes,
+      { ...report.artifact, bytes: bytes.length },
+      {
+        path: report.artifact.path,
+        offset: 0,
+        limit: 64,
+        architecture: "arm64",
+      },
+    );
     const result = await serviceFor(parsed).inspect({
       path: report.artifact.path,
       ...(architecture === undefined ? {} : { architecture }),
@@ -190,7 +196,17 @@ it.each([
 ])(
   "refuses contradictory selected-image facts %j before Evidence",
   async (changes) => {
-    const selected = await readArm64Fixture();
+    const bytes = machoArm64FatInitializers();
+    const selected = await readNativeInitializers(
+      bytes,
+      { ...report.artifact, bytes: bytes.length },
+      {
+        path: report.artifact.path,
+        offset: 0,
+        limit: 64,
+        architecture: "arm64",
+      },
+    );
     const result = await serviceFor({ ...selected, ...changes }).inspect({
       path: report.artifact.path,
       architecture: "arm64",
@@ -319,7 +335,17 @@ it.each([
 ])(
   "binds the selected slice extent when it $label",
   async ({ extraOffset, extraSize, accepted }) => {
-    const selected = await readArm64Fixture();
+    const bytes = machoArm64FatInitializers();
+    const selected = await readNativeInitializers(
+      bytes,
+      { ...report.artifact, bytes: bytes.length },
+      {
+        path: report.artifact.path,
+        offset: 0,
+        limit: 64,
+        architecture: "arm64",
+      },
+    );
     if (selected.slice === null)
       throw new Error("Expected the authored universal slice");
     const value = {

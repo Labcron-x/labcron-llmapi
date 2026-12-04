@@ -98,7 +98,7 @@ export type {
   RetainedResourceScope,
 } from "./ArtifactResourceScope.js";
 export {
-  selectedFileRequirement,
+  imageFileSizeRemediation,
   closeArtifactResources,
   artifactFileCleanupError,
   projectArtifactCloseFailure,
@@ -110,11 +110,11 @@ export {
   projectStableArtifactFailure,
   readerIntegrityFailure,
   stableArtifactInputFailure,
-  stableArtifactInputOptions,
+  stableArtifactInputRecovery,
 } from "./StableArtifactFailure.js";
 export type { RequestField } from "./StableArtifactFailure.js";
+export { selectedFileTargetError } from "./RegularFileErrorProjection.js";
 export { completedStableArtifactObservation } from "./StableArtifactObservation.js";
-export type { TextFileOverwrite } from "./TextFileWrite.js";
 export {
   fileAccessFailureReason,
   writeTextFile,
@@ -145,7 +145,6 @@ export {
   ArtifactPathRegistry,
   DestinationCaseCollisionFailure,
   DestinationPathUnrepresentableFailure,
-  absoluteArtifactPathBasename,
   annotateEnglishUnicodeCaseCollisions,
   currentDirectoryPrefixLimitation,
   hasDestinationPath,
@@ -183,8 +182,6 @@ export {
   decodeZipEntryText,
   zipEntryNameLimitations,
   zipEntryPath,
-  zipDirectoryRecords,
   zipListingCoverage,
-  zipLocalRecord,
   throwZipPackageFailure,
 } from "./ZipArtifactReader.js";

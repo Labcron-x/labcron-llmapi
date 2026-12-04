@@ -102,11 +102,6 @@ export const abbrevTable = (entries: readonly AbbrevEntrySpec[]): Buffer =>
     uleb(0),
   );
 
-/** A single leaf compile-unit abbreviation with code 1. */
-export const compileUnitAbbrev = (
-  attributes: readonly AbbrevAttributeSpec[],
-): Buffer => abbrevTable([{ code: 1, tag: 0x11, children: false, attributes }]);
-
 const cString = (value: string): Buffer => Buffer.from(`${value}\0`, "latin1");
 
 export interface CompileUnitSpec {
@@ -204,7 +199,9 @@ export const namedUnit = (
     attributes.push({ name: 0x76, form: 0x08 });
     values.push(cString(options.dwoName));
   }
-  const abbrev = compileUnitAbbrev(attributes);
+  const abbrev = abbrevTable([
+    { code: 1, tag: 0x11, children: false, attributes },
+  ]);
   const version = options.version ?? 4;
   const info = compileUnit({
     version,
@@ -230,9 +227,16 @@ export const strxBeforeBase = (): {
   readonly str: Buffer;
   readonly strOffsets: Buffer;
 } => {
-  const abbrev = compileUnitAbbrev([
-    { name: 0x03, form: 0x1a },
-    { name: 0x72, form: 0x17 },
+  const abbrev = abbrevTable([
+    {
+      code: 1,
+      tag: 0x11,
+      children: false,
+      attributes: [
+        { name: 0x03, form: 0x1a },
+        { name: 0x72, form: 0x17 },
+      ],
+    },
   ]);
   const info = compileUnit({
     version: 5,

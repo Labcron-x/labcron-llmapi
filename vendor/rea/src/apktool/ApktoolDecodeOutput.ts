@@ -151,15 +151,10 @@ const apktool3String = (source: string): string => {
   // Every escape emitted by YamlStringEscapeUtils is also a JSON string
   // escape, including UTF-16 surrogate pairs. Decode once, preserving a
   // doubled backslash followed by literal `u` or `n` as source text.
-  try {
-    const decoded: unknown = JSON.parse(`"${source}"`);
-    if (typeof decoded === "string") return decoded;
-  } catch (cause) {
-    throw new TypeError("apktool.yml has an invalid Apktool 3 string", {
-      cause,
-    });
-  }
-  throw new TypeError("apktool.yml has an invalid Apktool 3 string");
+  const decoded: unknown = JSON.parse(`"${source}"`);
+  if (typeof decoded !== "string")
+    throw new TypeError("apktool.yml has an invalid Apktool 3 string");
+  return decoded;
 };
 
 /** Read the package attribute from the decoded Android manifest root. */

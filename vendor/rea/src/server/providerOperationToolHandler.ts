@@ -17,8 +17,6 @@ import type {
   AnalysisOperationPort,
 } from "../ports/AnalysisProvider.js";
 import type { ToolContract } from "../contracts/toolContractTypes.js";
-import { primaryAnalysisError } from "../domain/analysisErrorBase.js";
-import { ArtifactOperationError } from "../domain/artifactOperationError.js";
 import { ok } from "../domain/result.js";
 import type { RecoveryAdmission } from "../application/investigation/InvestigationRetention.js";
 import type { BinaryTarget } from "../domain/binaryTargetTypes.js";
@@ -140,24 +138,10 @@ export const createProviderOperationToolHandler =
                 },
               ),
           );
-          if (!execution.ok) {
-            const primary = primaryAnalysisError(execution.error);
-            // A verified Android super slot can exceed the MCP frame size.
-            const retainPartialInventory =
-              operation === "inspect_artifact" &&
-              primary instanceof ArtifactOperationError &&
-              primary.readerLimit?.parameter ===
-                "artifact_limits.android_super_image.record_count";
+          if (!execution.ok)
             return progress.complete(
-              retainPartialInventory
-                ? server.delivery.toPartialErrorToolResult(
-                    execution.error,
-                    contract.returnsTargetContent,
-                    dependencies.recordEvidence,
-                  )
-                : server.delivery.toCallToolResult(execution, contract),
+              server.delivery.toCallToolResult(execution, contract),
             );
-          }
           const sourceEvidence = execution.value.sourceEvidence ?? [];
           const sourceRecorded = recordEvidenceSources(
             dependencies.recordEvidence,

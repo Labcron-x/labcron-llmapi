@@ -276,9 +276,7 @@ it("reports target mutation after a throwing binary reader and retains the produ
     "darwin",
   ).createClient(await nativeMachoTargetForFile(path));
   control.read = async () => {
-    // A different size: a same-size rewrite within one file-system timestamp
-    // tick keeps the stat identity, so detection would depend on timing.
-    await writeFile(path, "changed selected source bytes");
+    await writeFile(path, "changed source bytes!");
     throw commandBudgetFailure();
   };
   try {
@@ -372,9 +370,7 @@ it("retains mutation and reader failure while descriptor cleanup is retried", as
       return Reflect.apply(original, this, args);
     });
   control.read = async () => {
-    // A different size: a same-size rewrite within one file-system timestamp
-    // tick keeps the stat identity, so detection would depend on timing.
-    await writeFile(path, "changed selected source bytes");
+    await writeFile(path, "changed source bytes!");
     throw commandBudgetFailure();
   };
   onTestFinished(async () => {

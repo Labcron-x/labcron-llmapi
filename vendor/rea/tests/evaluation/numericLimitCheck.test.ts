@@ -27,7 +27,7 @@ it("reads only actual settings environment properties", () => {
   ).toThrow(/updateMode/);
   expect(() =>
     parseRuntimeSettingEnvironments(
-      'export const ANALYSIS_SETTINGS = { a: { updateMode: "parameter", environment: "REA_FIRST", environment: "REA_SECOND" } };',
+      'export const ANALYSIS_SETTINGS = { a: { updateMode: "parameter" } };',
     ),
   ).toThrow(/updateMode/);
   expect(() =>
@@ -562,17 +562,6 @@ const documentedLimits = `
 | \`REA_FIXED\` | 30 | 30 | 30 |
 `;
 
-const sampleLimits = (defaultValue: number) => [
-  { name: "sample.bytes", defaultValue, minimum: 1, maximum: 20 },
-  {
-    name: "sample.launch",
-    aliases: ["REA_SAMPLE_BYTES"],
-    defaultValue: null,
-    minimum: 1,
-    maximum: Number.MAX_SAFE_INTEGER,
-  },
-];
-
 it("rejects a fractional documented cell instead of keeping its leading digits", () => {
   expect(documentedLimitCell("5000.5", {}).ok).toBe(false);
   expect(documentedLimitCell("5000.", {}).ok).toBe(false);
@@ -593,7 +582,14 @@ it("rejects a fractional documented cell instead of keeping its leading digits",
   const failures = compareDocumentedNumericLimits(
     rows,
     [
-      ...sampleLimits(5000),
+      { name: "sample.bytes", defaultValue: 5000, minimum: 1, maximum: 20 },
+      {
+        name: "sample.launch",
+        aliases: ["REA_SAMPLE_BYTES"],
+        defaultValue: null,
+        minimum: 1,
+        maximum: Number.MAX_SAFE_INTEGER,
+      },
       { name: "REA_FIXED", defaultValue: 30, minimum: 30, maximum: 30 },
     ],
     { "Number.MAX_SAFE_INTEGER": Number.MAX_SAFE_INTEGER },
@@ -607,7 +603,14 @@ it("names the limit and both values when a documented default drifts", () => {
   const failures = compareDocumentedNumericLimits(
     parseDocumentedNumericLimits(documentedLimits),
     [
-      ...sampleLimits(11),
+      { name: "sample.bytes", defaultValue: 11, minimum: 1, maximum: 20 },
+      {
+        name: "sample.launch",
+        aliases: ["REA_SAMPLE_BYTES"],
+        defaultValue: null,
+        minimum: 1,
+        maximum: Number.MAX_SAFE_INTEGER,
+      },
       { name: "REA_FIXED", defaultValue: 30, minimum: 30, maximum: 30 },
     ],
     { "Number.MAX_SAFE_INTEGER": Number.MAX_SAFE_INTEGER },
@@ -618,7 +621,16 @@ it("names the limit and both values when a documented default drifts", () => {
 it("names a documented limit the code does not export", () => {
   const failures = compareDocumentedNumericLimits(
     parseDocumentedNumericLimits(documentedLimits),
-    sampleLimits(10),
+    [
+      { name: "sample.bytes", defaultValue: 10, minimum: 1, maximum: 20 },
+      {
+        name: "sample.launch",
+        aliases: ["REA_SAMPLE_BYTES"],
+        defaultValue: null,
+        minimum: 1,
+        maximum: Number.MAX_SAFE_INTEGER,
+      },
+    ],
     { "Number.MAX_SAFE_INTEGER": Number.MAX_SAFE_INTEGER },
   );
   expect(failures).toEqual([

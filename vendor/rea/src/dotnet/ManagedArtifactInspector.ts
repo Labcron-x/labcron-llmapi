@@ -31,6 +31,7 @@ import {
   ManagedReaderFailure,
   isManagedCoverageGap,
   managedMetadataFailureStatus,
+  type ManagedMetadataHeaderFacts,
 } from "../domain/managed/managedReaderFailure.js";
 
 const flagNames = (flags: number): string[] => {
@@ -313,54 +314,60 @@ const runtimeClassification = ({
   };
 };
 
-const partialMetadataResult = (
-  cause: unknown,
-  target: BinaryTarget,
-  bytes: Buffer,
-  layout: ManagedPeLayout,
-): ManagedArtifactInspection => {
-  if (!(cause instanceof ManagedReaderFailure)) throw cause;
-  const { issue, metadataHeader } = cause;
-  const status = managedMetadataFailureStatus(issue);
-  const result: ManagedArtifactInspection = {
-    ...base(target, bytes, layout),
-    classification: {
-      status: status === "partial" ? "managed" : "malformed",
-      container: "pe",
-      runtime_family: runtimeFamilyFromCliHeader(layout.cli),
-      implementation: "unknown",
-      managed_architecture: "unknown",
-      evidence: [
-        {
-          code: "metadata-not-admitted",
-          detail: issue.detail,
-          file_offset: issue.offset,
-        },
-      ],
-    },
-    metadata: {
-      status,
-      version: metadataHeader?.version ?? null,
-      stream_names: [...(metadataHeader?.streamNames ?? [])],
-      table_row_counts: {},
-    },
-    module: null,
-    assembly: null,
-    target_frameworks: [],
-    references: [],
-    resources: [],
-    attributes: [],
-    coverage: { state: "partial", issues: [issue] },
-    limitations: [
-      isManagedCoverageGap(issue.code)
-        ? issue.detail
-        : issue.code === "resource-limit"
-          ? "CLI metadata inspection stopped at its representation budget; omitted facts are unknown."
-          : "CLI metadata could not be read because the PE/CLI structure is malformed.",
+interface PartialMetadataContext {
+  readonly target: BinaryTarget;
+  readonly bytes: Buffer;
+  readonly layout: ManagedPeLayout;
+  readonly issue: ManagedParseIssue;
+  readonly metadataHeader?: ManagedMetadataHeaderFacts | null;
+}
+
+const partialMetadataResult = ({
+  target,
+  bytes,
+  layout,
+  issue,
+  metadataHeader,
+}: PartialMetadataContext): ManagedArtifactInspection => ({
+  ...base(target, bytes, layout),
+  classification: {
+    status:
+      managedMetadataFailureStatus(issue) === "partial"
+        ? "managed"
+        : "malformed",
+    container: "pe",
+    runtime_family: runtimeFamilyFromCliHeader(layout.cli),
+    implementation: "unknown",
+    managed_architecture: "unknown",
+    evidence: [
+      {
+        code: "metadata-not-admitted",
+        detail: issue.detail,
+        file_offset: issue.offset,
+      },
     ],
-  };
-  return managedArtifactInspectionSchema.parse(admitManagedProjection(result));
-};
+  },
+  metadata: {
+    status: managedMetadataFailureStatus(issue),
+    version: metadataHeader?.version ?? null,
+    stream_names: [...(metadataHeader?.streamNames ?? [])],
+    table_row_counts: {},
+  },
+  module: null,
+  assembly: null,
+  target_frameworks: [],
+  references: [],
+  resources: [],
+  attributes: [],
+  coverage: { state: "partial", issues: [issue] },
+  limitations: [
+    isManagedCoverageGap(issue.code)
+      ? issue.detail
+      : issue.code === "resource-limit"
+        ? "CLI metadata inspection stopped at its representation budget; omitted facts are unknown."
+        : "CLI metadata could not be read because the PE/CLI structure is malformed.",
+  ],
+});
 
 /** Inspect PE/CLI identity directly from local bytes without CLR loading. */
 export const inspectManagedArtifactBytes = (
@@ -385,7 +392,18 @@ export const inspectManagedArtifactBytes = (
       maxRepresentationBytes,
     );
   } catch (cause: unknown) {
-    return partialMetadataResult(cause, target, bytes, layout);
+    if (!(cause instanceof ManagedReaderFailure)) throw cause;
+    return managedArtifactInspectionSchema.parse(
+      admitManagedProjection(
+        partialMetadataResult({
+          target,
+          bytes,
+          layout,
+          issue: cause.issue,
+          metadataHeader: cause.metadataHeader,
+        }),
+      ),
+    );
   }
   const resourceIssues: ManagedParseIssue[] = [];
   const resourceDirectory = readManagedResourceDirectory(
@@ -441,6 +459,17 @@ export const inspectManagedArtifactBytes = (
       ),
     );
   } catch (cause: unknown) {
-    return partialMetadataResult(cause, target, bytes, layout);
+    if (!(cause instanceof ManagedReaderFailure)) throw cause;
+    return managedArtifactInspectionSchema.parse(
+      admitManagedProjection(
+        partialMetadataResult({
+          target,
+          bytes,
+          layout,
+          issue: cause.issue,
+          metadataHeader: cause.metadataHeader,
+        }),
+      ),
+    );
   }
 };

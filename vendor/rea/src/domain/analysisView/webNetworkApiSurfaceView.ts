@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import { z } from "zod";
 import { unsupportedTarget } from "../analysisErrorCore.js";
 import { err, ok } from "../result.js";
@@ -77,7 +76,9 @@ export const projectWebNetworkApiSurfaceView = (
   return ok({
     kind: "api-surface" as const,
     view,
-    ...viewParentIdentity(parent, "inspect_web_network_capture"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "inspect_web_network_capture" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: capture.artifact.path, sha256: capture.artifact.sha256 },
     records: {
       examined: capture.records.length,

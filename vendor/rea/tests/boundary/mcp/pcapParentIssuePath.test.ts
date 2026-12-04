@@ -1,4 +1,3 @@
-import { emptyPcapCaptureFields } from "../../fixtures/pcap/emptyPcapCaptureFields.js";
 import { withVerifierCleanup } from "../../../scripts/lib/verifier-cleanup.mjs";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { expect, it } from "vitest";
@@ -27,7 +26,28 @@ it("locates malformed pcap parent fields beneath the analysis-view source", asyn
       capinfos_identity_status: "unresolved",
     },
     target,
-    ...emptyPcapCaptureFields(),
+    file_type: "pcap",
+    encapsulation: "Ethernet",
+    packet_count: 0,
+    capture_start: null,
+    capture_end: null,
+    capture_duration_seconds: null,
+    snapshot_length: null,
+    endpoints: [],
+    endpoint_count: 0,
+    dns_queries: [],
+    dns_query_count: 0,
+    tls_sni_values: [],
+    tls_sni_count: 0,
+    protocol_distribution: [],
+    protocol_count: 0,
+    http_request_uris: [],
+    http_request_uri_count: 0,
+    http_uri_redaction_count: 0,
+    unattributed_dns_addresses: [],
+    unattributed_dns_address_count: 0,
+    unattributed_dns_packet_count: 0,
+    coverage: "complete",
     diagnostics: { tshark_stderr: "", capinfos_stderr: "" },
   };
   const parent = (result: JsonValue) =>

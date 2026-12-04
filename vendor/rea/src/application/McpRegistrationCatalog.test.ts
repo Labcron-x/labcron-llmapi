@@ -73,10 +73,7 @@ const clientSchema = z.object({
   format: z.string(),
   privateProfile: z.object({ home: z.string() }).optional(),
   inlineConfiguration: z
-    .object({
-      origin: z.literal("KILO_CONFIG_CONTENT"),
-      documents: z.unknown(),
-    })
+    .object({ origin: z.literal("KILO_CONFIG_CONTENT"), parsed: z.unknown() })
     .optional(),
 });
 const resultSchema = z.discriminatedUnion("ok", [

@@ -8,7 +8,6 @@ import { traverseFast } from "@babel/types";
 
 import { projectForTest } from "../lib/test-projects.mjs";
 import { mayGateTestToDarwin } from "./darwin-gate-candidates.mjs";
-import { parseTestSelection } from "./test-selection.mjs";
 
 // Tests gated to macOS never run on the Linux lanes, so the macOS lane runs
 // every one of them. A gate is a Vitest `skipIf`/`runIf` condition, or a
@@ -38,17 +37,13 @@ const moduleConstants = (program) => {
   return constants;
 };
 
-const directMemberName = (node) =>
+const isProcessPlatform = (node) =>
   node.type === "MemberExpression" &&
   !node.computed &&
-  node.property.type === "Identifier"
-    ? node.property.name
-    : undefined;
-
-const isProcessPlatform = (node) =>
-  directMemberName(node) === "platform" &&
   node.object.type === "Identifier" &&
-  node.object.name === "process";
+  node.object.name === "process" &&
+  node.property.type === "Identifier" &&
+  node.property.name === "platform";
 
 /** Evaluate `node` on `platform`, returning UNKNOWN where syntax cannot decide. */
 const evaluate = (node, platform, constants, resolving = new Set()) => {
@@ -103,7 +98,10 @@ const evaluate = (node, platform, constants, resolving = new Set()) => {
       // `["darwin", "linux"].includes(process.platform)`
       const { callee } = node;
       if (
-        directMemberName(callee) !== "includes" ||
+        callee.type !== "MemberExpression" ||
+        callee.computed ||
+        callee.property.type !== "Identifier" ||
+        callee.property.name !== "includes" ||
         callee.object.type !== "ArrayExpression" ||
         node.arguments.length !== 1
       )
@@ -130,7 +128,12 @@ const isEmptyArray = (node) =>
   node.type === "ArrayExpression" && node.elements.length === 0;
 
 const calleeMethod = (node) =>
-  node.type === "CallExpression" ? directMemberName(node.callee) : undefined;
+  node.type === "CallExpression" &&
+  node.callee.type === "MemberExpression" &&
+  !node.callee.computed &&
+  node.callee.property.type === "Identifier"
+    ? node.callee.property.name
+    : undefined;
 
 /**
  * Whether one test module has a test that runs on macOS but never on Linux.
@@ -205,21 +208,6 @@ export const darwinGatedTests = (root) => {
 };
 
 const main = () => {
-  if (process.argv[2] === "--confirm-selected") {
-    const selection = parseTestSelection(process.env.CI_TEST_SELECTION ?? "");
-    if (selection.mode !== "selected")
-      throw new Error("Expected a selected test inventory");
-    const gated = selection.files.find((path) =>
-      isDarwinGatedTestSource(readFileSync(path, "utf8")),
-    );
-    console.error(
-      gated
-        ? `macOS-gated test: ${gated}`
-        : "No selected test is gated to macOS",
-    );
-    console.log(`apple=${gated !== undefined}`);
-    return;
-  }
   const tests = darwinGatedTests(process.cwd());
   if (tests.length === 0)
     throw new Error("No darwin-gated test files were discovered.");

@@ -128,12 +128,12 @@ const connect = async (server: EvidenceMcpServer) => {
   }
 };
 
-const createPagedCatalogServer = () =>
-  createCatalogServer(80, pageBudget(PAGING_TEST_PAGE_BUDGET_BYTES));
-
 describe("tools/list pagination", () => {
   it("pages an oversized catalog into sub-limit events and returns the whole catalog", async () => {
-    const { server } = createPagedCatalogServer();
+    const { server } = createCatalogServer(
+      80,
+      pageBudget(PAGING_TEST_PAGE_BUDGET_BYTES),
+    );
     const { client, replies, close } = await connect(server);
     try {
       const listed = await client.listTools();
@@ -175,7 +175,10 @@ describe("tools/list pagination", () => {
   });
 
   it("rejects an unknown cursor", async () => {
-    const { server } = createPagedCatalogServer();
+    const { server } = createCatalogServer(
+      80,
+      pageBudget(PAGING_TEST_PAGE_BUDGET_BYTES),
+    );
     const { client, close } = await connect(server);
     try {
       await expect(
@@ -189,7 +192,10 @@ describe("tools/list pagination", () => {
   });
 
   it("rejects a stale cursor after the catalog changes", async () => {
-    const { server, registered } = createPagedCatalogServer();
+    const { server, registered } = createCatalogServer(
+      80,
+      pageBudget(PAGING_TEST_PAGE_BUDGET_BYTES),
+    );
     const { client, replies, close } = await connect(server);
     try {
       await client.listTools();
@@ -210,8 +216,15 @@ describe("tools/list pagination", () => {
   });
 
   it("fails a single oversized tool with the page-budget setting", async () => {
-    const { server } = createCatalogServer(
-      0,
+    const server = new EvidenceMcpServer(
+      { name: "tools-list-pagination-test", version: "1" },
+      { capabilities: {} },
+      undefined,
+      createToolResultDelivery(10 * 1024 * 1024),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
       pageBudget(OVERSIZED_TEST_PAGE_BUDGET_BYTES),
     );
     server.registerTool(

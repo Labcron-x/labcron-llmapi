@@ -15,18 +15,6 @@ import { createSemanticReturnedReferences } from "./javascriptSemanticReturnedRe
 import { semanticBindingAtRead } from "./javascriptSemanticMutationInitializers.js";
 import { traverseJavaScriptAst } from "./javascriptSemanticTraversal.js";
 
-const visitNamedCalls = (
-  root: t.Node,
-  name: string,
-  visit: (callee: t.Identifier) => void,
-): void =>
-  traverseJavaScriptAst(root, {
-    enter(node) {
-      if (t.isCallExpression(node) && t.isIdentifier(node.callee, { name }))
-        visit(node.callee);
-    },
-  });
-
 const indexed = (source: string) => {
   const parsed = parseJavaScriptSource(source, "callback.js");
   if (parsed === null) throw new Error("Expected valid callback fixture");
@@ -214,11 +202,19 @@ it("reuses the immutable enclosing-function position across distinct captured re
   const lookup = vi.spyOn(state.program.body, "indexOf");
   let reads = 0;
   try {
-    visitNamedCalls(fn, "make", (callee) => {
-      reads++;
-      expect(
-        semanticBindingAtRead(binding, callee, state).hasDefiniteInitializer,
-      ).toBe(true);
+    traverseJavaScriptAst(fn, {
+      enter(node) {
+        if (
+          t.isCallExpression(node) &&
+          t.isIdentifier(node.callee, { name: "make" })
+        ) {
+          reads++;
+          expect(
+            semanticBindingAtRead(binding, node.callee, state)
+              .hasDefiniteInitializer,
+          ).toBe(true);
+        }
+      },
     });
     expect(reads).toBe(64);
     expect(
@@ -240,11 +236,19 @@ it.each([true, false])(
     );
     if (binding === undefined) throw new Error("Missing make binding");
     let reads = 0;
-    visitNamedCalls(state.program, "make", (callee) => {
-      reads++;
-      expect(
-        semanticBindingAtRead(binding, callee, state).hasDefiniteInitializer,
-      ).toBe(!early);
+    traverseJavaScriptAst(state.program, {
+      enter(node) {
+        if (
+          t.isCallExpression(node) &&
+          t.isIdentifier(node.callee, { name: "make" })
+        ) {
+          reads++;
+          expect(
+            semanticBindingAtRead(binding, node.callee, state)
+              .hasDefiniteInitializer,
+          ).toBe(!early);
+        }
+      },
     });
     expect(reads).toBe(1);
   },
@@ -263,11 +267,19 @@ it.each([
     );
     if (binding === undefined) throw new Error("Missing cb binding");
     let reads = 0;
-    visitNamedCalls(state.program, "cb", (callee) => {
-      reads++;
-      expect(
-        semanticBindingAtRead(binding, callee, state).hasDefiniteInitializer,
-      ).toBe(expected);
+    traverseJavaScriptAst(state.program, {
+      enter(node) {
+        if (
+          t.isCallExpression(node) &&
+          t.isIdentifier(node.callee, { name: "cb" })
+        ) {
+          reads++;
+          expect(
+            semanticBindingAtRead(binding, node.callee, state)
+              .hasDefiniteInitializer,
+          ).toBe(expected);
+        }
+      },
     });
     expect(reads).toBe(1);
   },
@@ -304,8 +316,14 @@ it("keeps a nested callback read uncertain across a later var initializer", () =
     (callable) => callable.name === "target",
   );
   let read: t.Identifier | undefined;
-  visitNamedCalls(context.state.program, "cb", (callee) => {
-    read = callee;
+  traverseJavaScriptAst(context.state.program, {
+    enter(node) {
+      if (
+        t.isCallExpression(node) &&
+        t.isIdentifier(node.callee, { name: "cb" })
+      )
+        read = node.callee;
+    },
   });
   if (target === undefined || read === undefined)
     throw new Error("Missing target or callback read");
@@ -318,8 +336,14 @@ it("keeps a nested callback read uncertain across a later var initializer", () =
 it("keeps same-activation calls after a var initializer resolved", () => {
   const context = indexed(`function target(){} var cb=target; cb();`);
   let read: t.Identifier | undefined;
-  visitNamedCalls(context.state.program, "cb", (callee) => {
-    read = callee;
+  traverseJavaScriptAst(context.state.program, {
+    enter(node) {
+      if (
+        t.isCallExpression(node) &&
+        t.isIdentifier(node.callee, { name: "cb" })
+      )
+        read = node.callee;
+    },
   });
   if (read === undefined) throw new Error("Missing callback read");
   expect(context.resolve(read)).toMatchObject({
@@ -336,8 +360,14 @@ it("keeps a hoisted function declaration resolved from a nested read", () => {
     (callable) => callable.name === "target",
   );
   let read: t.Identifier | undefined;
-  visitNamedCalls(context.state.program, "target", (callee) => {
-    read = callee;
+  traverseJavaScriptAst(context.state.program, {
+    enter(node) {
+      if (
+        t.isCallExpression(node) &&
+        t.isIdentifier(node.callee, { name: "target" })
+      )
+        read = node.callee;
+    },
   });
   if (target === undefined || read === undefined)
     throw new Error("Missing target or nested call");
@@ -352,8 +382,14 @@ it("does not infer hoisting for a conditional function declaration", () => {
     `if (flag) { function target(){} } function read(){target();} read();`,
   );
   let read: t.Identifier | undefined;
-  visitNamedCalls(context.state.program, "target", (callee) => {
-    read = callee;
+  traverseJavaScriptAst(context.state.program, {
+    enter(node) {
+      if (
+        t.isCallExpression(node) &&
+        t.isIdentifier(node.callee, { name: "target" })
+      )
+        read = node.callee;
+    },
   });
   if (read === undefined) throw new Error("Missing conditional function read");
   expect(context.resolve(read)).toMatchObject({ complete: false });
@@ -436,11 +472,19 @@ it.each(["||=", "??="])(
     );
     if (binding === undefined) throw new Error("Missing cb binding");
     let reads = 0;
-    visitNamedCalls(state.program, "cb", (callee) => {
-      reads++;
-      expect(
-        semanticBindingAtRead(binding, callee, state).hasDefiniteInitializer,
-      ).toBe(true);
+    traverseJavaScriptAst(state.program, {
+      enter(node) {
+        if (
+          t.isCallExpression(node) &&
+          t.isIdentifier(node.callee, { name: "cb" })
+        ) {
+          reads++;
+          expect(
+            semanticBindingAtRead(binding, node.callee, state)
+              .hasDefiniteInitializer,
+          ).toBe(true);
+        }
+      },
     });
     expect(reads).toBe(1);
   },
@@ -597,11 +641,19 @@ it.each([64, 128])(
       }),
     });
     let checked = 0;
-    visitNamedCalls(file.program, "make", (callee) => {
-      expect(
-        semanticBindingAtRead(make, callee, state).hasDefiniteInitializer,
-      ).toBe(true);
-      checked++;
+    traverseJavaScriptAst(file.program, {
+      enter(node) {
+        if (
+          t.isCallExpression(node) &&
+          t.isIdentifier(node.callee, { name: "make" })
+        ) {
+          expect(
+            semanticBindingAtRead(make, node.callee, state)
+              .hasDefiniteInitializer,
+          ).toBe(true);
+          checked++;
+        }
+      },
     });
     expect(checked).toBe(1);
     expect(object.memberWrites.length).toBe(count);
@@ -620,11 +672,19 @@ it("indexes one statement body for distinct captured functions", () => {
   const lookup = vi.spyOn(state.program.body, "indexOf");
   let reads = 0;
   try {
-    visitNamedCalls(state.program, "make", (callee) => {
-      reads++;
-      expect(
-        semanticBindingAtRead(binding, callee, state).hasDefiniteInitializer,
-      ).toBe(true);
+    traverseJavaScriptAst(state.program, {
+      enter(node) {
+        if (
+          t.isCallExpression(node) &&
+          t.isIdentifier(node.callee, { name: "make" })
+        ) {
+          reads++;
+          expect(
+            semanticBindingAtRead(binding, node.callee, state)
+              .hasDefiniteInitializer,
+          ).toBe(true);
+        }
+      },
     });
     expect(reads).toBe(128);
     expect(lookup.mock.calls.length).toBeLessThanOrEqual(1);

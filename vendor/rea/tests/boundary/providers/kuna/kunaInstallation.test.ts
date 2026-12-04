@@ -20,7 +20,6 @@ import {
 } from "../../../../src/kuna/KunaConfiguration.js";
 import { inspectKunaInstallationOwned as inspectKunaInstallation } from "./kunaResourceScope.js";
 import { createTestTempDirectory } from "../../../fixtures/temporaryDirectory.js";
-import { processHasStopped } from "../../../support/process/observePosixProcess.js";
 import { fakeKunaCalls, writeFakeKuna } from "./fakeKuna.js";
 import { makeLauncher, ownedGroupCleanup } from "./kunaVersionProbeProcess.js";
 
@@ -316,9 +315,8 @@ it("stops a version probe that ignores SIGTERM instead of waiting on it", async 
   });
   // The stop escalated past the ignored SIGTERM; waiting on the probe instead
   // would hang until the test deadline names it.
-  const pid = (await fakeKunaCalls(kuna))[0]?.pid;
-  expect(pid).toBeTypeOf("number");
-  expect(await processHasStopped(pid!)).toBe(true);
+  const pid = (await fakeKunaCalls(kuna))[0]?.pid ?? 0;
+  expect(() => process.kill(pid, 0)).toThrow();
 });
 
 it("keeps a version deadline ahead of cancellation during its joined stop", async () => {

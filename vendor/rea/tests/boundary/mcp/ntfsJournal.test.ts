@@ -3,10 +3,7 @@ import { join } from "node:path";
 
 import { expect, vi } from "vitest";
 import { z } from "zod";
-import {
-  emptyJournalMftRecord,
-  linkedMftFixture,
-} from "../../fixtures/ntfsMftExtension.js";
+import { linkedMftFixture } from "../../fixtures/ntfsMftExtension.js";
 import * as stableArtifact from "../../../src/resources/readStableArtifact.js";
 import * as mftDecoder from "../../../src/domain/windows/ntfsMft.js";
 
@@ -24,7 +21,18 @@ import { serveCli } from "../cli/cliServeHarness.js";
 const createAcquisitions = async (directory: string) => {
   const mftPath = join(directory, "records");
   const journalPath = join(directory, "journal");
-  const record = emptyJournalMftRecord(2);
+  const record = Buffer.alloc(1024);
+  record.write("FILE");
+  record.writeUInt16LE(48, 4);
+  record.writeUInt16LE(3, 6);
+  record.writeUInt16LE(1, 48);
+  record.writeUInt16LE(1, 510);
+  record.writeUInt16LE(1, 1022);
+  record.writeUInt16LE(2, 16);
+  record.writeUInt16LE(56, 20);
+  record.writeUInt32LE(64, 24);
+  record.writeUInt32LE(1024, 28);
+  record.writeUInt32LE(0xffff_ffff, 56);
   const journal = Buffer.alloc(64);
   journal.writeUInt32LE(64);
   journal.writeUInt16LE(2, 4);

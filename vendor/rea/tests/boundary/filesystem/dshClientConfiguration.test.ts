@@ -242,16 +242,6 @@ describe("DeepSeek Harness Cordis patch registration", () => {
   });
 });
 
-const staleRegistrationYaml = (extraFields = "") => `- insert:
-    - id: rea-mcp
-      name: "@deepseek-ai/dsh-mcp-client"
-      config:
-        serverName: rea
-        transport: stdio
-        command: stale-launcher
-        args: [mcp]
-${extraFields}`;
-
 describe("DeepSeek Harness caller-selected platform", () => {
   it.each([
     ["win32", { GHIDRA_INSTALL_DIR: "/new", CALLER: "keep" }],
@@ -269,10 +259,18 @@ describe("DeepSeek Harness caller-selected platform", () => {
       const { client } = await harnessClient();
       await writeFile(
         client.configPath,
-        staleRegistrationYaml(`        env:
+        `- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+        env:
           ghidra_install_dir: /old
           CALLER: keep
-`),
+`,
       );
       // Windows names match case-insensitively, so the caller's row is
       // renamed in place; elsewhere the names are distinct settings.
@@ -667,7 +665,18 @@ describe("DeepSeek Harness registration state", () => {
     const { client } = await harnessClient();
     const withCwd = (text: string): string =>
       text.replace("args: [mcp]", "args: [mcp]\n        cwd: /custom/workdir");
-    await writeFile(client.configPath, withCwd(staleRegistrationYaml()));
+    await writeFile(
+      client.configPath,
+      withCwd(`- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+`),
+    );
 
     expect(
       (await configureClientConfiguration(client, {}, command)).status,
@@ -732,7 +741,7 @@ describe("DeepSeek Harness tool call timeout", () => {
     expect(await dshStatus(home)).toMatchObject({ state: "aligned" });
   });
 
-  it("raises a configured timeout shorter than REA's recommendation", async () => {
+  it("advises when a configured timeout is shorter than the provider allowance", async () => {
     const { home, client } = await harnessClient();
     const entry = canonicalEntry();
     await writeFile(
@@ -748,19 +757,13 @@ describe("DeepSeek Harness tool call timeout", () => {
         },
       ]),
     );
-    expect(await dshStatus(home)).toMatchObject({
-      state: "stale",
-      advisory:
-        "The configured toolCallTimeoutMs (300000 ms) is shorter than the 450000 ms REA recommends: its known provider allowance (330000 ms) plus 120000 ms of operation headroom. Setup writes toolCallTimeoutMs = 450000; it never lowers a longer value.",
-    });
     expect(
       (await configureClientConfiguration(client, {}, command)).status,
-    ).toBe("configured");
-    expect(
-      cordisPatches(await readFile(client.configPath, "utf8"))[0]?.insert?.[0]
-        ?.config?.toolCallTimeoutMs,
-    ).toBe(450_000);
-    expect(await dshStatus(home)).toMatchObject({ state: "aligned" });
+    ).toBe("unchanged");
+    expect(await dshStatus(home)).toMatchObject({
+      state: "aligned",
+      advisory: expect.stringContaining("toolCallTimeoutMs = 450000 ms"),
+    });
   });
 });
 
@@ -885,8 +888,16 @@ describe("DeepSeek Harness canonical row repair", () => {
     const { client } = await harnessClient();
     await writeFile(
       client.configPath,
-      staleRegistrationYaml(`        cwd: !!js process.cwd() # caller launch directory
-`),
+      `- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+        cwd: !!js process.cwd() # caller launch directory
+`,
     );
 
     expect(
@@ -953,10 +964,18 @@ describe("DeepSeek Harness document edges", () => {
     const { client } = await harnessClient();
     await writeFile(
       client.configPath,
-      staleRegistrationYaml(`        env:
+      `- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+        env:
           OTHER: !!js process.env.OTHER
           TOKEN: !!js process.env.TOKEN # caller token
-`),
+`,
     );
 
     expect(
@@ -988,10 +1007,18 @@ describe("DeepSeek Harness document edges", () => {
     const { client } = await harnessClient();
     await writeFile(
       client.configPath,
-      staleRegistrationYaml(`        env:
+      `- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+        env:
           OTHER: !!js process.env.OTHER
           TOKEN: !!js process.env.TOKEN
-`),
+`,
     );
 
     expect(
@@ -1139,9 +1166,17 @@ describe("DeepSeek Harness entry ownership", () => {
     const { home, client } = await harnessClient();
     await writeFile(
       client.configPath,
-      staleRegistrationYaml(`        env:
+      `- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+        env:
           GHIDRA_INSTALL_DIR: !!js process.env.GHIDRA_INSTALL_DIR
-`),
+`,
     );
 
     // The expression is not a literal path, so doctor can still classify the
@@ -1178,9 +1213,17 @@ describe("DeepSeek Harness budget resolver expressions", () => {
     const { home, client } = await harnessClient();
     await writeFile(
       client.configPath,
-      staleRegistrationYaml(`        env:
+      `- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+        env:
           GHIDRA_INSTALL_DIR: !!js process.env.GHIDRA_INSTALL_DIR
-`),
+`,
     );
     const resolver = budgetResolver(45_000);
     // A declared read set keeps the budget gate fail-closed only for settings
@@ -1206,7 +1249,18 @@ describe("DeepSeek Harness budget resolver expressions", () => {
 
   it("derives the declared provider request budget into the written timeout", async () => {
     const { home, client } = await harnessClient();
-    await writeFile(client.configPath, staleRegistrationYaml());
+    await writeFile(
+      client.configPath,
+      `- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+`,
+    );
     const resolver = budgetResolver(900_000);
     expect(
       (await configureClientConfiguration(client, {}, command, resolver))
@@ -1231,9 +1285,17 @@ describe("DeepSeek Harness budget resolver expressions", () => {
 
   it("fails closed when a budget-read setting stays an expression", async () => {
     const { client } = await harnessClient();
-    const initial = staleRegistrationYaml(`        env:
+    const initial = `- insert:
+    - id: rea-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: rea
+        transport: stdio
+        command: stale-launcher
+        args: [mcp]
+        env:
           REA_IDA_MCP_CONFIG: !!js process.env.REA_IDA_MCP_CONFIG
-`);
+`;
     await writeFile(client.configPath, initial);
     const resolver = budgetResolver(900_000);
     // The resolver may read REA_IDA_MCP_CONFIG, so an unresolved expression

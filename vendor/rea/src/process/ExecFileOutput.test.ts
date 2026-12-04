@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { createTestTempDirectory } from "../../tests/fixtures/temporaryDirectory.js";
-import { processHasStopped } from "../../tests/support/process/observePosixProcess.js";
 import { testWaitDeadline } from "../../tests/support/testWait.js";
 
 import {
@@ -171,7 +170,7 @@ describe("execFileOutput", () => {
           [`${stream}Bytes`]: 64,
         });
         const pid = Number(await readFile(identity, "utf8"));
-        expect(await processHasStopped(pid)).toBe(true);
+        expect(() => process.kill(pid, 0)).toThrow();
       } finally {
         await vi.runAllTimersAsync();
         vi.useRealTimers();

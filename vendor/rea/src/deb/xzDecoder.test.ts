@@ -15,22 +15,6 @@ afterEach(() => {
   replaceXzBindingForTests(undefined);
 });
 
-const trackNativeDecodes = (): (() => number) => {
-  let decodes = 0;
-  replaceXzBindingForTests({
-    status: "ready",
-    api: {
-      compressSync: (input) =>
-        compressXz(typeof input === "string" ? Buffer.from(input) : input),
-      decompressStream: (input) => {
-        decodes += 1;
-        return input as unknown as ReadableStream<Buffer>;
-      },
-    },
-  });
-  return () => decodes;
-};
-
 const writeU32LE = (buf: Buffer, offset: number, value: number): void => {
   buf.writeUInt32LE(value >>> 0, offset);
 };
@@ -181,7 +165,18 @@ it("refuses an xz stream declaring an oversized LZMA2 dictionary before decoding
   expect(lzma2DictionaryBytes(32)).toBe(256 * 1024 * 1024);
   expect(lzma2DictionaryBytes(40)).toBe(0xffffffff);
   const hugeDict = withLzma2DictionaryProp(base, 40);
-  const decodeCalls = trackNativeDecodes();
+  let decodes = 0;
+  replaceXzBindingForTests({
+    status: "ready",
+    api: {
+      compressSync: (input) =>
+        compressXz(typeof input === "string" ? Buffer.from(input) : input),
+      decompressStream: (input) => {
+        decodes += 1;
+        return input as unknown as ReadableStream<Buffer>;
+      },
+    },
+  });
   const decoded = await decodeXz(hugeDict, 1 << 20);
   expect(decoded).toEqual({
     ok: false,
@@ -191,7 +186,7 @@ it("refuses an xz stream declaring an oversized LZMA2 dictionary before decoding
       maximum: XZ_DICTIONARY_MAX_BYTES,
     },
   });
-  expect(decodeCalls()).toBe(0);
+  expect(decodes).toBe(0);
 });
 
 it("stops streaming decode when a spoofed xz index under-reports expanded size", async () => {
@@ -286,12 +281,23 @@ it("rejects a crafted high-record-count xz index upfront without retaining block
   writeU32LE(footer, 0, crc32(footer.subarray(4, 10)));
 
   const crafted = Buffer.concat([header, index, footer]);
-  const decodeCalls = trackNativeDecodes();
+  let decodes = 0;
+  replaceXzBindingForTests({
+    status: "ready",
+    api: {
+      compressSync: (input) =>
+        compressXz(typeof input === "string" ? Buffer.from(input) : input),
+      decompressStream: (input) => {
+        decodes += 1;
+        return input as unknown as ReadableStream<Buffer>;
+      },
+    },
+  });
 
   expect(xzUncompressedSize(crafted)).toBeNull();
   const decoded = await decodeXz(crafted, 1 << 20);
   expect(decoded).toEqual({ ok: false, error: { kind: "malformed" } });
-  expect(decodeCalls()).toBe(0);
+  expect(decodes).toBe(0);
 });
 
 it("refuses xz when the native binding cannot load", async () => {
@@ -311,12 +317,23 @@ it("refuses an xz stream whose index cannot be read before decoding it", async (
   // Corrupt the footer's backward size so the index cannot be located.
   compressed[compressed.length - 8] = 0xff;
   compressed[compressed.length - 7] = 0xff;
-  const decodeCalls = trackNativeDecodes();
+  let decodes = 0;
+  replaceXzBindingForTests({
+    status: "ready",
+    api: {
+      compressSync: (input) =>
+        compressXz(typeof input === "string" ? Buffer.from(input) : input),
+      decompressStream: (input) => {
+        decodes += 1;
+        return input as unknown as ReadableStream<Buffer>;
+      },
+    },
+  });
   expect(await decodeXz(compressed, 1 << 20)).toEqual({
     ok: false,
     error: { kind: "malformed" },
   });
-  expect(decodeCalls()).toBe(0);
+  expect(decodes).toBe(0);
 });
 
 const extractSingleBlock = (
@@ -431,12 +448,23 @@ it("refuses a forged xz index record that spans two blocks to hide an oversized 
     ],
   );
 
-  const decodeCalls = trackNativeDecodes();
+  let decodes = 0;
+  replaceXzBindingForTests({
+    status: "ready",
+    api: {
+      compressSync: (input) =>
+        compressXz(typeof input === "string" ? Buffer.from(input) : input),
+      decompressStream: (input) => {
+        decodes += 1;
+        return input as unknown as ReadableStream<Buffer>;
+      },
+    },
+  });
 
   expect(xzUncompressedSize(forged)).toBeNull();
   const decoded = await decodeXz(forged, 1 << 20);
   expect(decoded).toEqual({ ok: false, error: { kind: "malformed" } });
-  expect(decodeCalls()).toBe(0);
+  expect(decodes).toBe(0);
 });
 
 it("refuses an oversized LZMA2 dictionary in a later block of a multi-block xz stream", async () => {
@@ -454,7 +482,18 @@ it("refuses an oversized LZMA2 dictionary in a later block of a multi-block xz s
     ],
   );
 
-  const decodeCalls = trackNativeDecodes();
+  let decodes = 0;
+  replaceXzBindingForTests({
+    status: "ready",
+    api: {
+      compressSync: (input) =>
+        compressXz(typeof input === "string" ? Buffer.from(input) : input),
+      decompressStream: (input) => {
+        decodes += 1;
+        return input as unknown as ReadableStream<Buffer>;
+      },
+    },
+  });
 
   const decoded = await decodeXz(stream, 1 << 20);
   expect(decoded).toEqual({
@@ -465,5 +504,5 @@ it("refuses an oversized LZMA2 dictionary in a later block of a multi-block xz s
       maximum: XZ_DICTIONARY_MAX_BYTES,
     },
   });
-  expect(decodeCalls()).toBe(0);
+  expect(decodes).toBe(0);
 });

@@ -42,25 +42,6 @@ export const notMachoImage = (): BinaryFormatFailure =>
     { format: "macho" },
   );
 
-const requireMachoCommandTable = (bytes: Buffer, fileBytes: number) => {
-  const parsed = readMachoLoadCommandDeclarations(bytes, fileBytes);
-  if (!parsed.ok) throw new BinaryFormatFailure("malformed", parsed.error);
-  if (parsed.value === null) throw notMachoImage();
-  const table = parsed.value;
-  const issue = machoCommandTableIssue(table, fileBytes);
-  if (issue !== null)
-    throw new BinaryFormatFailure(
-      issue.kind === "extent" ? "truncated" : "malformed",
-      issue.message,
-      {
-        format: "macho",
-        field: "Mach-O load commands",
-        offset: table.headerSize,
-      },
-    );
-  return table;
-};
-
 /** Read thin Mach-O images, retaining the slice's exact file-backed mappings. */
 export const readMachoImage = (
   bytes: Buffer,
@@ -93,7 +74,21 @@ export const readMachoImageFromReader = async (
     0,
     Math.min(32, source.size),
   );
-  const table = requireMachoCommandTable(headerPrefix, source.size);
+  const parsed = readMachoLoadCommandDeclarations(headerPrefix, source.size);
+  if (!parsed.ok) throw new BinaryFormatFailure("malformed", parsed.error);
+  if (parsed.value === null) throw notMachoImage();
+  const table = parsed.value;
+  const issue = machoCommandTableIssue(table, source.size);
+  if (issue !== null)
+    throw new BinaryFormatFailure(
+      issue.kind === "extent" ? "truncated" : "malformed",
+      issue.message,
+      {
+        format: "macho",
+        field: "Mach-O load commands",
+        offset: table.headerSize,
+      },
+    );
   requireBinaryTableBudget(
     BigInt(table.commandBytes),
     "Mach-O load commands",
@@ -113,7 +108,21 @@ const readMachoImageCore = (
   structureBytes: number,
   visit?: (command: MachoLoadCommandVisit) => void,
 ): Extract<BinaryContainer, { format: "macho" }> => {
-  const table = requireMachoCommandTable(bytes, fileBytes);
+  const parsed = readMachoLoadCommandDeclarations(bytes, fileBytes);
+  if (!parsed.ok) throw new BinaryFormatFailure("malformed", parsed.error);
+  if (parsed.value === null) throw notMachoImage();
+  const table = parsed.value;
+  const issue = machoCommandTableIssue(table, fileBytes);
+  if (issue !== null)
+    throw new BinaryFormatFailure(
+      issue.kind === "extent" ? "truncated" : "malformed",
+      issue.message,
+      {
+        format: "macho",
+        field: "Mach-O load commands",
+        offset: table.headerSize,
+      },
+    );
   const { headerSize, commandBytes, littleEndian: little } = table;
   const bits = table.wide ? 64 : 32;
   const reader = new BinaryReader(bytes, little, "macho");

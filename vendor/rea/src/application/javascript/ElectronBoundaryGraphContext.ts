@@ -40,34 +40,21 @@ export interface ElectronGraphEdgeInput {
 export const ELECTRON_CANDIDATE_LIMITATION =
   "The Electron module loader is unknown, so this relationship is only a candidate.";
 
-type ElectronEvidenceInput = Parameters<typeof astObservationEvidence>[0] &
-  Pick<Parameters<typeof staticInferenceEvidence>[0], "confidence">;
-
-const electronRelationshipEvidence = (
-  input: ElectronEvidenceInput,
-  loaderAuthority: ElectronGraphEdgeInput["loaderAuthority"],
-  kind: "observation" | "inference",
-) => {
-  if (loaderAuthority === "candidate")
-    return staticInferenceEvidence({
-      ...input,
-      confidence: "low",
-      limitations: [
-        ...(input.limitations ?? []),
-        ELECTRON_CANDIDATE_LIMITATION,
-      ],
-    });
-  return kind === "observation"
-    ? astObservationEvidence(input)
-    : staticInferenceEvidence(input);
-};
-
 /** Preserve syntax with uncertainty when its Electron receiver is unproven. */
 export const electronFindingEvidence = (
   input: Parameters<typeof astObservationEvidence>[0],
-  loaderAuthority: ElectronGraphEdgeInput["loaderAuthority"],
-  kind: "observation" | "inference" = "observation",
-) => electronRelationshipEvidence(input, loaderAuthority, kind);
+  loaderAuthority: "candidate" | undefined,
+) =>
+  loaderAuthority === "candidate"
+    ? staticInferenceEvidence({
+        ...input,
+        confidence: "low",
+        limitations: [
+          ...(input.limitations ?? []),
+          ELECTRON_CANDIDATE_LIMITATION,
+        ],
+      })
+    : astObservationEvidence(input);
 
 /** Resolve the file or recovered bundle module that owns one finding. */
 export const electronFindingSourceNode = (
@@ -94,10 +81,10 @@ export const electronObservationIdentity = (
   scope,
 });
 
-const addElectronEdge = (
+/** Add a direct AST syntax relationship. */
+export const addElectronAstEdge = (
   context: JavaScriptArtifactGraphContext,
   input: ElectronGraphEdgeInput,
-  kind: "observation" | "inference",
 ): void => {
   context.accumulator.addEdge({
     source_node_id: input.source.node_id,
@@ -109,34 +96,58 @@ const addElectronEdge = (
         ? { loader_authority: "candidate" }
         : {}),
     },
-    evidence: electronRelationshipEvidence(
+    evidence: electronFindingEvidence(
       {
         sha256: input.file.sha256,
         path: input.file.path,
         range: input.range,
         operation: input.operation,
         coverage: input.coverage,
-        ...(kind === "inference" && input.confidence !== undefined
-          ? { confidence: input.confidence }
-          : {}),
         ...(input.limitations === undefined
           ? {}
           : { limitations: input.limitations }),
       },
       input.loaderAuthority,
-      kind,
     ),
   });
 };
-
-/** Add a direct AST syntax relationship. */
-export const addElectronAstEdge = (
-  context: JavaScriptArtifactGraphContext,
-  input: ElectronGraphEdgeInput,
-): void => addElectronEdge(context, input, "observation");
 
 /** Add an Electron relationship that static syntax suggests but cannot prove. */
 export const addElectronInferenceEdge = (
   context: JavaScriptArtifactGraphContext,
   input: ElectronGraphEdgeInput,
-): void => addElectronEdge(context, input, "inference");
+): void => {
+  context.accumulator.addEdge({
+    source_node_id: input.source.node_id,
+    target_node_id: input.target.node_id,
+    relation: input.relation,
+    properties: {
+      ...input.properties,
+      ...(input.loaderAuthority === "candidate"
+        ? { loader_authority: "candidate" }
+        : {}),
+    },
+    evidence: staticInferenceEvidence({
+      sha256: input.file.sha256,
+      path: input.file.path,
+      range: input.range,
+      operation: input.operation,
+      coverage: input.coverage,
+      ...(input.loaderAuthority === "candidate"
+        ? { confidence: "low" as const }
+        : input.confidence === undefined
+          ? {}
+          : { confidence: input.confidence }),
+      ...(input.loaderAuthority === "candidate"
+        ? {
+            limitations: [
+              ...(input.limitations ?? []),
+              ELECTRON_CANDIDATE_LIMITATION,
+            ],
+          }
+        : input.limitations === undefined
+          ? {}
+          : { limitations: input.limitations }),
+    }),
+  });
+};

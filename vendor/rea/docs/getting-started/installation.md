@@ -6,7 +6,6 @@ Setup previews configuration changes and asks for approval before applying them.
 | Task                                  | Section                                                                                                             |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Connect an agent                      | [Start setup](#start-setup), then [review changes](#review-setup-changes)                                           |
-| Run REA without registering MCP       | [One-off CLI use](#one-off-cli-use)                                                                                 |
 | Install a Claude Code/Codex plugin    | [Agent plugins and marketplaces](#agent-plugins-and-marketplaces)                                                   |
 | Install the Cursor Marketplace plugin | [Cursor Marketplace](#cursor-marketplace)                                                                           |
 | Run unreleased code                   | [Run REA from a checkout](#run-rea-from-a-checkout)                                                                 |
@@ -14,31 +13,6 @@ Setup previews configuration changes and asks for approval before applying them.
 | Configure an analysis engine          | [Hopper](#hopper), [Ghidra](#ghidra), the [IDA guide](../providers/ida-provider.md), or [Kuna](../kuna-provider.md) |
 | Update or remove REA                  | [Maintenance](#diagnose-update-and-remove)                                                                          |
 | Resolve a client-specific problem     | [Client configuration](client-configuration.md)                                                                     |
-
-## One-off CLI use
-
-For a one-off inspection, run the CLI from a trusted working directory
-outside the target project and any REA source checkout. Package runners may
-select a project-local executable before REA starts; see
-[Package runners and global installation](#package-runners-and-global-installation).
-This does not change agent registrations:
-
-```bash
-npx rea-agents@latest inspect-artifact /absolute/path/to/archive.zip --json
-```
-
-This reads the selected artifact without configuring an MCP client. npm may
-prompt to install the REA package for the command; package installation is
-separate from MCP registration. See [CLI and Evidence](cli.md) for other
-single-command inspections.
-
-Use MCP when the task needs retained Evidence pages, a live provider session,
-or several related tool calls. A setup-created MCP registration persists after
-the client session ends; stopping the session does not remove the registration.
-For opt-in Claude Code use, follow the [project/profile instructions](#limit-rea-to-one-project-or-agent-profile)
-and remove the scoped entry explicitly afterward. Other clients have their
-own registration and removal steps; REA does not promise automatic temporary
-attachment and configuration restoration across clients.
 
 ## Start setup
 
@@ -120,9 +94,8 @@ Setup refreshes an existing `rea` registration only when its launcher proves REA
 ownership. Foreign or unresolved launcher identity blocks setup before any
 backup or write, including an OpenCode legacy entry that migration would remove.
 Review the existing launcher and manually rename or remove that registration to
-approve replacing it. A launcher of another installed `rea-agents` package or
-runtime remains owned with a stale state, and setup migrates it to the selected
-installation; a path that cannot be resolved remains unknown. Cordis uses
+approve replacing it. A different existing installation path is foreign to the
+current entrypoint; a path that cannot be resolved remains unknown. Cordis uses
 its stable REA entry ID instead of launcher identity.
 Setup also retains valid environment overrides in REA's existing server entry,
 such as `REA_MCP_OUTPUT_SCHEMA_PROFILE`,
@@ -598,31 +571,16 @@ Read-only metadata and version checks time out after 10 seconds. This does not
 interrupt a package installation already in progress. If a probe cannot be
 stopped, the updater reports a cleanup failure.
 
-If the terminal's progress stream closes unexpectedly, the updater continues
-draining output so the package manager can finish. If you see a progress error,
-check `rea --version` before retrying. The installation may have completed.
-
 `rea update` installs the exact resolved
 release into the npm prefix or Bun global directory that owns the running
 package, then checks the new executable's version before reporting success.
-That verification covers the CLI version. Separately, `optionalProviderReadiness`
-reports whether the installed Frida module loads in a fresh Node process, in
-both human and structured output. Loading the module does not establish device
-access or instrumentation readiness. An unavailable optional provider keeps a
-verified update successful (`updated`, exit 0). An already-current owned
-installation is checked again without reinstalling; an unidentified installation
-has no readiness result.
-
-Updates keep dependency lifecycle scripts disabled. If Frida cannot load,
-inspect the returned diagnostic, recovery arguments and working directory.
-The manual recovery command runs only the resolved Frida package's install
-script, including when the dependency is hoisted; it may download or build the
-native binding. The updater never runs that command. Rerun `rea update` after
-repair to check readiness. An absent optional dependency requires reinstalling
-REA with optional dependencies included. A failed or unparseable probe remains
-`unknown` and does not imply that a binding is missing.
-
-The updater does not reopen onboarding. For npm installations, release lookup and
+That verification covers the CLI version; it does not establish readiness of
+optional native providers such as Frida. Updates keep dependency lifecycle
+scripts disabled, so a native binding that needs an install or build step may
+remain unavailable. A later provider command reports its own load failure;
+retain that diagnostic and the owning installation path before choosing a manual
+repair. The updater does not download or rebuild the binding. It does not reopen
+onboarding. For npm installations, release lookup and
 installation both use npm's configured registry. Bun global updates require
 Bun 1.2.17 or later, which introduced `bun info`. The updater checks `bun --version`
 first and stops with an instruction to upgrade Bun manually if the version is
@@ -674,11 +632,6 @@ npm run build:cached
 These commands do not build the Windows x64 native addon or its manifest.
 Windows workflows that need native controls require the extra step in
 [Windows source checkouts](https://github.com/morluto/rea/blob/main/CONTRIBUTING.md#windows-source-checkouts).
-
-On hosts where Turborepo does not ship a binary (such as FreeBSD), run
-`npm run build:direct` instead of `npm run build:cached` (and after `git pull`).
-See [FreeBSD and other non-Turborepo source checkouts](https://github.com/morluto/rea/blob/main/CONTRIBUTING.md#freebsd-and-other-non-turborepo-source-checkouts)
-for the produced artifacts and available checks.
 
 Then run `npm link` once in the checkout to put its `rea` on your `PATH`, or,
 wherever these docs say `rea …`, run
@@ -784,7 +737,6 @@ hosted connector; see [its configuration](client-configuration.md#other-client-s
 | Junie                     | `junie`                 |
 | Goose                     | `goose`                 |
 | Kilo Code                 | `kilo`                  |
-| Mistral Vibe CLI          | `vibe`                  |
 
 Some clients require a minimum release.
 `droid`, `dsh`, `kimi`, `qoder`, `trae`, `workbuddy` and `zcode` require
@@ -793,30 +745,12 @@ reject `rea setup --client freebuff` as an unsupported client. `lm_studio`
 requires a release after 6.8.0. `cline_vscode`, `cline_vscode_insiders`,
 `cline_vscodium`, `cline_cursor`, `cline_windsurf`, `kiro`, `mastracode`, `zed`,
 `amp`, `mcporter`, `fx`, `junie`, `goose` and `kilo` require a release after
-6.9.0. `vibe` requires a release after 7.0.0. Setup never selects
+6.9.0. Setup never selects
 `mcporter` from detection, because MCPorter already imports the registrations
 setup writes for other clients; select it with `--client mcporter`.
 
 See [client configuration and troubleshooting](client-configuration.md) for
 configuration paths, profiles, trust policies, and schema-limit workarounds.
-
-### Mistral Vibe CLI
-
-`rea setup --client vibe` manages a named `[[mcp_servers]]` stdio entry in
-`~/.vibe/config.toml` (or `$VIBE_HOME/config.toml`). To register REA manually
-when `rea` is on `PATH`:
-
-```bash
-vibe mcp add rea --transport stdio --command rea --arg mcp
-```
-
-Setup writes user-level configuration only (not project `.vibe/config.toml` or
-remote admin configuration). When `enable_mcp = false` is set in `config.toml`
-(or `VIBE_ENABLE_MCP` disables MCP), Vibe blocks MCP tools and native
-registration commands; setup refuses to report a usable registration and
-`rea doctor` explains why it is unavailable. See
-[Mistral Vibe CLI configuration](client-configuration.md#mistral-vibe-cli) for
-details and limits.
 
 ### DeepSeek Harness
 
@@ -2317,12 +2251,10 @@ makes startup fail; it does not download or resolve another package. Changing
 package requests, cache roots, or runtimes selects a different installation. Doctor
 reports a registration of another installation as owned but stale, and setup
 refreshes it with a backup, when its script still resolves to the CLI script that
-an installed `node_modules/rea-agents/package.json` names. When npm has removed
-the npx cache entry that `npx rea-agents setup` saved, doctor reports the
-registration as owned but stale, and `npx rea-agents@latest setup` replaces it
-with a backup. Other removed installations leave ownership unknown: restore the
-same installation first or manually remove the confirmed REA registration before
-running setup again. A global installation provides a more durable path.
+an installed `node_modules/rea-agents/package.json` names. A removed cache entry
+leaves ownership unknown: restore the same installation first or manually remove
+the confirmed REA registration before running setup again. A global installation
+provides a more durable path.
 
 ## Package runners and global installation
 
@@ -2413,30 +2345,38 @@ without asking npm to resolve the workspace's dependency graph.
 
 ### Global installation wrapper
 
-The optional curl wrapper installs only the global npm package. Review an
-installer from a release tag before running it. This example uses 6.10.1.
-Replace the version to install a different release.
+The optional curl wrapper installs only the global npm package:
 
 ```bash
-rea_version=6.10.1
-curl -fsSL "https://raw.githubusercontent.com/morluto/rea/rea-agents-${rea_version}/install.sh" -o rea-install.sh &&
-  less rea-install.sh &&
-  bash rea-install.sh --version "$rea_version"
+curl -fsSL https://raw.githubusercontent.com/morluto/rea/main/install.sh | bash
 ```
 
-The tag selects the script revision. `--version` selects the npm package
-version. These commands do not verify a signature on the downloaded script. The
-script prints the version, runtime, npm command, and destination before
-installing. When a controlling terminal exists, it starts `rea setup`. Otherwise,
-it prints the command to run later.
+It prints the version, runtime, npm command, and destination before installing. When a controlling terminal exists it starts `rea setup`; otherwise it prints the command to run later.
 
-The default-branch URL tracks `main` and is not a pinned release. Use it only
-when that moving script is intentional:
+Pass options with `bash -s --`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/morluto/rea/main/install.sh |
   bash -s -- --dry-run
 ```
+
+To review a version-pinned installer before running it, select the release
+version, download its tagged script, and inspect the downloaded file:
+
+```bash
+rea_version=6.7.0
+curl -fsSL "https://raw.githubusercontent.com/morluto/rea/rea-agents-${rea_version}/install.sh" -o rea-install.sh
+less rea-install.sh
+```
+
+After reviewing it, install the same package version:
+
+```bash
+bash rea-install.sh --version "$rea_version"
+```
+
+The tag pins the selected script revision; `--version` selects the npm package
+version. Neither command verifies a signature on the downloaded script.
 
 Supported options are `--version <semver>`, `--dry-run`, `--no-setup`, `--no-prompt`, and `--verbose`. Neither `--no-prompt` nor a non-interactive shell grants permission to install external dependencies.
 

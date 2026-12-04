@@ -23,7 +23,6 @@ import {
 import { PrivateRuntimeRoot } from "../process/PrivateRuntimeRoot.js";
 import { withGpgvKeyCheck } from "./GpgvKeyCheck.js";
 import { runHostQuery, type QueryRunner } from "./HostQuery.js";
-import { expectRemoved } from "../../tests/support/expectRemoved.js";
 
 const hasGpgv =
   typeof (await runHostQuery("gpgv", ["--version"], undefined)) === "object";
@@ -235,7 +234,9 @@ describe("withGpgvKeyCheck cleanup", () => {
         expect(failure.cause).toBe(reason);
       }
       expect(path).toBeDefined();
-      await expectRemoved(path);
+      await expect(access(path ?? "")).rejects.toMatchObject({
+        code: "ENOENT",
+      });
     },
   );
 
@@ -289,6 +290,8 @@ describe("withGpgvKeyCheck cleanup", () => {
     expect(verified.reason).toContain(release);
     expect(verified.reason).not.toMatch(/[a-z][a-z0-9+.-]*:\/\//iu);
     expect(keyrings).toHaveLength(1);
-    await expectRemoved(keyrings[0]);
+    await expect(access(keyrings[0] ?? "")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 });

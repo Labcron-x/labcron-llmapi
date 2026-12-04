@@ -116,11 +116,8 @@ export const elfFixture = (
 export const cubinFixture = (
   options: {
     shared?: number;
-    extraSharedSections?: readonly { suffix: string; size: number }[];
     textRegisters?: number;
     globalRegisters?: number;
-    /** Explicit records. An empty list omits the global .nv.info section. */
-    globalRegisterValues?: readonly number[];
     name?: string;
     globalRecords?: number;
     globalAliases?: number;
@@ -140,25 +137,9 @@ export const cubinFixture = (
   symbols.writeBigUInt64LE(16n, 40);
   const record = Buffer.from("042f0800010000000a000000", "hex");
   record.writeUInt32LE(options.globalRegisters ?? 10, 8);
-  const registerValues = options.globalRegisterValues;
-  const includeGlobal = registerValues?.length !== 0;
-  const global = Buffer.alloc(
-    record.length * (registerValues?.length ?? options.globalRecords ?? 1),
-  );
+  const global = Buffer.alloc(record.length * (options.globalRecords ?? 1));
   for (let offset = 0; offset < global.length; offset += record.length)
     record.copy(global, offset);
-  registerValues?.forEach((value, index) =>
-    global.writeUInt32LE(value, index * record.length + 8),
-  );
-  const globalAliases = Array.from(
-    { length: includeGlobal ? (options.globalAliases ?? 1) - 1 : 0 },
-    () => ({
-      name: ".nv.info",
-      type: 0x70000000,
-      link: 3,
-      bytes: Buffer.alloc(0),
-    }),
-  );
   const info =
     options.v2ParameterSize === undefined
       ? Buffer.from(
@@ -197,9 +178,7 @@ export const cubinFixture = (
         info: ((options.textRegisters ?? 0) << 24) | 1,
         bytes: Buffer.alloc(16),
       },
-      ...(includeGlobal
-        ? [{ name: ".nv.info", type: 0x70000000, link: 3, bytes: global }]
-        : []),
+      { name: ".nv.info", type: 0x70000000, link: 3, bytes: global },
       {
         name: `.nv.info.${name}`,
         type: 0x70000000,
@@ -207,15 +186,12 @@ export const cubinFixture = (
         info: textSectionIndex,
         bytes: info,
       },
-      ...[
-        { suffix: "", size: options.shared ?? 1056 },
-        ...(options.extraSharedSections ?? []),
-      ].map(({ suffix, size }) => ({
-        name: `.nv.shared.${name}${suffix}`,
+      {
+        name: `.nv.shared.${name}`,
         type: 8,
         info: textSectionIndex,
-        size,
-      })),
+        size: options.shared ?? 1056,
+      },
       ...(options.extendedSectionIndex
         ? [
             {
@@ -227,7 +203,12 @@ export const cubinFixture = (
             },
           ]
         : []),
-      ...globalAliases,
+      ...Array.from({ length: (options.globalAliases ?? 1) - 1 }, () => ({
+        name: ".nv.info",
+        type: 0x70000000,
+        link: 3,
+        bytes: Buffer.alloc(0),
+      })),
     ],
     0x81,
   );
@@ -247,7 +228,8 @@ export const cubinFixture = (
   }
   if (options.flags !== undefined) result.writeUInt32LE(options.flags, 48);
   for (
-    let index = sectionCount - globalAliases.length;
+    let index =
+      8 + paddingSections.length + (options.extendedSectionIndex ? 1 : 0);
     index < sectionCount;
     index++
   ) {

@@ -58,14 +58,10 @@ test.each([
               code: "stop-failed",
               reason: "injected stop pending",
             };
-          if (session.exited)
-            return {
-              status: "already_exited",
-              inferior: { state: "none_observed" },
-            };
+          if (session.exited) return { status: "already_exited" };
           await session.detachInferior?.();
           injected.control.exit();
-          return { status: "stopped", inferior: { state: "none_observed" } };
+          return { status: "stopped" };
         },
       },
     );

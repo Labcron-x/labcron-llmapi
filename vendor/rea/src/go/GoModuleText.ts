@@ -14,16 +14,6 @@ const escapes = new Map([
   ['"', 34],
 ]);
 
-/** Index of the closing quote or line end of the double-quoted field at the start of `input`. */
-const quotedFieldEnd = (input: string): number => {
-  for (let index = 1; index < input.length; index += 1) {
-    const character = input[index];
-    if (character === "\\") index += 1;
-    else if (character === '"' || character === "\n") return index;
-  }
-  return input.length;
-};
-
 const quoted = (input: string): { value: string; end: number } | null => {
   if (input.startsWith("`")) {
     const end = input.indexOf("`", 1);
@@ -32,9 +22,7 @@ const quoted = (input: string): { value: string; end: number } | null => {
       : { value: input.slice(1, end).replace(/\r/g, ""), end: end + 1 };
   }
   if (!input.startsWith('"')) return null;
-  // Each source UTF-16 unit decodes to at most three bytes, so the field's own
-  // extent bounds the output; the rest of the line does not.
-  const output = Buffer.alloc(quotedFieldEnd(input) * 3);
+  const output = Buffer.alloc(input.length * 3);
   let length = 0;
   for (let index = 1; index < input.length;) {
     const character = input[index];
@@ -120,9 +108,7 @@ const setting = (input: string): { key: string; value: string } | null => {
   return /[ \t\r\n"`]/.test(rawValue) ? null : { key, value: rawValue };
 };
 
-const moduleLine = (
-  fields: string[],
-): NonNullable<GoModule["replacement"]> | null => {
+const moduleLine = (fields: string[]): GoModule | null => {
   const [path, version] = fields;
   if (
     (fields.length !== 2 && fields.length !== 3) ||
@@ -130,7 +116,7 @@ const moduleLine = (
     version === undefined
   )
     return null;
-  return { path, version, sum: fields[2] ?? null };
+  return { path, version, sum: fields[2] ?? null, replacement: null };
 };
 
 interface ModuleSourceLine {
@@ -193,17 +179,20 @@ export const parseGoModuleBytes = (source: Buffer): GoModuleMetadata => {
       const value = moduleLine(line.slice(4).split("\t"));
       last = null;
       if (value !== null && (!line.startsWith("mod\t") || main === null)) {
-        const module = Object.assign(value, { replacement: null });
-        if (line.startsWith("mod\t")) main = module;
-        else dependencies.push(module);
-        last = module;
+        if (line.startsWith("mod\t")) main = value;
+        else dependencies.push(value);
+        last = value;
         continue;
       }
     } else if (line.startsWith("=>\t")) {
       const fields = line.slice(3).split("\t");
       const value = moduleLine(fields);
       if (fields.length === 3 && value !== null && last !== null) {
-        last.replacement = value;
+        last.replacement = {
+          path: value.path,
+          version: value.version,
+          sum: value.sum,
+        };
         last = null;
         continue;
       }

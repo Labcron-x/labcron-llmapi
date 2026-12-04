@@ -19,8 +19,6 @@ import {
   type UpdateInstallation,
 } from "./Update.js";
 import { planIntegrationMaintenance } from "./UpdateMaintenance.js";
-import { withoutPackageRunnerIdentity } from "./ClientRegistrationIdentity.js";
-import { fridaBindingReadiness } from "../frida/FridaBindingReadiness.js";
 import { UpdateCommandRunner } from "./UpdateCommandRunner.js";
 import { errorMessage } from "../kernel/errorMessage.js";
 
@@ -324,13 +322,6 @@ export const systemUpdateHost = (
       );
       return result.ok ? result : err(result.error.detail);
     },
-    optionalProviderReadiness: async (installation) => [
-      await fridaBindingReadiness(
-        installation.packageRoot,
-        installation.manager,
-        withoutPackageRunnerIdentity(environment, platform),
-      ),
-    ],
     planMaintenance: (installation) =>
       planIntegrationMaintenance(
         home ?? homeDirectoryFromEnvironment(environment, platform),

@@ -5,7 +5,7 @@ import {
 import type { ComparisonEvidenceOperation } from "./comparisonEvidenceIdentity.js";
 import type { Evidence } from "./evidence.js";
 import { EvidenceIntegrityError } from "./evidenceErrors.js";
-import { readEvidenceResult } from "./evidenceValidation.js";
+import { readEvidencePayload } from "./evidenceValidation.js";
 import {
   functionComparisonResultSchema,
   type FunctionComparisonResult,
@@ -51,12 +51,20 @@ export function readComparisonResult(
   operation: ComparisonEvidenceOperation,
 ): Result<ParsedComparisonEvidence, EvidenceIntegrityError> {
   if (operation === "compare_process_captures") {
-    const parsed = readEvidenceResult(processCaptureComparisonSchema, evidence);
+    const parsed = readEvidencePayload(
+      processCaptureComparisonSchema,
+      evidence.normalized_result,
+      { within: ["normalized_result"] },
+    );
     if (!parsed.ok) return parsed;
     return ok({ operation, evidence, result: parsed.value });
   }
   if (operation === "compare_functions") {
-    const parsed = readEvidenceResult(functionComparisonResultSchema, evidence);
+    const parsed = readEvidencePayload(
+      functionComparisonResultSchema,
+      evidence.normalized_result,
+      { within: ["normalized_result"] },
+    );
     if (!parsed.ok) return parsed;
     if (parsed.value.function_match.method === "same-evidence") {
       try {
@@ -99,11 +107,19 @@ export function readComparisonResult(
     return ok({ operation, evidence, result: parsed.value });
   }
   if (operation === "compare_web_screenshots") {
-    const parsed = readEvidenceResult(webScreenshotDiffSchema, evidence);
+    const parsed = readEvidencePayload(
+      webScreenshotDiffSchema,
+      evidence.normalized_result,
+      { within: ["normalized_result"] },
+    );
     if (!parsed.ok) return parsed;
     return ok({ operation, evidence, result: parsed.value });
   }
-  const parsed = readEvidenceResult(artifactComparisonResultSchema, evidence);
+  const parsed = readEvidencePayload(
+    artifactComparisonResultSchema,
+    evidence.normalized_result,
+    { within: ["normalized_result"] },
+  );
   if (!parsed.ok) return parsed;
   const links = validateFindingLinks(evidence, [
     ...parsed.value.changes.flatMap(({ evidence_links }) => evidence_links),

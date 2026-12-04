@@ -4,7 +4,6 @@ import { expect } from "vitest";
 
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { processTest } from "../../support/process/processFixture.js";
-import { processHasStopped } from "../../support/process/observePosixProcess.js";
 
 processTest(
   "refuses a silent Inspector startup and retires its exact child",
@@ -70,6 +69,8 @@ globalThis.setTimeout = (callback, delay, ...args) =>
     expect(await readFile(stopped, "utf8")).toBe("SIGTERM");
     const pid = Number(await readFile(marker, "utf8"));
     expect(pid).toBeGreaterThan(0);
-    expect(await processHasStopped(pid)).toBe(true);
+    expect(() => process.kill(pid, 0)).toThrowError(
+      expect.objectContaining({ code: "ESRCH" }),
+    );
   },
 );

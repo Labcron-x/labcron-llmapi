@@ -9,21 +9,24 @@ import {
   guestFileAnswerWorkingBytes,
 } from "./AgentEnvComputer.js";
 
-const readFilePart = (path: string, makePart: () => unknown) =>
-  readHomeFiles(
-    async () => ({ result: { parts: [makePart()] } }),
-    (text) => text,
-    [path],
-  );
-
 describe("guest file encoding", () => {
   const read = (encoded: string) =>
-    readFilePart("selected.bin", () => ({
-      file: { bytes: encoded },
-      metadata: {
-        "urn:agentenv:data-objects/v1": { path: "selected.bin" },
-      },
-    }));
+    readHomeFiles(
+      async () => ({
+        result: {
+          parts: [
+            {
+              file: { bytes: encoded },
+              metadata: {
+                "urn:agentenv:data-objects/v1": { path: "selected.bin" },
+              },
+            },
+          ],
+        },
+      }),
+      (text) => text,
+      ["selected.bin"],
+    );
 
   it.each(["!!!", "aGVsbG8=garbage", "aGVsbG8", "Zh==", "AA-_"])(
     "rejects malformed base64 %j before retaining file bytes",
@@ -46,35 +49,27 @@ describe("guest file encoding", () => {
 });
 
 describe("guest data-object metadata", () => {
-  const namespace = [
-    "result",
-    "parts",
-    0,
-    "metadata",
-    "urn:agentenv:data-objects/v1",
-  ];
-  it.each([
-    [null, namespace],
-    [42, namespace],
-    [{ path: 42 }, [...namespace, "path"]],
-  ])("refuses malformed known-namespace facts: %j", async (metadata, path) => {
-    await expect(
-      readFilePart("selected.bin", () => ({
-        file: { bytes: "aGVsbG8=" },
-        metadata: { "urn:agentenv:data-objects/v1": metadata },
-      })),
-    ).rejects.toMatchObject({
-      issues: [
-        {
-          path: [],
-          code: "invalid_union",
-          errors: expect.arrayContaining([
-            [expect.objectContaining({ path, code: "invalid_type" })],
-          ]),
-        },
-      ],
-    });
-  });
+  it.each([null, 42, { path: 42 }])(
+    "refuses malformed known-namespace facts: %j",
+    async (metadata) => {
+      await expect(
+        readHomeFiles(
+          async () => ({
+            result: {
+              parts: [
+                {
+                  file: { bytes: "aGVsbG8=" },
+                  metadata: { "urn:agentenv:data-objects/v1": metadata },
+                },
+              ],
+            },
+          }),
+          (text) => text,
+          ["selected.bin"],
+        ),
+      ).rejects.toThrow();
+    },
+  );
 });
 
 describe("guest file answers", () => {
@@ -87,20 +82,30 @@ describe("guest file answers", () => {
   )(
     "uses only named data-object metadata (present: $present, unrelated: $unrelated)",
     async ({ present, unrelated }) => {
-      const files = await readFilePart("selected.txt", () => ({
-        kind: "file",
-        file: { bytes: Buffer.from("source bytes").toString("base64") },
-        metadata: {
-          "urn:unrelated": unrelated,
-          ...(present
-            ? {
-                "urn:agentenv:data-objects/v1": {
-                  path: "selected.txt",
+      const files = await readHomeFiles(
+        async () => ({
+          result: {
+            parts: [
+              {
+                kind: "file",
+                file: { bytes: Buffer.from("source bytes").toString("base64") },
+                metadata: {
+                  "urn:unrelated": unrelated,
+                  ...(present
+                    ? {
+                        "urn:agentenv:data-objects/v1": {
+                          path: "selected.txt",
+                        },
+                      }
+                    : {}),
                 },
-              }
-            : {}),
-        },
-      }));
+              },
+            ],
+          },
+        }),
+        (text) => text,
+        ["selected.txt"],
+      );
       expect(files).toEqual([
         {
           path: present ? "selected.txt" : undefined,

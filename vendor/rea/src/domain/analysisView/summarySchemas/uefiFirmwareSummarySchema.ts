@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  producerSummarySchema,
+  summaryViewResultBase,
   viewResultBaseFields,
 } from "../analysisViewBase.js";
 import {
@@ -10,10 +10,11 @@ import {
   uefiFirmwareViewRequestSchema,
 } from "../uefiFirmwareView.js";
 
-export const uefiFirmwareSummaryViewResultSchema = producerSummarySchema(
-  "inspect_uefi_firmware",
-  uefiFirmwareSummarySchema,
-);
+export const uefiFirmwareSummaryViewResultSchema = z.strictObject({
+  ...summaryViewResultBase,
+  parent_operation: z.literal("inspect_uefi_firmware"),
+  summary: uefiFirmwareSummarySchema,
+});
 
 export const uefiFirmwarePageViewResultSchema = z.strictObject({
   ...viewResultBaseFields,

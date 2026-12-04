@@ -130,25 +130,13 @@ export const sessionEvidence = (session: BinarySession, value: unknown) => {
   return evidence;
 };
 
-export const ghidraInstallationHost = (
-  platform: NodeJS.Platform = "linux",
-): GhidraInstallationHost => ({
-  platform,
+export const ghidraInstallationHost = (): GhidraInstallationHost => ({
+  platform: "linux",
   architecture: "x64",
   readText: () => verifiedGhidraApplicationProperties,
   executable: () => true,
   probeJava: () =>
-    javaProbeOk({
-      ...verifiedGhidraJavaObservation(
-        platform === "win32" ? "C:\\fixture\\jdk-25" : "/usr/lib/jvm/jdk-25",
-      ),
-      osName:
-        platform === "win32"
-          ? "Windows 11"
-          : platform === "darwin"
-            ? "Mac OS X"
-            : "Linux",
-    }),
+    javaProbeOk(verifiedGhidraJavaObservation("/usr/lib/jvm/jdk-25")),
 });
 
 const sessionInfo = (profileDigest: string, targetSha256: string) => ({

@@ -837,7 +837,7 @@ export class ReverseEngineeringService {
             ...(cause.capabilityError.userMessage === undefined
               ? {}
               : { userMessage: cause.capabilityError.userMessage }),
-            retry: cause.capabilityError.retry,
+            retryable: cause.capabilityError.retryable,
             ...ownedCleanupOptions(cause),
           },
         );
@@ -958,9 +958,7 @@ export class ReverseEngineeringService {
           controlFailure.message,
           {
             cause,
-            ...(controlFailure.retryable
-              ? { retry: "same_call" as const }
-              : {}),
+            retryable: controlFailure.retryable,
             userMessage: controlFailure.message,
             remediationAction: remediation,
             diagnostics: {

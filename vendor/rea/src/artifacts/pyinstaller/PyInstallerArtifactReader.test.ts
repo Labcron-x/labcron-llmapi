@@ -26,7 +26,6 @@ import {
   cArchiveBytecodeExecutable,
   cookieRangeOutsideFile,
   pyzArchive,
-  storedPyzMember,
   type CArchiveFixtureMember,
 } from "./CArchive.fixture.js";
 
@@ -69,6 +68,48 @@ it.each(["close", "cancel"] as const)(
 
 const derived = (payload: Buffer): Buffer =>
   Buffer.concat([reconstructedPycHeader(PYTHON_39_MAGIC), payload]);
+
+const internedString = (value: string): Buffer => {
+  const bytes = Buffer.from(value, "utf8");
+  const length = Buffer.alloc(4);
+  length.writeInt32LE(bytes.length);
+  return Buffer.concat([Buffer.from([0xf4]), length, bytes]);
+};
+
+const marshalInteger = (value: number): Buffer => {
+  const integer = Buffer.alloc(5);
+  integer[0] = 0x69;
+  integer.writeInt32LE(value, 1);
+  return integer;
+};
+
+const marshalTuple = (values: readonly Buffer[]): Buffer =>
+  Buffer.concat([Buffer.from([0x29, values.length]), ...values]);
+
+const marshalList = (values: readonly Buffer[]): Buffer => {
+  const count = Buffer.alloc(4);
+  count.writeInt32LE(values.length);
+  return Buffer.concat([Buffer.from([0x5b]), count, ...values]);
+};
+
+const pyzWithInternedModuleName = (name: string, body: Buffer): Buffer => {
+  const ordinary = pyzArchive({
+    magic: PYTHON_313_MAGIC,
+    modules: [{ name: "cafe", typeCode: 0, body }],
+  });
+  const tableOffset = ordinary.readUInt32BE(8);
+  const table = marshalList([
+    marshalTuple([
+      internedString(name),
+      marshalTuple([
+        marshalInteger(0),
+        marshalInteger(12),
+        marshalInteger(tableOffset - 12),
+      ]),
+    ]),
+  ]);
+  return Buffer.concat([ordinary.subarray(0, tableOffset), table]);
+};
 
 const writeArchive = (name: string, bytes: Buffer): Promise<string> =>
   createTestTempFile("rea-pyinstaller-", name, bytes);
@@ -230,17 +271,15 @@ it("decodes an interned Unicode module name from the PYZ table", async () => {
       layout: "2.1",
       pythonVersion: 313,
       members: [
-        storedPyzMember({
-          magic: PYTHON_313_MAGIC,
-          modules: [
-            {
-              name: "café",
-              typeCode: 0,
-              internedName: true,
-              body: Buffer.from("value = 42\n"),
-            },
-          ],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzWithInternedModuleName(
+            "café",
+            Buffer.from("value = 42\n"),
+          ),
+          compress: false,
+        },
       ],
     }),
   );
@@ -426,12 +465,17 @@ it("reports encrypted PYZ entries and refuses to extract them", async () => {
           payload: Buffer.from("key"),
           compress: false,
         },
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [
-            { name: "secret", typeCode: 0, body: Buffer.from("hidden") },
-          ],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [
+              { name: "secret", typeCode: 0, body: Buffer.from("hidden") },
+            ],
+          }),
+          compress: false,
+        },
       ],
     }),
   );
@@ -656,10 +700,15 @@ it("reads a compressed member whose uncompressed size is zero", async () => {
           payload: Buffer.alloc(0),
           compress: true,
         },
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [{ name: "app", typeCode: 0, body: Buffer.from("app") }],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [{ name: "app", typeCode: 0, body: Buffer.from("app") }],
+          }),
+          compress: false,
+        },
       ],
     }),
   );
@@ -718,10 +767,15 @@ it("keeps a PYZ data entry resource path", async () => {
       pythonVersion: 309,
       pythonLibrary: "libpython3.9.so",
       members: [
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [{ name: "pkg/config.json", typeCode: 2, body }],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [{ name: "pkg/config.json", typeCode: 2, body }],
+          }),
+          compress: false,
+        },
       ],
     }),
   );
@@ -912,13 +966,18 @@ const posixPathFixture = async () => {
           payload: slashPayload,
           compress: false,
         },
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [
-            { name: backslashName, typeCode: 2, body: backslashPayload },
-            { name: slashName, typeCode: 2, body: slashPayload },
-          ],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [
+              { name: backslashName, typeCode: 2, body: backslashPayload },
+              { name: slashName, typeCode: 2, body: slashPayload },
+            ],
+          }),
+          compress: false,
+        },
       ],
     }),
   );
@@ -1105,10 +1164,15 @@ it("keeps compressed member spans on the physical extent or unknown", async () =
       pythonLibrary: "python39.dll",
       members: [
         { name: "payload.bin", typeCode: "x", payload, compress: true },
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [{ name: "app", typeCode: 0, body: payload }],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [{ name: "app", typeCode: 0, body: payload }],
+          }),
+          compress: false,
+        },
       ],
     }),
   );
@@ -1132,9 +1196,13 @@ it("keeps compressed member spans on the physical extent or unknown", async () =
         )?.size,
       ).toBeGreaterThan(fileSize);
     }
-    // Both declared sizes exceed the physical extent, so no file span can be
-    // published; a span here would point past the stored bytes.
-    expect(occurrence?.source_location).toBeNull();
+    const span = occurrence?.source_location;
+    if (span === null || span === undefined) {
+      expect(span).toBeNull();
+      continue;
+    }
+    expect(span.length).toBe(occurrence?.compressed_size);
+    expect(span.offset + span.length).toBeLessThanOrEqual(fileSize);
   }
   for (const occurrence of snapshot.occurrences) {
     const span = occurrence.source_location;
@@ -1154,10 +1222,15 @@ it("reconstructs each PYZ image's bytecode with that image's own magic", async (
       pythonVersion: 314,
       pythonLibrary: "libpython3.14.dylib",
       members: [
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [{ name: "first", typeCode: 0, body: first }],
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          compress: false,
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [{ name: "first", typeCode: 0, body: first }],
+          }),
+        },
         {
           name: "second.pyz",
           typeCode: "z",
@@ -1280,11 +1353,16 @@ it("uses known PYZ magic for separate CArchive scripts when the marshal table st
       pythonVersion: 309,
       members: [
         { name: "hello", typeCode: "s", payload: script, compress: true },
-        storedPyzMember({
-          magic: PYTHON_39_MAGIC,
-          modules: [],
-          toc: Buffer.from([0x4e]),
-        }),
+        {
+          name: "PYZ.pyz",
+          typeCode: "z",
+          compress: false,
+          payload: pyzArchive({
+            magic: PYTHON_39_MAGIC,
+            modules: [],
+            toc: Buffer.from([0x4e]),
+          }),
+        },
       ],
     }),
   );
@@ -1536,7 +1614,12 @@ it.each([
         pythonVersion: 309,
         members: [
           { name: "framed", typeCode, payload: original, compress: true },
-          storedPyzMember({ magic: PYTHON_39_MAGIC, modules: [] }),
+          {
+            name: "PYZ.pyz",
+            typeCode: "z",
+            payload: pyzArchive({ magic: PYTHON_39_MAGIC, modules: [] }),
+            compress: false,
+          },
         ],
       }),
     );

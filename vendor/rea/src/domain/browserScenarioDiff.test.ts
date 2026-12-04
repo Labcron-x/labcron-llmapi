@@ -24,17 +24,6 @@ import {
 import { DEFAULT_BROWSER_SCENARIO_CAPTURE_LIMITS } from "./browserScenarioCaptureLimits.js";
 import { BROWSER_STORAGE_FINGERPRINT_VERSION } from "./browserScenarioCaptureValues.js";
 
-const compareCapturePair = (
-  before: BrowserScenarioCapture,
-  after: BrowserScenarioCapture,
-) =>
-  compareBrowserScenarios(
-    compareBrowserScenariosInputSchema.parse({
-      before_scenario: before,
-      after_scenario: after,
-    }),
-  );
-
 const noEventOmissions = {
   by_kind: [],
   network_transactions: [],
@@ -138,7 +127,14 @@ const networkCapture = (sourceSequence: number, receiptStep: number) => {
 it("normalizes network content anchors and attributes late content to its source step", () => {
   const before = networkCapture(3, 0);
   const after = networkCapture(90, 1);
-  expect(compareCapturePair(before, after).overall_status).toBe("unchanged");
+  expect(
+    compareBrowserScenarios(
+      compareBrowserScenariosInputSchema.parse({
+        before_scenario: before,
+        after_scenario: after,
+      }),
+    ).overall_status,
+  ).toBe("unchanged");
   const content = after.events.items[1];
   if (content?.kind !== "network-content")
     throw new Error("Expected content fixture");
@@ -178,7 +174,12 @@ it("reports content-selection mismatch as unknown instead of a website change", 
       retained: 1,
     },
   });
-  const compared = compareCapturePair(metadataOnly, withBody);
+  const compared = compareBrowserScenarios(
+    compareBrowserScenariosInputSchema.parse({
+      before_scenario: metadataOnly,
+      after_scenario: withBody,
+    }),
+  );
   expect(compared.overall_status).toBe("unknown");
   expect(compared.steps.flatMap((step) => step.artifact_diffs)).toContainEqual(
     expect.objectContaining({
@@ -212,13 +213,23 @@ it("reports event-family selection mismatch as unknown", () => {
       ...capture,
       scenario: { ...capture.scenario, event_families: families },
     });
-  const eventDiffs = (compared: ReturnType<typeof compareCapturePair>) =>
+  const compare = (
+    before: BrowserScenarioCapture,
+    after: BrowserScenarioCapture,
+  ) =>
+    compareBrowserScenarios(
+      compareBrowserScenariosInputSchema.parse({
+        before_scenario: before,
+        after_scenario: after,
+      }),
+    );
+  const eventDiffs = (compared: ReturnType<typeof compare>) =>
     compared.steps
       .flatMap((step) => step.artifact_diffs)
       .filter(({ artifact }) => artifact === "events");
 
   const widened = withFamilies(consoleOnly, ["page-errors", "console"]);
-  const mismatched = compareCapturePair(consoleOnly, widened);
+  const mismatched = compare(consoleOnly, widened);
   expect(mismatched.overall_status).toBe("unknown");
   expect(eventDiffs(mismatched)).toContainEqual(
     expect.objectContaining({
@@ -231,7 +242,7 @@ it("reports event-family selection mismatch as unknown", () => {
     }),
   );
   expect(
-    compareCapturePair(
+    compare(
       withFamilies(consoleOnly, ["console", "page-errors"]),
       withFamilies(consoleOnly, ["page-errors", "console"]),
     ).overall_status,
@@ -251,16 +262,14 @@ it("reports event-family selection mismatch as unknown", () => {
     ...withFamilies(consoleOnly, []),
     events: { retained: 0, dropped: 0, items: [], omissions: noEventOmissions },
   });
-  const differentEvents = compareCapturePair(quiet, widened);
+  const differentEvents = compare(quiet, widened);
   expect(differentEvents.overall_status).toBe("unknown");
   expect(eventDiffs(differentEvents).map(({ status }) => status)).toEqual([
     "unknown",
     "unknown",
   ]);
 
-  const both = eventDiffs(
-    compareCapturePair(networkCapture(1, 0), consoleOnly),
-  );
+  const both = eventDiffs(compare(networkCapture(1, 0), consoleOnly));
   expect(both).toContainEqual(
     expect.objectContaining({
       reason: expect.stringMatching(
@@ -312,8 +321,19 @@ it("retains network coverage guidance alongside independent console changes", ()
         ],
       },
     });
+  const compare = (
+    before_scenario: BrowserScenarioCapture,
+    after_scenario: BrowserScenarioCapture,
+  ) =>
+    compareBrowserScenarios(
+      compareBrowserScenariosInputSchema.parse({
+        before_scenario,
+        after_scenario,
+      }),
+    );
+
   const original = capture();
-  const matching = compareCapturePair(original, original);
+  const matching = compare(original, original);
   expect(matching.overall_status).toBe("unchanged");
   expect(matching.artifact_diffs.total).toBe(0);
   const missing = capture({ unknownPredecessor: true });
@@ -338,9 +358,9 @@ it("retains network coverage guidance alongside independent console changes", ()
   ]) {
     if (reason === undefined)
       throw new Error("Expected incomplete network coverage");
-    const quiet = compareCapturePair(before, quietAfter);
+    const quiet = compare(before, quietAfter);
     expect(quiet.overall_status).toBe("unknown");
-    const changed = compareCapturePair(before, changedAfter);
+    const changed = compare(before, changedAfter);
     expect(changed.overall_status).toBe("changed");
 
     for (const [result, consoleStatus] of [
@@ -487,7 +507,12 @@ const redirectChainCapture = (swapLeaves = false, reverseReceipt = false) => {
 describe("browser scenario network event order", () => {
   it("retains multi-hop redirect ancestry while ignoring IDs and concurrent receipt order", () => {
     const compare = (after: BrowserScenarioCapture) =>
-      compareCapturePair(redirectChainCapture(), after);
+      compareBrowserScenarios(
+        compareBrowserScenariosInputSchema.parse({
+          before_scenario: redirectChainCapture(),
+          after_scenario: after,
+        }),
+      );
     expect(compare(redirectChainCapture(false, true)).overall_status).toBe(
       "unchanged",
     );
@@ -621,7 +646,12 @@ describe("browser scenario network comparison stability", () => {
     const statuses = { a: 200, b: 404 };
     const before = concurrentCapture(["a", "b"], statuses);
     const compare = (after: BrowserScenarioCapture) =>
-      compareCapturePair(before, after).overall_status;
+      compareBrowserScenarios(
+        compareBrowserScenariosInputSchema.parse({
+          before_scenario: before,
+          after_scenario: after,
+        }),
+      ).overall_status;
 
     expect(
       compare(concurrentCapture(["b", "a"], statuses, 1, ["a", "b"])),
@@ -695,6 +725,17 @@ describe("browser scenario network request times", () => {
     });
   };
 
+  const compare = (
+    before: BrowserScenarioCapture,
+    after: BrowserScenarioCapture,
+  ) =>
+    compareBrowserScenarios(
+      compareBrowserScenariosInputSchema.parse({
+        before_scenario: before,
+        after_scenario: after,
+      }),
+    );
+
   it("ignores volatile timing and attributes a changed late failure to the request step", () => {
     const statuses = { a: 200, b: 404 };
     const untimed = ended(concurrentCapture(["a", "b"], statuses), 0);
@@ -702,14 +743,14 @@ describe("browser scenario network request times", () => {
     const early = timed(untimed, 0);
     const late = timed(ended(reordered, 1), 7_000);
 
-    const compared = compareCapturePair(early, late);
+    const compared = compare(early, late);
     expect(compared.overall_status).toBe("unchanged");
     expect(compared.normalization.built_in_rules).toContain(
       "ignore_network_request_timing",
     );
-    expect(compareCapturePair(untimed, late).overall_status).toBe("unchanged");
+    expect(compare(untimed, late).overall_status).toBe("unchanged");
 
-    const changed = compareCapturePair(
+    const changed = compare(
       early,
       timed(ended(reordered, 1, "net::ERR_CONNECTION_RESET"), 7_000),
     );
@@ -801,7 +842,12 @@ describe("browser scenario comparison", () => {
       domText: "<main>Advanced settings</main>",
     });
 
-    const compared = compareCapturePair(before, after);
+    const compared = compareBrowserScenarios(
+      compareBrowserScenariosInputSchema.parse({
+        before_scenario: before,
+        after_scenario: after,
+      }),
+    );
     const step = compared.steps.find(
       ({ step_id: stepId }) => stepId === "open-settings",
     );
@@ -910,7 +956,12 @@ describe("browser scenario comparison validation", () => {
   it("returns every aligned step of long scenarios", () => {
     const before = multiStepScenarioCapture(130, "before");
     const after = multiStepScenarioCapture(130, "after");
-    const result = compareCapturePair(before, after);
+    const result = compareBrowserScenarios(
+      compareBrowserScenariosInputSchema.parse({
+        before_scenario: before,
+        after_scenario: after,
+      }),
+    );
 
     expect(result.alignment).toMatchObject({
       status: "aligned",
@@ -1400,6 +1451,13 @@ it("retains cookie scope and flags when canonicalizing storage inventories", () 
     if (storage?.state !== "captured" || storage.value.cookies[0] === undefined)
       throw new Error("Expected captured cookie fixture");
     Object.assign(storage.value.cookies[0], change);
-    expect(compareCapturePair(before, after).overall_status).toBe("changed");
+    expect(
+      compareBrowserScenarios(
+        compareBrowserScenariosInputSchema.parse({
+          before_scenario: before,
+          after_scenario: after,
+        }),
+      ).overall_status,
+    ).toBe("changed");
   }
 });

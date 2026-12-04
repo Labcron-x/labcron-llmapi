@@ -1,14 +1,14 @@
 import { createVerifierCommands } from "../../scripts/lib/verify-commands.mjs";
 import { withVerifierCleanup } from "../../scripts/lib/verifier-cleanup.mjs";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { expect, onTestFinished } from "vitest";
 import { z } from "zod";
 
 import { analyzeInterfaceBuilderBundle } from "../../src/artifacts/apple/InterfaceBuilderAnalysis.js";
-import { writeInterfaceBuilderBundle } from "./interfaceBuilderBundle.js";
+import { thinMach } from "../../src/domain/binaryTarget.fixture.js";
 import { createTestTempDirectory } from "./temporaryDirectory.js";
 
 export const interfaceBuilderEncodings = [
@@ -145,17 +145,23 @@ export const createInterfaceBuilderEncodingFixture = async (
   ]);
   const createBundle = async (name: string, selected: Encoding) => {
     const app = join(directory, `${name}.app`);
+    const contents = join(app, "Contents");
+    await mkdir(join(contents, "Resources"), { recursive: true });
+    await mkdir(join(contents, "MacOS"));
     // Existing provider-selection fixture; archive bytes are produced by AppKit.
-    const resources = await writeInterfaceBuilderBundle(
-      app,
-      "App",
+    await writeFile(
+      join(contents, "MacOS/App"),
+      thinMach(0xfeedfacf, 0x0100000c),
+    );
+    await writeFile(
+      join(contents, "Info.plist"),
       "<plist><dict><key>CFBundleExecutable</key><string>App</string><key>CFBundleIdentifier</key><string>com.example.encoding</string></dict></plist>",
     );
     const retained = native.archives.get(selected);
     if (retained === undefined)
       throw new Error(`Native fixture omitted the ${selected} archive.`);
     const bytes = Buffer.from(retained);
-    await writeFile(join(resources, "Panel.nib"), bytes);
+    await writeFile(join(contents, "Resources", "Panel.nib"), bytes);
     return { app, bytes };
   };
   const selected = await createBundle("Selected", encoding);

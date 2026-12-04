@@ -1,4 +1,3 @@
-import { copyOwnRecord } from "../../kernel/isRecord.js";
 import { BinaryReader } from "../../domain/binaryContainer.js";
 import { jsonValueSchema, type JsonValue } from "../../domain/jsonValue.js";
 import {
@@ -419,7 +418,7 @@ const decodeJson = (bytes: Buffer, scope: string): unknown => {
 };
 
 const observeMetadata = (value: unknown): DenoObservedMetadata => {
-  const record = copyOwnRecord(value);
+  const record = asRecord(value);
   if (record === undefined)
     throw denoUnsupported("metadata JSON is not an object");
   if (typeof record.entrypoint_key !== "string")
@@ -477,7 +476,7 @@ const envVars = (
   value: unknown,
 ): Pick<DenoObservedMetadata, "envVarCount" | "envVars"> => {
   if (value === undefined) return { envVarCount: null, envVars: null };
-  const record = copyOwnRecord(value);
+  const record = asRecord(value);
   if (record === undefined)
     throw denoUnsupported("env_vars_from_env_file is not an object");
   const vars = Object.entries(record).map(([name, stored]) => {
@@ -515,6 +514,12 @@ const caseSensitivity = (
   if (value === "s") return "sensitive";
   if (value === "i") return "insensitive";
   throw denoUnsupported("vfs_case_sensitivity is not s or i");
+};
+
+const asRecord = (value: unknown): Record<string, unknown> | undefined => {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return undefined;
+  return Object.fromEntries(Object.entries(value));
 };
 
 export const denoFormatFailure = (detail: string): ArtifactReaderFailure =>

@@ -247,7 +247,7 @@ const verifyPortableCli = async (
     ],
   });
   expect(incomplete.json).toMatchObject({
-    code: "invalid_request",
+    code: "evidence_integrity_mismatch",
   });
 };
 

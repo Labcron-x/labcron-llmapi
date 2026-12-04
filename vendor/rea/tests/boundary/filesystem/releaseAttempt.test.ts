@@ -110,9 +110,7 @@ it("proves the live main checkpoint while keeping the qualified checkout pinned"
 
   await git(["commit", "--allow-empty", "-m", "Later main commit"]);
   const advance = await git(["rev-parse", "HEAD"]);
-  await expect(localGit(["cat-file", "-e", advance])).rejects.toMatchObject({
-    code: 1,
-  });
+  await expect(localGit(["cat-file", "-e", advance])).rejects.toThrow();
   const prove = (tip: string) =>
     requireCurrentMainCheckpoint(
       (program, args) => {

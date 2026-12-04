@@ -757,16 +757,14 @@ it("forwards max_input_bytes from the MCP tool to the binary metadata operation"
       );
     },
   });
-  const withLimit = await client.callTool({
+  await client.callTool({
     name: "inspect_native_dispatch_metadata",
     arguments: { max_input_bytes: 134217728 },
   });
-  expect(withLimit.isError).toBe(true);
-  const withDefault = await client.callTool({
+  await client.callTool({
     name: "inspect_native_dispatch_metadata",
     arguments: {},
   });
-  expect(withDefault.isError).toBe(true);
   expect(received).toEqual([
     { max_records: 5000, max_input_bytes: 134217728 },
     { max_records: 5000 },

@@ -1,4 +1,3 @@
-import { viewParentIdentity } from "./viewParentIdentity.js";
 import {
   invalidAnalysisViewSubject,
   invalidAnalysisView,
@@ -78,7 +77,9 @@ export const projectEvmInterfaceView = (
       "EVM parent subject must identify the report's carrier format and SHA-256.",
     );
   const shared = {
-    ...viewParentIdentity(parent, "inspect_evm_interface"),
+    parent_evidence_id: parent.evidenceId,
+    parent_operation: "inspect_evm_interface" as const,
+    parent_digest: parent.evidenceId.slice(3),
     artifact: { path: report.artifact.path, sha256: report.artifact.sha256 },
     limitations: uniqueSorted([...parent.limitations, ...report.limitations]),
     unknowns: [

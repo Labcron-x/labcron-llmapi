@@ -22,7 +22,8 @@ import {
   type EvidenceLookup,
 } from "../EvidenceInputResolver.js";
 import {
-  readApplicationGraph,
+  applicationGraphEvidenceInputError,
+  parseApplicationGraphEvidence,
   type ApplicationGraphEvidenceSource,
 } from "./JavaScriptApplicationEvidenceGraph.js";
 
@@ -64,8 +65,11 @@ const readSources = (
   );
   if (!request.ok) return request;
   const input = request.value.input;
-  const source = readApplicationGraph(OPERATION, input.application);
-  if (!source.ok) return source;
+  const source = parseApplicationGraphEvidence(input.application, [
+    "application",
+  ]);
+  if (!source.ok)
+    return err(applicationGraphEvidenceInputError(OPERATION, source.error));
   if (source.value.kind !== "static-application")
     return err(
       new AnalysisInputError(OPERATION, undefined, [

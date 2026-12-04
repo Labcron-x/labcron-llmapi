@@ -7,10 +7,6 @@ import { MCP_SHUTDOWN_FAILED } from "../../../src/main/messages.js";
 import { retainedDebuggerRemediation } from "../../../src/process/ownedDebuggerCleanupError.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import {
-  expectProcessRunning,
-  processHasStopped,
-} from "../../support/process/observePosixProcess.js";
-import {
   cliProcessEnvironment,
   cliTest,
 } from "../../support/cli/cliFixture.js";
@@ -150,6 +146,15 @@ type FakeMode = "clean" | "malformed" | "unanswered";
 
 const EXIT_DEADLINE_MS = 20_000;
 
+const isAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** Launch the compiled CLI against one fake debugger, on any POSIX host. */
 const prepareLaunch = async (
   name: DebuggerName,
@@ -178,8 +183,7 @@ const prepareLaunch = async (
   };
   onTestFinished(async () => {
     const pid = await debuggerPid().catch(() => undefined);
-    if (pid !== undefined && !(await processHasStopped(pid)))
-      process.kill(pid, "SIGKILL");
+    if (pid !== undefined && isAlive(pid)) process.kill(pid, "SIGKILL");
     expect(
       (await notes()).filter((note) => note.startsWith("unmodeled ")),
     ).toEqual([]);
@@ -303,7 +307,7 @@ describe.skipIf(process.platform === "win32")(
         // closes its command stream; that is the only thing it sees from REA.
         await expect.poll(launch.notes).toContain("stdin-end");
         expect(await launch.notes()).not.toContain("sigterm");
-        await expectProcessRunning(pid);
+        expect(isAlive(pid)).toBe(true);
       },
     );
 
@@ -326,7 +330,7 @@ describe.skipIf(process.platform === "win32")(
         });
         expect(result.stdout).not.toContain("retained_debugger_pids");
         const pid = await launch.debuggerPid();
-        await expect.poll(() => processHasStopped(pid)).toBe(true);
+        await expect.poll(() => isAlive(pid)).toBe(false);
       },
     );
 
@@ -357,7 +361,7 @@ describe.skipIf(process.platform === "win32")(
           pid,
         );
         expect(await launch.notes()).not.toContain("sigterm");
-        await expectProcessRunning(pid);
+        expect(isAlive(pid)).toBe(true);
       },
     );
 
@@ -402,7 +406,7 @@ describe.skipIf(process.platform === "win32")(
             expect.objectContaining({ msg, retained_debugger_pids: [pid] }),
           );
         expect(await launch.notes()).not.toContain("sigterm");
-        await expectProcessRunning(pid);
+        expect(isAlive(pid)).toBe(true);
       },
     );
   },

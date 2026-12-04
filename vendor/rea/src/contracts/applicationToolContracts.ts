@@ -1,6 +1,5 @@
 import { PLAYWRIGHT_TRACE_TOOL_CONTRACTS } from "./playwrightTraceToolContracts.js";
 import { API_CONTRACT_TOOL_CONTRACTS } from "./apiContractToolContracts.js";
-import { EVTX_ARCHIVE_TOOL_CONTRACTS } from "./evtxArchiveToolContracts.js";
 import { NTFS_JOURNAL_TOOL_CONTRACTS } from "./ntfsJournalToolContracts.js";
 import { applicationInventoryProjectionInputSchema } from "../domain/mobileApplicationGraphProjection.js";
 import { z } from "zod";
@@ -28,7 +27,7 @@ import {
 import { androidApplicationProjectionResultSchema } from "../domain/android/androidApplication.js";
 import { appleApplicationProjectionResultSchema } from "../domain/apple/appleApplication.js";
 import { harmonyApplicationProjectionResultSchema } from "../domain/harmony/harmonyApplication.js";
-import type { ToolContract, ToolExample } from "./toolContractTypes.js";
+import type { ToolContract } from "./toolContractTypes.js";
 import {
   toolContractMetadata,
   evidenceEffects,
@@ -76,32 +75,14 @@ const reconstructionObligationLedgerOutputSchema = evidenceResultOf(
   reconstructionObligationLedgerSchema,
 );
 const HASH = "0".repeat(64);
-const retained = ({ evidence_id }: { readonly evidence_id: string }) => ({
+const retained = (evidence_id: string) => ({
   kind: "retained-evidence" as const,
   evidence_id,
 });
 
-const withRetainedExample = <
-  const Title extends string,
-  const Input extends ToolExample["input"],
-  const Retained extends ToolExample["input"],
->(
-  title: Title,
-  input: Input,
-  toRetained: (input: Input) => Retained,
-) =>
-  [
-    { title, input },
-    {
-      title: "Use exact Evidence already retained in this session",
-      input: toRetained(input),
-    },
-  ] as const;
-
 /** Provider-neutral graph workflow contracts shared by MCP and CLI adapters. */
 export const APPLICATION_TOOL_CONTRACTS = [
   ...API_CONTRACT_TOOL_CONTRACTS,
-  ...EVTX_ARCHIVE_TOOL_CONTRACTS,
   ...NTFS_JOURNAL_TOOL_CONTRACTS,
   ...PLAYWRIGHT_TRACE_TOOL_CONTRACTS,
   {
@@ -139,14 +120,21 @@ export const APPLICATION_TOOL_CONTRACTS = [
     kind: "application",
     inputSchema: traceApplicationFeatureToolRequestSchema,
     outputSchema: traceOutputSchema,
-    examples: withRetainedExample(
-      "Trace one module seed through a retained application graph",
-      JAVASCRIPT_FEATURE_TRACE_EXAMPLE,
-      (input) => ({
-        ...input,
-        application: retained(input.application),
-      }),
-    ),
+    examples: [
+      {
+        title: "Trace one module seed through a retained application graph",
+        input: JAVASCRIPT_FEATURE_TRACE_EXAMPLE,
+      },
+      {
+        title: "Use exact Evidence already retained in this session",
+        input: {
+          ...JAVASCRIPT_FEATURE_TRACE_EXAMPLE,
+          application: retained(
+            JAVASCRIPT_FEATURE_TRACE_EXAMPLE.application.evidence_id,
+          ),
+        },
+      },
+    ],
   },
   {
     name: "trace_javascript_semantics",
@@ -179,15 +167,24 @@ export const APPLICATION_TOOL_CONTRACTS = [
     kind: "application",
     inputSchema: compareApplicationVersionsRequestSchema,
     outputSchema: comparisonOutputSchema,
-    examples: withRetainedExample(
-      "Compare authenticated static and reconciled application graphs",
-      JAVASCRIPT_APPLICATION_VERSION_COMPARISON_EXAMPLE,
-      (input) => ({
-        ...input,
-        left: retained(input.left),
-        right: retained(input.right),
-      }),
-    ),
+    examples: [
+      {
+        title: "Compare authenticated static and reconciled application graphs",
+        input: JAVASCRIPT_APPLICATION_VERSION_COMPARISON_EXAMPLE,
+      },
+      {
+        title: "Use exact Evidence already retained in this session",
+        input: {
+          ...JAVASCRIPT_APPLICATION_VERSION_COMPARISON_EXAMPLE,
+          left: retained(
+            JAVASCRIPT_APPLICATION_VERSION_COMPARISON_EXAMPLE.left.evidence_id,
+          ),
+          right: retained(
+            JAVASCRIPT_APPLICATION_VERSION_COMPARISON_EXAMPLE.right.evidence_id,
+          ),
+        },
+      },
+    ],
   },
   COMPARE_STATIC_AND_OBSERVED_ENDPOINTS_TOOL_CONTRACT,
   COMPARE_SOURCE_TO_BUNDLE_TOOL_CONTRACT,
@@ -203,15 +200,25 @@ export const APPLICATION_TOOL_CONTRACTS = [
     kind: "application",
     inputSchema: compareJavaScriptExportShapesRequestSchema,
     outputSchema: exportShapeComparisonOutputSchema,
-    examples: withRetainedExample(
-      "Report observed return-property presence when static values stay unknown",
-      JAVASCRIPT_EXPORT_SHAPE_COMPARISON_EXAMPLE,
-      (input) => ({
-        ...input,
-        left: retained(input.left),
-        right: retained(input.right),
-      }),
-    ),
+    examples: [
+      {
+        title:
+          "Report observed return-property presence when static values stay unknown",
+        input: JAVASCRIPT_EXPORT_SHAPE_COMPARISON_EXAMPLE,
+      },
+      {
+        title: "Use exact Evidence already retained in this session",
+        input: {
+          ...JAVASCRIPT_EXPORT_SHAPE_COMPARISON_EXAMPLE,
+          left: retained(
+            JAVASCRIPT_EXPORT_SHAPE_COMPARISON_EXAMPLE.left.evidence_id,
+          ),
+          right: retained(
+            JAVASCRIPT_EXPORT_SHAPE_COMPARISON_EXAMPLE.right.evidence_id,
+          ),
+        },
+      },
+    ],
   },
   {
     name: "build_reconstruction_obligation_ledger",

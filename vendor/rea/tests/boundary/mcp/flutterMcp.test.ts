@@ -213,7 +213,7 @@ const fakeProvider = (): RequestAnalysisPort<FlutterRequest> => ({
   },
 });
 
-it("serves part of the Unicode selector grammar and enforces all of it through MCP", async () => {
+it("advertises and enforces the same Unicode selector grammar through MCP", async () => {
   const harness = await createApplicationMcpHarness({
     serverOptions: {
       flutterAnalysis: fakeProvider(),
@@ -226,7 +226,7 @@ it("serves part of the Unicode selector grammar and enforces all of it through M
   );
   if (tool === undefined) throw new Error("Missing AOT tool");
   const ajv = new Ajv2020({ strict: false, validateFormats: false });
-  const served = ajv.compile(tool.inputSchema);
+  expect(ajv.validateSchema(canonicalInputSchema(tool.name))).toBe(true);
   for (const abi of [
     "😀".repeat(65_521),
     "l".repeat(65_521),
@@ -236,7 +236,9 @@ it("serves part of the Unicode selector grammar and enforces all of it through M
     ),
   ]) {
     const arguments_ = { path: "/fixture.apk", abi };
-    expect(served(arguments_)).toBe(true);
+    expect(ajv.validate(canonicalInputSchema(tool.name), arguments_)).toBe(
+      true,
+    );
     expect(
       (
         await harness.client.callTool({
@@ -246,19 +248,19 @@ it("serves part of the Unicode selector grammar and enforces all of it through M
       ).isError,
     ).not.toBe(true);
   }
-  // The served schema states the minimum length and the "/" rule. The
-  // handler refuses every value; the catalog sweep tracks what is served.
-  for (const [abi, reason, servedRejects] of [
-    ["", "out_of_range", true],
-    ["lib/x86_64", "invalid_format", true],
-    ["😀".repeat(65_522), "invalid_value", false],
+  for (const [abi, reason] of [
+    ["", "out_of_range"],
+    ["lib/x86_64", "invalid_format"],
+    ["😀".repeat(65_522), "invalid_value"],
     ...["\n", "\r", "\u2028", "\u2029"].map(
       (terminator) =>
-        ["l".repeat(65_521) + terminator, "invalid_value", false] as const,
+        ["l".repeat(65_521) + terminator, "invalid_value"] as const,
     ),
   ] as const) {
     const arguments_ = { path: "/fixture.apk", abi };
-    if (servedRejects) expect(served(arguments_)).toBe(false);
+    expect(ajv.validate(canonicalInputSchema(tool.name), arguments_)).toBe(
+      false,
+    );
     const refused = await harness.client.callTool({
       name: "inspect_dart_aot",
       arguments: arguments_,

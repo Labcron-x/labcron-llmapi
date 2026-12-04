@@ -11,7 +11,6 @@ import type {
 } from "../domain/firmware/regionDecoder.js";
 import {
   ArtifactReaderFailure,
-  artifactReaderLimitFailure,
   malformedArtifact,
   truncatedArtifact,
   unsupportedArtifact,
@@ -96,8 +95,7 @@ export class DecodedRegionArtifactReader<Image> implements ArtifactReader {
       | "uf2"
       | "dfuse"
       | "bflt"
-      | "mega-drive-rom"
-      | "swf",
+      | "mega-drive-rom",
     decoding: RegionDecoding<Image>,
     admitted?: StableRegularFileDescriptor,
   ) {
@@ -219,10 +217,6 @@ export class DecodedRegionArtifactReader<Image> implements ArtifactReader {
       this.#assertOpen(signal);
       yield Buffer.from(bytes.subarray(offset, offset + 64 * 1024));
     }
-    // A decoded snapshot was admitted before opening, but successful stream
-    // completion still attests to the same carrier after asynchronous delivery.
-    await this.#source.read(signal);
-    this.#assertOpen(signal);
   }
 
   async close(): Promise<void> {
@@ -332,15 +326,6 @@ export class DecodedRegionArtifactReader<Image> implements ArtifactReader {
           `${label} is not supported: ${failure.message}`,
         );
       case "limit": {
-        const admission = failure.readerLimit;
-        if (admission !== undefined)
-          return artifactReaderLimitFailure(
-            admission.parameter,
-            admission.effective,
-            admission.unit,
-            admission.required,
-            failure.boundary,
-          );
         const mapped = this.#decoding.limitFailure?.(failure);
         if (mapped !== undefined) return mapped;
         return new ArtifactReaderFailure(

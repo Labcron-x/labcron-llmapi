@@ -124,18 +124,6 @@ const legacyBind = (
   );
 };
 
-const parseChainedFixups = (
-  data: Buffer,
-  size: number,
-  dylibs: FixupCommands["dylibs"] = ["/library-1", "/library-2"],
-) =>
-  parsePointerFixups(
-    data,
-    { chained: { offset: 0, size }, binds: [], rebases: [], dylibs },
-    SEGMENTS,
-    BASE,
-  );
-
 it("decodes raw chained pointer layouts through real segment membership", () => {
   const data = chainedData(2);
   for (const [format, raw, expected] of [
@@ -185,10 +173,17 @@ it("decodes raw chained pointer layouts through real segment membership", () => 
   ] as const) {
     data.writeUInt16LE(format, 46);
     data.writeBigUInt64LE(raw, 0x4008);
-    const fixups = parseChainedFixups(data, 180, [
-      "/usr/lib/libobjc.A.dylib",
-      "/usr/lib/libSystem.B.dylib",
-    ]);
+    const fixups = parsePointerFixups(
+      data,
+      {
+        chained: { offset: 0, size: 180 },
+        binds: [],
+        rebases: [],
+        dylibs: ["/usr/lib/libobjc.A.dylib", "/usr/lib/libSystem.B.dylib"],
+      },
+      SEGMENTS,
+      BASE,
+    );
     expect(fixups.decode(BASE + 0x4008n, raw)).toMatchObject(expected);
   }
 });
@@ -242,10 +237,17 @@ it.each([1, 2, 3] as const)(
       0x4008,
     );
     data.writeBigUInt64LE(1n | field(1n, 63), 0x4010);
-    const fixups = parseChainedFixups(data, 180, [
-      { bytes_base64: libraryBytes },
-      "/library-2",
-    ]);
+    const fixups = parsePointerFixups(
+      data,
+      {
+        chained: { offset: 0, size: 180 },
+        binds: [],
+        rebases: [],
+        dylibs: [{ bytes_base64: libraryBytes }, "/library-2"],
+      },
+      SEGMENTS,
+      BASE,
+    );
     expect(
       fixups.decode(BASE + 0x4008n, data.readBigUInt64LE(0x4008)),
     ).toMatchObject({
@@ -343,7 +345,17 @@ it.each([1, 2, 3] as const)(
       0x4008,
     );
     data.writeBigUInt64LE(1n | field(1n, 63), 0x4010);
-    const fixups = parseChainedFixups(data, 180);
+    const fixups = parsePointerFixups(
+      data,
+      {
+        chained: { offset: 0, size: 180 },
+        binds: [],
+        rebases: [],
+        dylibs: ["/library-1", "/library-2"],
+      },
+      SEGMENTS,
+      BASE,
+    );
     expect(
       fixups.decode(BASE + 0x4008n, data.readBigUInt64LE(0x4008)),
     ).toMatchObject({
@@ -378,7 +390,17 @@ it.each([1, 2, 3] as const)(
     expect(fixups.decoded).toBe(0);
     const literal = "_OBJC_CLASS_$_�bject";
     Buffer.from(literal).copy(data, nameAt);
-    const literalFixups = parseChainedFixups(data, 180);
+    const literalFixups = parsePointerFixups(
+      data,
+      {
+        chained: { offset: 0, size: 180 },
+        binds: [],
+        rebases: [],
+        dylibs: ["/library-1", "/library-2"],
+      },
+      SEGMENTS,
+      BASE,
+    );
     expect(
       literalFixups.decode(BASE + 0x4008n, data.readBigUInt64LE(0x4008)),
     ).toMatchObject({
@@ -955,7 +977,17 @@ describe("pointer fixup tables", () => {
   it("reports unsupported pointer formats even when no pointer is visited", () => {
     const data = chainedData(1);
     data.writeUInt16LE(99, 46);
-    const fixups = parseChainedFixups(data, data.length);
+    const fixups = parsePointerFixups(
+      data,
+      {
+        chained: { offset: 0, size: data.length },
+        binds: [],
+        rebases: [],
+        dylibs: ["/library-1", "/library-2"],
+      },
+      SEGMENTS,
+      BASE,
+    );
     expect(fixups.failures).toContain("Unsupported chained pointer format 99");
   });
 
@@ -994,7 +1026,17 @@ describe("pointer fixup tables", () => {
       [data.readUInt32LE(secondImport), secondTerminator],
     ] as const) {
       data.writeUInt32LE(record, secondImport);
-      const fixups = parseChainedFixups(data, size);
+      const fixups = parsePointerFixups(
+        data,
+        {
+          chained: { offset: 0, size },
+          binds: [],
+          rebases: [],
+          dylibs: ["/library-1", "/library-2"],
+        },
+        SEGMENTS,
+        BASE,
+      );
       expect(fixups).toMatchObject({
         examined: 1,
         decoded: 1,
@@ -1078,7 +1120,17 @@ describe("parsed chained pointer membership", () => {
       data.writeBigUInt64LE(pointer, 0x4008 + index * 8);
     const read = vi.spyOn(data, "readBigUInt64LE");
     try {
-      const fixups = parseChainedFixups(data, 128);
+      const fixups = parsePointerFixups(
+        data,
+        {
+          chained: { offset: 0, size: 128 },
+          binds: [],
+          rebases: [],
+          dylibs: ["/library-1", "/library-2"],
+        },
+        SEGMENTS,
+        BASE,
+      );
       const readsAfterParse = read.mock.calls.length;
       for (const [index, pointer] of raw.entries())
         expect(
@@ -1099,7 +1151,12 @@ describe("parsed chained pointer membership", () => {
     data.writeUInt16LE(9, 62);
     data.writeBigUInt64LE(0x1234n | field(2n, 51), 0x4009);
     data.writeBigUInt64LE(0x4321n, 0x4011);
-    const fixups = parseChainedFixups(data, 128, []);
+    const fixups = parsePointerFixups(
+      data,
+      { chained: { offset: 0, size: 128 }, binds: [], rebases: [], dylibs: [] },
+      SEGMENTS,
+      BASE,
+    );
     expect(fixups.decode(BASE + 0x4009n, data.readBigUInt64LE(0x4009))).toEqual(
       {
         kind: "rebase",
@@ -1351,7 +1408,17 @@ describe("chained pointer membership", () => {
     data.writeUInt16LE(8, 64);
     data.writeBigUInt64LE(field(0xfffn, 51), 0x4008);
     data.writeBigUInt64LE(0x1234n, 0x5008);
-    const fixups = parseChainedFixups(data, 160);
+    const fixups = parsePointerFixups(
+      data,
+      {
+        chained: { offset: 0, size: 160 },
+        binds: [],
+        rebases: [],
+        dylibs: ["/library-1", "/library-2"],
+      },
+      SEGMENTS,
+      BASE,
+    );
     expect(fixups.issues).toMatchObject([
       { code: "chained_pointer_walk_failed" },
     ]);
@@ -1371,7 +1438,17 @@ describe("chained pointer membership", () => {
       data.writeBigUInt64LE(1n | field(1n, bindBit), second);
       const plain = BASE + 0x1234n;
       data.writeBigUInt64LE(plain, 0x4010);
-      const fixups = parseChainedFixups(data, 128);
+      const fixups = parsePointerFixups(
+        data,
+        {
+          chained: { offset: 0, size: 128 },
+          binds: [],
+          rebases: [],
+          dylibs: ["/library-1", "/library-2"],
+        },
+        SEGMENTS,
+        BASE,
+      );
       expect(fixups.issues).toEqual([]);
       expect(
         fixups.decode(BASE + 0x4008n, data.readBigUInt64LE(0x4008)),
@@ -1436,7 +1513,12 @@ describe("malformed chained pointer coverage", () => {
     data.writeUInt16LE(8, 64);
     data.writeBigUInt64LE(0x1234n, 0x4008);
     data.writeBigUInt64LE(field(0xfffn, 51), 0x5008);
-    const fixups = parseChainedFixups(data, 160, []);
+    const fixups = parsePointerFixups(
+      data,
+      { chained: { offset: 0, size: 160 }, binds: [], rebases: [], dylibs: [] },
+      SEGMENTS,
+      BASE,
+    );
     expect(fixups.issues).toEqual([
       {
         facet: "pointer_fixups",
@@ -1466,7 +1548,17 @@ describe("malformed chained pointer coverage", () => {
       if (malformed === "link")
         data.writeBigUInt64LE(field(0xfffn, 51), 0x4008);
       else data.writeUInt16LE(0x8000, 62);
-      const fixups = parseChainedFixups(data, 128);
+      const fixups = parsePointerFixups(
+        data,
+        {
+          chained: { offset: 0, size: 128 },
+          binds: [],
+          rebases: [],
+          dylibs: ["/library-1", "/library-2"],
+        },
+        SEGMENTS,
+        BASE,
+      );
       expect(fixups.issues).toMatchObject([
         { code: "chained_pointer_walk_failed" },
       ]);
@@ -1491,7 +1583,19 @@ describe("malformed chained pointer coverage", () => {
     (at, value, message) => {
       const data = chainedData(1);
       data.writeUInt32LE(value, at);
-      expect(() => parseChainedFixups(data, 128)).toThrow(message);
+      expect(() =>
+        parsePointerFixups(
+          data,
+          {
+            chained: { offset: 0, size: 128 },
+            binds: [],
+            rebases: [],
+            dylibs: ["/library-1", "/library-2"],
+          },
+          SEGMENTS,
+          BASE,
+        ),
+      ).toThrow(message);
     },
   );
 });
@@ -1519,10 +1623,17 @@ describe("chained import library identity", () => {
       data.writeBigUInt64LE(raw, 0x4008);
       const decode = (ordinal: number) => {
         writeOrdinal(ordinal);
-        return parseChainedFixups(data, 160, libraries).decode(
-          BASE + 0x4008n,
-          raw,
-        );
+        return parsePointerFixups(
+          data,
+          {
+            chained: { offset: 0, size: 160 },
+            binds: [],
+            rebases: [],
+            dylibs: libraries,
+          },
+          SEGMENTS,
+          BASE,
+        ).decode(BASE + 0x4008n, raw);
       };
       for (const ordinal of [1, 0, -1, -2, -3]) {
         expect(decode(ordinal)).toMatchObject({

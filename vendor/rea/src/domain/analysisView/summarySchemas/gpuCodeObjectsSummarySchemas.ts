@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { gpuCodeObjectsObjectSchema } from "../../gpu/gpuCodeObjects.js";
 import {
-  producerSummarySchema,
+  summaryViewResultBase,
   viewResultBaseFields,
 } from "../analysisViewBase.js";
 import {
@@ -11,10 +11,11 @@ import {
   gpuCodeObjectsViewRequestSchema,
 } from "../gpuCodeObjectsView.js";
 
-export const gpuCodeObjectsSummaryViewResultSchema = producerSummarySchema(
-  "inspect_gpu_code_objects",
-  gpuCodeObjectsSummarySchema,
-);
+export const gpuCodeObjectsSummaryViewResultSchema = z.strictObject({
+  ...summaryViewResultBase,
+  parent_operation: z.literal("inspect_gpu_code_objects"),
+  summary: gpuCodeObjectsSummarySchema,
+});
 
 export const gpuCodeObjectsPageViewResultSchema = z.strictObject({
   kind: z.literal("gpu-code-objects"),

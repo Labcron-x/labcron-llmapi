@@ -1,5 +1,8 @@
-import { metadataRowOffset } from "../domain/managed/managedMetadataLayout.js";
-import { readManagedFixtureMetadataLayout } from "./ManagedPeMetadata.fixture.js";
+import {
+  metadataRowOffset,
+  readManagedMetadataLayout,
+} from "../domain/managed/managedMetadataLayout.js";
+import { readManagedPeLayout } from "../domain/managed/managedPeReader.js";
 import { describe, expect, it } from "vitest";
 
 import { createHash } from "node:crypto";
@@ -460,7 +463,14 @@ const inspectImplementationFixture = ({
     methodFlags,
     ...(implMap ? { pinvoke: {} } : {}),
   });
-  const layout = readManagedFixtureMetadataLayout(bytes);
+  const pe = readManagedPeLayout(bytes);
+  if (pe.cli === null) throw new Error("Expected CLI fixture");
+  const { rva, size } = pe.cli.metadata;
+  const layout = readManagedMetadataLayout(
+    bytes,
+    pe.rvaToOffset(rva, size, "cli.metadata"),
+    size,
+  );
   const row = metadataRowOffset(layout, 6, 1);
   bytes.writeUInt16LE(implFlags, row + 4);
   if (zeroRva) bytes.writeUInt32LE(0, row);
@@ -671,7 +681,14 @@ it.each(
         ? { standaloneSignatures: [Buffer.alloc(65536)] }
         : {}),
     });
-    const layout = readManagedFixtureMetadataLayout(bytes);
+    const pe = readManagedPeLayout(bytes);
+    if (pe.cli === null) throw new Error("Expected CLI fixture");
+    const { rva, size } = pe.cli.metadata;
+    const layout = readManagedMetadataLayout(
+      bytes,
+      pe.rvaToOffset(rva, size, "cli.metadata"),
+      size,
+    );
     expect(layout.stringIndexSize).toBe(stringWidth);
     expect(layout.blobIndexSize).toBe(blobWidth);
     const row = metadataRowOffset(layout, 4, 1);
@@ -776,7 +793,14 @@ it.each([
   "sizes CustomAttributeType from real target-table $table count $count",
   ({ options, table, count, width }) => {
     const bytes = buildManagedPeFixture(options);
-    const layout = readManagedFixtureMetadataLayout(bytes);
+    const pe = readManagedPeLayout(bytes);
+    if (pe.cli === null) throw new Error("Expected CLI fixture");
+    const { rva, size } = pe.cli.metadata;
+    const layout = readManagedMetadataLayout(
+      bytes,
+      pe.rvaToOffset(rva, size, "cli.metadata"),
+      size,
+    );
     expect(layout.table(table)?.rowCount).toBe(count);
     expect(layout.codedIndexSize("CustomAttributeType")).toBe(width);
   },
@@ -784,7 +808,14 @@ it.each([
 
 it("retains an ImplMap method identity independently of its unreadable name", () => {
   const bytes = buildManagedPeFixture({ pinvoke: {} });
-  const layout = readManagedFixtureMetadataLayout(bytes);
+  const pe = readManagedPeLayout(bytes);
+  if (pe.cli === null) throw new Error("Expected CLI fixture");
+  const { rva, size } = pe.cli.metadata;
+  const layout = readManagedMetadataLayout(
+    bytes,
+    pe.rvaToOffset(rva, size, "cli.metadata"),
+    size,
+  );
   const row = metadataRowOffset(layout, 6, 1);
   bytes.writeUIntLE(
     layout.stringIndexSize === 2 ? 0xffff : 0xffffffff,
@@ -827,7 +858,13 @@ describe("native boundary predicate pushdown", () => {
       malformedCustomAttributeRows: [1],
       pinvoke: { memberForwardedRaw: (2 << 1) | 1 },
     });
-    const layout = readManagedFixtureMetadataLayout(bytes);
+    const pe = readManagedPeLayout(bytes);
+    if (pe.cli === null) throw new Error("Expected CLI fixture");
+    const layout = readManagedMetadataLayout(
+      bytes,
+      pe.rvaToOffset(pe.cli.metadata.rva, pe.cli.metadata.size, "cli.metadata"),
+      pe.cli.metadata.size,
+    );
     // Corrupt names of unreferenced Field row 1 and ordinary IL MethodDef row 1.
     bytes.writeUInt16LE(0xffff, metadataRowOffset(layout, 4, 1) + 2);
     bytes.writeUInt16LE(0xffff, metadataRowOffset(layout, 6, 1) + 8);

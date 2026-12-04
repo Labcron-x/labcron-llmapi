@@ -96,7 +96,8 @@ const spread = (
           : "ambiguous",
     source,
   };
-  inventory.retain(inventory.spreads, row);
+  inventory.retain(row);
+  inventory.spreads.push(row);
 };
 
 /** Only output selections affect field binding; input values/directives remain outside this profile. */
@@ -114,7 +115,8 @@ function* collectSelections(
         let childParent = parentId;
         if (node.kind === Kind.FIELD) {
           const row = reference(node, parentId, context);
-          inventory.retain(inventory.references, row);
+          inventory.retain(row);
+          inventory.references.push(row);
           childParent = row.reference_id;
         } else if (node.kind === Kind.FRAGMENT_SPREAD) {
           spread(node, parentId, context);
@@ -169,7 +171,8 @@ export function* collectGraphqlOperationFacts(
           : null,
       source,
     };
-    inventory.retain(inventory.definitions, row);
+    inventory.retain(row);
+    inventory.definitions.push(row);
     owners.set(source.start_utf16, row);
     if (row.kind === "fragment" && row.name !== null) {
       const candidates = fragments.get(row.name) ?? [];

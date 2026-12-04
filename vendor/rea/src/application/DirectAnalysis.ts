@@ -1,8 +1,8 @@
-import type {
-  DirectAnalysisTool,
-  DirectEnhancedToolName,
+import {
+  admitOneShotOperation,
+  type DirectAnalysisTool,
+  type DirectEnhancedToolName,
 } from "./oneShotOperationInput.js";
-import { admitSelectedAnalysisInput } from "./AnalysisInput.js";
 import { completedOperationEvidence } from "./binary/SessionEvidenceReuse.js";
 import {
   runInRetainedArtifactScope,
@@ -38,7 +38,6 @@ import type { Evidence } from "../domain/evidence.js";
 import type { NativeToolName } from "../contracts/native/nativeToolContracts.js";
 import {
   ARTIFACT_ANALYSIS_OPERATIONS,
-  artifactInspectionInputSchema,
   type ArtifactAnalysisOperation,
 } from "../contracts/artifactToolContracts.js";
 import {
@@ -70,6 +69,14 @@ import type { AnalysisExecution } from "../ports/AnalysisProvider.js";
 import { createAnalysisExecutionEvidence } from "../domain/analysisObservation.js";
 import { REA_WORKFLOW_PROVIDER } from "../domain/investigationProviders.js";
 import { workflowAnalysisProfile } from "./WorkflowAnalysisProfile.js";
+import {
+  composedLimitationBudget,
+  executeComposedWorkflow,
+  createWorkflowEvidence,
+  retainPartialWorkflowEvidence,
+  workflowSnapshotRecord,
+  recordWorkflowUnknowns,
+} from "./WorkflowEvidence.js";
 import type { AnalysisProviderSelector } from "../domain/providerSelection.js";
 import { executeWithNativeSymbolSelection } from "./NativeSymbolSelection.js";
 import { cancelledBy, CallerAbort } from "../domain/analysisErrorCore.js";
@@ -124,11 +131,10 @@ export const runDirectAnalysis = async (
     readonly progress?: ProgressReporter;
   } = {},
 ): Promise<AnalysisResultWithSources<Evidence, JsonValue>> =>
-  withProcessCancellation(options.signal, async (signal) => {
-    const { admitOneShotOperation } =
-      await import("./oneShotOperationInput.js");
+  withProcessCancellation(options.signal, (signal) => {
     const admitted = admitOneShotOperation(tool, arguments_, signal);
-    if (!admitted.ok) return err(cliError(admitted.error, path));
+    if (!admitted.ok)
+      return Promise.resolve(err(cliError(admitted.error, path)));
     return runAnalysis(
       dependencies,
       path,
@@ -204,21 +210,7 @@ export const runProviderAnalysis = async (
       // Completed Evidence already carries the caller's path.
       return evidence.ok ? evidence : err(cliError(evidence.error, path));
     }
-    // Inspection already has its canonical contract here. Loading the global
-    // admission table would also evaluate the native and composed contracts.
-    const admitted =
-      tool === "inspect_artifact"
-        ? admitSelectedAnalysisInput(
-            tool,
-            arguments_,
-            artifactInspectionInputSchema,
-            operationSignal,
-          )
-        : (await import("./oneShotOperationInput.js")).admitOneShotOperation(
-            tool,
-            arguments_,
-            operationSignal,
-          );
+    const admitted = admitOneShotOperation(tool, arguments_, operationSignal);
     if (!admitted.ok) return err(cliError(admitted.error, path));
     return runAnalysis(
       dependencies,
@@ -301,8 +293,6 @@ export const runManagedProviderExecution = async (
   recoveryParameters?: Readonly<Record<string, JsonValue>>,
 ): Promise<Result<AnalysisExecution, AnalysisError>> =>
   withProcessCancellation(signal, async (operationSignal) => {
-    const { admitOneShotOperation } =
-      await import("./oneShotOperationInput.js");
     const admitted = admitOneShotOperation(tool, parameters, operationSignal);
     if (!admitted.ok) return admitted;
     const session = await dependencies.createManagedBinarySession();
@@ -593,7 +583,6 @@ const runAnalysis = async (
     if (!recorded.ok)
       return err(recorded.error.retainPartialObservation(evidence));
     if (isWorkflowEvidenceTool(tool)) {
-      const { recordWorkflowUnknowns } = await import("./WorkflowEvidence.js");
       const unknowns = recordWorkflowUnknowns({
         name: tool,
         result: evidence.normalized_result,
@@ -610,7 +599,6 @@ const runAnalysis = async (
       snapshotPath !== undefined &&
       session.allowsSnapshotReplay(tool)
     ) {
-      const { workflowSnapshotRecord } = await import("./WorkflowEvidence.js");
       const workflowRecord = workflowSnapshotRecord(
         evidence,
         tool,
@@ -777,18 +765,7 @@ const executeAnalysisTool = async (input: {
     return result.ok ? ok({ evidence: result.value }) : result;
   }
   if (isWorkflowEvidenceTool(tool)) {
-    const [
-      { EnhancedTools },
-      {
-        composedLimitationBudget,
-        executeComposedWorkflow,
-        createWorkflowEvidence,
-        retainPartialWorkflowEvidence,
-      },
-    ] = await Promise.all([
-      import("./EnhancedTools.js"),
-      import("./WorkflowEvidence.js"),
-    ]);
+    const { EnhancedTools } = await import("./EnhancedTools.js");
     let result = await executeComposedWorkflow(
       session,
       (observed) =>
@@ -1014,7 +991,6 @@ const isWorkflowEvidenceTool = (
 ): tool is DirectEnhancedToolName =>
   tool === "binary_overview" ||
   tool === "inspect_native_api" ||
-  tool === "inspect_procedure_hardware_instructions" ||
   tool === "inspect_native_dispatch_metadata" ||
   tool === "trace_feature" ||
   tool === "trace_native_values" ||

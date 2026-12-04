@@ -74,9 +74,7 @@ it.skipIf(process.platform === "win32")(
         expect(pid).toBeGreaterThan(0);
       });
       controller.abort(new Error("cancelled by caller"));
-      await expect(running).rejects.toMatchObject({
-        _tag: "AnalysisCancelledError",
-      });
+      await expect(running).rejects.toThrow();
       let state = "";
       try {
         state = execFileSync("ps", ["-p", String(pid), "-o", "stat="], {

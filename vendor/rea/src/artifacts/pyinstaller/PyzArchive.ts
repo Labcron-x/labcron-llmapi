@@ -150,18 +150,14 @@ const parsePyzParts = (
   sha256: string,
 ): Result<PyzArchive, PyInstallerFailure> => {
   const { pythonMagic, pythonVersion, tocOffset } = header;
-  const opaque = (limitation: string) =>
-    ok({
-      kind: "opaque" as const,
+  if (pythonVersion === undefined)
+    return ok({
+      kind: "opaque",
       pythonMagic,
       pythonVersion,
       sha256,
-      limitation,
+      limitation: `PYZ Python magic ${pythonMagic.toString("hex")} is not in the supported set; the member was left opaque.`,
     });
-  if (pythonVersion === undefined)
-    return opaque(
-      `PYZ Python magic ${pythonMagic.toString("hex")} is not in the supported set; the member was left opaque.`,
-    );
   if (header.tableBytes === null)
     return err(
       pyInstallerFailure(
@@ -172,14 +168,24 @@ const parsePyzParts = (
   const marshalled = readMarshalSubset(table);
   if (!marshalled.ok) {
     if (marshalled.error.reason !== "malformed") return marshalled;
-    return opaque(
-      `PYZ table of contents could not be parsed (${marshalled.error.message}); the member was left opaque.`,
-    );
+    return ok({
+      kind: "opaque",
+      pythonMagic,
+      pythonVersion,
+      sha256,
+      limitation: `PYZ table of contents could not be parsed (${marshalled.error.message}); the member was left opaque.`,
+    });
   }
   const entries = pyzEntries(marshalled.value, tocOffset, table.length);
   if (!entries.ok)
     return entries.error.reason === "malformed"
-      ? opaque(`${entries.error.message}; the member was left opaque.`)
+      ? ok({
+          kind: "opaque",
+          pythonMagic,
+          pythonVersion,
+          sha256,
+          limitation: `${entries.error.message}; the member was left opaque.`,
+        })
       : entries;
   return ok({
     kind: "entries",
