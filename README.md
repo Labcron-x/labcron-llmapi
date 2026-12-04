@@ -72,6 +72,12 @@ Tu app / agente ──▶ http://localhost:3001/v1 ──▶ Labcron LLM ──�
 | **Operación** | Caché de respuestas opcional, respaldos cifrados, revisión periódica de keys, importar y exportar keys en bloque |
 | **Liviano** | Funciona donde corra Node 20-24: Windows, macOS, Linux, incluso una Raspberry Pi (~40 MB de RAM en reposo) |
 
+### Módulo REA (opcional)
+
+[REA](https://github.com/morluto/rea) (MIT, de morluto) agrega ingeniería inversa al servidor MCP: analiza binarios
+y aplicaciones y expone herramientas `rea__*`. Se compila aparte con `npm run rea:build` y pide Node 24.22.1 o
+más de la línea 24; no va en Docker ni en la app de escritorio. Guía: [docs/rea.md](docs/rea.md).
+
 ## 3. Instalación paso a paso
 
 Elige **una** de estas formas.

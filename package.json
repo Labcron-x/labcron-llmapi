@@ -26,7 +26,10 @@
     "db:migration:down": "npm run db:migration:down -w server",
     "db:migration:fresh": "npm run db:migration:fresh -w server",
     "db:migration:status": "npm run db:migration:status -w server",
-    "db:migration:create": "npm run db:migration:create -w server"
+    "db:migration:create": "npm run db:migration:create -w server",
+    "rea:build": "node scripts/rea-build.mjs",
+    "rea:update": "node scripts/rea-update.mjs",
+    "rea": "node vendor/rea/scripts/rea.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
