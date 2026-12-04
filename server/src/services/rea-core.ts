@@ -74,8 +74,8 @@ export function reaIsBuilt(): boolean {
 }
 
 function parseVersion(v: string): [number, number, number] | null {
-  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim());
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(v.trim());
+  return m ? [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)] : null;
 }
 
 function cmp(a: [number, number, number], b: [number, number, number]): number {
@@ -85,7 +85,7 @@ function cmp(a: [number, number, number], b: [number, number, number]): number {
 
 /**
  * ¿`version` cumple el rango `engines.node` de REA? Admite alternativas con `||` de la forma
- * `^x.y.z`, `~x.y.z`, `>=x.y.z` o `x.y.z`. Sin rango → true; un rango que no entiende → false.
+ * `^x.y.z`, `~x.y.z`, `>=x.y.z` o `x.y.z` (minor y patch opcionales: `>=18` = `>=18.0.0`). Sin rango → true; un rango que no entiende → false.
  */
 export function nodeSatisfies(range: string | undefined | null, version: string = process.versions.node): boolean {
   if (!range || !range.trim()) return true;
