@@ -32,7 +32,10 @@ const MAX_OUTPUT_BYTES = 20 * 1024 * 1024;
 const BUILD_TIMEOUT_MS = 20 * 60 * 1000;
 const DOCTOR_TIMEOUT_MS = 30 * 1000;
 const SETUP_TIMEOUT_MS = 3 * 60 * 1000;
-const ANALYZE_TIMEOUT_MS = 5 * 60 * 1000;
+const configuredAnalyzeTimeout = Number(process.env.LABCRON_REA_ANALYZE_TIMEOUT_MS);
+const ANALYZE_TIMEOUT_MS = Number.isInteger(configuredAnalyzeTimeout)
+  && configuredAnalyzeTimeout > 0 && configuredAnalyzeTimeout <= 2_147_483_647
+  ? configuredAnalyzeTimeout : 15 * 60 * 1000;
 
 let buildState: ReaBuildState = {
   running: false,

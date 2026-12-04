@@ -8,7 +8,7 @@ opcional y sus herramientas aparecen con el prefijo `rea__` en el servidor MCP c
 - **Autor:** morluto
 - **Licencia:** MIT (ver `vendor/rea/LICENSE`)
 - **Origen de la copia:** `github.com/morluto/rea`, fijada en `vendor/rea.upstream.json` (repositorio, commit,
-  fecha, versión y método de copia)
+  fecha, ref, versión y método de copia)
 
 La copia vive en `vendor/rea/` y **no es un workspace de npm**: tiene su propio `package-lock.json` y `.npmrc`
 (`engine-strict=true`), y se compila aparte. No edites archivos dentro de `vendor/rea/`; para traer cambios usa
@@ -16,8 +16,8 @@ la actualización de abajo.
 
 ## Requisito de Node
 
-REA pide `^22.23.4 || ^24.22.1 || >=26.12.1`. Con otra versión, el script de compilación se detiene y explica
-cuál instalar; el router sigue funcionando, solo el módulo REA queda no disponible.
+La versión de Node que requiere la copia de REA figura en `node.required` al ejecutar la comprobación de abajo.
+Si Node no cumple el requisito, el script se detiene con código `2` y explica qué versión instalar.
 
 ## Compilar
 
@@ -25,14 +25,20 @@ cuál instalar; el router sigue funcionando, solo el módulo REA queda no dispon
 npm run rea:build
 ```
 
-Hace `npm ci` dentro de `vendor/rea` y luego `npm run build:cached` (compila `dist/` y el artefacto de skills
-que usa `vendor/rea/scripts/rea.mjs`). Para ver el estado sin compilar:
+En Windows, si faltan el módulo nativo x64 o su manifiesto, el script los restaura desde el paquete npm oficial
+`rea-agents` de la misma versión que la etiqueta de la copia. Valida el manifiesto y comprueba el SHA-256 del
+módulo antes de copiar los dos archivos. Si falla la restauración, termina con código `3` e indica cómo actualizar
+la copia con `npm run rea:update`.
+
+La compilación hace `npm ci` dentro de `vendor/rea` y luego `npm run build:cached` (compila `dist/` y el artefacto
+de skills que usa `vendor/rea/scripts/rea.mjs`). Para ver el estado sin compilar:
 
 ```bash
 node scripts/rea-build.mjs --check
 ```
 
-Imprime un JSON con `vendored`, `built` y `node: { current, required, ok }`.
+Imprime un JSON con `vendored`, `built`, `node: { current, required, ok }` y `native`. En Windows, `native` indica
+si están los dos archivos del módulo nativo. En otros sistemas vale `null`.
 
 ## Actualizar
 
@@ -40,9 +46,17 @@ Imprime un JSON con `vendored`, `built` y `node: { current, required, ok }`.
 npm run rea:update
 ```
 
-Clona `morluto/rea` (`--depth 1`, rama `main` por defecto), reemplaza `vendor/rea/` con un `git archive` del
-commit, reescribe `vendor/rea.upstream.json` y muestra los pasos siguientes (incluido `npm run rea:build`). No
-hace `git add` ni commit. Puedes pasar otra ref: `node scripts/rea-update.mjs <ref>`.
+Clona con `--depth 1` la etiqueta estable más reciente de `morluto/rea` según SemVer (`rea-agents-<x.y.z>`),
+reemplaza `vendor/rea/` con un `git archive` del commit y registra la etiqueta en `vendor/rea.upstream.json`.
+Puedes seleccionar otra ref con `node scripts/rea-update.mjs <ref>`. Una rama como `main` puede incluir cambios
+en el código nativo aunque conserve el número de versión del paquete. Para compilar esa copia en Windows,
+primero genera el módulo nativo del mismo commit en Linux con MinGW.
+
+## Plazo del análisis
+
+El análisis de aplicaciones JavaScript en el servidor tiene un plazo de 15 minutos. Para configurarlo, usa
+`LABCRON_REA_ANALYZE_TIMEOUT_MS` con un entero en milisegundos entre `1` y `2147483647`. Un valor vacío o
+fuera de ese intervalo conserva el plazo predeterminado.
 
 ## Qué no incluye
 
