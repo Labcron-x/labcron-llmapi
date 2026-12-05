@@ -1579,6 +1579,15 @@
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
+      "login": "Masuk",
+      "loginOpened": "Terminal terbuka. Masuk, lalu periksa kembali.",
+      "loginError": "Terminal untuk masuk tidak dapat dibuka.",
+      "addKeys": "Tambah kunci",
+      "createShortcut": "Buat pintasan",
+      "shortcutError": "Pintasan Labcron tidak dapat dibuat.",
+      "saveKey": "Simpan kunci",
+      "keySaved": "Kunci disimpan untuk orkestrator.",
+      "keyError": "Kunci orkestrator tidak dapat disimpan.",
       "title": "What is missing",
       "recheck": "Check again",
       "error": "Could not check the installation.",
@@ -1593,6 +1602,10 @@
       "copied": "Command copied."
     },
     "items": {
+      "accesoDirecto": {
+        "name": "Pintasan Labcron",
+        "fix": "Buat pintasan di desktop dan menu Mulai."
+      },
       "git": {
         "name": "Git",
         "fix": "Install it with the installer or with: winget install Git.Git"
@@ -1631,15 +1644,15 @@
       },
       "loginClaude": {
         "name": "Claude sign-in",
-        "fix": "Open claude once in a terminal and sign in."
+        "fix": "Masuk ke Claude di terminal yang terbuka."
       },
       "loginCodex": {
         "name": "Codex sign-in",
-        "fix": "Open a terminal and run: codex login"
+        "fix": "Masuk ke Codex di terminal yang terbuka."
       },
       "claveLabcron": {
         "name": "Labcron key for the orchestrator",
-        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+        "fix": "Dasbor menyimpan kunci terpadu untuk orkestrator."
       },
       "keysProveedores": {
         "name": "Provider keys",

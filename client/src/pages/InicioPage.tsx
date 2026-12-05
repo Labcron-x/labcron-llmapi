@@ -1,6 +1,6 @@
 // Labcron: lanzador que abre el ícono "Labcron" del instalador de Windows. Abre Claude o Codex en una terminal
 // (POST /api/labcron/iniciar-orquestador, el mismo de /orquestador) y muestra lo que falta instalar o configurar.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Check, Copy, Loader2, RefreshCw, X } from 'lucide-react'
@@ -26,6 +26,7 @@ function useInstalacion() {
   return useQuery({
     queryKey: ['labcron', 'instalacion'],
     queryFn: () => apiFetch<Instalacion>('/api/labcron/instalacion'),
+    refetchOnMount: 'always',
   })
 }
 
@@ -127,6 +128,30 @@ function TarjetaAgentes() {
 
 function TarjetaFalta({ consulta }: { consulta: ReturnType<typeof useInstalacion> }) {
   const { t } = useI18n()
+  const revisadaClaveInicial = useRef(false)
+  const { mutate: guardarClave, isPending: guardandoClave } = useMutation({
+    meta: { silenceToast: true },
+    mutationFn: () => apiFetch<{ ok: true; archivos: number }>('/api/labcron/instalacion/clave', { method: 'POST' }),
+    onSuccess: async () => {
+      toast.success(t('inicio.missing.keySaved'))
+      await consulta.refetch()
+    },
+    onError: () => toast.error(t('inicio.missing.keyError')),
+  })
+  const crearIcono = useMutation({
+    meta: { silenceToast: true },
+    mutationFn: () => apiFetch<{ ok: true }>('/api/labcron/instalacion/acceso-directo', { method: 'POST' }),
+    onSuccess: async () => { await consulta.refetch() },
+    onError: error => toast.error(error.message || t('inicio.missing.shortcutError')),
+  })
+  const iniciarSesion = useMutation({
+    meta: { silenceToast: true },
+    mutationFn: (agente: 'claude' | 'codex') => apiFetch<{ ok: true }>('/api/labcron/instalacion/login', {
+      method: 'POST', body: JSON.stringify({ agente }),
+    }),
+    onSuccess: () => toast.success(t('inicio.missing.loginOpened')),
+    onError: () => toast.error(t('inicio.missing.loginError')),
+  })
   const completar = useMutation({
     mutationFn: () => apiFetch<{ ok: true }>('/api/labcron/instalacion/completar', { method: 'POST' }),
     onSuccess: () => toast.success(t('inicio.missing.opened')),
@@ -134,6 +159,12 @@ function TarjetaFalta({ consulta }: { consulta: ReturnType<typeof useInstalacion
   })
   const data = consulta.data
   const faltan = data?.items.filter(item => !item.ok) ?? []
+
+  useEffect(() => {
+    if (revisadaClaveInicial.current || !consulta.isFetchedAfterMount || consulta.isFetching || !consulta.isSuccess) return
+    revisadaClaveInicial.current = true
+    if (data?.items.some(item => item.id === 'clave-labcron' && !item.ok)) guardarClave()
+  }, [consulta.isFetchedAfterMount, consulta.isFetching, consulta.isSuccess, data, guardarClave])
 
   return (
     <section aria-labelledby="inicio-falta" className="space-y-4 rounded-3xl border bg-card p-6">
@@ -153,10 +184,39 @@ function TarjetaFalta({ consulta }: { consulta: ReturnType<typeof useInstalacion
               {item.ok
                 ? <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label={t('inicio.missing.ok')} />
                 : <X className="mt-0.5 size-4 shrink-0 text-destructive" aria-label={t('inicio.missing.notOk')} />}
-              <span>
-                <span className={item.ok ? undefined : 'font-medium'}>{t(`inicio.items.${clave(item.id)}.name`)}</span>
+              <div>
+                <span id={`inicio-item-${item.id}`} className={item.ok ? undefined : 'font-medium'}>
+                  {t(`inicio.items.${clave(item.id)}.name`)}
+                </span>
                 {!item.ok && <span className="block text-muted-foreground">{t(`inicio.items.${clave(item.id)}.fix`)}</span>}
-              </span>
+                {!item.ok && (item.id === 'login-claude' || item.id === 'login-codex') && (
+                  <Button size="sm" variant="outline" className="mt-1" disabled={iniciarSesion.isPending}
+                    aria-describedby={`inicio-item-${item.id}`}
+                    onClick={() => iniciarSesion.mutate(item.id === 'login-claude' ? 'claude' : 'codex')}>
+                    {t('inicio.missing.login')}
+                  </Button>
+                )}
+                {!item.ok && item.id === 'keys-proveedores' && (
+                  <Link to="/keys" className="mt-1 inline-flex h-7 items-center rounded-lg border bg-background px-2.5 text-[0.8rem] font-medium hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+                    {t('inicio.missing.addKeys')}
+                  </Link>
+                )}
+                {!item.ok && item.id === 'acceso-directo' && (
+                  <Button size="sm" variant="outline" className="mt-1" disabled={crearIcono.isPending}
+                    onClick={() => crearIcono.mutate()}>
+                    {t('inicio.missing.createShortcut')}
+                  </Button>
+                )}
+                {!item.ok && item.id === 'clave-labcron' && (
+                  <Button size="sm" variant="outline" className="mt-1" disabled={guardandoClave} onClick={() => {
+                    revisadaClaveInicial.current = true
+                    guardarClave()
+                  }}>
+                    {guardandoClave && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+                    {t('inicio.missing.saveKey')}
+                  </Button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

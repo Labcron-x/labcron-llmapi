@@ -1579,6 +1579,15 @@
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
+      "login": "로그인",
+      "loginOpened": "터미널이 열렸습니다. 로그인한 후 다시 확인하세요.",
+      "loginError": "로그인 터미널을 열 수 없습니다.",
+      "addKeys": "키 추가",
+      "createShortcut": "바로가기 만들기",
+      "shortcutError": "Labcron 바로가기를 만들 수 없습니다.",
+      "saveKey": "키 저장",
+      "keySaved": "오케스트레이터 키를 저장했습니다.",
+      "keyError": "오케스트레이터 키를 저장할 수 없습니다.",
       "title": "What is missing",
       "recheck": "Check again",
       "error": "Could not check the installation.",
@@ -1593,6 +1602,10 @@
       "copied": "Command copied."
     },
     "items": {
+      "accesoDirecto": {
+        "name": "Labcron 바로가기",
+        "fix": "바탕 화면과 시작 메뉴에 바로가기를 만듭니다."
+      },
       "git": {
         "name": "Git",
         "fix": "Install it with the installer or with: winget install Git.Git"
@@ -1631,15 +1644,15 @@
       },
       "loginClaude": {
         "name": "Claude sign-in",
-        "fix": "Open claude once in a terminal and sign in."
+        "fix": "열린 터미널에서 Claude에 로그인하세요."
       },
       "loginCodex": {
         "name": "Codex sign-in",
-        "fix": "Open a terminal and run: codex login"
+        "fix": "열린 터미널에서 Codex에 로그인하세요."
       },
       "claveLabcron": {
         "name": "Labcron key for the orchestrator",
-        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+        "fix": "대시보드에서 오케스트레이터용 통합 키를 저장합니다."
       },
       "keysProveedores": {
         "name": "Provider keys",

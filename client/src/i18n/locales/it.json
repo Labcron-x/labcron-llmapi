@@ -1579,6 +1579,15 @@
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
+      "login": "Accedi",
+      "loginOpened": "Si è aperto un terminale. Accedi, poi verifica di nuovo.",
+      "loginError": "Impossibile aprire il terminale per l’accesso.",
+      "addKeys": "Aggiungi chiavi",
+      "createShortcut": "Crea collegamento",
+      "shortcutError": "Impossibile creare il collegamento a Labcron.",
+      "saveKey": "Salva chiave",
+      "keySaved": "Chiave salvata per l’orchestratore.",
+      "keyError": "Impossibile salvare la chiave per l’orchestratore.",
       "title": "What is missing",
       "recheck": "Check again",
       "error": "Could not check the installation.",
@@ -1593,6 +1602,10 @@
       "copied": "Command copied."
     },
     "items": {
+      "accesoDirecto": {
+        "name": "Collegamento a Labcron",
+        "fix": "Crea un collegamento sul desktop e nel menu Start."
+      },
       "git": {
         "name": "Git",
         "fix": "Install it with the installer or with: winget install Git.Git"
@@ -1631,15 +1644,15 @@
       },
       "loginClaude": {
         "name": "Claude sign-in",
-        "fix": "Open claude once in a terminal and sign in."
+        "fix": "Accedi a Claude nel terminale che si apre."
       },
       "loginCodex": {
         "name": "Codex sign-in",
-        "fix": "Open a terminal and run: codex login"
+        "fix": "Accedi a Codex nel terminale che si apre."
       },
       "claveLabcron": {
         "name": "Labcron key for the orchestrator",
-        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+        "fix": "Il pannello salva la chiave unificata per l’orchestratore."
       },
       "keysProveedores": {
         "name": "Provider keys",

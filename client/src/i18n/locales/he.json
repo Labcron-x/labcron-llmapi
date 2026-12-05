@@ -1579,6 +1579,15 @@
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
+      "login": "כניסה",
+      "loginOpened": "נפתח מסוף. יש להיכנס ואז לבדוק שוב.",
+      "loginError": "לא ניתן היה לפתוח את מסוף הכניסה.",
+      "addKeys": "הוספת מפתחות",
+      "createShortcut": "יצירת קיצור דרך",
+      "shortcutError": "לא ניתן היה ליצור קיצור דרך ל־Labcron.",
+      "saveKey": "שמירת מפתח",
+      "keySaved": "המפתח נשמר עבור המתזמר.",
+      "keyError": "לא ניתן היה לשמור את מפתח המתזמר.",
       "title": "What is missing",
       "recheck": "Check again",
       "error": "Could not check the installation.",
@@ -1593,6 +1602,10 @@
       "copied": "Command copied."
     },
     "items": {
+      "accesoDirecto": {
+        "name": "קיצור דרך ל־Labcron",
+        "fix": "יצירת קיצור דרך בשולחן העבודה ובתפריט התחל."
+      },
       "git": {
         "name": "Git",
         "fix": "Install it with the installer or with: winget install Git.Git"
@@ -1631,15 +1644,15 @@
       },
       "loginClaude": {
         "name": "Claude sign-in",
-        "fix": "Open claude once in a terminal and sign in."
+        "fix": "יש להיכנס ל־Claude במסוף שנפתח."
       },
       "loginCodex": {
         "name": "Codex sign-in",
-        "fix": "Open a terminal and run: codex login"
+        "fix": "יש להיכנס ל־Codex במסוף שנפתח."
       },
       "claveLabcron": {
         "name": "Labcron key for the orchestrator",
-        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+        "fix": "לוח הבקרה שומר את המפתח המאוחד עבור המתזמר."
       },
       "keysProveedores": {
         "name": "Provider keys",
