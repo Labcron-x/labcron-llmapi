@@ -31,6 +31,7 @@
     "mcpHelp": "Agents connected to the Labcron MCP can analyze apps and binaries on this computer. It only answers requests made from this same computer.",
     "mcpDisabled": "The Labcron MCP is off: turn it on in Keys → Agent compatibility.",
     "mcpRunning": "Running",
+    "mcpOnDemand": "Labcron MCP ਨਾਲ ਜੁੜਿਆ ਕੋਈ ਏਜੰਟ ਜਦੋਂ REA ਦੇ ਟੂਲ ਮੰਗਦਾ ਹੈ, ਤਾਂ ਇਹ ਚਾਲੂ ਹੁੰਦਾ ਹੈ।",
     "mcpTools": "Tools",
     "mcpError": "Error",
     "mcpSaveError": "Could not save the MCP setting.",
