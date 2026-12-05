@@ -1,5 +1,8 @@
 // Provider catalog served by /api/model-config. Kept as a TS module (not a .json read at
 // runtime) so the desktop esbuild bundle and tsc output always include it.
+// A price [a, b] is a range. DeepSeek uses [off-peak, peak] (peak: Mon–Fri 01:00–04:00
+// and 06:00–10:00 UTC). OpenAI and xAI use [standard, long context].
+// Verified against the official pricing pages on 2026-12-05.
 export const catalog = [
   {
     "id": "openai",
@@ -9,13 +12,13 @@ export const catalog = [
     "models": [
       {
         "id": "gpt-6.2-sol",
-        "input": 2,
-        "output": 10
+        "input": [2, 4],
+        "output": [10, 15]
       },
       {
         "id": "gpt-6.2-astra",
-        "input": 8,
-        "output": 40
+        "input": [8, 16],
+        "output": [40, 60]
       }
     ]
   },
@@ -75,8 +78,8 @@ export const catalog = [
     "models": [
       {
         "id": "grok-4.7",
-        "input": 2,
-        "output": 6
+        "input": [2, 4],
+        "output": [6, 12]
       }
     ]
   },
