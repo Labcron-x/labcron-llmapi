@@ -35,7 +35,12 @@ export default function ReaPage() {
     queryKey: ['rea', 'status'],
     queryFn: () => apiFetch('/api/rea/status'),
     refetchInterval: ({ state: { data } }) =>
-      data && (data.build.running || (data.mcp.enabled && !data.mcp.running)) ? 2000 : false,
+      data &&
+      (data.build.running ||
+        (data.mcp.enabled && !data.mcp.running) ||
+        (data.mcp.enabled && data.mcp.running && data.mcp.tools === 0 && !data.mcp.error))
+        ? 2000
+        : false,
   })
 
   const reaStatus = status.data
