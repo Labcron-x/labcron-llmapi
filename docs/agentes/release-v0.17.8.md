@@ -1,0 +1,23 @@
+## REA module, failure reasons in Performance and retired Google models switched off / Módulo REA, motivos de fallo en Rendimiento y modelos retirados de Google apagados
+
+### What's changed
+- **REA module** (new, optional): [REA](https://github.com/morluto/rea) (*Reverse Engineer Anything*, MIT, by morluto) — a reverse-engineering CLI and MCP server — now ships in `vendor/rea`. The new **`/rea`** page shows its status, builds it (`npm run rea:build`), connects your agents to it, runs a quick analysis and turns on its tools (`rea__*`) inside Labcron's own `/mcp` server. The MCP switch is **off by default** and only answers local requests. Requires Node `^22.23.4 || ^24.22.1 || >=26.12.1`. Available on source installs only (not in Docker or the desktop app). Note: REA adds ~270 tools to the context of any agent you connect.
+- **Model profiles → Performance**: every row now says **why** it fails, under its success rate — e.g. "Overloaded 13 · Quota exhausted 7" — with the full breakdown on hover (quota exhausted, overloaded, timed out, retired model, key rejected, empty response, other).
+- **Retired models switch off for good**: when Google answers `404 … is no longer available to new users` on two distinct requests within an hour, the model is now disabled (in the model list too) and a catalog sync no longer turns it back on just because Google still lists it. You can still re-enable it by hand. Before, it stayed enabled and kept failing (e.g. `gemini-2.5-flash`, `gemini-2.5-flash-lite`).
+- **Price catalog** (`/config-modelos`): checked against the official pricing pages on 2026-12-05. GPT-6.2 Sol / Astra and Grok 4.7 now include their long-context tier (above 272K / from 200K input tokens), so the estimated cost in Performance is a min–max range.
+
+### Notes
+- No database migrations. The npm package `labcron` (CLI) is unchanged.
+- Update an existing install with `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh actualizar` (or `git pull && npm install && npm run build` and restart). If `/agents` → **Configure** says the Labcron CLI is unavailable on a source install, run `npm install` once: older installs still have the CLI linked under its previous name. Desktop installs update through the app or the installers below. Docker: `docker pull ghcr.io/labcron-x/freellmapi:latest`.
+
+---
+
+### Qué cambia
+- **Módulo REA** (nuevo, opcional): [REA](https://github.com/morluto/rea) (*Reverse Engineer Anything*, MIT, de morluto), una CLI y servidor MCP de ingeniería inversa, viene ahora en `vendor/rea`. La página nueva **`/rea`** muestra su estado, lo compila (`npm run rea:build`), conecta tus agentes, hace un análisis rápido y enciende sus herramientas (`rea__*`) dentro del propio `/mcp` de Labcron. El interruptor MCP viene **apagado** y solo responde a pedidos locales. Requiere Node `^22.23.4 || ^24.22.1 || >=26.12.1`. Solo en instalaciones desde el código fuente (no en Docker ni en la app de escritorio). Ojo: REA suma unas 270 herramientas al contexto de cada agente que conectes.
+- **Perfiles de modelos → Rendimiento**: cada fila dice ahora **por qué** falla, debajo de su tasa de éxito, por ejemplo "Saturado 13 · Cuota agotada 7", con el detalle completo al pasar el ratón (cuota agotada, saturado, tiempo agotado, modelo retirado, key rechazada, respuesta vacía, otro error).
+- **Los modelos retirados se apagan de verdad**: cuando Google responde `404 … is no longer available to new users` en dos solicitudes distintas dentro de una hora, el modelo queda desactivado (también en la lista de modelos) y la sincronización del catálogo ya no lo vuelve a encender solo porque Google lo siga listando. Se puede reactivar a mano. Antes seguía activo y fallaba una y otra vez (por ejemplo `gemini-2.5-flash` y `gemini-2.5-flash-lite`).
+- **Catálogo de precios** (`/config-modelos`): verificado contra las páginas oficiales el 2026-12-05. GPT-6.2 Sol / Astra y Grok 4.7 incluyen ahora su tramo de contexto largo (más de 272K / desde 200K tokens de entrada), así que el costo estimado en Rendimiento es un rango mínimo–máximo.
+
+### Notas
+- Sin migraciones de base de datos. El paquete npm `labcron` (CLI) no cambia.
+- Para actualizar una instalación existente: `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh actualizar` (o `git pull && npm install && npm run build` y reiniciar). Si en una instalación desde el código `/agents` → **Configurar** dice que la CLI de Labcron no está disponible, corre `npm install` una vez: las instalaciones anteriores tienen el CLI enlazado con su nombre viejo. Las instalaciones de escritorio se actualizan desde la app o con los instaladores de abajo. Docker: `docker pull ghcr.io/labcron-x/freellmapi:latest`.
