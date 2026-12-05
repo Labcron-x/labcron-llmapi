@@ -951,6 +951,15 @@
     "unchecked": "ungeprüft"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kontingent erschöpft",
+      "overloaded": "Überlastet",
+      "timeout": "Zeitüberschreitung",
+      "retired": "Modell eingestellt",
+      "auth": "Schlüssel abgelehnt",
+      "empty": "Leere Antwort",
+      "other": "Sonstiger Fehler"
+    },
     "title": "Analytik",
     "description": "Anforderungsvolumen, Latenz, Token-Nutzung und Fehler.",
     "range24h": "24h",

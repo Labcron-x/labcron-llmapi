@@ -951,6 +951,15 @@
     "unchecked": "aiṣayẹwo"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Ìpín lílò ti tán",
+      "overloaded": "Ẹrù iṣẹ́ pọ̀ jù",
+      "timeout": "Àkókò ti parí",
+      "retired": "A ti dá lílo àwòṣe dúró",
+      "auth": "A kọ kọ́kọ́rọ́ náà",
+      "empty": "Ìdáhùn òfo",
+      "other": "Àṣìṣe mìíràn"
+    },
     "title": "Atupale",
     "description": "Beere iwọn didun, idaduro, lilo ami ami, ati awọn ikuna.",
     "range24h": "wakati 24",

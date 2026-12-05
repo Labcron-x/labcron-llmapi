@@ -951,6 +951,15 @@
     "unchecked": "neoznačeno"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kvota je iscrpljena",
+      "overloaded": "Preopterećenje",
+      "timeout": "Istek vremena",
+      "retired": "Model povučen",
+      "auth": "Ključ odbijen",
+      "empty": "Prazan odgovor",
+      "other": "Druga pogreška"
+    },
     "title": "Analitika",
     "description": "Količina zahtjeva, latencija, korištenje tokena i kvarovi.",
     "range24h": "24h",

@@ -951,6 +951,15 @@
     "unchecked": "ያልተመረመረ"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "ኮታ አልቋል",
+      "overloaded": "ከመጠን በላይ ተጭኗል",
+      "timeout": "ጊዜው አልፏል",
+      "retired": "ሞዴሉ ከአገልግሎት ወጥቷል",
+      "auth": "ቁልፉ ውድቅ ተደርጓል",
+      "empty": "ባዶ ምላሽ",
+      "other": "ሌላ ስህተት"
+    },
     "title": "የአፈጻጸም",
     "description": "መጠን፣ መዘግየት፣ የማስመሰያ አጠቃቀም እና ውድቀቶችን ይጠይቁ።",
     "range24h": "24 ሰአት",

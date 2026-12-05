@@ -951,6 +951,15 @@
     "unchecked": "Ukontrolleret"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kvoten er opbrugt",
+      "overloaded": "Overbelastet",
+      "timeout": "Tidsgrænse overskredet",
+      "retired": "Modellen er udfaset",
+      "auth": "Nøglen blev afvist",
+      "empty": "Tomt svar",
+      "other": "Anden fejl"
+    },
     "title": "Analyse",
     "description": "Anmodningsvolumen, latenstid, tokenbrug og fejl.",
     "range24h": "24 timer",

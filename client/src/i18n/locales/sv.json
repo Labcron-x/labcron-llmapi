@@ -951,6 +951,15 @@
     "unchecked": "okontrollerat"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kvoten är förbrukad",
+      "overloaded": "Överbelastning",
+      "timeout": "Tidsgränsen överskreds",
+      "retired": "Modellen har fasats ut",
+      "auth": "Nyckeln nekades",
+      "empty": "Tomt svar",
+      "other": "Annat fel"
+    },
     "title": "Analys",
     "description": "Begäran, latens, tokenanvändning och fel.",
     "range24h": "24 timmar",

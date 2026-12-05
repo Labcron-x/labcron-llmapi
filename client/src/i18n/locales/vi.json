@@ -951,6 +951,15 @@
     "unchecked": "bỏ chọn"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Hết hạn mức",
+      "overloaded": "Quá tải",
+      "timeout": "Hết thời gian chờ",
+      "retired": "Mô hình đã ngừng cung cấp",
+      "auth": "Khóa bị từ chối",
+      "empty": "Phản hồi trống",
+      "other": "Lỗi khác"
+    },
     "title": "Phân tích",
     "description": "Khối lượng yêu cầu, độ trễ, mức sử dụng mã thông báo và lỗi.",
     "range24h": "24 giờ",

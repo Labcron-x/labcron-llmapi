@@ -951,6 +951,15 @@
     "unchecked": "sin comprobar"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Cuota agotada",
+      "overloaded": "Saturado",
+      "timeout": "Tiempo agotado",
+      "retired": "Modelo retirado",
+      "auth": "Key rechazada",
+      "empty": "Respuesta vacía",
+      "other": "Otro error"
+    },
     "title": "Analíticas",
     "description": "Volumen de solicitudes, latencia, consumo de tokens y fallos.",
     "range24h": "24 h",

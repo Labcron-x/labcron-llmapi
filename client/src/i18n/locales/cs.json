@@ -951,6 +951,15 @@
     "unchecked": "nekontrolované"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kvóta vyčerpána",
+      "overloaded": "Přetížení",
+      "timeout": "Vypršel časový limit",
+      "retired": "Model vyřazen",
+      "auth": "Klíč odmítnut",
+      "empty": "Prázdná odpověď",
+      "other": "Jiná chyba"
+    },
     "title": "Analytika",
     "description": "Objem požadavků, latence, využití tokenů a selhání.",
     "range24h": "24h",

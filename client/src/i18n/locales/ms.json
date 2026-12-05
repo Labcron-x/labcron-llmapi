@@ -951,6 +951,15 @@
     "unchecked": "tidak diperiksa"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kuota habis",
+      "overloaded": "Beban berlebihan",
+      "timeout": "Masa tamat",
+      "retired": "Model ditamatkan",
+      "auth": "Kunci ditolak",
+      "empty": "Respons kosong",
+      "other": "Ralat lain"
+    },
     "title": "Analitik",
     "description": "Permintaan volum, latensi, penggunaan token, dan kegagalan.",
     "range24h": "24 jam",

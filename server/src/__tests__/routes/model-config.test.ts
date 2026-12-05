@@ -54,15 +54,28 @@ it('reads dated performance by provider, served model and key without counting t
     const url = `http://127.0.0.1:${port}/api/model-config/performance`;
     const headers = { Authorization: `Bearer ${mintDashboardToken()}` };
     const insert = db.prepare(`
-      INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms, created_at, served_model)
-      VALUES ('groq', 'llama-3.1-8b-instant', ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms, created_at, served_model, error)
+      VALUES ('groq', 'llama-3.1-8b-instant', ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    insert.run(null, 'success', 1, 1, 40, '2026-10-03 23:59:59', null);
-    insert.run(1, 'error', 100, 0, 500, '2026-10-04 00:00:00', null);
-    const terminal = insert.run(2, 'success', 1_000_000, 500_000, 900, '2026-10-04 00:00:01', 'llama-3.3-70b-versatile');
-    insert.run(2, 'success', 500, 100, 220, '2026-10-04 23:59:59', 'llama-3.3-70b-versatile');
-    insert.run(2, 'canceled', 0, 0, 200, '2026-10-04 10:00:00', null);
-    insert.run(2, 'success', 1, 1, 60, '2026-10-05 00:00:00', null);
+    insert.run(null, 'success', 1, 1, 40, '2026-10-03 23:59:59', null, null);
+    insert.run(1, 'error', 100, 0, 500, '2026-10-04 00:00:00', null, null);
+    for (const error of [
+      'API error 429: Resource has been exhausted',
+      'You exceeded your current quota',
+      'API error 503: This model is currently experiencing high demand',
+      'The operation was aborted (google, chat, 60s)',
+      'fallback time budget expired',
+      'API error 404: This model is no longer available',
+      'API error 401: Invalid API key',
+      'empty completion',
+      'Unexpected upstream response',
+    ]) {
+      insert.run(1, 'error', 0, 0, 500, '2026-10-04 00:00:00', null, error);
+    }
+    const terminal = insert.run(2, 'success', 1_000_000, 500_000, 900, '2026-10-04 00:00:01', 'llama-3.3-70b-versatile', null);
+    insert.run(2, 'success', 500, 100, 220, '2026-10-04 23:59:59', 'llama-3.3-70b-versatile', 'empty completion');
+    insert.run(2, 'canceled', 0, 0, 200, '2026-10-04 10:00:00', null, 'fallback time budget expired');
+    insert.run(1, 'error', 1, 1, 60, '2026-10-05 00:00:00', null, 'empty completion');
     db.prepare(`
       INSERT INTO request_attempts (request_id, ordinal, platform, model_id, key_ordinal, outcome, duration_ms)
       VALUES (?, 0, 'groq', 'llama-3.1-8b-instant', 1, 'timeout', 500),
@@ -80,12 +93,14 @@ it('reads dated performance by provider, served model and key without counting t
     expect(groups).toEqual(expect.arrayContaining([
       {
         platform: 'groq', modelId: 'llama-3.1-8b-instant', keyId: 1,
-        price: { input: 0.02, output: 0.03 }, successes: 0, failures: 1,
+        price: { input: 0.02, output: 0.03 }, successes: 0, failures: 10,
+        failureReasons: { quota: 2, overloaded: 1, timeout: 2, retired: 1, auth: 1, empty: 1, other: 2 },
         inputTokens: 100, outputTokens: 0, latencies: [],
       },
       {
         platform: 'groq', modelId: 'llama-3.3-70b-versatile', keyId: 2,
         price: { input: 0.10, output: 0.32 }, successes: 2, failures: 0,
+        failureReasons: {},
         inputTokens: 1_000_500, outputTokens: 500_100, latencies: expect.arrayContaining([[130, 1], [220, 1]]),
       },
     ]));

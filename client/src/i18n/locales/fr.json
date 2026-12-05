@@ -951,6 +951,15 @@
     "unchecked": "non vérifié"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Quota épuisé",
+      "overloaded": "Surcharge",
+      "timeout": "Délai dépassé",
+      "retired": "Modèle retiré",
+      "auth": "Clé rejetée",
+      "empty": "Réponse vide",
+      "other": "Autre erreur"
+    },
     "title": "Analytique",
     "description": "Volume de requêtes, latence, consommation de tokens et échecs.",
     "range24h": "24 h",

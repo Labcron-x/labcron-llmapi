@@ -951,6 +951,15 @@
     "unchecked": "haijadhibitiwa"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kiwango cha matumizi kimefikiwa",
+      "overloaded": "Mzigo kupita kiasi",
+      "timeout": "Muda umeisha",
+      "retired": "Modeli imeondolewa",
+      "auth": "Ufunguo umekataliwa",
+      "empty": "Jibu tupu",
+      "other": "Hitilafu nyingine"
+    },
     "title": "Uchanganuzi",
     "description": "Omba kiasi, muda wa kusubiri, matumizi ya tokeni na kushindwa.",
     "range24h": "24h",

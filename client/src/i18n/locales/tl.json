@@ -951,6 +951,15 @@
     "unchecked": "hindi napigilan"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Ubos na ang quota",
+      "overloaded": "Sobrang dami ng kahilingan",
+      "timeout": "Lumampas sa takdang oras",
+      "retired": "Itinigil ang modelo",
+      "auth": "Tinanggihan ang key",
+      "empty": "Walang laman ang tugon",
+      "other": "Ibang error"
+    },
     "title": "Analitika",
     "description": "Volume ng kahilingan, latency, paggamit ng token, at mga pagkabigo.",
     "range24h": "24h",

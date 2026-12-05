@@ -951,6 +951,15 @@
     "unchecked": "niezaznaczone"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Limit wyczerpany",
+      "overloaded": "Przeciążenie",
+      "timeout": "Przekroczono czas oczekiwania",
+      "retired": "Model wycofany",
+      "auth": "Klucz odrzucony",
+      "empty": "Pusta odpowiedź",
+      "other": "Inny błąd"
+    },
     "title": "Analityka",
     "description": "Żądaj liczby, opóźnień, użycia tokenu i błędów.",
     "range24h": "24h",

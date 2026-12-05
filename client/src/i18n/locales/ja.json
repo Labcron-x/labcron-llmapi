@@ -951,6 +951,15 @@
     "unchecked": "チェックされていない"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "クォータを使い切りました",
+      "overloaded": "過負荷",
+      "timeout": "タイムアウト",
+      "retired": "モデル提供終了",
+      "auth": "キーが拒否されました",
+      "empty": "空の応答",
+      "other": "その他のエラー"
+    },
     "title": "分析",
     "description": "リクエストの量、レイテンシ、トークンの使用量、および失敗。",
     "range24h": "24時間",

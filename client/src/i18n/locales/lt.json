@@ -951,6 +951,15 @@
     "unchecked": "nekontroliuojama"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kvota išnaudota",
+      "overloaded": "Perkrova",
+      "timeout": "Baigėsi laukimo laikas",
+      "retired": "Modelis nebeteikiamas",
+      "auth": "Raktas atmestas",
+      "empty": "Tuščias atsakymas",
+      "other": "Kita klaida"
+    },
     "title": "Analizė",
     "description": "Užklauskite tūrio, delsos, žetonų naudojimo ir gedimų.",
     "range24h": "24 val.",

@@ -951,6 +951,15 @@
     "unchecked": "não verificado"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Cota esgotada",
+      "overloaded": "Sobrecarga",
+      "timeout": "Tempo limite excedido",
+      "retired": "Modelo descontinuado",
+      "auth": "Chave rejeitada",
+      "empty": "Resposta vazia",
+      "other": "Outro erro"
+    },
     "title": "Análises",
     "description": "Volume de solicitações, latência, consumo de tokens e falhas.",
     "range24h": "24 h",

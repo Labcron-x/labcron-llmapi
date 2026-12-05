@@ -2,6 +2,10 @@ import { Router } from 'express';
 import { catalog } from '../data/proveedores-catalogo.js';
 import { getDb } from '../db/index.js';
 import { MODEL_PRICING } from '../db/model-pricing.js';
+import {
+  isDailyQuotaExhaustedError, isHedgeAbortError, isKeyAuthError, isModelNotFoundError,
+  isRateLimitSignal, isTimeoutErrorText,
+} from '../lib/error-classify.js';
 
 export const modelConfigRouter = Router();
 
@@ -38,9 +42,25 @@ interface RequestSample {
   modelId: string;
   keyId: number | null;
   status: 'success' | 'error';
+  error: string | null;
   inputTokens: number;
   outputTokens: number;
   latencyMs: number | null;
+}
+
+type FailureReason = 'quota' | 'overloaded' | 'timeout' | 'retired' | 'auth' | 'empty' | 'other';
+
+function failureReason(message: string | null): FailureReason {
+  if (!message) return 'other';
+  const error = { message };
+  const text = message.toLowerCase();
+  if (isRateLimitSignal(error) || isDailyQuotaExhaustedError(error) || text.includes('resource has been exhausted')) return 'quota';
+  if (isKeyAuthError(error)) return 'auth';
+  if (isTimeoutErrorText(message) || isHedgeAbortError(error)) return 'timeout';
+  if (isModelNotFoundError(error) || text.includes('is no longer available')) return 'retired';
+  if (text.includes('empty completion')) return 'empty';
+  if (/\b503\b|overloaded|currently experiencing high demand/.test(text)) return 'overloaded';
+  return 'other';
 }
 
 interface PerformanceGroup {
@@ -50,6 +70,7 @@ interface PerformanceGroup {
   price: { input: number; output: number } | null;
   successes: number;
   failures: number;
+  failureReasons: Partial<Record<FailureReason, number>>;
   inputTokens: number;
   outputTokens: number;
   latencies: Map<number, number>;
@@ -66,7 +87,7 @@ modelConfigRouter.get('/performance', (req, res) => {
   // successful hop's duration when available so retries don't slow its score.
   const samples = getDb().prepare(`
     SELECT r.platform, COALESCE(NULLIF(r.served_model, ''), r.model_id) AS modelId,
-           r.key_id AS keyId, r.status, r.input_tokens AS inputTokens, r.output_tokens AS outputTokens,
+           r.key_id AS keyId, r.status, r.error, r.input_tokens AS inputTokens, r.output_tokens AS outputTokens,
            CASE WHEN r.status = 'success' THEN COALESCE((
              SELECT a.duration_ms FROM request_attempts a
              WHERE a.request_id = r.id AND a.outcome = 'ok'
@@ -78,18 +99,22 @@ modelConfigRouter.get('/performance', (req, res) => {
   `).all(`${from} 00:00:00`, `${to} 23:59:59.999`) as RequestSample[];
 
   const groups = new Map<string, PerformanceGroup>();
-  for (const { platform, modelId, keyId, status, inputTokens, outputTokens, latencyMs } of samples) {
+  for (const { platform, modelId, keyId, status, error, inputTokens, outputTokens, latencyMs } of samples) {
     const id = JSON.stringify([platform, modelId, keyId]);
     let group = groups.get(id);
     if (!group) {
       group = {
         platform, modelId, keyId, price: modelPrices.get(`${platform}:${modelId}`) ?? null,
-        successes: 0, failures: 0, inputTokens: 0, outputTokens: 0, latencies: new Map(),
+        successes: 0, failures: 0, failureReasons: {}, inputTokens: 0, outputTokens: 0, latencies: new Map(),
       };
       groups.set(id, group);
     }
     group.successes += Number(status === 'success');
-    group.failures += Number(status === 'error');
+    if (status === 'error') {
+      group.failures += 1;
+      const reason = failureReason(error);
+      group.failureReasons[reason] = (group.failureReasons[reason] ?? 0) + 1;
+    }
     group.inputTokens += inputTokens;
     group.outputTokens += outputTokens;
     if (latencyMs != null && latencyMs >= 0) {
