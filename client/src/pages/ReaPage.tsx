@@ -34,7 +34,8 @@ export default function ReaPage() {
   const status = useQuery<ReaStatus>({
     queryKey: ['rea', 'status'],
     queryFn: () => apiFetch('/api/rea/status'),
-    refetchInterval: (query) => (query.state.data?.build.running ? 2000 : false),
+    refetchInterval: ({ state: { data } }) =>
+      data && (data.build.running || (data.mcp.enabled && !data.mcp.running)) ? 2000 : false,
   })
 
   const reaStatus = status.data
@@ -294,11 +295,14 @@ export default function ReaPage() {
                   <Link to="/keys" className="underline">{t('rea.mcpDisabled')}</Link>
                 </p>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">
-                {t('rea.mcpRunning')}: {reaStatus.mcp.running ? t('rea.yes') : t('rea.no')} ·{' '}
-                {t('rea.mcpTools')}: {reaStatus.mcp.tools}
-                {reaStatus.mcp.error ? <> · {t('rea.mcpError')}: {reaStatus.mcp.error}</> : null}
-              </p>
+              {mcp.data?.enabled && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {reaStatus.mcp.running ? (
+                    <>{t('rea.mcpRunning')}: {t('rea.yes')} · {t('rea.mcpTools')}: {reaStatus.mcp.tools}</>
+                  ) : t('rea.mcpOnDemand')}
+                  {reaStatus.mcp.error ? <> · {t('rea.mcpError')}: {reaStatus.mcp.error}</> : null}
+                </p>
+              )}
             </section>
 
             <section className="rounded-xl border p-4">

@@ -138,3 +138,45 @@ it('shows only the not-included notice when vendored is false', async () => {
   expect(container.textContent).not.toContain('Build REA')
   expect(container.textContent).not.toContain('Quick analysis')
 })
+
+it('refreshes MCP status after toggling and while waiting for an agent', async () => {
+  let enabled = false
+  let running = false
+  mocked.mockImplementation(async (path: string, options?: RequestInit) => {
+    if (path === '/api/rea/status') {
+      return status({ mcp: { ...status().mcp, enabled, running, tools: running ? 274 : 0 } })
+    }
+    if (path === '/api/rea/mcp') {
+      if (options?.method === 'PUT') enabled = JSON.parse(String(options.body)).enabled
+      return { enabled }
+    }
+    if (path === '/api/rea/agents') return []
+    throw new Error(`unexpected ${path}`)
+  })
+
+  await mount()
+
+  const toggle = container.querySelector<HTMLElement>('[role="switch"]')!
+  const statusRequests = () => mocked.mock.calls.filter(([path]) => path === '/api/rea/status').length
+  expect(statusRequests()).toBe(1)
+
+  await act(async () => { toggle.click() })
+  await flush()
+  expect(statusRequests()).toBe(2)
+  expect(container.textContent).toContain(
+    'Starts when an agent connected to the Labcron MCP requests its tools',
+  )
+
+  running = true
+  await act(async () => {
+    await vi.waitFor(() => expect(statusRequests()).toBeGreaterThan(2), { timeout: 3000 })
+  })
+  await flush()
+  expect(container.textContent).toContain('Running: Yes · Tools: 274')
+
+  const requestsBeforeDisabling = statusRequests()
+  await act(async () => { toggle.click() })
+  await flush()
+  expect(statusRequests()).toBeGreaterThan(requestsBeforeDisabling)
+  expect(container.textContent).not.toContain('Running: Yes')
+})

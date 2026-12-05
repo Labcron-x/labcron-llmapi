@@ -26,6 +26,7 @@ import {
   reaUpstream,
   repoRoot,
 } from './rea-core.js';
+import { stopReaMcp } from './rea-mcp.js';
 
 const MAX_LOG_TAIL = 4000;
 const MAX_OUTPUT_BYTES = 20 * 1024 * 1024;
@@ -440,6 +441,7 @@ export function getReaMcpSetting(): ReaMcpSetting {
 
 export function setReaMcpEnabled(enabled: boolean): ReaMcpSetting {
   setSetting(REA_MCP_SETTING, enabled ? '1' : '0');
+  if (!enabled) stopReaMcp();
   return { enabled };
 }
 

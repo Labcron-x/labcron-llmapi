@@ -31,6 +31,7 @@
     "mcpHelp": "Los agentes conectados al MCP de Labcron podrán analizar apps y binarios de este equipo. Solo responde a pedidos hechos desde este mismo equipo.",
     "mcpDisabled": "El MCP de Labcron está apagado: actívalo en Keys → Compatibilidad de agentes.",
     "mcpRunning": "En ejecución",
+    "mcpOnDemand": "Se inicia cuando un agente conectado al MCP de Labcron pida sus herramientas",
     "mcpTools": "Herramientas",
     "mcpError": "Error",
     "mcpSaveError": "No se pudo guardar el ajuste del MCP.",
