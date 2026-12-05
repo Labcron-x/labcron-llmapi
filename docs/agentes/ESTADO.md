@@ -63,7 +63,7 @@
 | T42 | Rendimiento: motivo de los fallos por fila (cuota, saturado, tiempo, retirado, key, vacío) bajo la tasa de éxito | codex | @high | Hecha (integrada en main, sin push; panel recompilado). Visto: Google "40 % · Saturado 13 · Cuota agotada 7"; detalle en el title suma los 33 fallos. 6144 + 588 pruebas OK (model-profiles.test.tsx sigue inestable con carga) |
 | T43 | /rea: apagar el interruptor MCP detiene el proceso de REA al momento; estado "se inicia con el primer pedido" y relectura tras cambiar | codex | @medium | Hecha (integrada en main; router reiniciado). Probada: al apagar, el proceso de REA se detuvo al instante; encendido sin correr dice "Se inicia cuando un agente…". 6151 + 590 pruebas OK. Quedó el contador en 0 tras arrancar → T45 |
 | T44 | README (es y en): lo nuevo de v0.17.x (Perfiles y Rendimiento, alta de keys guiada, modelos retirados, /orquestador, /agents Configurar, Vercel y MegaNova, /rea) | codex → agy → opencode (codex sin créditos, agy sin cuota) | opencode/big-pickle | Hecha (integrada en main): README.md y README.en.md con Perfiles y Rendimiento, alta de keys guiada, modelos retirados, /orquestador, /agents, Vercel y MegaNova, /rea (Node exacto). Detalle: el diálogo "Escribe BORRAR" está fijo en español, sin i18n |
-| T45 | /rea: seguir consultando el estado mientras REA corre con 0 herramientas (quedaba "Sí · Herramientas: 0") | opencode | por defecto | En curso |
+| T45 | /rea: seguir consultando el estado mientras REA corre con 0 herramientas (quedaba "Sí · Herramientas: 0") | opencode | por defecto | Hecha (integrada en main): visto en /rea "En ejecución: Sí · Herramientas: 274" sin recargar; 591 pruebas del cliente OK |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
