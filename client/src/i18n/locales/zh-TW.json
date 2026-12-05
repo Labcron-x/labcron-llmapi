@@ -1579,6 +1579,15 @@
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
+      "login": "登入",
+      "loginOpened": "終端機已開啟。請登入後重新檢查。",
+      "loginError": "無法開啟登入用的終端機。",
+      "addKeys": "新增金鑰",
+      "createShortcut": "建立捷徑",
+      "shortcutError": "無法建立 Labcron 捷徑。",
+      "saveKey": "儲存金鑰",
+      "keySaved": "已儲存協調工具的金鑰。",
+      "keyError": "無法儲存協調工具的金鑰。",
       "title": "What is missing",
       "recheck": "Check again",
       "error": "Could not check the installation.",
@@ -1593,6 +1602,10 @@
       "copied": "Command copied."
     },
     "items": {
+      "accesoDirecto": {
+        "name": "Labcron 捷徑",
+        "fix": "在桌面和開始功能表中建立捷徑。"
+      },
       "git": {
         "name": "Git",
         "fix": "Install it with the installer or with: winget install Git.Git"
@@ -1631,15 +1644,15 @@
       },
       "loginClaude": {
         "name": "Claude sign-in",
-        "fix": "Open claude once in a terminal and sign in."
+        "fix": "請在開啟的終端機中登入 Claude。"
       },
       "loginCodex": {
         "name": "Codex sign-in",
-        "fix": "Open a terminal and run: codex login"
+        "fix": "請在開啟的終端機中登入 Codex。"
       },
       "claveLabcron": {
         "name": "Labcron key for the orchestrator",
-        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+        "fix": "控制台會為協調工具儲存統一金鑰。"
       },
       "keysProveedores": {
         "name": "Provider keys",

@@ -1579,6 +1579,15 @@
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
+      "login": "Đăng nhập",
+      "loginOpened": "Cửa sổ dòng lệnh đã mở. Hãy đăng nhập rồi kiểm tra lại.",
+      "loginError": "Không thể mở cửa sổ dòng lệnh để đăng nhập.",
+      "addKeys": "Thêm khóa",
+      "createShortcut": "Tạo lối tắt",
+      "shortcutError": "Không thể tạo lối tắt Labcron.",
+      "saveKey": "Lưu khóa",
+      "keySaved": "Đã lưu khóa cho bộ điều phối.",
+      "keyError": "Không thể lưu khóa cho bộ điều phối.",
       "title": "What is missing",
       "recheck": "Check again",
       "error": "Could not check the installation.",
@@ -1593,6 +1602,10 @@
       "copied": "Command copied."
     },
     "items": {
+      "accesoDirecto": {
+        "name": "Lối tắt Labcron",
+        "fix": "Tạo lối tắt trên màn hình nền và trong menu Bắt đầu."
+      },
       "git": {
         "name": "Git",
         "fix": "Install it with the installer or with: winget install Git.Git"
@@ -1631,15 +1644,15 @@
       },
       "loginClaude": {
         "name": "Claude sign-in",
-        "fix": "Open claude once in a terminal and sign in."
+        "fix": "Đăng nhập vào Claude trong cửa sổ dòng lệnh vừa mở."
       },
       "loginCodex": {
         "name": "Codex sign-in",
-        "fix": "Open a terminal and run: codex login"
+        "fix": "Đăng nhập vào Codex trong cửa sổ dòng lệnh vừa mở."
       },
       "claveLabcron": {
         "name": "Labcron key for the orchestrator",
-        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+        "fix": "Bảng điều khiển lưu khóa hợp nhất cho bộ điều phối."
       },
       "keysProveedores": {
         "name": "Provider keys",

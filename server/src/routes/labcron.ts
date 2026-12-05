@@ -9,7 +9,9 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
 import { leerLimitesClaude, leerLimitesCodex } from '../lib/orquestador-limites.js';
-import { estadoInstalacion, abrirInstalador, rutaInstalador } from '../lib/instalacion.js';
+import {
+  abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
+} from '../lib/instalacion.js';
 import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizaciones.js';
 import { guardarPrioridad, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
 import { abrirTerminal, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
@@ -422,12 +424,7 @@ labcronRouter.post('/codex-nuevo', async (req: Request, res: Response) => {
     const carpeta = typeof cwd === 'string' && proyectosOrquestador(home).includes(cwd) ? cwd : home;
     const ruta = rutaPerfil(req, 'codex');
     const args = argumentosCodex(ruta?.url ?? routerUrl(req), ruta?.modelo ?? 'auto:smart');
-    const child = lanzarCodex(args, carpeta, ruta?.clave ?? getUnifiedApiKey());
-    const usaLanzador = process.platform === 'win32' || process.platform === 'darwin';
-    const lanzamiento = once(child, usaLanzador ? 'exit' : 'spawn');
-    child.unref();
-    const [code] = await lanzamiento;
-    if (usaLanzador && code !== 0) throw new Error('Falló el lanzador de terminal.');
+    await esperarTerminal(lanzarTerminal('codex', args, carpeta, ruta?.clave ?? getUnifiedApiKey()));
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: { message: 'No se pudo abrir la terminal de Codex.' } });
@@ -466,25 +463,38 @@ labcronRouter.post('/codex-continue', async (req: Request, res: Response) => {
 
 function abrirCodexAnterior(sessionId: string, cwd: string, conCadena: boolean, url: string) {
   const args = argumentosCodex(url, conCadena ? 'auto:codex-primero' : 'auto:smart', sessionId);
-  lanzarCodex(args, cwd, getUnifiedApiKey()).unref();
+  lanzarTerminal('codex', args, cwd, getUnifiedApiKey()).unref();
 }
 
-function lanzarCodex(args: string[], cwd: string, clave: string) {
-  const env = { ...process.env, LABCRON_KEY: clave };
+function lanzarTerminal(agente: Proveedor, args: string[], cwd: string, clave?: string) {
+  const env = { ...process.env, ...(clave !== undefined && { LABCRON_KEY: clave }) };
   const options = { cwd, env, detached: true, stdio: 'ignore' as const };
+  const comando = [agente, ...args].join(' ');
   if (process.platform === 'win32') {
     const cmd = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe');
-    return spawn(cmd, ['/d', '/c', 'start', '"Labcron Codex"', 'cmd', '/d', '/k', ['codex', ...args].join(' ')], {
+    return spawn(cmd, ['/d', '/c', 'start', agente === 'codex' ? '"Labcron Codex"' : '"Labcron Claude"', 'cmd', '/d', '/k', comando], {
       ...options, env: { ...env, NoDefaultCurrentDirectoryInExePath: '1' }, windowsVerbatimArguments: true,
     });
   }
   if (process.platform === 'darwin') {
+    if (clave === undefined) {
+      const script = 'tell application "Terminal" to do script ("cd " & quoted form of (system attribute "LABCRON_LOGIN_HOME") & " && ' + comando + '")';
+      return spawn('osascript', ['-e', script], { ...options, env: { ...env, LABCRON_LOGIN_HOME: cwd } });
+    }
     const citarSh = (arg: string) => "'" + arg.replaceAll("'", "'\\''") + "'";
-    const script = `cd ${citarSh(cwd)} && LABCRON_KEY=${citarSh(clave)} ${['codex', ...args].map(citarSh).join(' ')}`;
+    const script = `cd ${citarSh(cwd)} && LABCRON_KEY=${citarSh(clave)} ${[agente, ...args].map(citarSh).join(' ')}`;
     const linea = '/bin/sh -c ' + citarSh(script);
     return spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(linea)}`], options);
   }
-  return spawn('x-terminal-emulator', ['-e', 'codex', ...args], options);
+  return spawn('x-terminal-emulator', ['-e', agente, ...args], options);
+}
+
+async function esperarTerminal(child: ReturnType<typeof spawn>) {
+  const usaLanzador = process.platform === 'win32' || process.platform === 'darwin';
+  const lanzamiento = once(child, usaLanzador ? 'exit' : 'spawn');
+  child.unref();
+  const [code] = await lanzamiento;
+  if (usaLanzador && code !== 0) throw new Error('Falló el lanzador de terminal.');
 }
 
 labcronRouter.get('/instalacion', (req: Request, res: Response) => {
@@ -493,6 +503,60 @@ labcronRouter.get('/instalacion', (req: Request, res: Response) => {
     return;
   }
   res.json(estadoInstalacion(os.homedir()));
+});
+
+labcronRouter.post('/instalacion/clave', (req, res) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede guardar desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  try {
+    const archivos = guardarClaveLabcron(os.homedir());
+    res.json({ ok: true, archivos });
+  } catch {
+    res.status(500).json({ error: { message: 'No se pudo guardar la clave para el orquestador.' } });
+  }
+});
+
+labcronRouter.post('/instalacion/acceso-directo', async (req, res) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede crear desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  if (process.platform !== 'win32') {
+    res.status(400).json({ error: { message: 'El ícono Labcron solo está disponible en Windows.' } });
+    return;
+  }
+  const home = os.homedir();
+  const lanzador = rutaLanzador(home);
+  if (!esArchivo(lanzador)) {
+    res.status(404).json({ error: { message: 'Falta el orquestador: usa «Completar instalación».' } });
+    return;
+  }
+  try {
+    await crearAccesoDirecto(home, lanzador);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: { message: 'No se pudo crear el ícono Labcron.' } });
+  }
+});
+
+labcronRouter.post('/instalacion/login', async (req, res) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede abrir desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  const agente: unknown = req.body?.agente;
+  if (agente !== 'claude' && agente !== 'codex') {
+    res.status(400).json({ error: { message: 'Agente inválido.' } });
+    return;
+  }
+  try {
+    await esperarTerminal(lanzarTerminal(agente, agente === 'codex' ? ['login'] : [], os.homedir()));
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: { message: 'No se pudo abrir la terminal.' } });
+  }
 });
 
 labcronRouter.post('/instalacion/completar', async (req: Request, res: Response) => {

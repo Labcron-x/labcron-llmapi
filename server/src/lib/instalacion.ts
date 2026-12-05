@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { parseEnv } from 'node:util';
-import { getDb } from '../db/index.js';
+import { getDb, getUnifiedApiKey } from '../db/index.js';
 import { getAllProviders } from '../providers/index.js';
 
 export type ItemInstalacion = { id: string; ok: boolean; detalle?: string };
@@ -13,8 +14,11 @@ export type EstadoInstalacion = { items: ItemInstalacion[]; instalador: boolean 
 
 const configPath = (home: string) => path.join(home, '.config', 'orquestar-agentes', 'config');
 const codexHome = (home: string) => process.env.CODEX_HOME || path.join(home, '.codex');
+const skillCodex = (home: string) => path.join(codexHome(home), 'skills', 'orquestar-codex', 'SKILL.md');
+const skillOrquestador = (home: string) => path.join(home, '.claude', 'skills', 'orquestar-agentes');
 export const rutaInstalador = (home = os.homedir()) =>
-  path.join(home, '.claude', 'skills', 'orquestar-agentes', 'instalar.ps1');
+  path.join(skillOrquestador(home), 'instalar.ps1');
+export const rutaLanzador = (home: string) => path.join(skillOrquestador(home), 'scripts', 'lanzador.ps1');
 
 export function esArchivo(file: string): boolean {
   try { return fs.statSync(file).isFile(); } catch { return false; }
@@ -91,9 +95,57 @@ function loginClaude(home: string): boolean {
 }
 
 function claveLabcronConfigurada(home: string): boolean {
+  let guardada: string | undefined;
   try {
-    return !!parseEnv(fs.readFileSync(configPath(home), 'utf8')).LABCRON_KEY?.trim();
+    guardada = parseEnv(fs.readFileSync(configPath(home), 'utf8').replace(/^\uFEFF/, '')).LABCRON_KEY;
   } catch { return false; }
+  if (!guardada?.trim()) return false;
+  try { return guardada === getUnifiedApiKey(); } catch { return true; }
+}
+
+export function guardarClaveLabcron(home: string): number {
+  const clave = getUnifiedApiKey();
+  const archivos = [configPath(home)];
+  // Guarda la copia opcional primero para que se pueda reintentar si falla.
+  if (esArchivo(skillCodex(home))) archivos.unshift(path.join(home, '.config', 'orquestar-codex', 'config'));
+  for (const archivo of archivos) {
+    let config = '';
+    try { config = fs.readFileSync(archivo, 'latin1'); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    const bom = config.startsWith('\xef\xbb\xbf') ? config.slice(0, 3) : '';
+    config = config.slice(bom.length);
+    const linea = `LABCRON_KEY="${clave}"`;
+    const asignacion = /^([ \t]*(?:export[ \t]+)?)LABCRON_KEY[ \t]*=[^\r\n]*/gm;
+    const salto = config.match(/\r?\n/)?.[0] ?? '\n';
+    const actualizada = asignacion.test(config)
+      ? config.replace(asignacion, (_, prefijo: string) => prefijo + linea)
+      : config + (config && !config.endsWith('\n') ? salto : '') + linea + salto;
+    fs.mkdirSync(path.dirname(archivo), { recursive: true, mode: 0o700 });
+    const temporal = `${archivo}.${randomUUID()}.tmp`;
+    const fd = fs.openSync(temporal, 'wx', 0o600);
+    try {
+      try {
+        if (process.platform !== 'win32') fs.fchmodSync(fd, 0o600);
+        fs.writeFileSync(fd, bom + actualizada, 'latin1');
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.renameSync(temporal, archivo);
+    } catch (error) {
+      fs.rmSync(temporal, { force: true });
+      throw error;
+    }
+  }
+  return archivos.length;
+}
+
+function tieneAccesoDirecto(home: string): boolean {
+  const { APPDATA, OneDrive } = process.env;
+  const carpetas = [path.join(home, 'Desktop')];
+  if (APPDATA) carpetas.push(path.join(APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
+  if (OneDrive) carpetas.push(path.join(OneDrive, 'Desktop'), path.join(OneDrive, 'Escritorio'));
+  return carpetas.some(carpeta => esArchivo(path.join(carpeta, 'Labcron.lnk')));
 }
 
 // Keys activas de proveedores que piden key (los gratis sin key, como Kilo, no cuentan).
@@ -117,32 +169,64 @@ export function estadoInstalacion(home = os.homedir()): EstadoInstalacion {
     exe('codex', buscarEjecutable('codex', home)),
     exe('opencode', buscarEjecutable('opencode', home)),
     exe('gemini', buscarEjecutable('gemini', home)),
-    { id: 'skill-orquestador', ok: esArchivo(path.join(home, '.claude', 'skills', 'orquestar-agentes', 'SKILL.md')) },
-    { id: 'skill-codex', ok: esArchivo(path.join(codexHome(home), 'skills', 'orquestar-codex', 'SKILL.md')) },
+    { id: 'skill-orquestador', ok: esArchivo(path.join(skillOrquestador(home), 'SKILL.md')) },
+    { id: 'skill-codex', ok: esArchivo(skillCodex(home)) },
     { id: 'login-claude', ok: loginClaude(home) },
     { id: 'login-codex', ok: esArchivo(path.join(codexHome(home), 'auth.json')) },
     { id: 'clave-labcron', ok: claveLabcronConfigurada(home) },
     { id: 'keys-proveedores', ok: keys > 0, detalle: String(keys) },
     { id: 'carpeta-proyectos', ok: esDirectorio(path.join(home, 'proyectos')) },
   ];
+  if (process.platform === 'win32') items.push({ id: 'acceso-directo', ok: tieneAccesoDirecto(home) });
   return { items, instalador: process.platform === 'win32' && esArchivo(rutaInstalador(home)) };
+}
+
+const rutaPowerShell = () => path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+
+function ejecutarPowerShell(powershell: string, comando: string, env: Record<string, string>, error: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', comando], {
+      env: { ...process.env, ...env },
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.once('error', reject);
+    child.once('exit', code => code === 0 ? resolve() : reject(new Error(error)));
+  });
 }
 
 // Abre una ventana visible de PowerShell con el instalador. El comando es constante: la ruta viaja como valor
 // de entorno, igual que launchAgent del escritorio, nunca dentro del texto que PowerShell interpreta.
 // `actualizar` agrega el parámetro fijo -Actualizar (solo actualiza lo que ya está instalado).
 export function abrirInstalador(ruta: string, { actualizar = false } = {}): Promise<void> {
-  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows','System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const powershell = rutaPowerShell();
   const comando = "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:LABCRON_PS "
     + "-ArgumentList (@('-NoProfile','-ExecutionPolicy','Bypass','-File',('\"' + $env:LABCRON_INSTALADOR + '\"'))"
     + (actualizar ? " + @('-Actualizar')" : '') + ') -WindowStyle Normal';
-  return new Promise((resolve, reject) => {
-    const child = spawn(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', comando], {
-      env: { ...process.env, LABCRON_PS: powershell, LABCRON_INSTALADOR: ruta },
-      stdio: 'ignore',
-      windowsHide: true,
-    });
-    child.once('error', reject);
-    child.once('exit', code => code === 0 ? resolve() : reject(new Error('No se pudo abrir el instalador.')));
-  });
+  return ejecutarPowerShell(powershell, comando, { LABCRON_PS: powershell, LABCRON_INSTALADOR: ruta },
+    'No se pudo abrir el instalador.');
+}
+
+export function crearAccesoDirecto(home: string, lanzador: string): Promise<void> {
+  const powershell = rutaPowerShell();
+  const comando = `
+$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+foreach ($ubicacion in @('Desktop', 'Programs')) {
+  $carpeta = [Environment]::GetFolderPath($ubicacion)
+  [void][IO.Directory]::CreateDirectory($carpeta)
+  $acceso = $shell.CreateShortcut((Join-Path -Path $carpeta -ChildPath 'Labcron.lnk'))
+  $acceso.TargetPath = $env:LABCRON_PS
+  $acceso.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' + [char]34 + $env:LABCRON_LANZADOR + [char]34
+  $acceso.WorkingDirectory = $env:LABCRON_HOME
+  if (Test-Path -LiteralPath $env:LABCRON_ICONO -PathType Leaf) { $acceso.IconLocation = $env:LABCRON_ICONO + ',0' }
+  $acceso.Description = 'Labcron: abre Claude, Codex y el router Labcron LLM'
+  $acceso.Save()
+}`;
+  return ejecutarPowerShell(powershell, comando, {
+    LABCRON_PS: powershell,
+    LABCRON_LANZADOR: lanzador,
+    LABCRON_HOME: home,
+    LABCRON_ICONO: path.join(skillOrquestador(home), 'assets', 'labcron.ico'),
+  }, 'No se pudo crear el ícono Labcron.');
 }

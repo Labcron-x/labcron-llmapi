@@ -1579,6 +1579,15 @@
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
+      "login": "साइन इन करें",
+      "loginOpened": "टर्मिनल खुल गया है। साइन इन करें, फिर दोबारा जाँचें।",
+      "loginError": "साइन इन के लिए टर्मिनल नहीं खुल सका।",
+      "addKeys": "कुंजियाँ जोड़ें",
+      "createShortcut": "शॉर्टकट बनाएँ",
+      "shortcutError": "Labcron का शॉर्टकट नहीं बन सका।",
+      "saveKey": "कुंजी सहेजें",
+      "keySaved": "ऑर्केस्ट्रेटर के लिए कुंजी सहेज दी गई है।",
+      "keyError": "ऑर्केस्ट्रेटर की कुंजी नहीं सहेजी जा सकी।",
       "title": "What is missing",
       "recheck": "Check again",
       "error": "Could not check the installation.",
@@ -1593,6 +1602,10 @@
       "copied": "Command copied."
     },
     "items": {
+      "accesoDirecto": {
+        "name": "Labcron का शॉर्टकट",
+        "fix": "डेस्कटॉप और स्टार्ट मेनू में शॉर्टकट बनाएँ।"
+      },
       "git": {
         "name": "Git",
         "fix": "Install it with the installer or with: winget install Git.Git"
@@ -1631,15 +1644,15 @@
       },
       "loginClaude": {
         "name": "Claude sign-in",
-        "fix": "Open claude once in a terminal and sign in."
+        "fix": "खुले हुए टर्मिनल में Claude में साइन इन करें।"
       },
       "loginCodex": {
         "name": "Codex sign-in",
-        "fix": "Open a terminal and run: codex login"
+        "fix": "खुले हुए टर्मिनल में Codex में साइन इन करें।"
       },
       "claveLabcron": {
         "name": "Labcron key for the orchestrator",
-        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+        "fix": "डैशबोर्ड ऑर्केस्ट्रेटर के लिए एकीकृत कुंजी सहेजता है।"
       },
       "keysProveedores": {
         "name": "Provider keys",

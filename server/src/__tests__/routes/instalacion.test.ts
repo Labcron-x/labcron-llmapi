@@ -16,6 +16,8 @@ vi.mock('node:child_process', async (original) => ({
 
 const claveSecreta = 'freellmapi-secreto-t46';
 const plataforma = Object.getOwnPropertyDescriptor(process, 'platform')!;
+const configClaude = '.config/orquestar-agentes/config';
+const configCodex = '.config/orquestar-codex/config';
 let home: string;
 let server: Server;
 let base: string;
@@ -35,7 +37,11 @@ function usarPlataforma(valor: NodeJS.Platform) {
 }
 
 const pedir = (ruta: string, init: RequestInit = {}, externa = false) =>
-  fetch(base + ruta, { ...init, headers: { ...(externa && { 'X-Test-Remote': '1' }) } });
+  fetch(base + ruta, { ...init, headers: { ...init.headers, ...(externa && { 'X-Test-Remote': '1' }) } });
+
+const post = (ruta: string, body?: object, externa = false) => pedir('/instalacion/' + ruta, {
+  method: 'POST', ...(body && { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+}, externa);
 
 const estado = (items: Respuesta['items'], id: string) => items.find(item => item.id === id);
 
@@ -44,14 +50,20 @@ beforeEach(async () => {
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE api_keys (id INTEGER PRIMARY KEY, platform TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1);
   `);
+  getDb().prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('unified_api_key', claveSecreta);
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'instalacion-t46-'));
   vi.spyOn(os, 'homedir').mockReturnValue(home);
   vi.stubEnv('CODEX_HOME', path.join(home, '.codex'));
+  vi.stubEnv('APPDATA', path.join(home, 'AppData'));
+  vi.stubEnv('OneDrive', path.join(home, 'OneDrive'));
   salida = 0;
   vi.mocked(spawn).mockReset();
   vi.mocked(spawn).mockImplementation(() => {
     const child = Object.assign(new EventEmitter(), { unref: vi.fn() });
-    queueMicrotask(() => child.emit('exit', salida));
+    queueMicrotask(() => {
+      child.emit('spawn');
+      child.emit('exit', salida);
+    });
     return child as unknown as ReturnType<typeof spawn>;
   });
   const app = express();
@@ -77,6 +89,7 @@ afterEach(async () => {
 
 describe('GET /instalacion', () => {
   it('lista los items en orden y calcula cada uno desde el HOME sin devolver la clave', async () => {
+    usarPlataforma('linux');
     guardar('.claude/skills/orquestar-agentes/SKILL.md', '# skill');
     guardar('.codex/auth.json', '{"tokens":"no-se-lee"}');
     guardar('.claude.json', JSON.stringify({ oauthAccount: { emailAddress: 'persona@example.com' } }));
@@ -115,6 +128,37 @@ describe('GET /instalacion', () => {
     expect(estado(items, 'keys-proveedores')).toEqual({ id: 'keys-proveedores', ok: false, detalle: '0' });
   });
 
+  it('marca la clave anterior como faltante al regenerar la clave unificada', async () => {
+    guardar(configClaude, `LABCRON_KEY="${claveSecreta}"\n`);
+    getDb().prepare('UPDATE settings SET value = ? WHERE key = ?').run('labcron-nueva', 'unified_api_key');
+    const { items } = await (await pedir('/instalacion')).json() as Respuesta;
+    expect(estado(items, 'clave-labcron')?.ok).toBe(false);
+  });
+
+  it('acepta una clave local no vacía cuando la base no devuelve la clave', async () => {
+    guardar(configClaude, 'LABCRON_KEY="local"\n');
+    getDb().prepare('DELETE FROM settings WHERE key = ?').run('unified_api_key');
+    const { items } = await (await pedir('/instalacion')).json() as Respuesta;
+    expect(estado(items, 'clave-labcron')?.ok).toBe(true);
+  });
+
+  it.each([
+    'Desktop/Labcron.lnk',
+    'AppData/Microsoft/Windows/Start Menu/Programs/Labcron.lnk',
+    'OneDrive/Desktop/Labcron.lnk',
+    'OneDrive/Escritorio/Labcron.lnk',
+  ])('reconoce el ícono en %s solo en Windows', async ruta => {
+    usarPlataforma('win32');
+    const sinIcono = await (await pedir('/instalacion')).json() as Respuesta;
+    expect(estado(sinIcono.items, 'acceso-directo')?.ok).toBe(false);
+    guardar(ruta);
+    const conIcono = await (await pedir('/instalacion')).json() as Respuesta;
+    expect(estado(conIcono.items, 'acceso-directo')?.ok).toBe(true);
+    usarPlataforma('linux');
+    const fueraDeWindows = await (await pedir('/instalacion')).json() as Respuesta;
+    expect(estado(fueraDeWindows.items, 'acceso-directo')).toBeUndefined();
+  });
+
   it('cuenta el instalador solo en Windows y si el archivo existe', async () => {
     usarPlataforma('win32');
     expect(((await (await pedir('/instalacion')).json()) as Respuesta).instalador).toBe(false);
@@ -126,6 +170,93 @@ describe('GET /instalacion', () => {
 
   it('rechaza pedidos desde otra computadora', async () => {
     expect((await pedir('/instalacion', {}, true)).status).toBe(403);
+  });
+});
+
+describe('POST /instalacion/clave', () => {
+  it('crea las dos configs si existe el skill bajo CODEX_HOME y omite la clave en la respuesta', async () => {
+    vi.stubEnv('CODEX_HOME', path.join(home, 'codex-alternativo'));
+    guardar('codex-alternativo/skills/orquestar-codex/SKILL.md');
+    const res = await post('clave', { clave: 'valor-del-cuerpo', ruta: 'otra-config' });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('{"ok":true,"archivos":2}');
+    for (const config of [configClaude, configCodex]) {
+      const archivo = path.join(home, config);
+      expect(fs.readFileSync(archivo, 'utf8')).toBe(`LABCRON_KEY="${claveSecreta}"\n`);
+      if (process.platform !== 'win32') expect(fs.statSync(archivo).mode & 0o777).toBe(0o600);
+    }
+    expect(fs.existsSync(path.join(home, 'otra-config'))).toBe(false);
+  });
+
+  it('reemplaza la clave sin alterar las demás líneas ni crear la config de Codex sin su skill', async () => {
+    const archivo = guardar(configClaude, '\uFEFF# Configuración\r\nORQ_PRIORIDAD="codex"\r\nLABCRON_KEY="anterior"\r\n# fin');
+    const contenido = `\uFEFF# Configuración\r\nORQ_PRIORIDAD="codex"\r\nLABCRON_KEY="${claveSecreta}"\r\n# fin`;
+    for (let i = 0; i < 2; i++) {
+      const res = await post('clave');
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true, archivos: 1 });
+      expect(fs.readFileSync(archivo, 'utf8')).toBe(contenido);
+    }
+    expect(fs.existsSync(path.join(home, configCodex))).toBe(false);
+  });
+
+  it('rechaza orígenes remotos antes de escribir', async () => {
+    expect((await post('clave', undefined, true)).status).toBe(403);
+    expect(fs.existsSync(path.join(home, configClaude))).toBe(false);
+  });
+});
+
+describe('POST /instalacion/acceso-directo', () => {
+  it('rechaza orígenes remotos y plataformas distintas de Windows', async () => {
+    usarPlataforma('linux');
+    expect((await post('acceso-directo', undefined, true)).status).toBe(403);
+    expect((await post('acceso-directo')).status).toBe(400);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('requiere el lanzador del orquestador', async () => {
+    usarPlataforma('win32');
+    const res = await post('acceso-directo', { ruta: 'otro.ps1' });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { message: 'Falta el orquestador: usa «Completar instalación».' } });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('pide a PowerShell crear los dos accesos con las rutas en el entorno', async () => {
+    usarPlataforma('win32');
+    const lanzador = guardar('.claude/skills/orquestar-agentes/scripts/lanzador.ps1');
+    const icono = guardar('.claude/skills/orquestar-agentes/assets/labcron.ico');
+    const res = await post('acceso-directo', { comando: 'otro-comando' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    const [archivo, args, opciones] = vi.mocked(spawn).mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }];
+    const comando = args.at(-1);
+    expect(comando).toContain("@('Desktop', 'Programs')");
+    expect(comando).toContain('WScript.Shell');
+    expect(comando).toContain('Labcron.lnk');
+    expect(comando).not.toContain(home);
+    expect(comando).not.toContain('otro-comando');
+    expect(opciones.env).toMatchObject({
+      LABCRON_PS: archivo, LABCRON_LANZADOR: lanzador, LABCRON_HOME: home, LABCRON_ICONO: icono,
+    });
+  });
+});
+
+describe('POST /instalacion/login', () => {
+  it('rechaza orígenes remotos y agentes inválidos', async () => {
+    expect((await post('login', { agente: 'claude' }, true)).status).toBe(403);
+    expect((await post('login', { agente: 'gemini' })).status).toBe(400);
+    expect((await post('login')).status).toBe(400);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it.each([['claude', 'claude'], ['codex', 'codex login']])('abre %s en una terminal en el HOME', async (agente, comando) => {
+    usarPlataforma('win32');
+    const res = await post('login', { agente, cwd: 'otra-carpeta', comando: 'otro-comando' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(spawn).toHaveBeenCalledWith(expect.stringMatching(/cmd\.exe$/),
+      ['/d', '/c', 'start', expect.any(String), 'cmd', '/d', '/k', comando], expect.objectContaining({ cwd: home, detached: true }));
   });
 });
 

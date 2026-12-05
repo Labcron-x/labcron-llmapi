@@ -1579,6 +1579,15 @@
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
+      "login": "Oturum aç",
+      "loginOpened": "Bir terminal açıldı. Oturum açın ve tekrar kontrol edin.",
+      "loginError": "Oturum açma terminali açılamadı.",
+      "addKeys": "Anahtar ekle",
+      "createShortcut": "Kısayol oluştur",
+      "shortcutError": "Labcron kısayolu oluşturulamadı.",
+      "saveKey": "Anahtarı kaydet",
+      "keySaved": "Anahtar orkestratör için kaydedildi.",
+      "keyError": "Orkestratör anahtarı kaydedilemedi.",
       "title": "What is missing",
       "recheck": "Check again",
       "error": "Could not check the installation.",
@@ -1593,6 +1602,10 @@
       "copied": "Command copied."
     },
     "items": {
+      "accesoDirecto": {
+        "name": "Labcron kısayolu",
+        "fix": "Masaüstünde ve Başlat menüsünde bir kısayol oluşturun."
+      },
       "git": {
         "name": "Git",
         "fix": "Install it with the installer or with: winget install Git.Git"
@@ -1631,15 +1644,15 @@
       },
       "loginClaude": {
         "name": "Claude sign-in",
-        "fix": "Open claude once in a terminal and sign in."
+        "fix": "Açılan terminalde Claude oturumunu açın."
       },
       "loginCodex": {
         "name": "Codex sign-in",
-        "fix": "Open a terminal and run: codex login"
+        "fix": "Açılan terminalde Codex oturumunu açın."
       },
       "claveLabcron": {
         "name": "Labcron key for the orchestrator",
-        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+        "fix": "Panel, birleşik anahtarı orkestratör için kaydeder."
       },
       "keysProveedores": {
         "name": "Provider keys",

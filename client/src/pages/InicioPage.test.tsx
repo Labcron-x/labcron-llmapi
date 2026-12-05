@@ -1,19 +1,24 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { act } from 'react'
+import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nProvider } from '@/i18n'
 import { apiFetch } from '@/lib/api'
+import { toast } from '@/lib/toast'
 import InicioPage, { COMANDO_INSTALAR } from './InicioPage'
 
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn(), API_BASE: '', getToken: () => null }))
 vi.mock('@/components/inicio-actualizaciones', () => ({ InicioActualizaciones: () => null }))
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mocked = vi.mocked(apiFetch)
 const ids = ['git', 'git-bash', 'node', 'claude', 'codex', 'opencode', 'gemini', 'skill-orquestador', 'skill-codex',
-  'login-claude', 'login-codex', 'clave-labcron', 'keys-proveedores', 'carpeta-proyectos']
+  'login-claude', 'login-codex', 'clave-labcron', 'keys-proveedores', 'carpeta-proyectos', 'acceso-directo']
 
 function instalacion(faltan: string[], instalador: boolean) {
   return {
@@ -34,6 +39,8 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   mocked.mockReset()
+  vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.error).mockClear()
   vi.stubGlobal('fetch', vi.fn(async () => new Response(
     JSON.stringify({ carpetas: ['C:\\Users\\cliente\\proyectos\\tienda'], puedeAbrir: true }),
     { headers: { 'Content-Type': 'application/json', 'X-Orquestador-Codex-Api': 'false' } },
@@ -53,13 +60,15 @@ async function flush() {
 async function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   act(() => root.render(
-    <QueryClientProvider client={client}>
-      <I18nProvider initialLocale="en">
-        <MemoryRouter>
-          <InicioPage />
-        </MemoryRouter>
-      </I18nProvider>
-    </QueryClientProvider>,
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        <I18nProvider initialLocale="en">
+          <MemoryRouter>
+            <InicioPage />
+          </MemoryRouter>
+        </I18nProvider>
+      </QueryClientProvider>
+    </StrictMode>,
   ))
   await flush()
 }
@@ -97,7 +106,7 @@ it('muestra qué hacer con lo que falta y abre el instalador', async () => {
   await mount()
 
   expect(container.textContent).toContain('Codex sign-in')
-  expect(container.textContent).toContain('codex login')
+  expect(container.textContent).toContain('Sign in to Codex in the terminal that opens.')
   expect(container.textContent).toContain('Add free keys in Keys.')
   expect(container.textContent).not.toContain('All set.')
   expect(container.textContent).not.toContain(COMANDO_INSTALAR)
@@ -116,4 +125,111 @@ it('sin instalador muestra el comando para copiar en vez del botón', async () =
   expect(boton('Install what is missing')).toBeUndefined()
   expect(container.textContent).toContain(COMANDO_INSTALAR)
   expect(boton('Copy')).toBeTruthy()
+})
+
+it('ofrece las acciones de sesión, keys e ícono y vuelve a revisar al crear el ícono', async () => {
+  const pendientes = ['login-claude', 'login-codex', 'keys-proveedores']
+  let iconoCreado = false
+  mocked.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/labcron/instalacion') return instalacion(iconoCreado ? pendientes : [...pendientes, 'acceso-directo'], true)
+    if (ruta === '/api/labcron/instalacion/login') return { ok: true }
+    if (ruta === '/api/labcron/instalacion/acceso-directo') {
+      iconoCreado = true
+      return { ok: true }
+    }
+    throw new Error(`inesperado ${ruta}`)
+  })
+  await mount()
+
+  const login = [...container.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Sign in')
+  expect(login).toHaveLength(2)
+  for (const [i, agente] of ['claude', 'codex'].entries()) {
+    await act(async () => login[i].click())
+    await flush()
+    expect(mocked).toHaveBeenCalledWith('/api/labcron/instalacion/login', {
+      method: 'POST', body: JSON.stringify({ agente }),
+    })
+  }
+  expect(toast.success).toHaveBeenCalledWith('A terminal opened. Sign in, then check again.')
+  const keys = [...container.querySelectorAll('a')].find(a => a.textContent === 'Add keys')
+  expect(keys?.getAttribute('href')).toBe('/keys')
+  await act(async () => boton('Create shortcut')!.click())
+  await flush()
+  expect(mocked).toHaveBeenCalledWith('/api/labcron/instalacion/acceso-directo', { method: 'POST' })
+  expect(boton('Create shortcut')).toBeUndefined()
+})
+
+it('muestra el mensaje del servidor si falla la creación del ícono', async () => {
+  const mensaje = 'Falta el orquestador: usa «Completar instalación».'
+  mocked.mockImplementation(async ruta => {
+    if (ruta === '/api/labcron/instalacion') return instalacion(['acceso-directo'], false)
+    throw new Error(mensaje)
+  })
+  await mount()
+  await act(async () => boton('Create shortcut')!.click())
+  await flush()
+  expect(toast.error).toHaveBeenCalledWith(mensaje)
+  expect(boton('Create shortcut')?.disabled).toBe(false)
+})
+
+it('guarda la clave una sola vez al cargar y consulta el estado de nuevo', async () => {
+  let guardada = false
+  mocked.mockImplementation(async ruta => {
+    if (ruta === '/api/labcron/instalacion') return instalacion(guardada ? [] : ['clave-labcron'], true)
+    if (ruta === '/api/labcron/instalacion/clave') {
+      guardada = true
+      return { ok: true, archivos: 1 }
+    }
+    throw new Error(`inesperado ${ruta}`)
+  })
+  await mount()
+
+  const guardados = () => mocked.mock.calls.filter(([ruta]) => ruta === '/api/labcron/instalacion/clave')
+  expect(guardados()).toEqual([['/api/labcron/instalacion/clave', { method: 'POST' }]])
+  expect(toast.success).toHaveBeenCalledWith('Key saved for the orchestrator.')
+  expect(container.textContent).toContain('All set.')
+  expect(boton('Save key')).toBeUndefined()
+  guardada = false
+  await act(async () => boton('Check again')!.click())
+  await flush()
+  expect(guardados()).toHaveLength(1)
+  expect(boton('Save key')?.disabled).toBe(false)
+})
+
+it('si falla el guardado automático permite un reintento manual', async () => {
+  let guardados = 0
+  mocked.mockImplementation(async ruta => {
+    if (ruta === '/api/labcron/instalacion') return instalacion(guardados < 2 ? ['clave-labcron'] : [], true)
+    if (ruta === '/api/labcron/instalacion/clave') {
+      if (++guardados === 1) throw new Error('No se pudo guardar')
+      return { ok: true, archivos: 1 }
+    }
+    throw new Error(`inesperado ${ruta}`)
+  })
+  await mount()
+  expect(guardados).toBe(1)
+  expect(toast.error).toHaveBeenCalledWith('Could not save the orchestrator key.')
+  expect(boton('Save key')?.disabled).toBe(false)
+  await act(async () => boton('Save key')!.click())
+  await flush()
+  expect(guardados).toBe(2)
+  expect(boton('Save key')).toBeUndefined()
+})
+
+it('incluye los textos nuevos de Inicio en los 60 idiomas', () => {
+  const directorio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../i18n/locales')
+  const idiomas = readdirSync(directorio).filter(nombre => nombre.endsWith('.json'))
+  const claves = [
+    'missing.login', 'missing.loginOpened', 'missing.loginError', 'missing.addKeys', 'missing.createShortcut',
+    'missing.shortcutError', 'missing.saveKey', 'missing.keySaved', 'missing.keyError',
+    'items.accesoDirecto.name', 'items.accesoDirecto.fix',
+  ]
+  expect(idiomas).toHaveLength(60)
+  for (const idioma of idiomas) {
+    const { inicio } = JSON.parse(readFileSync(path.join(directorio, idioma), 'utf8'))
+    for (const clave of claves) {
+      const texto = clave.split('.').reduce((nodo, parte) => nodo?.[parte], inicio)
+      expect(typeof texto === 'string' && texto.trim().length > 0, `${idioma}: inicio.${clave}`).toBe(true)
+    }
+  }
 })
