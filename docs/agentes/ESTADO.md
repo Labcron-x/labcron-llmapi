@@ -29,7 +29,7 @@
 | T08 | Documentación: ejemplos de clave `labcron-` | opencode → gemini-cli → codex | opencode/big-pickle | Hecha |
 | T09 | Volver a mostrar "Inicio rápido" en /agents con `npx labcron` (revierte T01) | Claude (git revert) | - | Hecha |
 | T10 | Orquestador: medidores de límite (Claude y Codex) y botones para abrir orquestador en terminal nueva | codex | @high | Hecha (integrada; panel y servidor recompilados, router reiniciado) |
-| T11 | Panel /config-modelos: catálogo de proveedores (OpenAI, Claude, DeepSeek, Grok, Kimi, GLM, Gemini) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados; copia de data en ~/labcron-backup-20261201-0948). Pendiente: verificar precios/modelos del catálogo y probar una plantilla real |
+| T11 | Panel /config-modelos: catálogo de proveedores (OpenAI, Claude, DeepSeek, Grok, Kimi, GLM, Gemini) | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados; copia de data en ~/labcron-backup-20261201-0948). Precios verificados 2026-12-05 por codex: todo OK salvo el tramo de contexto largo de OpenAI y Grok (→ T40). La prueba de plantilla ya no aplica (T13 quitó esa pantalla); probado con la key de Google: gemini-3.1-flash-lite responde y Rendimiento calcula su costo exacto. gemini-4-hydrogen no está en el catálogo del router (404). Google retira gemini-3.1-flash-lite el 2027-05-07 (reemplazo gemini-3.5-flash-lite 0.30/2.50) |
 | T12 | Perfiles de modelos: renombrar módulo, editor de perfiles según mis providers y bloque por persona | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados; ruta /perfiles-modelos) |
 | T13 | Perfiles de modelos: pestaña Rendimiento por empresa; se quita la pestaña Proveedores | codex | @high | Hecha (integrada en main, sin push; panel y router recompilados/reiniciados) |
 | T14 | Tope de gasto por key y autoajuste con costo | codex | @high | Opcional: solo con aprobación explícita (toca el núcleo del router) |
@@ -58,6 +58,9 @@
 | T37 | Herramientas `rea__*` en el /mcp de Labcron (proxy a `rea mcp`; apagado por defecto, solo pedidos locales) | codex → Claude | @high | Hecha (integrada; Claude arregló el contrato `nodeSatisfies(">=18")` y el plazo de arranque de 60 s; reporte escrito por Claude) |
 | T38 | Página REA en el panel (/rea): estado, compilar, agentes, MCP y análisis rápido; 60 idiomas | agy (sin cuota) → gemini-cli (503) → opencode | opencode/deepseek-v4.1-flash-free | Hecha (integrada en main, sin push; panel recompilado) |
 | T39 | REA compilable en Windows: `rea:update` usa la última etiqueta publicada (y arregla `tar` en Windows), `rea:build` restaura el módulo nativo del paquete npm de la misma versión (SHA-256), análisis a 15 min | codex | @high | Hecha (integrada en main, sin push; copia fijada en rea-agents-7.0.0 `fc6867c5`, compilada y probada) |
+| T40 | Catálogo /config-modelos: OpenAI y Grok con tramo de contexto largo (`[normal, largo]`) y comentario de rangos | codex | @low | Hecha (integrada en main, sin push; 6144 pruebas del servidor OK; falta recompilar y reiniciar el router) |
+| T41 | Router: los modelos que el proveedor da por retirados (404 "no longer available to new users", gemini-2.5-flash/-lite) no se apagan solos | codex | @high | En curso |
+| T42 | Rendimiento: motivo de los fallos por fila (cuota, saturado, tiempo, retirado, key, vacío) bajo la tasa de éxito | codex | @high | En curso |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
