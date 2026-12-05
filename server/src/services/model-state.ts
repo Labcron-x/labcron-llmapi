@@ -154,14 +154,19 @@ export function isCatalogManagedModel(row: { platform: string; key_id?: number |
 //   'upstream_eol' — the provider reported it permanently gone (410 / end of
 //                   life, issue #634). The row SURVIVES and is only disabled,
 //                   so the dashboard can show "retired upstream" instead of
-//                   silently losing the model, and so a later catalog that
-//                   still lists it can lift the retirement.
+//                   silently losing the model. A later catalog can lift a
+//                   retirement unless availability depends on the account.
 export type CatalogTombstoneSource = 'user' | 'upstream_eol';
 
 export interface CatalogModelTombstone {
   source: CatalogTombstoneSource;
   reason: string | null;
   createdAt: string;
+}
+
+/** Google's model list can include models the configured account cannot use. */
+export function isAccountScopedRetirement(platform: string, reason: string | null | undefined): boolean {
+  return platform === 'google' && /^Google API error 404:.*\bno longer available\b/i.test(reason ?? '');
 }
 
 export function getCatalogModelTombstone(
@@ -222,9 +227,8 @@ export function recordCatalogModelTombstone(
  * Auto-disable a catalog model the provider reports as permanently retired
  * (issue #634). Deliberately NOT a delete: the row stays visible in the
  * dashboard, tagged with the upstream wording, and the user can flip it back on
- * if they disagree. Turning off the chain entries (and the active profile's
- * copy) is exactly what the dashboard's own switch does, so the router stops
- * picking it while an explicitly-requested model id still resolves.
+ * if they disagree. An account-scoped retirement also disables the model
+ * itself, so the router and the model listing honor the local account's access.
  *
  * Returns true when this call performed the retirement (false when it was
  * already retired, or the user had deleted the model outright).
@@ -236,18 +240,21 @@ export function retireCatalogModelUpstream(
   modelId: string,
   reason: string,
 ): boolean {
-  const existing = getCatalogModelTombstone(db, 'chat', platform, modelId);
-  if (existing) return false;
-  recordCatalogModelTombstone(db, 'chat', platform, modelId, { source: 'upstream_eol', reason });
-  db.prepare('UPDATE fallback_config SET enabled = 0 WHERE model_db_id = ?').run(modelDbId);
-  db.prepare('UPDATE profile_models SET enabled = 0 WHERE model_db_id = ?').run(modelDbId);
-  return true;
+  return db.transaction(() => {
+    if (getCatalogModelTombstone(db, 'chat', platform, modelId)) return false;
+    recordCatalogModelTombstone(db, 'chat', platform, modelId, { source: 'upstream_eol', reason });
+    if (isAccountScopedRetirement(platform, reason)) {
+      db.prepare('UPDATE models SET enabled = 0 WHERE id = ?').run(modelDbId);
+    }
+    db.prepare('UPDATE fallback_config SET enabled = 0 WHERE model_db_id = ?').run(modelDbId);
+    db.prepare('UPDATE profile_models SET enabled = 0 WHERE model_db_id = ?').run(modelDbId);
+    return true;
+  })();
 }
 
 /**
- * Lift an upstream retirement: a catalog that still lists the model — and lists
- * it enabled — is newer and better evidence than one provider's 404. Returns
- * true when a retirement was actually lifted.
+ * Lift an upstream retirement after new catalog evidence or an explicit user
+ * enable. Returns true when a retirement was actually lifted.
  */
 export function reinstateUpstreamRetiredCatalogModel(
   db: Db,
@@ -285,6 +292,12 @@ export function upsertModelOverrides(
 ): StoredOverrides {
   const cleaned = cleanPatch(patch);
   if (Object.keys(cleaned).length === 0) return {};
+  if (cleaned.enabled === true && platform === 'google') {
+    const tombstone = getCatalogModelTombstone(db, 'chat', platform, modelId);
+    if (tombstone?.source === 'upstream_eol' && isAccountScopedRetirement(platform, tombstone.reason)) {
+      reinstateUpstreamRetiredCatalogModel(db, platform, modelId);
+    }
+  }
   const existing = db
     .prepare('SELECT overrides_json FROM model_overrides WHERE platform = ? AND model_id = ?')
     .get(platform, modelId) as { overrides_json: string } | undefined;
@@ -370,6 +383,12 @@ export function applyModelOverrides(
   modelId: string,
 ): boolean {
   const overrides = getModelOverrides(db, platform, modelId);
+  if (overrides.enabled === true && platform === 'google') {
+    const tombstone = getCatalogModelTombstone(db, 'chat', platform, modelId);
+    if (tombstone?.source === 'upstream_eol' && isAccountScopedRetirement(platform, tombstone.reason)) {
+      delete overrides.enabled;
+    }
+  }
   const keys = (Object.keys(overrides) as Array<keyof ModelOverridePatch>).filter(k => k in OVERRIDE_COLUMNS);
   if (keys.length === 0) return false;
 

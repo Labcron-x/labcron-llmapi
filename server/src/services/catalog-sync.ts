@@ -14,6 +14,8 @@ import {
   refreshModelOverrideBaselines,
   applyModelOverrides,
   deleteTombstonedCatalogModels,
+  getCatalogModelTombstone,
+  isAccountScopedRetirement,
   isCatalogModelTombstoned,
   reinstateUpstreamRetiredCatalogModel,
 } from './model-state.js';
@@ -672,15 +674,13 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
         counts.skippedUnknownPlatform++;
         continue;
       }
-      if (isCatalogModelTombstoned(db, 'chat', m.platform, m.modelId)) continue;
-      // A model auto-retired from a 410/end-of-life response (#634) is disabled,
-      // not deleted. A catalog that STILL lists it — and lists it enabled — is
-      // newer evidence than that one provider response, so lift the retirement.
-      // Only for a catalog we have not applied yet: `reapplyCachedCatalog`
-      // replays the snapshot the retirement already came after, so replaying it
-      // back would clear every retirement on the next boot, however fresh the
-      // provider's 410 was.
-      if (m.enabled && newEvidence) reinstateUpstreamRetiredCatalogModel(db, m.platform, m.modelId);
+      const tombstone = getCatalogModelTombstone(db, 'chat', m.platform, m.modelId);
+      if (tombstone?.source === 'user') continue;
+      const accountRetired = isAccountScopedRetirement(m.platform, tombstone?.reason);
+      // Only a fresh catalog can lift a retirement, and its listing cannot
+      // establish that the configured account regained access.
+      const catalogEnabled = m.enabled && !accountRetired;
+      if (catalogEnabled && newEvidence && tombstone) reinstateUpstreamRetiredCatalogModel(db, m.platform, m.modelId);
       inCatalog.add(`${m.platform}:${m.modelId}`);
 
       const row = selectModel.get(m.platform, m.modelId) as
@@ -714,13 +714,13 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
       };
       if (row) {
         // Catalog disable wins (dead upstream); local disable also wins.
-        const enabled = m.enabled ? row.enabled : 0;
+        const enabled = catalogEnabled ? row.enabled : 0;
         updateModel.run({ ...fields, id: row.id, enabled });
         refreshModelOverrideBaselines(db, m.platform, m.modelId);
         applyModelOverrides(db, m.platform, m.modelId);
         counts.updated++;
       } else {
-        insertModel.run({ ...fields, platform: m.platform, modelId: m.modelId, enabled: m.enabled ? 1 : 0 });
+        insertModel.run({ ...fields, platform: m.platform, modelId: m.modelId, enabled: catalogEnabled ? 1 : 0 });
         refreshModelOverrideBaselines(db, m.platform, m.modelId);
         applyModelOverrides(db, m.platform, m.modelId);
         counts.inserted++;
@@ -971,6 +971,8 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
     for (const c of candidates) {
       if (!hasProvider(c.platform as Platform)) continue; // not catalog-managed by this binary
       if (!inCatalog.has(`${c.platform}:${c.model_id}`)) {
+        if (c.platform === 'google' && isAccountScopedRetirement(c.platform,
+          getCatalogModelTombstone(db, 'chat', c.platform, c.model_id)?.reason)) continue;
         deleteFb.run(c.id);
         deleteModel.run(c.id);
         counts.removed++;

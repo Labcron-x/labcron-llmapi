@@ -9,9 +9,8 @@
 // The fix persists the verdict: a definitive end-of-life response disables the
 // model right away, and a merely-probable one waits for corroboration from a
 // second distinct request first, so a single flaky 404 from a load balancer can
-// never kill a healthy model. The disable is reversible in both directions —
-// the user can switch the model back on, and a catalog refresh that still lists
-// it lifts the retirement (services/catalog-sync.ts).
+// never kill a healthy model. The user can switch the model back on. A fresh
+// catalog can also lift a retirement when availability is provider-wide.
 
 import { getDb } from '../db/index.js';
 import { modelRetirementSignal } from '../lib/error-classify.js';

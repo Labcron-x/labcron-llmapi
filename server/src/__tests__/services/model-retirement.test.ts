@@ -1,12 +1,17 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
-import { modelRetirementSignal } from '../../lib/error-classify.js';
+import { isModelNotFoundError, modelRetirementSignal } from '../../lib/error-classify.js';
 import {
   noteModelRetirementSignal,
   resetModelRetirementObservations,
   RETIREMENT_CONFIRMATIONS_REQUIRED,
 } from '../../services/model-retirement.js';
-import { getCatalogModelTombstone, recordCatalogModelTombstone } from '../../services/model-state.js';
+import {
+  applyModelOverrides,
+  getCatalogModelTombstone,
+  recordCatalogModelTombstone,
+  upsertModelOverrides,
+} from '../../services/model-state.js';
 import { applyCatalog } from '../../services/catalog-sync.js';
 
 // #634: NVIDIA retires a model upstream ("has reached its end of life"), and
@@ -23,15 +28,15 @@ beforeAll(() => {
   initDb(':memory:');
 });
 
-function seedModel(modelId = MODEL_ID): number {
+function seedModel(modelId = MODEL_ID, platform = PLATFORM): number {
   const db = getDb();
   db.prepare(`
     INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled, source)
     VALUES (?, ?, 'EOL Test', 50, 50, 1, 'catalog')
     ON CONFLICT(platform, model_id, endpoint_scope) DO UPDATE SET enabled = 1
-  `).run(PLATFORM, modelId);
+  `).run(platform, modelId);
   const row = db.prepare('SELECT id FROM models WHERE platform = ? AND model_id = ?')
-    .get(PLATFORM, modelId) as { id: number };
+    .get(platform, modelId) as { id: number };
   db.prepare(`
     INSERT INTO fallback_config (model_db_id, priority, enabled)
     VALUES (?, 999, 1)
@@ -59,6 +64,11 @@ const NVIDIA_EOL = Object.assign(
   ),
   { status: 410 },
 );
+
+const GOOGLE_MODEL = 'gemini-2.5-flash';
+const googleRetirementMessage = (modelId: string, qualifier: string) =>
+  `Google API error 404: This model models/${modelId} is no longer available${qualifier}. `
+  + 'Please update your code to use models/gemini-3.5-flash-lite ...';
 
 // The transient shape from the same issue thread: a load balancer that cannot
 // find the function for the account right now. Says nothing about the model.
@@ -120,6 +130,22 @@ describe('modelRetirementSignal (conservative end-of-life detection — #634)', 
       new Error('Groq API error 404: model has been removed'),
       { status: 404 },
     ))).toBe('probable');
+  });
+
+  it('recognizes the Google 404 with and without a structured status', () => {
+    const message = googleRetirementMessage(GOOGLE_MODEL, ' to new users');
+    expect(isModelNotFoundError(new Error(message))).toBe(true);
+    expect(modelRetirementSignal(new Error(message))).toBe('probable');
+    const err = Object.assign(new Error(message), { status: 404 });
+    expect(isModelNotFoundError(err)).toBe(true);
+    expect(modelRetirementSignal(err)).toBe('probable');
+  });
+
+  it.each([429, 500, 503])('ignores HTTP %i even if the body quotes a retirement notice', status => {
+    const quotedNotice = googleRetirementMessage(GOOGLE_MODEL, ' to new users');
+    const message = `Google API error ${status}: model not found. ${quotedNotice}`;
+    expect(modelRetirementSignal(new Error(message))).toBeNull();
+    expect(modelRetirementSignal(Object.assign(new Error(quotedNotice), { status }))).toBeNull();
   });
 
   it('never fires on transient 404s, empty not-found bodies, or unrelated failures', () => {
@@ -206,13 +232,13 @@ describe('noteModelRetirementSignal (auto-disable with a reason — #634)', () =
 });
 
 describe('catalog sync vs. upstream retirement (#634)', () => {
-  function catalogWith(modelId: string, enabled: boolean) {
+  function catalogWith(modelId: string, enabled: boolean, platform = PLATFORM) {
     return {
       version: '2099.01.01',
       generatedAt: new Date().toISOString(),
       tier: 'live' as const,
       models: [{
-        platform: PLATFORM,
+        platform,
         modelId,
         displayName: 'EOL Test',
         intelligenceRank: 50,
@@ -228,6 +254,56 @@ describe('catalog sync vs. upstream retirement (#634)', () => {
       quirks: [],
     } as unknown as Parameters<typeof applyCatalog>[1];
   }
+
+  it('disables the Google model after two distinct requests four minutes apart', () => {
+    const id = seedModel(GOOGLE_MODEL, 'google');
+    const route = { modelDbId: id, platform: 'google', modelId: GOOGLE_MODEL };
+    const err = Object.assign(new Error(googleRetirementMessage(GOOGLE_MODEL, ' to new users')), { status: 404 });
+    const request = {};
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    resetModelRetirementObservations();
+    try {
+      expect(noteModelRetirementSignal(route, err, request)).toBe(false);
+      expect(noteModelRetirementSignal(route, err, request)).toBe(false);
+      // Simulate a restart between requests: the first observation is lost.
+      resetModelRetirementObservations();
+      now.mockReturnValue(4 * 60 * 1000);
+      expect(noteModelRetirementSignal(route, err, {})).toBe(false);
+      now.mockReturnValue(8 * 60 * 1000);
+      expect(noteModelRetirementSignal(route, err, {})).toBe(true);
+    } finally {
+      now.mockRestore();
+    }
+    expect(getDb().prepare('SELECT enabled FROM models WHERE id = ?').get(id)).toEqual({ enabled: 0 });
+    expect(isRoutable(id)).toBe(false);
+  });
+
+  it('retains a Google retirement across catalog syncs and allows explicit reactivation', () => {
+    const db = getDb();
+    const modelId = 'gemini-2.5-flash-lite';
+    const id = seedModel(modelId, 'google');
+    const route = { modelDbId: id, platform: 'google', modelId };
+    const err = new Error(googleRetirementMessage(modelId, ''));
+    upsertModelOverrides(db, 'google', modelId, { enabled: true, displayName: 'Local name' });
+    resetModelRetirementObservations();
+    expect(noteModelRetirementSignal(route, err, {})).toBe(false);
+    expect(noteModelRetirementSignal(route, err, {})).toBe(true);
+
+    const catalog = catalogWith(modelId, true, 'google');
+    applyCatalog(db, { ...catalog, models: [] });
+    applyCatalog(db, catalog);
+
+    const readModel = db.prepare('SELECT enabled, display_name FROM models WHERE id = ?');
+    expect(getCatalogModelTombstone(db, 'chat', 'google', modelId)?.source).toBe('upstream_eol');
+    expect(readModel.get(id)).toEqual({ enabled: 0, display_name: 'Local name' });
+    expect(isRoutable(id)).toBe(false);
+
+    upsertModelOverrides(db, 'google', modelId, { enabled: true });
+    applyModelOverrides(db, 'google', modelId);
+    expect(getCatalogModelTombstone(db, 'chat', 'google', modelId)).toBeUndefined();
+    expect(readModel.get(id)).toEqual({ enabled: 1, display_name: 'Local name' });
+    expect(isRoutable(id)).toBe(true);
+  });
 
   it('re-enables an auto-retired model when a later catalog still lists it', () => {
     resetModelRetirementObservations();

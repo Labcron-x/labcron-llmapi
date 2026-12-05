@@ -811,8 +811,10 @@ const MODEL_GONE_PHRASES = [
 
 export function modelRetirementSignal(err: any): ModelRetirementConfidence | null {
   const msg = (err?.message ?? '').toLowerCase();
-  const status = typeof err?.status === 'number' ? err.status : 0;
-  const gone = status === 410 || /\berror 410\b/.test(msg) || /\b410 gone\b/.test(msg);
+  const status = (typeof err?.status === 'number' ? err.status : 0)
+    || Number(msg.match(/(?:^|\berror )(\d{3})\b/)?.[1] ?? 0);
+  if (status === 429 || status >= 500) return null;
+  const gone = status === 410 || (!status && /\b410 gone\b/.test(msg));
   // An end-of-life phrase is only definitive when the status agrees the model
   // is not there. On its own it is just text, and 'definitive' skips the
   // corroboration gate in noteModelRetirementSignal — so a 429 or 500 whose
