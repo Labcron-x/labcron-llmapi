@@ -10,6 +10,7 @@ import { copyText } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/page-header'
+import { InicioActualizaciones } from '@/components/inicio-actualizaciones'
 
 type Item = { id: string; ok: boolean; detalle?: string }
 type Instalacion = { items: Item[]; instalador: boolean }
@@ -192,6 +193,7 @@ export default function InicioPage() {
     <div className="space-y-6">
       <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} />
       <TarjetaRouter instalacion={instalacion.data} />
+      <InicioActualizaciones />
       <TarjetaAgentes />
       <TarjetaFalta consulta={instalacion} />
     </div>

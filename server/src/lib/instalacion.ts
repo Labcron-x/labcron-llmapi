@@ -16,7 +16,7 @@ const codexHome = (home: string) => process.env.CODEX_HOME || path.join(home, '.
 export const rutaInstalador = (home = os.homedir()) =>
   path.join(home, '.claude', 'skills', 'orquestar-agentes', 'instalar.ps1');
 
-function esArchivo(file: string): boolean {
+export function esArchivo(file: string): boolean {
   try { return fs.statSync(file).isFile(); } catch { return false; }
 }
 
@@ -50,7 +50,7 @@ function directorios(home: string): string[] {
   return dirs;
 }
 
-function buscarEjecutable(nombre: string, home: string): string | undefined {
+export function buscarEjecutable(nombre: string, home: string): string | undefined {
   const windows = process.platform === 'win32';
   for (const dir of directorios(home)) {
     for (const ext of windows ? ['.exe', '.cmd', '.bat'] : ['']) {

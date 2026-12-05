@@ -9,6 +9,7 @@ import { apiFetch } from '@/lib/api'
 import InicioPage, { COMANDO_INSTALAR } from './InicioPage'
 
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn(), API_BASE: '', getToken: () => null }))
+vi.mock('@/components/inicio-actualizaciones', () => ({ InicioActualizaciones: () => null }))
 
 const mocked = vi.mocked(apiFetch)
 const ids = ['git', 'git-bash', 'node', 'claude', 'codex', 'opencode', 'gemini', 'skill-orquestador', 'skill-codex',

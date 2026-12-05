@@ -1649,6 +1649,31 @@
         "name": "Carpeta de proyectos (~/proyectos)",
         "fix": "Crea la carpeta ~/proyectos y pon ahí tus proyectos."
       }
+    },
+    "updates": {
+      "title": "Actualizaciones",
+      "checking": "buscando…",
+      "upToDate": "todo al día",
+      "available": "{count} por actualizar",
+      "see": "Ver",
+      "check": "Buscar actualizaciones",
+      "dialogTitle": "Hay actualizaciones",
+      "update": "Actualizar",
+      "later": "Ahora no",
+      "windowOpened": "Se abrió una ventana que actualiza todo. El panel se recarga solo cuando el router vuelve.",
+      "waiting": "Actualizando el router; el panel se recarga solo cuando vuelve.",
+      "failed": "No se pudo iniciar la actualización.",
+      "timeout": "Cuando la ventana termine, pulsa Buscar actualizaciones para confirmar.",
+      "manual": "Corre estos comandos en una terminal (Git Bash en Windows):",
+      "names": {
+        "router": "Labcron LLM (router)",
+        "skillOrquestador": "Skill orquestador",
+        "skillCodex": "Skill orq-code",
+        "codex": "Codex",
+        "claude": "Claude Code",
+        "opencode": "OpenCode",
+        "gemini": "Gemini CLI"
+      }
     }
   }
 }

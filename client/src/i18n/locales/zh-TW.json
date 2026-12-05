@@ -1649,6 +1649,31 @@
         "name": "Projects folder (~/proyectos)",
         "fix": "Create the ~/proyectos folder and keep your projects there."
       }
+    },
+    "updates": {
+      "title": "Updates",
+      "checking": "checking…",
+      "upToDate": "everything up to date",
+      "available": "{count} to update",
+      "see": "See",
+      "check": "Check for updates",
+      "dialogTitle": "Updates available",
+      "update": "Update",
+      "later": "Not now",
+      "windowOpened": "A window opened that updates everything. The dashboard reloads by itself when the router is back.",
+      "waiting": "Updating the router; the dashboard reloads by itself when it is back.",
+      "failed": "Could not start the update.",
+      "timeout": "When the window finishes, press Check for updates to confirm.",
+      "manual": "Run these commands in a terminal (Git Bash on Windows):",
+      "names": {
+        "router": "Labcron LLM (router)",
+        "skillOrquestador": "Orchestrator skill",
+        "skillCodex": "orq-code skill",
+        "codex": "Codex",
+        "claude": "Claude Code",
+        "opencode": "OpenCode",
+        "gemini": "Gemini CLI"
+      }
     }
   }
 }
