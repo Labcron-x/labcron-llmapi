@@ -180,3 +180,28 @@ it('refreshes MCP status after toggling and while waiting for an agent', async (
   expect(statusRequests()).toBeGreaterThan(requestsBeforeDisabling)
   expect(container.textContent).not.toContain('Running: Yes')
 })
+
+it('keeps polling while MCP is running with zero tools until the list arrives', async () => {
+  let tools = 0
+  mocked.mockImplementation(async (path: string) => {
+    if (path === '/api/rea/status') {
+      return status({ mcp: { ...status().mcp, enabled: true, running: true, tools } })
+    }
+    if (path === '/api/rea/mcp') return { enabled: true }
+    if (path === '/api/rea/agents') return []
+    throw new Error(`unexpected ${path}`)
+  })
+
+  await mount()
+
+  const statusRequests = () => mocked.mock.calls.filter(([path]) => path === '/api/rea/status').length
+  expect(container.textContent).toContain('Running: Yes · Tools: 0')
+  const initial = statusRequests()
+
+  tools = 274
+  await act(async () => {
+    await vi.waitFor(() => expect(statusRequests()).toBeGreaterThan(initial), { timeout: 3000 })
+  })
+  await flush()
+  expect(container.textContent).toContain('Running: Yes · Tools: 274')
+})
