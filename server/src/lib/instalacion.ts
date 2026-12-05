@@ -1,5 +1,5 @@
-// Comprobaciones de instalación del lanzador /inicio. Solo lee el sistema de archivos y la base: nunca
-// ejecuta procesos ni devuelve contenido de archivos, claves o tokens.
+// Comprobaciones de instalación del lanzador /inicio. estadoInstalacion solo lee el sistema de archivos y la
+// base: no ejecuta procesos ni devuelve contenido de archivos, claves o tokens.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -96,17 +96,19 @@ function claveLabcronConfigurada(home: string): boolean {
   } catch { return false; }
 }
 
-function hayKeysProveedores(): boolean {
+// Keys activas de proveedores que piden key (los gratis sin key, como Kilo, no cuentan).
+function contarKeysProveedores(): number {
   try {
-    const sinKey = new Set(getAllProviders().filter(p => p.keyless).map(p => p.platform));
+    const sinKey = new Set<string>(getAllProviders().filter(p => p.keyless).map(p => p.platform));
     const filas = getDb().prepare('SELECT platform FROM api_keys WHERE enabled = 1').all() as { platform: string }[];
-    return filas.some(fila => !sinKey.has(fila.platform));
-  } catch { return false; }
+    return filas.filter(fila => !sinKey.has(fila.platform)).length;
+  } catch { return 0; }
 }
 
 export function estadoInstalacion(home = os.homedir()): EstadoInstalacion {
   const exe = (id: string, file: string | undefined): ItemInstalacion =>
     file ? { id, ok: true, detalle: file } : { id, ok: false };
+  const keys = contarKeysProveedores();
   const items: ItemInstalacion[] = [
     exe('git', buscarEjecutable('git', home)),
     exe('git-bash', buscarGitBash(home)),
@@ -120,7 +122,7 @@ export function estadoInstalacion(home = os.homedir()): EstadoInstalacion {
     { id: 'login-claude', ok: loginClaude(home) },
     { id: 'login-codex', ok: esArchivo(path.join(codexHome(home), 'auth.json')) },
     { id: 'clave-labcron', ok: claveLabcronConfigurada(home) },
-    { id: 'keys-proveedores', ok: hayKeysProveedores() },
+    { id: 'keys-proveedores', ok: keys > 0, detalle: String(keys) },
     { id: 'carpeta-proyectos', ok: esDirectorio(path.join(home, 'proyectos')) },
   ];
   return { items, instalador: process.platform === 'win32' && esArchivo(rutaInstalador(home)) };
@@ -128,15 +130,19 @@ export function estadoInstalacion(home = os.homedir()): EstadoInstalacion {
 
 // Abre una ventana visible de PowerShell con el instalador. El comando es constante: la ruta viaja como valor
 // de entorno, igual que launchAgent del escritorio, nunca dentro del texto que PowerShell interpreta.
-export function abrirInstalador(ruta: string): void {
-  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+// `actualizar` agrega el parámetro fijo -Actualizar (solo actualiza lo que ya está instalado).
+export function abrirInstalador(ruta: string, { actualizar = false } = {}): Promise<void> {
+  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows','System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const comando = "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:LABCRON_PS "
-    + "-ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('\"' + $env:LABCRON_INSTALADOR + '\"')) "
-    + '-WindowStyle Normal';
-  spawn(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', comando], {
-    env: { ...process.env, LABCRON_PS: powershell, LABCRON_INSTALADOR: ruta },
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-  }).unref();
+    + "-ArgumentList (@('-NoProfile','-ExecutionPolicy','Bypass','-File',('\"' + $env:LABCRON_INSTALADOR + '\"'))"
+    + (actualizar ? " + @('-Actualizar')" : '') + ') -WindowStyle Normal';
+  return new Promise((resolve, reject) => {
+    const child = spawn(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', comando], {
+      env: { ...process.env, LABCRON_PS: powershell, LABCRON_INSTALADOR: ruta },
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.once('error', reject);
+    child.once('exit', code => code === 0 ? resolve() : reject(new Error('No se pudo abrir el instalador.')));
+  });
 }

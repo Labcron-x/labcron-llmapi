@@ -1,0 +1,199 @@
+// Labcron: lanzador que abre el ícono "Labcron" del instalador de Windows. Abre Claude o Codex en una terminal
+// (POST /api/labcron/iniciar-orquestador, el mismo de /orquestador) y muestra lo que falta instalar o configurar.
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Check, Copy, Loader2, RefreshCw, X } from 'lucide-react'
+import { API_BASE, apiFetch, getToken } from '@/lib/api'
+import { useI18n } from '@/i18n'
+import { copyText } from '@/lib/clipboard'
+import { toast } from '@/lib/toast'
+import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/page-header'
+
+type Item = { id: string; ok: boolean; detalle?: string }
+type Instalacion = { items: Item[]; instalador: boolean }
+type Proyectos = { carpetas: string[]; puedeAbrir: boolean; codexApi: boolean }
+type Modo = 'claude' | 'labcron' | 'codex' | 'codex-api'
+
+export const COMANDO_INSTALAR = 'irm https://raw.githubusercontent.com/Labcron-x/orquestador-labcron/main/instalar.ps1 | iex'
+
+// Los id del servidor llevan guion (git-bash); las claves de i18n van en camelCase (gitBash).
+const clave = (id: string) => id.replace(/-(\w)/g, (_, letra: string) => letra.toUpperCase())
+
+function useInstalacion() {
+  return useQuery({
+    queryKey: ['labcron', 'instalacion'],
+    queryFn: () => apiFetch<Instalacion>('/api/labcron/instalacion'),
+  })
+}
+
+function TarjetaRouter({ instalacion }: { instalacion?: Instalacion }) {
+  const { t } = useI18n()
+  const keys = instalacion?.items.find(item => item.id === 'keys-proveedores')
+  const faltaClave = instalacion?.items.some(item => item.id === 'clave-labcron' && !item.ok)
+  return (
+    <section aria-labelledby="inicio-router" className="space-y-2 rounded-3xl border bg-card p-6">
+      <h2 id="inicio-router" className="text-lg font-semibold">{t('inicio.router.title')}</h2>
+      <p className="flex items-center gap-2 text-sm">
+        <Check className="size-4 text-emerald-600" aria-hidden />
+        {t('inicio.router.running', { origin: window.location.origin })}
+      </p>
+      {keys && (
+        <p className="text-sm text-muted-foreground">
+          {t('inicio.router.keys', { count: keys.detalle ?? '0' })}{' '}
+          <Link to="/keys" className="underline underline-offset-2 hover:text-foreground">{t('inicio.router.manageKeys')}</Link>
+        </p>
+      )}
+      {faltaClave && <p className="text-sm text-muted-foreground">{t('inicio.items.claveLabcron.fix')}</p>}
+    </section>
+  )
+}
+
+function TarjetaAgentes() {
+  const { t } = useI18n()
+  const [seleccion, setSeleccion] = useState('')
+  const [continuar, setContinuar] = useState(false)
+  const proyectos = useQuery({
+    queryKey: ['labcron', 'proyectos'],
+    queryFn: async (): Promise<Proyectos> => {
+      const token = getToken()
+      const res = await fetch(`${API_BASE}/api/labcron/proyectos`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json() as Omit<Proyectos, 'codexApi'>
+      return { ...data, codexApi: res.headers.get('X-Orquestador-Codex-Api') === 'true' }
+    },
+  })
+  const carpetas = proyectos.data?.carpetas
+  const cwd = carpetas?.includes(seleccion) ? seleccion : (carpetas?.length === 1 ? carpetas[0] : '')
+  const abrir = useMutation({
+    mutationFn: (modo: Modo) => apiFetch<{ ok: true }>('/api/labcron/iniciar-orquestador', {
+      method: 'POST', body: JSON.stringify({ modo, cwd, continuar }),
+    }),
+    onSuccess: () => toast.success(t('orquestador.opened')),
+    onError: () => {
+      toast.error(t('orquestador.openError'))
+      void proyectos.refetch()
+    },
+  })
+  const modos: [Modo, string][] = [
+    ['claude', 'Claude'],
+    ['labcron', t('orquestador.labcron')],
+    ['codex', t('inicio.agents.codex')],
+  ]
+  if (proyectos.data?.codexApi) modos.push(['codex-api', t('inicio.agents.codexApi')])
+
+  return (
+    <section aria-labelledby="inicio-agentes" className="space-y-4 rounded-3xl border bg-card p-6">
+      <h2 id="inicio-agentes" className="text-lg font-semibold">{t('inicio.agents.title')}</h2>
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="grid w-full gap-1 text-sm sm:max-w-xl">
+          {t('orquestador.projectFolder')}
+          <select value={cwd} title={cwd || undefined} onChange={e => setSeleccion(e.target.value)}
+            disabled={!carpetas?.length || abrir.isPending}
+            className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
+            <option value="" disabled>{t('orquestador.chooseFolder')}</option>
+            {carpetas?.map(carpeta => {
+              const nombre = carpeta.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1)
+              return <option key={carpeta} value={carpeta}>{nombre ? `${nombre} — ${carpeta}` : carpeta}</option>
+            })}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 py-2 text-sm">
+          <input type="checkbox" checked={continuar} onChange={e => setContinuar(e.target.checked)} disabled={abrir.isPending} />
+          {t('orquestador.resumeLast')}
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        {modos.map(([modo, etiqueta]) => (
+          <Button key={modo} size="lg" variant={modo === 'claude' ? 'default' : 'outline'}
+            disabled={!cwd || !proyectos.data?.puedeAbrir || abrir.isPending}
+            onClick={() => abrir.mutate(modo)}>
+            {abrir.isPending && abrir.variables === modo && <Loader2 className="size-4 animate-spin" />}
+            {etiqueta}
+          </Button>
+        ))}
+      </div>
+      {proyectos.isPending && <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+      {proyectos.isError && <p role="status" className="text-sm text-muted-foreground">{t('orquestador.projectsError')}</p>}
+      {proyectos.data?.puedeAbrir === false && <p className="text-sm text-muted-foreground">{t('orquestador.localOnly')}</p>}
+      {carpetas?.length === 0 && <p className="text-sm text-muted-foreground">{t('inicio.agents.noProjects')}</p>}
+    </section>
+  )
+}
+
+function TarjetaFalta({ consulta }: { consulta: ReturnType<typeof useInstalacion> }) {
+  const { t } = useI18n()
+  const completar = useMutation({
+    mutationFn: () => apiFetch<{ ok: true }>('/api/labcron/instalacion/completar', { method: 'POST' }),
+    onSuccess: () => toast.success(t('inicio.missing.opened')),
+    onError: () => toast.error(t('inicio.missing.openError')),
+  })
+  const data = consulta.data
+  const faltan = data?.items.filter(item => !item.ok) ?? []
+
+  return (
+    <section aria-labelledby="inicio-falta" className="space-y-4 rounded-3xl border bg-card p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="inicio-falta" className="text-lg font-semibold">{t('inicio.missing.title')}</h2>
+        <Button size="sm" variant="ghost" onClick={() => void consulta.refetch()} disabled={consulta.isFetching}>
+          <RefreshCw className={consulta.isFetching ? 'size-3.5 animate-spin' : 'size-3.5'} />
+          {t('inicio.missing.recheck')}
+        </Button>
+      </div>
+      {consulta.isPending && <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+      {consulta.isError && <p role="status" className="text-sm text-muted-foreground">{t('inicio.missing.error')}</p>}
+      {data && (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {data.items.map(item => (
+            <li key={item.id} className="flex items-start gap-2 text-sm">
+              {item.ok
+                ? <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label={t('inicio.missing.ok')} />
+                : <X className="mt-0.5 size-4 shrink-0 text-destructive" aria-label={t('inicio.missing.notOk')} />}
+              <span>
+                <span className={item.ok ? undefined : 'font-medium'}>{t(`inicio.items.${clave(item.id)}.name`)}</span>
+                {!item.ok && <span className="block text-muted-foreground">{t(`inicio.items.${clave(item.id)}.fix`)}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && faltan.length === 0 && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">{t('inicio.missing.allSet')}</p>}
+      {data?.instalador && faltan.length > 0 && (
+        <Button onClick={() => completar.mutate()} disabled={completar.isPending}>
+          {completar.isPending && <Loader2 className="size-4 animate-spin" />}
+          {t('inicio.missing.complete')}
+        </Button>
+      )}
+      {data && !data.instalador && faltan.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">{t('inicio.missing.install')}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all">{COMANDO_INSTALAR}</code>
+            <Button size="sm" variant="outline" onClick={async () => {
+              if (await copyText(COMANDO_INSTALAR)) toast.success(t('inicio.missing.copied'))
+            }}>
+              <Copy className="size-3.5" />
+              {t('inicio.missing.copy')}
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export default function InicioPage() {
+  const { t } = useI18n()
+  const instalacion = useInstalacion()
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} />
+      <TarjetaRouter instalacion={instalacion.data} />
+      <TarjetaAgentes />
+      <TarjetaFalta consulta={instalacion} />
+    </div>
+  )
+}

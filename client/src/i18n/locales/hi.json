@@ -142,7 +142,8 @@
     "logs": "लॉग",
     "analyticsMenu": "विश्लेषिकी पेज",
     "skills": "Skills",
-    "rea": "REA"
+    "rea": "REA",
+    "inicio": "Home"
   },
   "auth": {
     "createYourAccount": "अपना खाता बनाएं",
@@ -1561,5 +1562,93 @@
     "tryConfidence": "{value}% आश्वस्त",
     "tryServedBy": "{model} · {latency} ms",
     "exampleTitle": "उदाहरण अनुरोध"
+  },
+  "inicio": {
+    "title": "Home",
+    "description": "Open Claude or Codex in your project and check what is missing for everything to work.",
+    "router": {
+      "title": "Labcron LLM router",
+      "running": "Running at {origin}",
+      "keys": "Provider keys: {count}.",
+      "manageKeys": "See keys"
+    },
+    "agents": {
+      "title": "Open an agent",
+      "codex": "orq-code (Codex)",
+      "codexApi": "Codex with API key",
+      "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
+    },
+    "missing": {
+      "title": "What is missing",
+      "recheck": "Check again",
+      "error": "Could not check the installation.",
+      "ok": "Ready",
+      "notOk": "Missing",
+      "allSet": "All set.",
+      "complete": "Install what is missing",
+      "opened": "The installer opened in another window. When it finishes, press Check again.",
+      "openError": "Could not open the installer.",
+      "install": "To install what is missing, open PowerShell and paste this command:",
+      "copy": "Copy",
+      "copied": "Command copied."
+    },
+    "items": {
+      "git": {
+        "name": "Git",
+        "fix": "Install it with the installer or with: winget install Git.Git"
+      },
+      "gitBash": {
+        "name": "Git Bash",
+        "fix": "It comes with Git for Windows; install it with the installer."
+      },
+      "node": {
+        "name": "Node.js",
+        "fix": "Install Node.js LTS with the installer or from nodejs.org."
+      },
+      "claude": {
+        "name": "Claude Code",
+        "fix": "Install it with the installer or with: irm https://claude.ai/install.ps1 | iex"
+      },
+      "codex": {
+        "name": "Codex",
+        "fix": "Install it with: npm i -g @openai/codex"
+      },
+      "opencode": {
+        "name": "OpenCode",
+        "fix": "Install it with: npm i -g opencode-ai"
+      },
+      "gemini": {
+        "name": "Gemini CLI",
+        "fix": "Install it with: npm i -g @google/gemini-cli"
+      },
+      "skillOrquestador": {
+        "name": "Orchestrator skill (Claude)",
+        "fix": "The installer adds it."
+      },
+      "skillCodex": {
+        "name": "orq-code skill (Codex)",
+        "fix": "The installer adds it."
+      },
+      "loginClaude": {
+        "name": "Claude sign-in",
+        "fix": "Open claude once in a terminal and sign in."
+      },
+      "loginCodex": {
+        "name": "Codex sign-in",
+        "fix": "Open a terminal and run: codex login"
+      },
+      "claveLabcron": {
+        "name": "Labcron key for the orchestrator",
+        "fix": "Copy your unified key in Keys and save it with: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <key>"
+      },
+      "keysProveedores": {
+        "name": "Provider keys",
+        "fix": "Add free keys in Keys."
+      },
+      "carpetaProyectos": {
+        "name": "Projects folder (~/proyectos)",
+        "fix": "Create the ~/proyectos folder and keep your projects there."
+      }
+    }
   }
 }

@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
 import { leerLimitesClaude, leerLimitesCodex } from '../lib/orquestador-limites.js';
+import { estadoInstalacion, abrirInstalador, rutaInstalador } from '../lib/instalacion.js';
 import { guardarPrioridad, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
 import { abrirTerminal, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
 
@@ -484,3 +485,33 @@ function lanzarCodex(args: string[], cwd: string, clave: string) {
   }
   return spawn('x-terminal-emulator', ['-e', 'codex', ...args], options);
 }
+
+labcronRouter.get('/instalacion', (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede ver desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  res.json(estadoInstalacion(os.homedir()));
+});
+
+labcronRouter.post('/instalacion/completar', async (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede abrir desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  if (process.platform !== 'win32') {
+    res.status(400).json({ error: { message: 'El instalador solo existe para Windows.' } });
+    return;
+  }
+  const ruta = rutaInstalador(os.homedir());
+  if (!fs.existsSync(ruta)) {
+    res.status(404).json({ error: { message: 'No encontré el instalador del orquestador en esta PC.' } });
+    return;
+  }
+  try {
+    await abrirInstalador(ruta);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: { message: 'No se pudo abrir el instalador.' } });
+  }
+});
