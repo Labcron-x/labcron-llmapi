@@ -142,7 +142,8 @@
     "logs": "Registros",
     "analyticsMenu": "Páginas de analíticas",
     "skills": "Skills",
-    "rea": "REA"
+    "rea": "REA",
+    "inicio": "Inicio"
   },
   "auth": {
     "createYourAccount": "Crea tu cuenta",
@@ -1561,5 +1562,93 @@
     "tryConfidence": "{value} % de confianza",
     "tryServedBy": "{model} · {latency} ms",
     "exampleTitle": "Solicitud de ejemplo"
+  },
+  "inicio": {
+    "title": "Inicio",
+    "description": "Abre Claude o Codex en tu proyecto y revisa lo que falta para que todo funcione.",
+    "router": {
+      "title": "Router Labcron LLM",
+      "running": "Corriendo en {origin}",
+      "keys": "Keys de proveedores: {count}.",
+      "manageKeys": "Ver keys"
+    },
+    "agents": {
+      "title": "Abrir un agente",
+      "codex": "orq-code (Codex)",
+      "codexApi": "Codex con API key",
+      "noProjects": "No hay carpetas todavía: crea una en ~/proyectos o abre Claude una vez en tu proyecto."
+    },
+    "missing": {
+      "title": "Lo que falta",
+      "recheck": "Volver a revisar",
+      "error": "No pude revisar la instalación.",
+      "ok": "Listo",
+      "notOk": "Falta",
+      "allSet": "Todo listo.",
+      "complete": "Completar lo que falta",
+      "opened": "Se abrió el instalador en otra ventana. Cuando termine, pulsa Volver a revisar.",
+      "openError": "No se pudo abrir el instalador.",
+      "install": "Para instalar lo que falta, abre PowerShell y pega este comando:",
+      "copy": "Copiar",
+      "copied": "Comando copiado."
+    },
+    "items": {
+      "git": {
+        "name": "Git",
+        "fix": "Instálalo con el instalador o con: winget install Git.Git"
+      },
+      "gitBash": {
+        "name": "Git Bash",
+        "fix": "Viene con Git for Windows; instálalo con el instalador."
+      },
+      "node": {
+        "name": "Node.js",
+        "fix": "Instala Node.js LTS con el instalador o desde nodejs.org."
+      },
+      "claude": {
+        "name": "Claude Code",
+        "fix": "Instálalo con el instalador o con: irm https://claude.ai/install.ps1 | iex"
+      },
+      "codex": {
+        "name": "Codex",
+        "fix": "Instálalo con: npm i -g @openai/codex"
+      },
+      "opencode": {
+        "name": "OpenCode",
+        "fix": "Instálalo con: npm i -g opencode-ai"
+      },
+      "gemini": {
+        "name": "Gemini CLI",
+        "fix": "Instálalo con: npm i -g @google/gemini-cli"
+      },
+      "skillOrquestador": {
+        "name": "Skill orquestador (Claude)",
+        "fix": "La instala el instalador."
+      },
+      "skillCodex": {
+        "name": "Skill orq-code (Codex)",
+        "fix": "La instala el instalador."
+      },
+      "loginClaude": {
+        "name": "Sesión de Claude",
+        "fix": "Abre claude una vez en una terminal e inicia sesión."
+      },
+      "loginCodex": {
+        "name": "Sesión de Codex",
+        "fix": "Abre una terminal y corre: codex login"
+      },
+      "claveLabcron": {
+        "name": "Clave de Labcron para el orquestador",
+        "fix": "Copia tu clave unificada en Keys y guárdala con: bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave <clave>"
+      },
+      "keysProveedores": {
+        "name": "Keys de proveedores",
+        "fix": "Agrega keys gratis en Keys."
+      },
+      "carpetaProyectos": {
+        "name": "Carpeta de proyectos (~/proyectos)",
+        "fix": "Crea la carpeta ~/proyectos y pon ahí tus proyectos."
+      }
+    }
   }
 }

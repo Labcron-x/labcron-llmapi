@@ -52,6 +52,7 @@ const PremiumPage = lazy(() => import('@/pages/PremiumPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const AgentsPage = lazy(() => import('@/pages/AgentsPage'))
 const OrquestadorPage = lazy(() => import('@/pages/OrquestadorPage'))
+const InicioPage = lazy(() => import('@/pages/InicioPage'))
 const SkillsPage = lazy(() => import('@/pages/SkillsPage'))
 const ReaPage = lazy(() => import('@/pages/ReaPage'))
 const AyudaPage = lazy(() => import('@/pages/AyudaPage'))
@@ -78,6 +79,8 @@ const queryClient = new QueryClient({
 })
 
 const navItems = [
+  // Labcron: lanzador que abre el ícono del instalador de Windows.
+  { to: '/inicio', labelKey: 'nav.inicio', label: 'Inicio' },
   { to: '/models', labelKey: 'nav.models' },
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/keys', labelKey: 'nav.keys' },
@@ -556,6 +559,7 @@ function App() {
                       <Route path="/config-modelos" element={<Navigate to="/perfiles-modelos" replace />} />
                       <Route path="/agents" element={<AgentsPage />} />
                       <Route path="/orquestador" element={<OrquestadorPage />} />
+                      <Route path="/inicio" element={<InicioPage />} />
                       <Route path="/skills" element={<SkillsPage />} />
                       <Route path="/rea" element={<ReaPage />} />
                       <Route path="/ayuda" element={<AyudaPage />} />
