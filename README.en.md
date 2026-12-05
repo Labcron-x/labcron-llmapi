@@ -106,6 +106,8 @@ And the free-tier landscape shifts weekly: providers launch models, retire them,
 
 Plus a **custom** provider — point chat, embedding, image, or audio models at any OpenAI-compatible endpoint (llama.cpp, LM Studio, vLLM, a local Ollama, or a remote gateway) from the Keys page.
 
+Recently added free tiers include **Vercel AI Gateway** (one key, hundreds of models, $5 of free credit every 30 days on a subset) and **MegaNova AI** (a free daily quota on its small models, no card).
+
 The full, always-current list lives at **[freellmapi.co/models](https://freellmapi.co/models.html)** with per-model rate limits, context windows, and free-token budgets.
 
 ## Compatible CLIs & coding agents
@@ -156,6 +158,11 @@ Based on public documentation, July 2026 — corrections welcome.
 - **Tool calling & structured outputs** — OpenAI-style `tools` round-trip across providers (plain-text tool calls are rescued into real `tool_calls`), plus `response_format`, `seed`, `logprobs`, penalties, and the rest of the sampling params passed through per provider.
 - **Smart routing, six strategies** — live per-model speed/capability/reliability scores rank your chain; automatic fallover retries the next model on 429/5xx with cooldowns and key rotation. [Routing in detail →](docs/en/architecture/00-high-level-index.md#how-it-works)
 - **Unified models & profiles** — the same model on several providers collapses into one entry with strict in-group failover; named fallback-chain profiles (a coding chain, a vision chain) switch from the dashboard or per request via `auto:<profile>`, and custom chains can be renamed in place from the chain manager.
+- **Model profiles & performance** (`/perfiles-modelos`) — named profiles you reorder by drag and drop (top model is primary), a **Status** card, and a **Performance** tab that ranks by provider, model or key with success rate, p50/p95 latency, estimated cost from a verified price catalog (min–max range), cost per 1,000 successes and adjustable weights; each row also says why it fails (quota exhausted, overloaded, timed out, retired model, key rejected, empty response).
+- **Guided key setup** (`/keys` → **Providers**) — step-by-step per provider, a **Top 10 Free** list by recent performance, the rest split into **Free** and **Paid** (Claude, DeepSeek, Grok and Kimi as their own endpoints), a **Provider health** tab, a real test of every key (a fake key turns **Invalid**) and deletion only after typing **BORRAR**.
+- **Retired models switch off** — when a provider retires a model (HTTP 410, or a 404 "no longer available" confirmed twice), the router disables it and a catalog sync no longer turns it back on; you can still re-enable it by hand.
+- **Orchestrator panel** (`/orquestador`) — Claude and Codex limit meters (5-hour and weekly windows), continue the same conversation on free models, open the orchestrator in a new terminal, use a model profile for sessions launched from the panel, and a draggable agent priority list stored as `ORQ_PRIORIDAD` / `ORQ_DESACTIVADOS` in the orchestrator config.
+- **Agent setup from the dashboard** (`/agents`) — **Configure** writes the agent config with a backup (the key is never shown), and **Open Codex with Labcron** launches Codex against the router without touching its config files.
 - **Per-key rate tracking** — RPM/RPD/TPM/TPD counters per `(platform, model, key)` that learn providers' reported ceilings, so routing always stays under every cap.
 - **Self-updating model catalog** — the router syncs a signed catalog from freellmapi.co twice a day: new models, quota changes, and provider quirk fixes land automatically. Free installs track the monthly snapshot, which each model joins 30 days after it lands in the live feed; premium routers get it same-day. [Premium →](#premium-live-catalog)
 - **Sticky sessions & context handoff** — conversations stay on one model for 30 minutes; an optional compact handoff note keeps the thread coherent when a mid-chat switch does happen. [Details →](docs/en/clients/01-agent-clients.md#context-handoff)
@@ -167,6 +174,10 @@ Based on public documentation, July 2026 — corrections welcome.
 - **Runs anywhere Node 20+ runs** — Windows, macOS, Linux servers, or a small ARM SBC (Raspberry Pi included). ~40 MB RSS at idle behind PM2 / systemd / whatever supervisor you prefer.
 
 The scope is deliberately narrow — see [what's not supported yet](docs/en/architecture/00-high-level-index.md#not-yet-supported).
+
+### REA module (optional)
+
+[REA](https://github.com/morluto/rea) (MIT, by morluto) adds reverse engineering: it analyses binaries and applications and exposes `rea__*` tools. The **`/rea`** page shows its status, builds it, connects your agents, runs a quick analysis of a folder or an `.asar`, and turns on the MCP switch. That switch is **off by default**, answers only local requests, and stops REA when you turn it off. It builds separately with `npm run rea:build` and requires exactly Node `^22.23.4 || ^24.22.1 || >=26.12.1`; it is not in Docker or the desktop app. Note: it adds ~270 tools to the context of every agent you connect. Guide: [docs/rea.md](docs/rea.md).
 
 ## Quick start
 

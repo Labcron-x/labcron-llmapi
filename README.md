@@ -61,6 +61,11 @@ Tu app / agente ──▶ http://localhost:3001/v1 ──▶ Labcron LLM ──�
 | **Llamadas a herramientas** | `tools` de estilo OpenAI entre proveedores (rescata llamadas escritas en texto plano), `response_format`, `seed`, `logprobs` y más parámetros |
 | **Enrutamiento inteligente** | Seis estrategias (`auto:smart`, `auto:fast`, ...). Puntaje en vivo de velocidad, capacidad y fiabilidad. Si un modelo da 429/5xx, reintenta con el siguiente, con enfriamiento y rotación de keys |
 | **Perfiles y cadenas** | Cadenas de respaldo con nombre (por ejemplo una para código y otra para visión), elegibles desde el panel o por petición con `auto:<perfil>` |
+| **Perfiles de modelos** (`/perfiles-modelos`) | Perfiles con nombre; arrastra los modelos para ordenarlos (el primero es el principal). Tarjeta **Estado** y pestaña **Rendimiento**: ranking por proveedor, modelo o key con tasa de éxito, latencia p50/p95, costo estimado (catálogo de precios verificado; rango mín–máx), costo por 1.000 éxitos y pesos ajustables, más el motivo de cada fallo (cuota agotada, saturado, tiempo agotado, modelo retirado, key rechazada, respuesta vacía) |
+| **Alta de keys guiada** (`/keys` → Proveedores) | Paso a paso por proveedor; Top 10 gratis por rendimiento; listas Free y Pagados (Claude, DeepSeek, Grok y Kimi como endpoints propios); pestaña **Salud de proveedores**; prueba real de cada key (una key falsa queda Inválida); borrar escribiendo BORRAR |
+| **Modelos retirados** | El router apaga solo los modelos que el proveedor da por retirados (410, o 404 "no longer available" confirmado dos veces) y no los vuelve a encender al sincronizar el catálogo; se reactivan a mano |
+| **Orquestador** (`/orquestador`) | Medidores de límite de Claude y Codex (5 h y semanal), seguir la misma conversación con modelos gratis, abrir el orquestador en una terminal nueva, usar un perfil de modelos y prioridad de agentes. [Más](#7-usarlo-con-el-orquestador-labcron) |
+| **Agentes** (`/agents`) | Botón **Configurar** que escribe la configuración del agente (con copia de seguridad; la clave nunca se muestra) y **Abrir Codex con Labcron** |
 | **Control de cuotas por key** | Contadores RPM/RPD/TPM/TPD por proveedor, modelo y key, que aprenden los límites reales para no pasarse nunca |
 | **Fusion** | El modelo virtual `fusion` manda tu pregunta a varios modelos gratis en paralelo y un modelo juez combina una sola respuesta |
 | **Sesiones fijas** | Una conversación se queda en el mismo modelo 30 minutos; si tiene que cambiar, pasa una nota de contexto al nuevo |
@@ -74,9 +79,12 @@ Tu app / agente ──▶ http://localhost:3001/v1 ──▶ Labcron LLM ──�
 
 ### Módulo REA (opcional)
 
-[REA](https://github.com/morluto/rea) (MIT, de morluto) agrega ingeniería inversa al servidor MCP: analiza binarios
-y aplicaciones y expone herramientas `rea__*`. Se compila aparte con `npm run rea:build` y pide Node 24.22.1 o
-más de la línea 24; no va en Docker ni en la app de escritorio. Guía: [docs/rea.md](docs/rea.md).
+[REA](https://github.com/morluto/rea) (MIT, de morluto) agrega ingeniería inversa: analiza binarios y aplicaciones
+y expone herramientas `rea__*`. La página **`/rea`** muestra su estado, lo compila, conecta tus agentes, hace un
+análisis rápido de una carpeta o de un `.asar` y enciende el interruptor MCP. Ese interruptor viene **apagado por
+defecto**, solo atiende pedidos locales y, al apagarlo, REA se detiene. Se compila aparte con `npm run rea:build` y
+pide Node exacto `^22.23.4 || ^24.22.1 || >=26.12.1`; no va en Docker ni en la app de escritorio. Ojo: suma unas
+270 herramientas al contexto de cada agente conectado. Guía: [docs/rea.md](docs/rea.md).
 
 ## 3. Instalación paso a paso
 
@@ -148,6 +156,8 @@ key. Cada key suma su cuota al grupo. Para empezar:
 | OpenRouter | https://openrouter.ai/keys | decenas de modelos `:free` |
 | Mistral | https://console.mistral.ai | código (Codestral), general |
 | NVIDIA | https://build.nvidia.com | muchos modelos abiertos |
+| Vercel AI Gateway | desde el formulario de Keys | $5 de crédito cada 30 días en parte de sus modelos |
+| MegaNova AI | desde el formulario de Keys | cuota diaria gratis, modelos chicos |
 | Cloudflare, Cohere, Z.ai, HuggingFace... | desde el formulario de Keys | ver el catálogo |
 
 Con *Test* compruebas cada key. La lista completa, con los límites de cada modelo, está en https://freellmapi.co/models.html.
@@ -224,6 +234,12 @@ bash $S/labcron-llm.sh prueba            # 4. comprueba (✔ en todo y "respuest
 Después, Claude lo usa solo cuando los demás agentes se quedan sin cuota, o cuando tú se lo pides ("usa labcron").
 Si el router está apagado, el agente lo arranca solo. A mano: `lanzar.sh labcron <ID>` o
 `consultar.sh labcron "<pregunta>"`. Guía completa: `guias/labcron-llm.md` del orquestador.
+
+La página **`/orquestador`** del panel reúne lo mismo sin editar archivos: medidores de límite de Claude y Codex
+(ventana de 5 h y semanal), **Seguir con Labcron** para continuar la misma conversación con modelos gratis, abrir el
+orquestador en una terminal nueva y elegir un perfil de modelos para las sesiones que lances desde el panel. Su lista
+**Prioridad de agentes** se arrastra y se guarda como `ORQ_PRIORIDAD` y `ORQ_DESACTIVADOS` en
+`~/.config/orquestar-agentes/config`, sin tocar el resto del archivo.
 
 ## 8. Modelos y estrategias de enrutamiento
 
