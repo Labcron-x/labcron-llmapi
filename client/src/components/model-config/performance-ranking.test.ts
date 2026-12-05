@@ -30,6 +30,23 @@ it('merges keys only within the same provider, preserves percentiles, and prices
   expect(summarizePerformance([sample, { ...sample, modelId: 'another' }], keys, templates, 'model')).toHaveLength(2)
 })
 
+it('sums failure reasons by provider, model and key', () => {
+  const first = { ...sample, platform: 'google', failures: 2, failureReasons: { quota: 2 } }
+  const samples = [
+    first,
+    { ...first, keyId: 2, failures: 4, failureReasons: { quota: 3, timeout: 1 } },
+    { ...first, modelId: 'another', failures: 2, failureReasons: { quota: 1, empty: 1 } },
+  ]
+
+  expect(summarizePerformance(samples, [], [], 'provider')[0].failureReasons).toEqual({ quota: 6, timeout: 1, empty: 1 })
+  const models = summarizePerformance(samples, [], [], 'model')
+  expect(models.find(row => row.model === sample.modelId)?.failureReasons).toEqual({ quota: 5, timeout: 1 })
+  expect(models.find(row => row.model === 'another')?.failureReasons).toEqual({ quota: 1, empty: 1 })
+  const keys = summarizePerformance(samples, [], [], 'key')
+  expect(keys.find(row => row.keyLabel === '#1')?.failureReasons).toEqual({ quota: 3, empty: 1 })
+  expect(keys.find(row => row.keyLabel === '#2')?.failureReasons).toEqual({ quota: 3, timeout: 1 })
+})
+
 it('reorders the same history when reliability, speed or cost takes priority', () => {
   const rows = summarizePerformance([
     { ...sample, platform: 'groq', successes: 9, failures: 1, latencies: [[500, 9]], price: { input: 2, output: 2 } },

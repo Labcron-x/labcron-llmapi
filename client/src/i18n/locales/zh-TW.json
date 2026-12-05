@@ -951,6 +951,15 @@
     "unchecked": "未檢查"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "配額已用盡",
+      "overloaded": "過載",
+      "timeout": "逾時",
+      "retired": "模型已下架",
+      "auth": "金鑰遭拒",
+      "empty": "空白回應",
+      "other": "其他錯誤"
+    },
     "title": "分析",
     "description": "請求量、延遲、Token 用量與失敗情況。",
     "range24h": "24 小時",

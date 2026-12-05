@@ -951,6 +951,15 @@
     "unchecked": "kontrol edilmedi"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kota tükendi",
+      "overloaded": "Aşırı yük",
+      "timeout": "Zaman aşımı",
+      "retired": "Model kullanımdan kaldırıldı",
+      "auth": "Anahtar reddedildi",
+      "empty": "Boş yanıt",
+      "other": "Diğer hata"
+    },
     "title": "Analitik",
     "description": "İstek hacmi, gecikme, token kullanımı ve hatalar.",
     "range24h": "24 saat",

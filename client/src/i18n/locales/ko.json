@@ -951,6 +951,15 @@
     "unchecked": "선택 해제됨"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "할당량 소진",
+      "overloaded": "과부하",
+      "timeout": "시간 초과",
+      "retired": "모델 지원 종료",
+      "auth": "키 거부",
+      "empty": "빈 응답",
+      "other": "기타 오류"
+    },
     "title": "분석",
     "description": "요청 볼륨, 지연 시간, 토큰 사용량 및 실패.",
     "range24h": "24시간",

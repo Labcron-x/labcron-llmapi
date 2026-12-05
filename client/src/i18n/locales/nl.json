@@ -951,6 +951,15 @@
     "unchecked": "Ongecontroleerd"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Quotum opgebruikt",
+      "overloaded": "Overbelast",
+      "timeout": "Time-out",
+      "retired": "Model uitgefaseerd",
+      "auth": "Sleutel geweigerd",
+      "empty": "Leeg antwoord",
+      "other": "Andere fout"
+    },
     "title": "Analytics",
     "description": "Verzoekvolume, latentie, tokengebruik en storingen.",
     "range24h": "24 uur",

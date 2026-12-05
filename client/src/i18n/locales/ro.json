@@ -951,6 +951,15 @@
     "unchecked": "neverificat"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Cotă epuizată",
+      "overloaded": "Suprasolicitare",
+      "timeout": "Timp de așteptare expirat",
+      "retired": "Model retras",
+      "auth": "Cheie respinsă",
+      "empty": "Răspuns gol",
+      "other": "Altă eroare"
+    },
     "title": "Analiză",
     "description": "Volumul cererilor, latența, utilizarea tokenului și eșecurile.",
     "range24h": "24h 24",

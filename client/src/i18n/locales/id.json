@@ -951,6 +951,15 @@
     "unchecked": "tidak dicentang"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kuota habis",
+      "overloaded": "Kelebihan beban",
+      "timeout": "Waktu habis",
+      "retired": "Model dihentikan",
+      "auth": "Kunci ditolak",
+      "empty": "Respons kosong",
+      "other": "Kesalahan lain"
+    },
     "title": "Analisis",
     "description": "Volume permintaan, latensi, penggunaan token, dan kegagalan.",
     "range24h": "24 jam",

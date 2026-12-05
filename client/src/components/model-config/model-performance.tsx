@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import type { ApiKey } from '../../../../shared/types'
 import {
-  rankPerformance, summarizePerformance,
+  failureReasonCodes, rankPerformance, summarizePerformance,
   type Cost, type GroupBy, type PerformanceSample, type PerformanceTemplate, type Weights,
 } from './performance-ranking'
 
@@ -157,26 +157,39 @@ export function ModelPerformance({ keys }: { keys: ApiKey[] | undefined }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.map((row, index) => (
-                    <TableRow key={row.id} className="tabular-nums">
-                      <TableCell>{row.score == null ? placeholder : number.format(index + 1)}</TableCell>
-                      <TableCell>
-                        {row.provider}
-                        {groupBy !== 'key' && row.keyLabel && <span className="ms-2 text-muted-foreground">{row.keyLabel}</span>}
-                      </TableCell>
-                      {groupBy === 'model' && <TableCell><code dir="ltr">{row.model}</code></TableCell>}
-                      {groupBy === 'key' && <TableCell>{row.keyLabel ?? t('models.noKey')}</TableCell>}
-                      <TableCell className="text-end">{number.format(row.requests)}</TableCell>
-                      <TableCell className="text-end">{percent.format(row.successRate)}</TableCell>
-                      <TableCell className="text-end">{row.p50 == null ? placeholder : number.format(row.p50)}</TableCell>
-                      <TableCell className="text-end">{row.p95 == null ? placeholder : number.format(row.p95)}</TableCell>
-                      <TableCell className="text-end">{number.format(row.inputTokens)}</TableCell>
-                      <TableCell className="text-end">{number.format(row.outputTokens)}</TableCell>
-                      <TableCell className="text-end">{formatCost(row.cost)}</TableCell>
-                      <TableCell className="text-end">{formatCost(row.costPerThousand)}</TableCell>
-                      <TableCell className="text-end font-semibold">{row.score == null ? placeholder : score.format(row.score)}</TableCell>
-                    </TableRow>
-                  ))}
+                  {rows.map((row, index) => {
+                    const reasons = failureReasonCodes.flatMap(reason => {
+                      const count = row.failureReasons[reason]
+                      return count ? [{ reason, count }] : []
+                    }).sort((a, b) => b.count - a.count).map(({ reason, count }) =>
+                      `${t(`analytics.failureReasons.${reason}`)} ${number.format(count)}`,
+                    )
+                    return (
+                      <TableRow key={row.id} className="tabular-nums">
+                        <TableCell>{row.score == null ? placeholder : number.format(index + 1)}</TableCell>
+                        <TableCell>
+                          {row.provider}
+                          {groupBy !== 'key' && row.keyLabel && <span className="ms-2 text-muted-foreground">{row.keyLabel}</span>}
+                        </TableCell>
+                        {groupBy === 'model' && <TableCell><code dir="ltr">{row.model}</code></TableCell>}
+                        {groupBy === 'key' && <TableCell>{row.keyLabel ?? t('models.noKey')}</TableCell>}
+                        <TableCell className="text-end">{number.format(row.requests)}</TableCell>
+                        <TableCell className="text-end" title={reasons.length ? reasons.join(' · ') : undefined}>
+                          {percent.format(row.successRate)}
+                          {reasons.length > 0 && (
+                            <div className="text-xs text-muted-foreground">{reasons.slice(0, 2).join(' · ')}</div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-end">{row.p50 == null ? placeholder : number.format(row.p50)}</TableCell>
+                        <TableCell className="text-end">{row.p95 == null ? placeholder : number.format(row.p95)}</TableCell>
+                        <TableCell className="text-end">{number.format(row.inputTokens)}</TableCell>
+                        <TableCell className="text-end">{number.format(row.outputTokens)}</TableCell>
+                        <TableCell className="text-end">{formatCost(row.cost)}</TableCell>
+                        <TableCell className="text-end">{formatCost(row.costPerThousand)}</TableCell>
+                        <TableCell className="text-end font-semibold">{row.score == null ? placeholder : score.format(row.score)}</TableCell>
+                      </TableRow>
+                    )
+                  })}
                 </TableBody>
               </Table>
               <p className="text-xs text-muted-foreground">

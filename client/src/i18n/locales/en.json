@@ -1024,6 +1024,15 @@
     }
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Quota exhausted",
+      "overloaded": "Overloaded",
+      "timeout": "Timed out",
+      "retired": "Model retired",
+      "auth": "Key rejected",
+      "empty": "Empty response",
+      "other": "Other error"
+    },
     "title": "Analytics",
     "description": "Request volume, latency, token usage, and failures.",
     "range24h": "24h",

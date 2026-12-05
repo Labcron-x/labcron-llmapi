@@ -951,6 +951,15 @@
     "unchecked": "ellenőrizetlenül"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "A kvóta kimerült",
+      "overloaded": "Túlterhelés",
+      "timeout": "Időtúllépés",
+      "retired": "A modell kivezetve",
+      "auth": "A kulcs elutasítva",
+      "empty": "Üres válasz",
+      "other": "Egyéb hiba"
+    },
     "title": "Elemzés",
     "description": "Kérjen mennyiséget, késleltetést, token használatát és hibákat.",
     "range24h": "24 óra",

@@ -951,6 +951,15 @@
     "unchecked": "non controllato"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Quota esaurita",
+      "overloaded": "Sovraccarico",
+      "timeout": "Tempo scaduto",
+      "retired": "Modello ritirato",
+      "auth": "Chiave rifiutata",
+      "empty": "Risposta vuota",
+      "other": "Altro errore"
+    },
     "title": "Analisi",
     "description": "Volume richieste, latenza, utilizzo token ed errori.",
     "range24h": "24h",

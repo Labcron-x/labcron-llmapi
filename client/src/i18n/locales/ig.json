@@ -951,6 +951,15 @@
     "unchecked": "eleghi anya"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Oke ojiji agwụla",
+      "overloaded": "Ibu ọrụ karịrị akarị",
+      "timeout": "Oge agwụla",
+      "retired": "Akwụsịla iji ụdị ahụ",
+      "auth": "Ajụrụ igodo ahụ",
+      "empty": "Nzaghachi efu",
+      "other": "Njehie ọzọ"
+    },
     "title": "Nchịkọta",
     "description": "Rịọ olu, nkwụsị, ojiji akara na ọdịda.",
     "range24h": "24h",

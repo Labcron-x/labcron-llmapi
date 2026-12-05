@@ -951,6 +951,15 @@
     "unchecked": "ba a bincika ba"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "An ƙare kason amfani",
+      "overloaded": "Nauyi ya yi yawa",
+      "timeout": "Lokaci ya ƙare",
+      "retired": "An daina amfani da samfurin",
+      "auth": "An ƙi maɓallin",
+      "empty": "Amsa babu komai",
+      "other": "Wani kuskure"
+    },
     "title": "Bincike",
     "description": "Nemi ƙara, latency, amfani da alama, da gazawa.",
     "range24h": "24h ku",

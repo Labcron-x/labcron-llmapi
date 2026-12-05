@@ -951,6 +951,15 @@
     "unchecked": "Ilman valvontaa"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kiintiö käytetty",
+      "overloaded": "Ylikuormitus",
+      "timeout": "Aikakatkaisu",
+      "retired": "Malli poistettu käytöstä",
+      "auth": "Avain hylätty",
+      "empty": "Tyhjä vastaus",
+      "other": "Muu virhe"
+    },
     "title": "Analytiikka",
     "description": "Pyydä volyymia, viivettä, tokenin käyttöä ja epäonnistumisia.",
     "range24h": "24h",

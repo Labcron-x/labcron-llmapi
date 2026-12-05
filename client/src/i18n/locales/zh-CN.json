@@ -951,6 +951,15 @@
     "unchecked": "未检查"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "配额已用尽",
+      "overloaded": "过载",
+      "timeout": "超时",
+      "retired": "模型已下线",
+      "auth": "密钥被拒绝",
+      "empty": "空响应",
+      "other": "其他错误"
+    },
     "title": "分析",
     "description": "请求量、延迟、词元用量与失败情况。",
     "range24h": "24 小时",

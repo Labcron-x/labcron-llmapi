@@ -951,6 +951,15 @@
     "unchecked": "belgilanmagan"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kvota tugadi",
+      "overloaded": "Ortiqcha yuklama",
+      "timeout": "Vaqt tugadi",
+      "retired": "Model foydalanishdan chiqarildi",
+      "auth": "Kalit rad etildi",
+      "empty": "Bo‘sh javob",
+      "other": "Boshqa xato"
+    },
     "title": "Analitika",
     "description": "Soʻrov hajmi, kechikish, tokendan foydalanish va nosozliklar.",
     "range24h": "24 soat",

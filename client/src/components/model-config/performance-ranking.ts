@@ -6,6 +6,9 @@ export type Cost = { min: number; max: number }
 export type GroupBy = 'provider' | 'model' | 'key'
 export type Weights = { success: number; speed: number; cost: number }
 
+export const failureReasonCodes = ['quota', 'overloaded', 'timeout', 'retired', 'auth', 'empty', 'other'] as const
+type FailureReasons = Partial<Record<(typeof failureReasonCodes)[number], number>>
+
 export interface PerformanceSample {
   platform: string
   modelId: string
@@ -13,6 +16,7 @@ export interface PerformanceSample {
   price: Rates | null
   successes: number
   failures: number
+  failureReasons?: FailureReasons
   inputTokens: number
   outputTokens: number
   latencies: [ms: number, count: number][]
@@ -55,6 +59,7 @@ interface Totals {
   keyLabel: string | null
   successes: number
   failures: number
+  failureReasons: FailureReasons
   inputTokens: number
   outputTokens: number
   cost: Cost | null
@@ -86,7 +91,7 @@ export function summarizePerformance(
       group = {
         id, provider, providerKnown: platform !== 'custom' || endpoint != null, model,
         keyLabel: groupBy === 'key' || (!endpoint && platform === 'custom') ? keyLabel : null,
-        successes: 0, failures: 0, inputTokens: 0, outputTokens: 0, cost: { min: 0, max: 0 },
+        successes: 0, failures: 0, failureReasons: {}, inputTokens: 0, outputTokens: 0, cost: { min: 0, max: 0 },
         latencies: new Map(),
       }
       groups.set(id, group)
@@ -94,6 +99,10 @@ export function summarizePerformance(
 
     group.successes += sample.successes
     group.failures += sample.failures
+    for (const reason of failureReasonCodes) {
+      const count = sample.failureReasons?.[reason]
+      if (count) group.failureReasons[reason] = (group.failureReasons[reason] ?? 0) + count
+    }
     group.inputTokens += sample.inputTokens
     group.outputTokens += sample.outputTokens
     const cost = costFor(sample, sample.price ?? template?.models.find(model => model.id === modelId) ?? null)

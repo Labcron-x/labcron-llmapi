@@ -951,6 +951,15 @@
     "unchecked": "Nəzarətsiz"
   },
   "analytics": {
+    "failureReasons": {
+      "quota": "Kvota tükənib",
+      "overloaded": "Həddən artıq yüklənib",
+      "timeout": "Vaxt bitib",
+      "retired": "Model istifadədən çıxarılıb",
+      "auth": "Açar rədd edilib",
+      "empty": "Boş cavab",
+      "other": "Digər xəta"
+    },
     "title": "Analitika",
     "description": "Həcm, gecikmə, token istifadəsi və uğursuzluqlar sorğusu.",
     "range24h": "24 saat",
