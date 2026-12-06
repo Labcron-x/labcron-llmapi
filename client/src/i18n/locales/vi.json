@@ -512,6 +512,9 @@
     "enabledOfShown": "{enabled} trong {shown} mô hình đang hiển thị nằm trong chuỗi"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "Khám phá các mô hình chưa được đo",
     "exploreHint": "Cho các mô hình chưa có dữ liệu độ tin cậy hay tốc độ 10% cơ hội được thử trước để chúng tích lũy số liệu. Thứ được gửi đi là yêu cầu thật của bạn, nên một mô hình chưa được kiểm chứng có thể trả lời nó. Với endpoint tùy chỉnh, hãy dùng «Kiểm thử endpoint» ở trang Khóa để thử mà không tốn lưu lượng thật.",
     "keySelection": "Chọn khóa",

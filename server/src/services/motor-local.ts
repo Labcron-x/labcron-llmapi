@@ -205,6 +205,12 @@ export function getServidorLocal() {
   return { estado, puerto: sesion?.puerto ?? puertoLocal(), error: errorServidor };
 }
 
+export function alcanceMotorLocalEncendido(): string | null {
+  return estado === 'encendido' && sesion && !sesion.cierre.signal.aborted
+    ? endpointScopeForBaseUrl(baseMotor(sesion.puerto) + '/v1')
+    : null;
+}
+
 function registrarError(error: unknown, actual?: Sesion, detalle = '') {
   if (!sesion || estado === 'arrancando') {
     estado = 'error';

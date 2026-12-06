@@ -54,9 +54,12 @@ import { ProviderMomentControl } from '@/components/provider-moment-control'
 import { DecisionRoutingPopover, DecisionSetupGuide } from '@/components/decision-routing-popover'
 import { ChainManager } from '@/components/chain-manager'
 
+type PanelRoutingStrategy = RoutingStrategy | 'labcron'
+
 // `tKey` is the i18n suffix under `strategies.*` (label) and `strategies.*Blurb`.
 // It differs from the routing `key` for Manual, whose strategy id is 'priority'.
-const STRATEGIES: { key: RoutingStrategy; tKey: string }[] = [
+const STRATEGIES: { key: PanelRoutingStrategy; tKey: string }[] = [
+  { key: 'labcron', tKey: 'labcron' },
   { key: 'priority', tKey: 'manual' },
   { key: 'balanced', tKey: 'balanced' },
   { key: 'smartest', tKey: 'smartest' },
@@ -166,7 +169,7 @@ export default function FallbackPage() {
     refetchInterval: 30_000,
   })
 
-  const { data: routing } = useQuery<RoutingData>({
+  const { data: routing } = useQuery<Omit<RoutingData, 'strategy'> & { strategy: PanelRoutingStrategy }>({
     queryKey: ['fallback', 'routing'],
     queryFn: () => apiFetch('/api/fallback/routing'),
     refetchInterval: 15_000,
@@ -235,7 +238,7 @@ export default function FallbackPage() {
 
   const strategyMutation = useMutation({
     mutationFn: (payload: {
-      strategy: RoutingStrategy; weights?: RoutingWeights; exploreEnabled?: boolean
+      strategy: PanelRoutingStrategy; weights?: RoutingWeights; exploreEnabled?: boolean
       peakHoursAdjust?: boolean; peakStartHour?: number; peakEndHour?: number; peakTimezone?: string
       keySelectionStrategy?: KeySelectionStrategy; cooldownCeilingMs?: number | null
       decisionModel?: string; decisionMinProbability?: number
@@ -244,7 +247,8 @@ export default function FallbackPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['fallback', 'routing'] }),
   })
 
-  const strategy: RoutingStrategy = routing?.strategy ?? 'balanced'
+  const strategy = routing?.strategy ?? 'balanced'
+  const peakStrategy = strategy === 'labcron' ? 'balanced' : strategy
   const keySelection: KeySelectionStrategy = routing?.keySelectionStrategy ?? 'auto'
   const isManual = strategy === 'priority'
 
@@ -480,10 +484,16 @@ export default function FallbackPage() {
                   <Tooltip key={s.key} text={t(`strategies.${s.tKey}Blurb`)}>
                     <button
                       disabled={strategyMutation.isPending}
+                      aria-pressed={s.key === strategy}
                       onClick={() => strategyMutation.mutate({ strategy: s.key })}
                       className={pillClass}
                     >
                       {t(`strategies.${s.tKey}`)}
+                      {s.key === 'labcron' && (
+                        <span className="ms-1.5 rounded-full border border-current/30 px-1.5 py-0.5 text-[0.65rem] font-medium">
+                          {t('strategies.recommended')}
+                        </span>
+                      )}
                     </button>
                   </Tooltip>
                 )
@@ -590,8 +600,8 @@ export default function FallbackPage() {
                   that one explains live behaviour. */}
               {!isManual && routing && (
                 <PeakHoursControls
-                  routing={routing}
-                  strategy={strategy}
+                  routing={{ ...routing, strategy: peakStrategy }}
+                  strategy={peakStrategy}
                   saving={strategyMutation.isPending}
                   onSave={p => strategyMutation.mutate({ strategy, ...p })}
                 />

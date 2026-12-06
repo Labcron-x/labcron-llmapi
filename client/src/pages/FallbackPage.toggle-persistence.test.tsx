@@ -347,3 +347,36 @@ describe('FallbackPage per-model "On" switch persistence (#2024)', () => {
     expect(getSwitches().map(s => s.getAttribute('aria-checked'))).toEqual(['true', 'true', 'true'])
   })
 })
+
+it('shows Labcron Auto first as recommended and selects it after saving', async () => {
+  let strategy = 'balanced'
+  const putPayloads: unknown[] = []
+  apiFetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === '/api/profiles/active') return { activeProfileId: 7 }
+    if (url === '/api/fallback?profile=7') {
+      return [makeEntry({ modelDbId: 101, modelId: 'gemma-4', displayName: 'Gemma 4' })]
+    }
+    if (url === '/api/fallback/routing') {
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body))
+        putPayloads.push(body)
+        strategy = body.strategy
+      }
+      return { strategy, scores: [] }
+    }
+    if (url === '/api/fallback/token-usage') return { totalBudget: 0, totalUsed: 0, models: [] }
+    if (url === '/api/fallback/rate-limit-usage') return { rows: [] }
+    return {}
+  })
+
+  await mountPage()
+  const labcron = container.querySelector<HTMLButtonElement>('button[aria-pressed]')!
+  expect(labcron.textContent).toContain('Labcron Auto')
+  expect(labcron.textContent).toContain('Recommended')
+  expect(labcron.getAttribute('aria-pressed')).toBe('false')
+
+  act(() => labcron.click())
+  await flush()
+  expect(putPayloads).toEqual([{ strategy: 'labcron' }])
+  expect(labcron.getAttribute('aria-pressed')).toBe('true')
+})

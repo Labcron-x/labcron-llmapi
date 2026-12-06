@@ -512,6 +512,9 @@
     "enabledOfShown": "{enabled} von {shown} angezeigten Modellen sind in der Kette"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "Unvermessene Modelle erkunden",
     "exploreHint": "Gibt Modellen ohne Zuverlässigkeits- oder Geschwindigkeitsdaten eine Chance von 10 %, zuerst versucht zu werden, damit sie Messwerte sammeln. Gesendet wird Ihre echte Anfrage – sie kann also von einem ungetesteten Modell beantwortet werden. Einen benutzerdefinierten Endpunkt prüfen Sie stattdessen auf der Seite „Schlüssel“ mit „Endpunkt testen“, ganz ohne echten Datenverkehr.",
     "keySelection": "Schlüsselauswahl",

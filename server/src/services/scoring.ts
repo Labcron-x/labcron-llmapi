@@ -30,10 +30,9 @@ export interface RoutingWeights {
 
 // Strategy is either the legacy manual chain ('priority'), one of the bandit
 // presets, 'custom' (a user-tuned weight vector persisted in settings — see
-// router.ts) or 'decision' (#1354: a decision model picks one of the four
-// presets per request — see services/routing-decision.ts). Each resolves to a
-// weight vector — the engine is identical.
-export type RoutingStrategy = 'priority' | 'balanced' | 'smartest' | 'fastest' | 'reliable' | 'custom' | 'decision';
+// router.ts) or a per-request preset picker ('decision' and 'labcron', see
+// services/routing-decision.ts).
+export type RoutingStrategy = 'priority' | 'balanced' | 'smartest' | 'fastest' | 'reliable' | 'custom' | 'decision' | 'labcron';
 
 /** The presets a decision model may choose between, per request. */
 export type PresetStrategy = 'balanced' | 'smartest' | 'fastest' | 'reliable';
