@@ -385,7 +385,7 @@ describe('rutas del orquestador', () => {
   it('devuelve motivos si faltan lecturas y toma el último evento con límites del rollout más reciente', async () => {
     const get = async () => (await fetch(base + '/limites')).json();
     expect(await get()).toEqual({
-      claude: { disponible: false, motivo: 'claudeMissing' },
+      claude: { disponible: false, motivo: 'claudeMissing', statusLine: 'ninguna' },
       codex: { disponible: false, motivo: 'codexMissing' },
     });
     guardar('.claude/orq-limites.json', JSON.stringify({
@@ -405,7 +405,7 @@ describe('rutas del orquestador', () => {
       '{incompleto',
     ].join('\n'));
     expect(await get()).toEqual({
-      claude: { disponible: false, motivo: 'claudeStale' },
+      claude: { disponible: false, motivo: 'claudeStale', statusLine: 'ninguna' },
       codex: {
         disponible: true, actualizado,
         cincoHoras: { usado: 90, renueva: new Date(Date.parse(actualizado) + 3_600_000).toISOString() },
@@ -414,7 +414,7 @@ describe('rutas del orquestador', () => {
     });
     const ahora = new Date().toISOString();
     guardar('.claude/orq-limites.json', JSON.stringify({ actualizado: ahora, semanal: { usado: 85 } }));
-    expect((await get()).claude).toEqual({ disponible: true, actualizado: ahora, semanal: { usado: 85 } });
+    expect((await get()).claude).toEqual({ disponible: true, actualizado: ahora, semanal: { usado: 85 }, statusLine: 'ninguna' });
   });
 
   it('Codex cortado por créditos: muestra las ventanas de la última sesión que las trae y el bloqueo (T34)', async () => {
