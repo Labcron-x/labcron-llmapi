@@ -24,6 +24,9 @@ export function setupCompleted(): boolean {
 export function setSetupCompleted(done: boolean) {
   try { if (done) localStorage.setItem(DONE_KEY, '1'); else localStorage.removeItem(DONE_KEY); localStorage.removeItem(STEP_KEY) } catch { /* ignore */ }
 }
+export function reabrirAsistente() {
+  try { localStorage.removeItem(DONE_KEY); localStorage.setItem(STEP_KEY, '1') } catch { /* ignore */ }
+}
 
 type Proveedor = { nombre: string; url: string; para: string; nota?: string; platform: string; pasos: string }
 const CUSTOM_PAGADOS: Record<string, { baseUrl: string; label: string }> = {
