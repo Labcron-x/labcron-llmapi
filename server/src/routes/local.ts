@@ -1,0 +1,135 @@
+import { Router, type Response } from 'express';
+import { z } from 'zod';
+import { isLoopbackRequest } from '../lib/loopback.js';
+import {
+  actualizarAjustesLocal,
+  apagarMotorLocal,
+  borrarModeloLocal,
+  buscarArchivosLocal,
+  buscarRepositoriosLocal,
+  descargarModeloLocal,
+  encenderMotorLocal,
+  getCatalogoLocal,
+  getEstadoLocal,
+  getModelosLocales,
+  getServidorLocal,
+  instalarMotorLocal,
+  MotorSinInstalarError,
+} from '../services/motor-local.js';
+
+export const localRouter = Router();
+
+const instalacion = z.object({ backend: z.string().optional() }).strict();
+const ajustes = z.object({
+  autoArranque: z.boolean().optional(),
+  contexto: z.number().int().min(2048).max(131072).optional(),
+}).strict();
+const idModelo = z.string().regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?::[A-Za-z0-9._-]+)?$/);
+const repoModelo = idModelo.refine(repo => !repo.includes(':') && repo.split('/').every(parte => parte !== '.' && parte !== '..'));
+const textoBusqueda = z.string().trim().min(2).max(80);
+
+function responderError(res: Response, status: number, message: string) {
+  res.status(status).json({ error: { message } });
+}
+
+function errorMotor(res: Response, error: unknown) {
+  if (error instanceof MotorSinInstalarError) return responderError(res, 409, error.message);
+  throw error;
+}
+
+function errorExterno(res: Response, error: unknown) {
+  responderError(res, 502, error instanceof Error ? error.message : String(error));
+}
+
+localRouter.use((req, res, next) => {
+  if (['POST', 'PUT', 'DELETE'].includes(req.method) && !isLoopbackRequest(req)) {
+    return responderError(res, 403, 'Solo se puede gestionar desde la misma computadora donde corre Labcron.');
+  }
+  next();
+});
+
+localRouter.get('/estado', async (req, res) => {
+  res.json(await getEstadoLocal(isLoopbackRequest(req)));
+});
+
+localRouter.post('/motor/instalar', async (req, res) => {
+  const entrada = instalacion.safeParse(req.body === undefined ? {} : req.body);
+  if (!entrada.success) return responderError(res, 400, 'Backend inválido para este sistema.');
+  const resultado = await instalarMotorLocal(entrada.data.backend);
+  if (resultado.status !== 202) return responderError(res, resultado.status, resultado.error);
+  res.status(202).json({ tarea: resultado.tarea });
+});
+
+localRouter.post('/servidor/encender', async (_req, res) => {
+  try {
+    await encenderMotorLocal();
+    res.json({ servidor: getServidorLocal() });
+  } catch (error) {
+    errorMotor(res, error);
+  }
+});
+
+localRouter.post('/servidor/apagar', async (_req, res) => {
+  await apagarMotorLocal();
+  res.json({ servidor: getServidorLocal() });
+});
+
+localRouter.put('/ajustes', async (req, res) => {
+  const entrada = ajustes.safeParse(req.body);
+  if (!entrada.success) return responderError(res, 400, 'Ajustes inválidos. El contexto debe ser un entero entre 2048 y 131072.');
+  res.json(await actualizarAjustesLocal(entrada.data));
+});
+
+localRouter.get('/catalogo', async (_req, res) => {
+  res.json({ modelos: await getCatalogoLocal() });
+});
+
+localRouter.get('/modelos', async (_req, res) => {
+  try {
+    res.json({ modelos: await getModelosLocales() });
+  } catch (error) {
+    errorExterno(res, error);
+  }
+});
+
+localRouter.post('/modelos', async (req, res) => {
+  const entrada = z.object({ id: idModelo }).strict().safeParse(req.body);
+  if (!entrada.success) return responderError(res, 400, 'ID de modelo inválido.');
+  try {
+    await descargarModeloLocal(entrada.data.id);
+    res.status(202).json({ ok: true });
+  } catch (error) {
+    errorMotor(res, error);
+  }
+});
+
+localRouter.delete('/modelos', async (req, res) => {
+  const entrada = idModelo.safeParse(req.query.id);
+  if (!entrada.success) return responderError(res, 400, 'ID de modelo inválido.');
+  try {
+    if (!await borrarModeloLocal(entrada.data)) return responderError(res, 409, 'Enciende el servidor local primero.');
+    res.json({ ok: true });
+  } catch (error) {
+    errorExterno(res, error);
+  }
+});
+
+localRouter.get('/buscar', async (req, res) => {
+  const entrada = textoBusqueda.safeParse(req.query.q);
+  if (!entrada.success) return responderError(res, 400, 'La búsqueda debe tener entre 2 y 80 caracteres.');
+  try {
+    res.json({ resultados: await buscarRepositoriosLocal(entrada.data) });
+  } catch (error) {
+    errorExterno(res, error);
+  }
+});
+
+localRouter.get('/buscar/archivos', async (req, res) => {
+  const entrada = repoModelo.safeParse(req.query.repo);
+  if (!entrada.success) return responderError(res, 400, 'Repositorio inválido.');
+  try {
+    res.json({ opciones: await buscarArchivosLocal(entrada.data) });
+  } catch (error) {
+    errorExterno(res, error);
+  }
+});
