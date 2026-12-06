@@ -22,7 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { setSetupCompleted } from '@/components/labcron-setup-wizard'
+import { reabrirAsistente } from '@/components/labcron-setup-wizard'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip } from '@/components/tooltip'
@@ -643,7 +643,7 @@ function GeneralSection({ open, onOpenChange }: { open: boolean; onOpenChange: (
             variant="outline"
             size="sm"
             onClick={() => {
-              setSetupCompleted(false)
+              reabrirAsistente()
               onOpenChange(false)
               navigate('/models/chat?asistente=1')
             }}

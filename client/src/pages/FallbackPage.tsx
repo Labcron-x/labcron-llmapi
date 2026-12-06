@@ -39,7 +39,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { CustomWeightsPopover } from '@/components/custom-weights-popover'
 import { EmptyState } from '@/components/empty-state'
-import { LabcronSetupWizard, proveedoresSinKey, setupCompleted, setSetupCompleted } from '@/components/labcron-setup-wizard'
+import { LabcronSetupWizard, proveedoresSinKey, setupCompleted, reabrirAsistente } from '@/components/labcron-setup-wizard'
 import { GroupHeaderCells, ModelTableHead, SortableGroupRow } from '@/components/model-table'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { TokenUsageBar } from '@/components/token-usage-bar'
@@ -109,7 +109,7 @@ export default function FallbackPage() {
   const mostrarAsistente = wizardOpen || abrirPorParametro || !setupCompleted()
   useEffect(() => {
     if (abrirPorParametro) {
-      setSetupCompleted(false)
+      reabrirAsistente()
       setSearchParams(prev => { prev.delete('asistente'); return prev }, { replace: true })
     }
   }, [abrirPorParametro, setSearchParams])
@@ -421,7 +421,7 @@ export default function FallbackPage() {
         description={t('strategies.description')}
         divider={false}
         actions={<div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="border-transparent bg-[#d90bfe] text-white hover:bg-[#b809d8] hover:text-white dark:bg-[#d90bfe] dark:hover:bg-[#b809d8]" onClick={() => { setSetupCompleted(false); setWizardOpen(true) }}><Settings className="size-4" />Asistente de configuración
+          <Button variant="outline" size="sm" className="border-transparent bg-[#d90bfe] text-white hover:bg-[#b809d8] hover:text-white dark:bg-[#d90bfe] dark:hover:bg-[#b809d8]" onClick={() => { reabrirAsistente(); setWizardOpen(true) }}><Settings className="size-4" />Asistente de configuración
             {faltanKeys > 0 && <span title={`${faltanKeys} proveedores sin API key`} className="ms-1 rounded-full bg-white px-1.5 text-[0.7rem] font-semibold leading-4 text-[#d90bfe]">{faltanKeys}</span>}
           </Button>
           <ModelsTabs />
