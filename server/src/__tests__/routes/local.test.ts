@@ -33,7 +33,7 @@ const internet = vi.fn<typeof fetch>();
 const fetchHttp = globalThis.fetch;
 const id = 'equipo/modelo:Q4_K_M';
 const segundoId = 'equipo/segundo:Q8_0';
-const tercerId = 'equipo/tercero:F16';
+const tercerId = 'ggml-org/Qwen3.8-27B-GGUF:Q4_K_M';
 const etiqueta = 'Labcron local (llama.cpp)';
 
 function nuevoProceso() {
@@ -52,6 +52,8 @@ describe('/api/local', () => {
   let hijo: ReturnType<typeof nuevoProceso> | undefined;
   let gpu: string;
   let videoControllers: string;
+  const diezMinutos = 10 * 60_000;
+  let ahora = Date.now();
 
   async function peticion(ruta: string, method = 'GET', body?: unknown, remota = false, autenticar = true) {
     const headers = new Headers();
@@ -86,6 +88,8 @@ describe('/api/local', () => {
   }
 
   beforeEach(async () => {
+    ahora += diezMinutos;
+    vi.spyOn(Date, 'now').mockImplementation(() => ahora);
     home = mkdtempSync(path.join(os.tmpdir(), 'local-test-'));
     raiz = path.join(home, '.labcron', 'motor-local');
     vi.spyOn(os, 'homedir').mockReturnValue(home);
@@ -158,13 +162,50 @@ describe('/api/local', () => {
 
     gpu = 'NVIDIA GeForce RTX, 8192, 580.01';
     expect(await detectarHardware()).toMatchObject({ gpus: [{ tipo: 'nvidia', vramMb: 8192, driver: '580.01' }] });
+    ahora += diezMinutos;
     gpu = '';
     videoControllers = JSON.stringify([{ Name: 'AMD Radeon', AdapterRAM: 0xffffffff, DriverVersion: '1.0' }]);
     expect(await detectarHardware()).toMatchObject({ gpus: [{ tipo: 'amd', vramMb: null }] });
     expect((await peticion('/estado')).body.motor.backendSugerido).toBe('vulkan');
+    ahora += diezMinutos;
     vi.mocked(os.platform).mockReturnValue('darwin');
     vi.mocked(os.arch).mockReturnValue('arm64');
     expect(await detectarHardware()).toMatchObject({ gpus: [{ tipo: 'apple', vramMb: 10000 }] });
+  });
+
+  it('comparte la detección de GPU con el catálogo y la renueva tras diez minutos', async () => {
+    gpu = 'NVIDIA GeForce RTX, 8192, 580.01';
+    const ramLibre = vi.spyOn(os, 'freemem').mockReturnValue(4000 * 1024 ** 2);
+    const cpu = vi.spyOn(os, 'cpus');
+    const total = vi.mocked(os.totalmem);
+    let responder = () => {};
+    procesos.execFile.mockImplementationOnce((_exe, _args, _opts, cb) => {
+      responder = () => cb(null, { stdout: gpu, stderr: '' });
+    });
+    const consultas = Promise.all([peticion('/estado'), peticion('/catalogo')]);
+    try {
+      await vi.waitFor(() => expect(cpu).toHaveBeenCalledTimes(2));
+    } finally {
+      responder();
+    }
+    const [primera, catalogo] = await consultas;
+    expect(primera.body.hardware.gpus).toEqual([
+      { nombre: 'NVIDIA GeForce RTX', tipo: 'nvidia', vramMb: 8192, driver: '580.01' },
+    ]);
+    expect(catalogo.status).toBe(200);
+    ramLibre.mockReturnValue(3000 * 1024 ** 2);
+    total.mockReturnValue(9000 * 1024 ** 2);
+    cpu.mockReturnValue([]);
+    ahora += diezMinutos - 1;
+    expect((await peticion('/estado')).body.hardware).toEqual({
+      ramTotalMb: 9000, ramLibreMb: 3000, cpuNucleos: 0, gpus: primera.body.hardware.gpus,
+    });
+    expect(procesos.execFile).toHaveBeenCalledTimes(1);
+    expect(procesos.execFile.mock.calls[0][0]).toBe('nvidia-smi');
+    ahora++;
+    gpu = 'NVIDIA GeForce RTX, 8192, 581.01';
+    expect((await peticion('/estado')).body.hardware.gpus[0].driver).toBe('581.01');
+    expect(procesos.execFile).toHaveBeenCalledTimes(2);
   });
 
   it('selecciona los assets de b13023, incluidas las dos variantes de runtime CUDA', () => {
@@ -236,6 +277,15 @@ describe('/api/local', () => {
     }
   });
 
+  it('devuelve versión y backend nulos sin el binario del motor', async () => {
+    gpu = 'NVIDIA GeForce RTX, 8192, 580.01';
+    const esperado = { instalado: false, version: null, backend: null, backendSugerido: 'cuda-13.5' };
+    expect((await peticion('/estado')).body.motor).toMatchObject(esperado);
+    setSetting('motor_local_version', B);
+    setSetting('motor_local_backend', 'cpu');
+    expect((await peticion('/estado')).body.motor).toMatchObject(esperado);
+  });
+
   it('valida ID, contexto, búsqueda y los repositorios de Hugging Face', async () => {
     expect(await peticion('/servidor/encender', 'POST')).toMatchObject({
       status: 409, body: { error: { message: 'Primero instala el motor.' } },
@@ -264,6 +314,7 @@ describe('/api/local', () => {
     ] }));
     expect((await getCatalogoLocal([archivo])).map(modelo => modelo.encaja)).toEqual(['si', 'justo', 'no']);
     expect(await getCatalogoLocal([path.join(home, 'ausente.json')])).toEqual([]);
+    ahora += diezMinutos;
     gpu = 'NVIDIA GeForce RTX, 8192, 580.01';
     expect((await getCatalogoLocal([archivo])).map(modelo => modelo.encaja)).toEqual(['si', 'si', 'si']);
   });
@@ -277,6 +328,9 @@ describe('/api/local', () => {
       { rfilename: 'modelo-IQ4_XS.gguf', size: 4 * mb },
       { rfilename: 'modelo-F16.gguf', size: 10 * mb },
       { rfilename: 'Q4/mmproj-F16.gguf', size: 99 * mb },
+      { rfilename: 'Q4/DSpark_BF16.gguf', size: 99 * mb },
+      { rfilename: 'Q4/Eagle3.Q8_0.gguf', size: 99 * mb },
+      { rfilename: 'MTProjection-modelo-F16.gguf', size: mb },
     ] }));
     internet.mockResolvedValueOnce(new Response(null, { status: 503 }));
     expect((await peticion('/buscar?q=gemma+gguf')).body).toEqual({
@@ -288,9 +342,36 @@ describe('/api/local', () => {
     expect((await peticion('/buscar/archivos?repo=equipo/modelo')).body).toEqual({ opciones: [
       { id: 'equipo/modelo:IQ4_XS', quant: 'IQ4_XS', tamanoMb: 4 },
       { id, quant: 'Q4_K_M', tamanoMb: 5 },
-      { id: 'equipo/modelo:F16', quant: 'F16', tamanoMb: 10 },
+      { id: 'equipo/modelo:F16', quant: 'F16', tamanoMb: 11 },
     ] });
     expect(await peticion('/buscar?q=gemma')).toMatchObject({ status: 502 });
+  });
+
+  it('muestra solo los cuatro quants de Qwen3.8-27B sin contar sidecars', async () => {
+    const repo = 'ggml-org/Qwen3.8-27B-GGUF';
+    const archivos: [string, number][] = [
+      ['.gitattributes', 2270], ['.src_sha', 144],
+      ['Qwen3.8-27B-BF16.gguf', 53.8e9],
+      ['Qwen3.8-27B-NVFP4.gguf', 19e9],
+      ['Qwen3.8-27B-Q4_K_M.gguf', 19.4e9],
+      ['Qwen3.8-27B-Q8_0.gguf', 28.6e9],
+      ['README.md', 515], ['convert.log', 886_000],
+      ['dflash-Qwen3.8-27B-BF16.gguf', 3.86e9],
+      ['dflash-Qwen3.8-27B-Q4_0.gguf', 1.09e9],
+      ['dflash-Qwen3.8-27B-Q8_0.gguf', 2.06e9],
+      ['mmproj-Qwen3.8-27B-BF16.gguf', 931e6],
+      ['mmproj-Qwen3.8-27B-Q8_0.gguf', 629e6],
+      ['mtp-Qwen3.8-27B-BF16.gguf', 5.95e9],
+      ['mtp-Qwen3.8-27B-Q4_0.gguf', 1.68e9],
+      ['mtp-Qwen3.8-27B-Q8_0.gguf', 3.16e9],
+    ];
+    internet.mockResolvedValueOnce(Response.json({ siblings: archivos.map(([rfilename, size]) => ({ rfilename, size })) }));
+    expect(await peticion('/buscar/archivos?repo=' + encodeURIComponent(repo))).toEqual({ status: 200, body: { opciones: [
+      { id: repo + ':NVFP4', quant: 'NVFP4', tamanoMb: Math.round(19e9 / 1024 ** 2) },
+      { id: repo + ':Q4_K_M', quant: 'Q4_K_M', tamanoMb: Math.round(19.4e9 / 1024 ** 2) },
+      { id: repo + ':Q8_0', quant: 'Q8_0', tamanoMb: Math.round(28.6e9 / 1024 ** 2) },
+      { id: repo + ':BF16', quant: 'BF16', tamanoMb: Math.round(53.8e9 / 1024 ** 2) },
+    ] } });
   });
 
   it('arranca con argumentos exactos y sincroniza modelos y visión solo en su endpoint', async () => {
@@ -356,20 +437,34 @@ describe('/api/local', () => {
     expect(suscripciones).toBe(1);
     enviar('download_progress', segundoId, { progress: { primera: { done: 3, total: 3 }, segunda: { done: 1, total: 5 } } });
     expect((await peticion('/modelos')).body.modelos).toContainEqual({
-      id: segundoId, estado: 'descargando', progreso: 50, vision: false,
+      id: segundoId, estado: 'descargando', progreso: 50, vision: false, error: null,
     });
     modelos.push({ id: segundoId, status: { value: 'loaded' } });
     enviar('download_finished', segundoId);
     await vi.waitFor(() => expect(filas(propio)).toHaveLength(2));
     expect((await peticion('/modelos')).body.modelos).toContainEqual({
-      id: segundoId, estado: 'cargado', progreso: null, vision: false,
+      id: segundoId, estado: 'cargado', progreso: null, vision: false, error: null,
     });
     modelos.push({ id: tercerId, status: { value: 'incomplete' } });
-    enviar('download_failed', tercerId, { error: 'Descarga interrumpida.' });
-    expect((await peticion('/estado')).body.servidor).toMatchObject({ estado: 'error', error: 'Descarga interrumpida.' });
+    enviar('download_failed', tercerId, { error: 'Descarga interrumpida. ' + key });
+    expect((await peticion('/estado')).body.servidor).toMatchObject({ estado: 'encendido', error: null });
     expect((await peticion('/modelos')).body.modelos).toContainEqual({
-      id: tercerId, estado: 'incompleto', progreso: null, vision: false,
+      id: tercerId, estado: 'error', progreso: null, vision: false, error: 'Descarga interrumpida. [redactado]',
     });
+    const catalogo = (await peticion('/catalogo')).body.modelos;
+    expect(catalogo).toContainEqual(expect.objectContaining({
+      id: tercerId, estado: 'error', error: 'Descarga interrumpida. [redactado]',
+    }));
+    expect(catalogo.filter((modelo: { id: string }) => modelo.id !== tercerId).length).toBeGreaterThan(0);
+    expect(catalogo.every((modelo: { id: string; error: unknown }) => modelo.id === tercerId || modelo.error === null)).toBe(true);
+
+    expect(await peticion('/modelos', 'POST', { id: tercerId })).toMatchObject({ status: 202 });
+    expect((await peticion('/modelos')).body.modelos).toContainEqual({
+      id: tercerId, estado: 'descargando', progreso: null, vision: false, error: null,
+    });
+    expect((await peticion('/catalogo')).body.modelos).toContainEqual(expect.objectContaining({
+      id: tercerId, estado: 'descargando', error: null,
+    }));
 
     expect(await peticion('/modelos?id=' + encodeURIComponent(id), 'DELETE')).toEqual({ status: 200, body: { ok: true } });
     expect(filas(propio)).toEqual([{ model_id: segundoId, display_name: segundoId, supports_vision: 0 }]);
@@ -379,6 +474,29 @@ describe('/api/local', () => {
     expect(readFileSync(archivoKey, 'utf8').trim()).toBe(key);
     expect((await peticion('/servidor/apagar', 'POST')).body.servidor.estado).toBe('apagado');
     expect(procesos.execFile).toHaveBeenCalledWith('taskkill', ['/PID', '8012', '/T', '/F'], expect.any(Object), expect.any(Function));
+  });
+
+  it('permite borrar un fallo del POST aunque el motor no tenga el modelo', async () => {
+    prepararMotor();
+    internet.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/health') return Response.json({ status: 'ok' });
+      if (init?.method === 'POST') {
+        const key = readFileSync(path.join(raiz, 'api-key'), 'utf8').trim();
+        return Response.json({ error: { message: 'Descarga rechazada. ' + key } }, { status: 400 });
+      }
+      if (init?.method === 'DELETE') {
+        return Response.json({ error: { message: `model name=${id} is not found` } }, { status: 500 });
+      }
+      return Response.json({ data: [] });
+    });
+    expect(await peticion('/modelos', 'POST', { id })).toMatchObject({ status: 202 });
+    expect((await peticion('/estado')).body.servidor).toMatchObject({ estado: 'encendido', error: null });
+    expect((await peticion('/modelos')).body.modelos).toEqual([
+      { id, estado: 'error', progreso: null, vision: false, error: 'Descarga rechazada. [redactado]' },
+    ]);
+    expect(await peticion('/modelos?id=' + encodeURIComponent(id), 'DELETE')).toEqual({ status: 200, body: { ok: true } });
+    expect((await peticion('/modelos')).body.modelos).toEqual([]);
   });
 
   it('detecta un puerto ocupado y muestra el stderr reciente si muere el proceso', async () => {
@@ -397,6 +515,19 @@ describe('/api/local', () => {
     const { body } = await peticion('/estado');
     expect(body.servidor).toMatchObject({ estado: 'error', error: expect.stringContaining('Error de prueba') });
     expect(JSON.stringify(body)).not.toContain(key);
+  });
+
+  it('mantiene el servidor encendido si falla el intento de apagarlo', async () => {
+    prepararMotor();
+    internet.mockImplementation(async () => Response.json({ data: [] }));
+    expect((await peticion('/servidor/encender', 'POST')).body.servidor.estado).toBe('encendido');
+    procesos.execFile.mockImplementationOnce((_exe, _args, _opts, cb) => cb(new Error('No se pudo detener.')));
+    expect((await peticion('/servidor/apagar', 'POST')).body.servidor).toMatchObject({
+      estado: 'encendido', error: 'No se pudo detener.',
+    });
+    expect(await peticion('/modelos')).toEqual({ status: 200, body: { modelos: [] } });
+    expect(internet.mock.lastCall?.[0]).toBe(`http://127.0.0.1:${puerto}/models`);
+    expect((await peticion('/servidor/apagar', 'POST')).body.servidor.estado).toBe('apagado');
   });
 
   it('termina síncronamente el árbol en el cierre de Labcron', async () => {

@@ -38,8 +38,8 @@ const archivosPorPlataforma: Record<string, Record<string, string>> = {
 type Gpu = { nombre: string; vramMb: number | null; tipo: 'nvidia' | 'amd' | 'intel' | 'apple' | 'otra'; driver?: string };
 type Hardware = { ramTotalMb: number; ramLibreMb: number; cpuNucleos: number; gpus: Gpu[] };
 type EstadoServidor = 'apagado' | 'arrancando' | 'encendido' | 'error';
-type EstadoModelo = 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado';
-type Modelo = { id: string; estado: EstadoModelo; progreso: number | null; vision: boolean };
+type EstadoModelo = 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado' | 'error';
+type Modelo = { id: string; estado: EstadoModelo; progreso: number | null; vision: boolean; error: string | null };
 type ProgresoArchivos = Record<string, { done: number; total: number }>;
 type ModeloMotor = {
   id: string;
@@ -53,8 +53,10 @@ type Sesion = {
   puerto: number;
   key: string;
   cierre: AbortController;
+  deteniendo?: boolean;
   stderr: string;
   descargas: Map<string, Descarga>;
+  errores: Map<string, string>;
   seguimiento?: AbortController;
   sincronizacion: Promise<void>;
 };
@@ -79,6 +81,8 @@ let estado: EstadoServidor = 'apagado';
 let errorServidor: string | null = null;
 let cerrando = false;
 let ciclo = Promise.resolve();
+let gpusEnCache: Promise<Gpu[]> | undefined;
+let gpusVencen = 0;
 
 export class MotorSinInstalarError extends Error {
   constructor() {
@@ -100,15 +104,22 @@ function tipoGpu(nombre: string): Gpu['tipo'] {
 }
 
 export async function detectarHardware(): Promise<Hardware> {
-  const hardware: Hardware = {
-    ramTotalMb: Math.floor(os.totalmem() / MB),
-    ramLibreMb: Math.floor(os.freemem() / MB),
-    cpuNucleos: os.cpus().length,
-    gpus: [],
-  };
+  const ramTotalMb = Math.floor(os.totalmem() / MB);
+  const ramLibreMb = Math.floor(os.freemem() / MB);
+  const cpuNucleos = os.cpus().length;
+  if (!gpusEnCache || Date.now() >= gpusVencen) {
+    gpusVencen = Infinity;
+    gpusEnCache = detectarGpus(ramTotalMb).finally(() => {
+      gpusVencen = Date.now() + 10 * 60_000;
+    });
+  }
+  return { ramTotalMb, ramLibreMb, cpuNucleos, gpus: await gpusEnCache };
+}
+
+async function detectarGpus(ramTotalMb: number): Promise<Gpu[]> {
+  const gpus: Gpu[] = [];
   if (plataforma() === 'darwin-arm64') {
-    hardware.gpus.push({ nombre: 'Apple GPU', vramMb: hardware.ramTotalMb, tipo: 'apple' });
-    return hardware;
+    return [{ nombre: 'Apple GPU', vramMb: ramTotalMb, tipo: 'apple' }];
   }
   try {
     const { stdout } = await ejecutar('nvidia-smi', [
@@ -117,10 +128,10 @@ export async function detectarHardware(): Promise<Hardware> {
     for (const linea of stdout.trim().split(/\r?\n/)) {
       const [nombre, memoria, driver] = linea.split(',').map(valor => valor.trim());
       if (!nombre || !driver) continue;
-      hardware.gpus.push({ nombre, tipo: 'nvidia', vramMb: Number(memoria) > 0 ? Number(memoria) : null, driver });
+      gpus.push({ nombre, tipo: 'nvidia', vramMb: Number(memoria) > 0 ? Number(memoria) : null, driver });
     }
   } catch { /* El controlador NVIDIA puede no estar instalado. */ }
-  if (esWindows() && !hardware.gpus.length) {
+  if (esWindows() && !gpus.length) {
     try {
       const { stdout } = await ejecutar('powershell.exe', [
         '-NoProfile', '-NonInteractive', '-Command',
@@ -131,7 +142,7 @@ export async function detectarHardware(): Promise<Hardware> {
       for (const gpu of [datos].flat()) {
         if (!gpu?.Name) continue;
         const bytes = Number(gpu.AdapterRAM);
-        hardware.gpus.push({
+        gpus.push({
           nombre: gpu.Name, tipo: tipoGpu(gpu.Name),
           vramMb: bytes > 0 && bytes < 0xffffffff ? Math.floor(bytes / MB) : null,
           driver: gpu.DriverVersion,
@@ -139,7 +150,7 @@ export async function detectarHardware(): Promise<Hardware> {
       }
     } catch { /* En equipos sin información de GPU queda la lista vacía. */ }
   }
-  return hardware;
+  return gpus;
 }
 
 export function backendSugerido(sistema: string, gpus: Gpu[]): string {
@@ -194,7 +205,7 @@ export function getServidorLocal() {
 }
 
 function registrarError(error: unknown, actual?: Sesion, detalle = '') {
-  estado = 'error';
+  if (!sesion || estado === 'arrancando') estado = 'error';
   const texto = [mensaje(error), detalle].filter(Boolean).join('\n');
   errorServidor = actual ? texto.replaceAll(actual.key, '[redactado]') : texto;
 }
@@ -211,7 +222,13 @@ export async function getEstadoLocal(puedeGestionar: boolean) {
     .get(endpointScopeForBaseUrl(baseUrl)) as { cantidad: number };
   return {
     plataforma: sistema, hardware,
-    motor: { instalado: Boolean(motor?.binario), version: motor?.version ?? VERSION, backend: motor?.backend ?? sugerido, backendSugerido: sugerido, backends: Object.keys(archivosPorPlataforma[sistema] ?? {}) },
+    motor: {
+      instalado: Boolean(motor?.binario),
+      version: motor?.binario ? motor.version : null,
+      backend: motor?.binario ? motor.backend : null,
+      backendSugerido: sugerido,
+      backends: Object.keys(archivosPorPlataforma[sistema] ?? {}),
+    },
     servidor: getServidorLocal(), ajustes: getAjustesLocal(),
     proveedor: { registrado: Boolean(registrado), modelos: registrado ? cantidad.cantidad : 0 },
     tarea, puedeGestionar,
@@ -400,23 +417,23 @@ async function apagar() {
   if (actual) {
     const { proceso } = actual;
     const pid = proceso.pid;
-    // Keep the session visible until taskkill completes, so an exit signal can
-    // still clean up while the asynchronous stop is in flight.
-    actual.cierre.abort();
     if (pid) {
-      const salida = proceso.exitCode === null && proceso.signalCode === null
-        ? new Promise<void>(resolve => proceso.once('exit', () => resolve()))
-        : Promise.resolve();
-      if (esWindows()) {
-        try {
+      actual.deteniendo = true;
+      try {
+        if (esWindows()) {
           await ejecutar('taskkill', opcionesTaskkill(pid), { timeout: 5000, windowsHide: true });
-        } catch (error) {
-          if (proceso.exitCode === null && proceso.signalCode === null) throw error;
+        } else {
+          matarGrupo(pid);
         }
-      } else {
-        matarGrupo(pid);
+      } catch (error) {
+        if (proceso.exitCode === null && proceso.signalCode === null) throw error;
+      } finally {
+        actual.deteniendo = false;
       }
-      await salida;
+    }
+    actual.cierre.abort();
+    if (pid && proceso.exitCode === null && proceso.signalCode === null) {
+      await new Promise<void>(resolve => proceso.once('exit', () => resolve()));
     }
     if (sesion === actual) sesion = undefined;
   }
@@ -534,14 +551,14 @@ async function encender() {
     });
     const iniciada: Sesion = {
       proceso, puerto, key, cierre: new AbortController(), stderr: '',
-      descargas: new Map(), sincronizacion: Promise.resolve(),
+      descargas: new Map(), errores: new Map(), sincronizacion: Promise.resolve(),
     };
     actual = sesion = iniciada;
     proceso.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
       iniciada.stderr = (iniciada.stderr + chunk).slice(-8192);
     });
     const fallo = (error: Error) => {
-      if (sesion !== iniciada || iniciada.cierre.signal.aborted) return;
+      if (sesion !== iniciada || iniciada.deteniendo || iniciada.cierre.signal.aborted) return;
       iniciada.cierre.abort();
       sesion = undefined;
       const salida = iniciada.stderr.trim().split(/\r?\n/).slice(-8).join('\n');
@@ -649,12 +666,15 @@ export async function getModelosLocales(): Promise<Modelo[]> {
   for (const modelo of await leerModelos(actual)) {
     modelos.set(modelo.id, {
       id: modelo.id, estado: estadoModelo(modelo.status?.value),
-      progreso: progresoModelo(modelo.status?.progress), vision: tieneVision(modelo),
+      progreso: progresoModelo(modelo.status?.progress), vision: tieneVision(modelo), error: null,
     });
   }
   for (const [id, descarga] of actual.descargas) {
     const modelo = modelos.get(id);
-    modelos.set(id, { id, estado: 'descargando', progreso: descarga.progreso ?? modelo?.progreso ?? null, vision: modelo?.vision ?? false });
+    modelos.set(id, { id, estado: 'descargando', progreso: descarga.progreso ?? modelo?.progreso ?? null, vision: modelo?.vision ?? false, error: null });
+  }
+  for (const [id, error] of actual.errores) {
+    modelos.set(id, { id, estado: 'error', progreso: null, vision: modelos.get(id)?.vision ?? false, error });
   }
   return [...modelos.values()];
 }
@@ -664,11 +684,13 @@ function finalizarDescarga(actual: Sesion, id: string, descarga: Descarga, fallo
   actual.descargas.delete(id);
   if (!actual.descargas.size) actual.seguimiento?.abort();
   if (actual.cierre.signal.aborted) return;
-  if (fallo) {
-    registrarError(fallo, actual);
+  if (fallo !== undefined) {
+    actual.errores.set(id, mensaje(fallo).replaceAll(actual.key, '[redactado]'));
   } else {
     void sincronizarProveedor(actual).catch(error => {
-      if (!actual.cierre.signal.aborted) registrarError(error, actual);
+      if (!actual.cierre.signal.aborted) {
+        console.warn('No se pudo sincronizar el proveedor local:', mensaje(error).replaceAll(actual.key, '[redactado]'));
+      }
     });
   }
 }
@@ -738,7 +760,7 @@ async function seguirDescargas(actual: Sesion, seguimiento: AbortController) {
               } else if (evento.event === 'download_failed') {
                 finalizarDescarga(actual, evento.model, descarga, evento.data?.stopped
                   ? `Se detuvo la descarga de ${evento.model}.`
-                  : evento.data?.error ?? `No se pudo completar la descarga de ${evento.model}.`);
+                  : evento.data?.error || `No se pudo completar la descarga de ${evento.model}.`);
               }
             }
           }
@@ -762,20 +784,20 @@ export function descargarModeloLocal(id: string) {
     await encender();
     const actual = sesion;
     if (!actual || actual.cierre.signal.aborted || actual.descargas.has(id)) return;
+    actual.errores.delete(id);
     try {
       await fetchMotor(actual, '/models', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: id }),
       });
+      if (actual.cierre.signal.aborted) return;
       actual.descargas.set(id, { progreso: null });
-      estado = 'encendido';
-      errorServidor = null;
       if (!actual.seguimiento || actual.seguimiento.signal.aborted) {
         const seguimiento = new AbortController();
         actual.seguimiento = seguimiento;
         void seguirDescargas(actual, seguimiento);
       }
     } catch (error) {
-      if (!actual.cierre.signal.aborted) registrarError(error, actual);
+      if (!actual.cierre.signal.aborted) actual.errores.set(id, mensaje(error).replaceAll(actual.key, '[redactado]'));
     }
   });
 }
@@ -784,12 +806,16 @@ export function borrarModeloLocal(id: string) {
   return enCiclo(async () => {
     const actual = sesion;
     if (!actual || actual.cierre.signal.aborted) return false;
-    await fetchMotor(actual, '/models?' + new URLSearchParams({ model: id }), { method: 'DELETE' });
+    try {
+      await fetchMotor(actual, '/models?' + new URLSearchParams({ model: id }), { method: 'DELETE' });
+    } catch (error) {
+      // llama.cpp may reject the download before it creates a model or any partial files.
+      if (!actual.errores.has(id) || mensaje(error) !== `model name=${id} is not found`) throw error;
+    }
+    actual.errores.delete(id);
     actual.descargas.delete(id);
     if (!actual.descargas.size) actual.seguimiento?.abort();
     await sincronizarProveedor(actual);
-    estado = 'encendido';
-    errorServidor = null;
     return true;
   });
 }
@@ -828,6 +854,7 @@ export async function getCatalogoLocal(archivos = [
       encaja: entrada.ramMinMb <= util * 0.8 ? 'si' : entrada.ramMinMb <= util ? 'justo' : 'no',
       estado: modelo?.estado ?? 'no',
       progreso: modelo?.progreso ?? null,
+      error: modelo?.error ?? null,
     };
   });
 }
@@ -851,7 +878,7 @@ export async function buscarArchivosLocal(repo: string) {
   const quants = new Map<string, number>();
   for (const archivo of datos.siblings ?? []) {
     const nombre = archivo.rfilename.split('/').at(-1) ?? '';
-    if (!/\.gguf$/i.test(nombre) || /^mmproj/i.test(nombre)) continue;
+    if (!/\.gguf$/i.test(nombre) || /^(?:mmproj|mtp|dflash|eagle3|dspark)[-_.]/i.test(nombre)) continue;
     const sinShard = nombre.replace(/(?:-\d+-of-\d+)?\.gguf$/i, '');
     const quant = /(?:^|[-.])((?:UD-)?(?:(?:IQ|Q|TQ|MXFP|NVFP)\d[\w]*|BF16|F16|F32))$/i.exec(sinShard)?.[1]?.toUpperCase();
     const bytes = archivo.size ?? archivo.lfs?.size ?? 0;
