@@ -7,771 +7,2649 @@
   },
   "modelos": [
     {
-      "patron": "nemotron-3-ultra-550b-a55b",
+      "patron": "gemini-2.5-flash-lite-preview-(non-thinking,-09-2025)",
       "aa": null,
-      "arena": null,
+      "arena": 1379.47,
       "livebench": null
     },
     {
-      "patron": "nemotron-3-nano-12b-v2-vl",
+      "patron": "claude-opus-4-5-20251101-thinking-64k-high-effort",
       "aa": null,
       "arena": null,
+      "livebench": 72.9
+    },
+    {
+      "patron": "gemini-2.5-flash-lite-preview-(thinking,-06-17)",
+      "aa": null,
+      "arena": 1374.91,
       "livebench": null
     },
     {
-      "patron": "nemotron-3-nano-omni-30b-a3b-reasoning",
+      "patron": "nvidia-nemotron-3.5-super-vl-120b-a12b-(nvfp4)",
       "aa": null,
-      "arena": null,
+      "arena": 1414.83,
       "livebench": null
     },
     {
-      "patron": "nemotron-3-nano-30b-a3b",
+      "patron": "claude-sonnet-4-6-thinking-auto-medium-effort",
       "aa": null,
       "arena": null,
+      "livebench": 73.4
+    },
+    {
+      "patron": "nvidia-nemotron-3.5-lightning-30b-a3b-(nvfp4)",
+      "aa": null,
+      "arena": 1351.72,
       "livebench": null
     },
     {
-      "patron": "nemotron-3-super-120b-a12b",
+      "patron": "claude-3.7-sonnet-(thinking-32k,-20250219)",
+      "aa": null,
+      "arena": 1388.36,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4-6-thinking-auto-high-effort",
       "aa": null,
       "arena": null,
+      "livebench": 75.1
+    },
+    {
+      "patron": "nvidia-nemotron-3-ultra-550b-a55b-(nvfp4)",
+      "aa": null,
+      "arena": 1426.82,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-experimental-chat-(26-01-10)",
+      "aa": null,
+      "arena": 1411.85,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-experimental-chat-(26-02-10)",
+      "aa": null,
+      "arena": 1426.69,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.1-(thinking-16k,-20250805)",
+      "aa": null,
+      "arena": 1449.8,
+      "livebench": null
+    },
+    {
+      "patron": "claude-sonnet-4-(thinking-32k,-20250514)",
+      "aa": null,
+      "arena": 1402.06,
+      "livebench": null
+    },
+    {
+      "patron": "claude-sonnet-4.5-(high,-32k,-20250929)",
+      "aa": null,
+      "arena": 1455.98,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4-(thinking-16k,-20250514)",
+      "aa": null,
+      "arena": 1426.18,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-experimental-chat-(10-09)",
+      "aa": null,
+      "arena": 1346.19,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-experimental-chat-(10-20)",
+      "aa": null,
+      "arena": 1348.05,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-experimental-chat-(11-10)",
+      "aa": null,
+      "arena": 1363.44,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-experimental-chat-(12-10)",
+      "aa": null,
+      "arena": 1392.65,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.5-(high,-32k,-20251101)",
+      "aa": null,
+      "arena": 1473.49,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-2.0-flash-lite-preview-(02-05)",
+      "aa": null,
+      "arena": 1353.58,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-small-3.1-24b-instruct-(2503)",
+      "aa": null,
+      "arena": 1302.63,
+      "livebench": null
+    },
+    {
+      "patron": "nvidia-nemotron-3-nano-30b-a3b-(bf16)",
+      "aa": null,
+      "arena": 1313.77,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v4.1-flash-20260910-(max)",
+      "aa": null,
+      "arena": 1474.37,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-2.5-flash-preview-(09-2025)",
+      "aa": null,
+      "arena": 1403.05,
+      "livebench": null
+    },
+    {
+      "patron": "phi-3-mini-4k-instruct-(june-2024)",
+      "aa": null,
+      "arena": 1143.23,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v3.1-terminus-(thinking)",
+      "aa": null,
+      "arena": 1416.3,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.20-multi-agent-beta-(0309)",
+      "aa": null,
+      "arena": 1471.1,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.3-nemotron-super-49b-v1.5",
+      "aa": null,
+      "arena": 1343.07,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-small-24b-instruct-(2501)",
+      "aa": null,
+      "arena": 1274.37,
+      "livebench": null
+    },
+    {
+      "patron": "nvidia-nemotron-3-super-120b-a12b",
+      "aa": null,
+      "arena": 1359.84,
+      "livebench": null
+    },
+    {
+      "patron": "reka-flash-21b-(online,-20240226)",
+      "aa": null,
+      "arena": 1233.68,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v4-flash-preview-(high)",
+      "aa": null,
+      "arena": 1439.08,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v4-pro-(high,-20260813)",
+      "aa": null,
+      "arena": 1463.6,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.20-beta-(reasoning,-0309)",
+      "aa": null,
+      "arena": 1472.06,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-235b-a22b-instruct-(2507)",
+      "aa": null,
+      "arena": 1422.2,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-235b-a22b-thinking-(2507)",
+      "aa": null,
+      "arena": 1400.03,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v4-pro-preview-(high)",
+      "aa": null,
+      "arena": 1454.95,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.1-405b-instruct-(bf16)",
+      "aa": null,
+      "arena": 1335.51,
+      "livebench": null
+    },
+    {
+      "patron": "nous-hermes-2-mixtral-8x7b-dpo",
+      "aa": null,
+      "arena": 1164.52,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-235b-a22b-(non-thinking)",
+      "aa": null,
+      "arena": 1402.02,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-standard-(2025-02-10)",
+      "aa": null,
+      "arena": 1311.24,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.1-405b-instruct-(fp8)",
+      "aa": null,
+      "arena": 1333.67,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.1-nemotron-ultra-253b",
+      "aa": null,
+      "arena": 1347.51,
+      "livebench": null
+    },
+    {
+      "patron": "longcat-flash-chat-exp-(2602)",
+      "aa": null,
+      "arena": 1435.73,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-30b-a3b-instruct-(2507)",
+      "aa": null,
+      "arena": 1382.18,
+      "livebench": null
+    },
+    {
+      "patron": "chatgpt-4o-latest-(20250326)",
+      "aa": null,
+      "arena": 1442.56,
+      "livebench": null
+    },
+    {
+      "patron": "claude-3.5-sonnet-(20240620)",
+      "aa": null,
+      "arena": 1343.32,
+      "livebench": null
+    },
+    {
+      "patron": "claude-3.5-sonnet-(20241022)",
+      "aa": null,
+      "arena": 1374.31,
+      "livebench": null
+    },
+    {
+      "patron": "claude-3.7-sonnet-(20250219)",
+      "aa": null,
+      "arena": 1372.37,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4-7-xhigh-effort",
+      "aa": null,
+      "arena": null,
+      "livebench": 77
+    },
+    {
+      "patron": "claude-opus-4-8-xhigh-effort",
+      "aa": null,
+      "arena": null,
+      "livebench": 79.8
+    },
+    {
+      "patron": "claude-sonnet-4.5-(20250929)",
+      "aa": null,
+      "arena": 1454.96,
+      "livebench": null
+    },
+    {
+      "patron": "claude-sonnet-5-xhigh-effort",
+      "aa": null,
+      "arena": null,
+      "livebench": 75.5
+    },
+    {
+      "patron": "deepseek-v3.2-exp-(thinking)",
+      "aa": null,
+      "arena": 1424.97,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4.5-preview-(2025-02-27)",
+      "aa": null,
+      "arena": 1444.57,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.3-nemotron-super-49b",
+      "aa": null,
+      "arena": 1327.69,
+      "livebench": null
+    },
+    {
+      "patron": "mimo-v2-flash-(non-thinking)",
+      "aa": null,
+      "arena": 1391.67,
+      "livebench": null
+    },
+    {
+      "patron": "claude-3.5-haiku-(20241022)",
+      "aa": null,
+      "arena": 1324.7,
+      "livebench": null
+    },
+    {
+      "patron": "claude-fable-5-xhigh-effort",
+      "aa": null,
+      "arena": null,
+      "livebench": 80.1
+    },
+    {
+      "patron": "claude-haiku-4.5-(20251001)",
+      "aa": null,
+      "arena": 1414.03,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.1-pro-preview-high",
+      "aa": null,
+      "arena": null,
+      "livebench": 78.2
+    },
+    {
+      "patron": "grok-4-fast-(non-reasoning)",
+      "aa": null,
+      "arena": 1418.38,
+      "livebench": null
+    },
+    {
+      "patron": "mixtral-8x22b-instruct-v0.1",
+      "aa": null,
+      "arena": 1229.72,
+      "livebench": null
+    },
+    {
+      "patron": "claude-3-sonnet-(20240229)",
+      "aa": null,
+      "arena": 1281.46,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.1-(20250805)",
+      "aa": null,
+      "arena": 1447.89,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.5-(20251101)",
+      "aa": null,
+      "arena": 1469.48,
+      "livebench": null
+    },
+    {
+      "patron": "claude-sonnet-4-(20250514)",
+      "aa": null,
+      "arena": 1390.79,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4-turbo-preview-(0125)",
+      "aa": null,
+      "arena": 1313.29,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4-turbo-preview-(1106)",
+      "aa": null,
+      "arena": 1312.97,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-large-(2025-02-10)",
+      "aa": null,
+      "arena": 1326.3,
+      "livebench": null
+    },
+    {
+      "patron": "mixtral-8x7b-instruct-v0.1",
+      "aa": null,
+      "arena": 1197.29,
+      "livebench": null
+    },
+    {
+      "patron": "olmo-2-32b-instruct-(0325)",
+      "aa": null,
+      "arena": 1251.69,
+      "livebench": null
+    },
+    {
+      "patron": "zephyr-orpo-141b-a35b-v0.1",
+      "aa": null,
+      "arena": 1213.15,
+      "livebench": null
+    },
+    {
+      "patron": "claude-3-haiku-(20240307)",
+      "aa": null,
+      "arena": 1261.77,
+      "livebench": null
+    },
+    {
+      "patron": "claude-sonnet-5.5-(xhigh)",
+      "aa": null,
+      "arena": 1472.97,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-1.5-flash-8b-(001)",
+      "aa": null,
+      "arena": 1258.87,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.5-flash-(medium)",
+      "aa": null,
+      "arena": 1475.94,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4.1-mini-(2025-04-14)",
+      "aa": null,
+      "arena": 1382.67,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4.1-nano-(2025-04-14)",
+      "aa": null,
+      "arena": 1322.19,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.1-fast-(reasoning)",
+      "aa": null,
+      "arena": 1430.71,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-turbos-(20250226)",
+      "aa": null,
+      "arena": 1348.8,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-turbos-(20250416)",
+      "aa": null,
+      "arena": 1382.99,
+      "livebench": null
+    },
+    {
+      "patron": "llama-4-maverick-17b-128e",
+      "aa": null,
+      "arena": 1327.03,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-medium-3.1-(2508)",
+      "aa": null,
+      "arena": 1407.97,
+      "livebench": null
+    },
+    {
+      "patron": "openhermes-2.5-mistral-7b",
+      "aa": null,
+      "arena": 1176.08,
+      "livebench": null
+    },
+    {
+      "patron": "reka-flash-21b-(20240226)",
+      "aa": null,
+      "arena": 1226.93,
+      "livebench": null
+    },
+    {
+      "patron": "solar-10.7b-instruct-v1.0",
+      "aa": null,
+      "arena": 1152.56,
+      "livebench": null
+    },
+    {
+      "patron": "claude-3-opus-(20240229)",
+      "aa": null,
+      "arena": 1322.29,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4-(20250514)",
+      "aa": null,
+      "arena": 1414.23,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v3.1-(thinking)",
+      "aa": null,
+      "arena": 1415.96,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v3.2-(thinking)",
+      "aa": null,
+      "arena": 1422.71,
+      "livebench": null
+    },
+    {
+      "patron": "dolphin-2.2.1-mistral-7b",
+      "aa": null,
+      "arena": 1152.4,
+      "livebench": null
+    },
+    {
+      "patron": "ernie-5.0-preview-(1022)",
+      "aa": null,
+      "arena": 1418.01,
+      "livebench": null
+    },
+    {
+      "patron": "ernie-5.0-preview-(1203)",
+      "aa": null,
+      "arena": 1448.87,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3-flash-(minimal)",
+      "aa": null,
+      "arena": 1458.17,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-4-hydrogen-(high)",
+      "aa": null,
+      "arena": 1490.14,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4-turbo-(2024-04-09)",
+      "aa": null,
+      "arena": 1324.52,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4o-mini-(2024-07-18)",
+      "aa": null,
+      "arena": 1317.54,
+      "livebench": null
+    },
+    {
+      "patron": "grok-2-mini-(2024-08-13)",
+      "aa": null,
+      "arena": 1308.38,
+      "livebench": null
+    },
+    {
+      "patron": "mimo-v2-flash-(thinking)",
+      "aa": null,
+      "arena": 1386.37,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-7b-instruct-v0.2",
+      "aa": null,
+      "arena": 1149.52,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-small-3.2-(2506)",
+      "aa": null,
+      "arena": 1356.41,
+      "livebench": null
+    },
+    {
+      "patron": "openassistant-pythia-12b",
+      "aa": null,
+      "arena": 1023.64,
+      "livebench": null
+    },
+    {
+      "patron": "claude-haiku-5.5-(high)",
+      "aa": null,
+      "arena": 1421.13,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.5-flash-(high)",
+      "aa": null,
+      "arena": 1478.24,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.6-flash-(high)",
+      "aa": null,
+      "arena": 1482.49,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.7-flash-(high)",
+      "aa": null,
+      "arena": 1489.7,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.8-flash-(high)",
+      "aa": null,
+      "arena": 1497.95,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.2-2025-12-11-high",
+      "aa": null,
+      "arena": null,
+      "livebench": 75.2
+    },
+    {
+      "patron": "gpt-5.2-chat-(20260210)",
+      "aa": null,
+      "arena": 1475.33,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4-fast-(reasoning)",
+      "aa": null,
+      "arena": 1405.18,
+      "livebench": null
+    },
+    {
+      "patron": "magistral-medium-(2506)",
+      "aa": null,
+      "arena": 1304.89,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-medium-3-(2505)",
+      "aa": null,
+      "arena": 1387.24,
+      "livebench": null
+    },
+    {
+      "patron": "stablelm-tuned-alpha-7b",
+      "aa": null,
+      "arena": 953.33,
+      "livebench": null
+    },
+    {
+      "patron": "step-2-16k-exp-(202412)",
+      "aa": null,
+      "arena": 1333.45,
+      "livebench": null
+    },
+    {
+      "patron": "claude-fable-5.1-(max)",
+      "aa": null,
+      "arena": 1502.06,
+      "livebench": null
+    },
+    {
+      "patron": "claude-fable-5.2-(max)",
+      "aa": null,
+      "arena": 1502.18,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.6-(high)",
+      "aa": null,
+      "arena": 1502.87,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.7-(high)",
+      "aa": null,
+      "arena": 1501.17,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.8-(high)",
+      "aa": null,
+      "arena": 1481.88,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-5.5-(high)",
+      "aa": null,
+      "arena": 1507.03,
+      "livebench": null
+    },
+    {
+      "patron": "claude-sonnet-5-(high)",
+      "aa": null,
+      "arena": 1460.66,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v3.1-terminus",
+      "aa": null,
+      "arena": 1415.1,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-1.5-flash-(001)",
+      "aa": null,
+      "arena": 1286.57,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-1.5-flash-(002)",
+      "aa": null,
+      "arena": 1309.35,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-2.0-flash-(001)",
+      "aa": null,
+      "arena": 1360.1,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-4-carbon-(high)",
+      "aa": null,
+      "arena": 1526.54,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-advanced-(0514)",
+      "aa": null,
+      "arena": 1336.02,
+      "livebench": null
+    },
+    {
+      "patron": "grok-3-preview-(02-24)",
+      "aa": null,
+      "arena": 1411.25,
+      "livebench": null
+    },
+    {
+      "patron": "kimi-k2-preview-(0711)",
+      "aa": null,
+      "arena": 1418.06,
+      "livebench": null
+    },
+    {
+      "patron": "kimi-k2-preview-(0905)",
+      "aa": null,
+      "arena": 1418.61,
+      "livebench": null
+    },
+    {
+      "patron": "kimi-k2-thinking-turbo",
+      "aa": null,
+      "arena": 1430.02,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.1-nemotron-51b",
+      "aa": null,
+      "arena": 1286.72,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.1-nemotron-70b",
+      "aa": null,
+      "arena": 1298.74,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-large-2-(2407)",
+      "aa": null,
+      "arena": 1314.44,
+      "livebench": null
+    },
+    {
+      "patron": "muse-spark-1.2-(xhigh)",
+      "aa": null,
+      "arena": 1492.76,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-max-(2025-09-23)",
+      "aa": null,
+      "arena": 1423.24,
+      "livebench": null
+    },
+    {
+      "patron": "step-1o-turbo-(202506)",
+      "aa": null,
+      "arena": 1319.69,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-micro-1.0",
+      "aa": null,
+      "arena": 1240.71,
+      "livebench": null
+    },
+    {
+      "patron": "claude-fable-5-(high)",
+      "aa": null,
+      "arena": 1504.07,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.1-flash-lite",
+      "aa": null,
+      "arena": 1433.12,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.5-flash-high",
+      "aa": null,
+      "arena": null,
+      "livebench": 75.4
+    },
+    {
+      "patron": "gemini-3.5-flash-lite",
+      "aa": null,
+      "arena": 1455.18,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-4-argon-(high)",
+      "aa": null,
+      "arena": 1519.81,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.6-terra-(xhigh)",
+      "aa": null,
+      "arena": 1468.07,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-standard-256k",
+      "aa": null,
+      "arena": 1233.15,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-t1-(20250711)",
+      "aa": null,
+      "arena": 1387.32,
+      "livebench": null
+    },
+    {
+      "patron": "llama-4-scout-17b-16e",
+      "aa": null,
+      "arena": 1321.39,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-coder-480b-a35b",
+      "aa": null,
+      "arena": 1387.36,
+      "livebench": null
+    },
+    {
+      "patron": "reka-flash-(20240904)",
+      "aa": null,
+      "arena": 1272.51,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-lite-1.0",
+      "aa": null,
+      "arena": 1260.43,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-5-(high)",
+      "aa": null,
+      "arena": 1489.67,
+      "livebench": null
+    },
+    {
+      "patron": "command-r+-(08-2024)",
+      "aa": null,
+      "arena": 1276.4,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v2.5-(1210)",
+      "aa": null,
+      "arena": 1323.34,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-1.5-pro-(001)",
+      "aa": null,
+      "arena": 1324.09,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-1.5-pro-(002)",
+      "aa": null,
+      "arena": 1351.37,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-4-neon-(high)",
+      "aa": null,
+      "arena": 1512.23,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-pro-(dev-api)",
+      "aa": null,
+      "arena": 1236.93,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-3.5-turbo-(0125)",
+      "aa": null,
+      "arena": 1225.7,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-3.5-turbo-(1106)",
+      "aa": null,
+      "arena": 1204.35,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4.1-(2025-04-14)",
+      "aa": null,
+      "arena": 1414.53,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.6-luna-(xhigh)",
+      "aa": null,
+      "arena": 1453.02,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-large-vision",
+      "aa": null,
+      "arena": 1293.88,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-turbo-(0110)",
+      "aa": null,
+      "arena": 1340.63,
+      "livebench": null
+    },
+    {
+      "patron": "kimi-k2.5-(thinking)",
+      "aa": null,
+      "arena": 1449.55,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.1-tulu-3-70b",
+      "aa": null,
+      "arena": 1286.15,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-large-(2402)",
+      "aa": null,
+      "arena": 1242.67,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-large-(2411)",
+      "aa": null,
+      "arena": 1305.55,
+      "livebench": null
+    },
+    {
+      "patron": "muse-spark-1.3-(max)",
+      "aa": null,
+      "arena": 1497.78,
+      "livebench": null
+    },
+    {
+      "patron": "o4-mini-(2025-04-16)",
+      "aa": null,
+      "arena": 1390.83,
+      "livebench": null
+    },
+    {
+      "patron": "reka-core-(20240904)",
+      "aa": null,
+      "arena": 1288.07,
+      "livebench": null
+    },
+    {
+      "patron": "starling-lm-7b-alpha",
+      "aa": null,
+      "arena": 1167.53,
+      "livebench": null
+    },
+    {
+      "patron": "stripedhyena-nous-7b",
+      "aa": null,
+      "arena": 1121.74,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-pro-1.0",
+      "aa": null,
+      "arena": 1290.06,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-5-(max)",
+      "aa": null,
+      "arena": 1488.56,
+      "livebench": null
+    },
+    {
+      "patron": "command-a-(03-2025)",
+      "aa": null,
+      "arena": 1353.58,
+      "livebench": null
+    },
+    {
+      "patron": "command-r-(08-2024)",
+      "aa": null,
+      "arena": 1250.53,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-2-9b-it-simpo",
+      "aa": null,
+      "arena": 1280.43,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4o-(2024-05-13)",
+      "aa": null,
+      "arena": 1346.12,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4o-(2024-08-06)",
+      "aa": null,
+      "arena": 1335.6,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.4-mini-(high)",
+      "aa": null,
+      "arena": 1447.13,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.4-nano-(high)",
+      "aa": null,
+      "arena": 1401.14,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.6-sol-(xhigh)",
+      "aa": null,
+      "arena": 1485.18,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-6.1-terra-(max)",
+      "aa": null,
+      "arena": 1473.86,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-6.2-astra-(max)",
+      "aa": null,
+      "arena": 1466.66,
+      "livebench": null
+    },
+    {
+      "patron": "granite-4.0-h-small",
+      "aa": null,
+      "arena": 1287.3,
+      "livebench": null
+    },
+    {
+      "patron": "grok-2-(2024-08-13)",
+      "aa": null,
+      "arena": 1335.66,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.1-(thinking)",
+      "aa": null,
+      "arena": 1465.36,
+      "livebench": null
+    },
+    {
+      "patron": "kimi-k2.5-(instant)",
+      "aa": null,
+      "arena": 1430.68,
+      "livebench": null
+    },
+    {
+      "patron": "kimi-k3.1-pro-(max)",
+      "aa": null,
+      "arena": 1483.07,
+      "livebench": null
+    },
+    {
+      "patron": "llama-2-70b-steerlm",
+      "aa": null,
+      "arena": 1154.84,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.1-tulu-3-8b",
+      "aa": null,
+      "arena": 1220.53,
+      "livebench": null
+    },
+    {
+      "patron": "ministral-8b-(2410)",
+      "aa": null,
+      "arena": 1237.62,
+      "livebench": null
+    },
+    {
+      "patron": "openchat-3.5-(0106)",
+      "aa": null,
+      "arena": 1182.87,
+      "livebench": null
+    },
+    {
+      "patron": "qwen2.5-plus-(1127)",
+      "aa": null,
+      "arena": 1314.56,
+      "livebench": null
+    },
+    {
+      "patron": "starling-lm-7b-beta",
+      "aa": null,
+      "arena": 1171.09,
+      "livebench": null
+    },
+    {
+      "patron": "amazon-nova-2-lite",
+      "aa": null,
+      "arena": 1334.69,
+      "livebench": null
+    },
+    {
+      "patron": "beam-1.0-501b-a23b",
+      "aa": null,
+      "arena": 1433.69,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-r1-(0528)",
+      "aa": null,
+      "arena": 1421.38,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v3-(0324)",
+      "aa": null,
+      "arena": 1395.11,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.4-mini-xhigh",
+      "aa": null,
+      "arena": null,
+      "livebench": 66.6
+    },
+    {
+      "patron": "gpt-5.4-nano-xhigh",
+      "aa": null,
+      "arena": null,
+      "livebench": 70.8
+    },
+    {
+      "patron": "gpt4all-13b-snoozy",
+      "aa": null,
+      "arena": 1067.82,
+      "livebench": null
+    },
+    {
+      "patron": "grok-3-mini-(high)",
+      "aa": null,
+      "arena": 1363.8,
+      "livebench": null
+    },
+    {
+      "patron": "hunyuan-vision-1.5",
+      "aa": null,
+      "arena": 1394.4,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-medium-3.5",
+      "aa": null,
+      "arena": 1426.33,
+      "livebench": null
+    },
+    {
+      "patron": "olmo-3.1-32b-think",
+      "aa": null,
+      "arena": 1285.87,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-next-80b-a3b",
+      "aa": null,
+      "arena": 1398.67,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-vl-235b-a22b",
+      "aa": null,
+      "arena": 1413.22,
+      "livebench": null
+    },
+    {
+      "patron": "athene-70b-(0725)",
+      "aa": null,
+      "arena": 1306.68,
+      "livebench": null
+    },
+    {
+      "patron": "claude-sonnet-4.6",
+      "aa": null,
+      "arena": 1471.94,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-coder-v2",
+      "aa": null,
+      "arena": 1265.44,
       "livebench": null
     },
     {
       "patron": "deepseek-v4-flash",
       "aa": null,
-      "arena": null,
+      "arena": 1435.59,
       "livebench": 66.1
     },
     {
-      "patron": "deepseek-v4-flash-free",
+      "patron": "dola-seed-2.0-pro",
       "aa": null,
-      "arena": null,
-      "livebench": 66.1
-    },
-    {
-      "patron": "deepseek-ai/deepseek-v4-flash",
-      "aa": null,
-      "arena": null,
-      "livebench": 66.1
-    },
-    {
-      "patron": "deepseek-ai/deepseek-v4-pro",
-      "aa": null,
-      "arena": 1458.0044903023827,
-      "livebench": 72.6
-    },
-    {
-      "patron": "deepseek-v4-pro",
-      "aa": null,
-      "arena": 1463.6046010501677,
-      "livebench": 72.6
-    },
-    {
-      "patron": "deepseek-v3.2",
-      "aa": null,
-      "arena": null,
+      "arena": 1456.74,
       "livebench": null
     },
     {
-      "patron": "deepseek/deepseek-v3.2",
+      "patron": "glm-4-plus-(0111)",
       "aa": null,
-      "arena": null,
+      "arena": 1342.78,
       "livebench": null
     },
     {
-      "patron": "DeepSeek-V3.2",
+      "patron": "gpt-5-mini-(high)",
       "aa": null,
-      "arena": null,
+      "arena": 1390.26,
       "livebench": null
     },
     {
-      "patron": "deepseek-v3.1",
+      "patron": "gpt-5-nano-(high)",
       "aa": null,
-      "arena": null,
+      "arena": 1337.86,
       "livebench": null
     },
     {
-      "patron": "deepseek/deepseek-v3.1",
+      "patron": "gpt-6-astra-(max)",
       "aa": null,
-      "arena": null,
+      "arena": 1475.43,
       "livebench": null
     },
     {
-      "patron": "deepseek/deepseek-v3.1:free",
+      "patron": "gpt-6.1-sol-(max)",
       "aa": null,
-      "arena": null,
+      "arena": 1481.9,
       "livebench": null
     },
     {
-      "patron": "DeepSeek-V3.1",
+      "patron": "gpt-6.2-sol-(max)",
       "aa": null,
-      "arena": null,
+      "arena": 1463.68,
       "livebench": null
     },
     {
-      "patron": "deepseek-v3.1-cb",
+      "patron": "muse-wonder-(max)",
       "aa": null,
-      "arena": null,
+      "arena": 1511.9,
       "livebench": null
     },
     {
-      "patron": "deepseek-ai/deepseek-r1-distill-qwen-32b",
+      "patron": "qwen2.5-coder-32b",
       "aa": null,
-      "arena": null,
+      "arena": 1270.62,
       "livebench": null
     },
     {
-      "patron": "qwen3-coder",
+      "patron": "qwen3.5-122b-a10b",
       "aa": null,
-      "arena": null,
+      "arena": 1416.63,
       "livebench": null
     },
     {
-      "patron": "qwen/qwen3-coder",
+      "patron": "qwen3.5-397b-a17b",
       "aa": null,
-      "arena": null,
+      "arena": 1441.47,
       "livebench": null
     },
     {
-      "patron": "qwen/qwen3-coder:free",
+      "patron": "deepseek-llm-67b",
       "aa": null,
-      "arena": null,
+      "arena": 1185.07,
       "livebench": null
     },
     {
-      "patron": "qwen-3-coder-480b",
+      "patron": "ernie-5.0-(0110)",
       "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "qwen3-coder:480b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "qwen/qwen3-coder-480b-a35b-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "qwen3-coder-next",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "qwen/qwen3-coder-next",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "qwen/qwen3-32b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "qwen/qwen3-next-80b-a3b-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gemini-3.5-flash",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gemini-3-flash-preview",
-      "aa": null,
-      "arena": 1472.955704786647,
-      "livebench": null
-    },
-    {
-      "patron": "gemini-3.1-flash-lite-preview",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gemini-3.1-pro-preview",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gemini-2.5-pro",
-      "aa": null,
-      "arena": null,
+      "arena": 1445.71,
       "livebench": null
     },
     {
       "patron": "gemini-2.5-flash",
       "aa": null,
+      "arena": 1409.17,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-6-luna-(max)",
+      "aa": null,
+      "arena": 1442.99,
+      "livebench": null
+    },
+    {
+      "patron": "grok-3-mini-beta",
+      "aa": null,
+      "arena": 1358.1,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.20-beta-1",
+      "aa": null,
+      "arena": 1474.73,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.7-(xhigh)",
+      "aa": null,
+      "arena": 1443.84,
+      "livebench": null
+    },
+    {
+      "patron": "olmo-3-32b-think",
+      "aa": null,
+      "arena": 1305.85,
+      "livebench": null
+    },
+    {
+      "patron": "qwen-plus-(0125)",
+      "aa": null,
+      "arena": 1345.84,
+      "livebench": null
+    },
+    {
+      "patron": "rwkv-4-raven-14b",
+      "aa": null,
+      "arena": 1042.46,
+      "livebench": null
+    },
+    {
+      "patron": "snowflake-arctic",
+      "aa": null,
+      "arena": 1180.18,
+      "livebench": null
+    },
+    {
+      "patron": "aya-expanse-32b",
+      "aa": null,
+      "arena": 1267.31,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.6",
+      "aa": null,
+      "arena": 1496.47,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.7",
+      "aa": null,
+      "arena": 1494.05,
+      "livebench": null
+    },
+    {
+      "patron": "claude-opus-4.8",
+      "aa": null,
+      "arena": 1474.05,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v4-pro",
+      "aa": null,
+      "arena": 1458,
+      "livebench": 72.6
+    },
+    {
+      "patron": "gemma-4-26b-a4b",
+      "aa": null,
+      "arena": 1437.57,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.5-instant",
+      "aa": null,
+      "arena": 1473.36,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-6-sol-(max)",
+      "aa": null,
+      "arena": 1457.93,
+      "livebench": null
+    },
+    {
+      "patron": "granite-4.2-30b",
+      "aa": null,
+      "arena": 1339.4,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.6-(high)",
+      "aa": null,
+      "arena": 1456.88,
+      "livebench": null
+    },
+    {
+      "patron": "inkling-2-small",
+      "aa": null,
+      "arena": 1412.2,
+      "livebench": null
+    },
+    {
+      "patron": "internlm2.5-20b",
+      "aa": null,
+      "arena": 1190.84,
+      "livebench": null
+    },
+    {
+      "patron": "jamba-1.5-large",
+      "aa": null,
+      "arena": 1289.46,
+      "livebench": null
+    },
+    {
+      "patron": "mimo-v2.6-flash",
+      "aa": null,
+      "arena": 1448.25,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-large-3",
+      "aa": null,
+      "arena": 1414.7,
+      "livebench": null
+    },
+    {
+      "patron": "mistral-large-4",
+      "aa": null,
+      "arena": 1423.51,
+      "livebench": null
+    },
+    {
+      "patron": "nemotron-4-340b",
+      "aa": null,
+      "arena": 1277.27,
+      "livebench": null
+    },
+    {
+      "patron": "o1-(2024-12-17)",
+      "aa": null,
+      "arena": 1402.27,
+      "livebench": null
+    },
+    {
+      "patron": "o3-(2025-04-16)",
+      "aa": null,
+      "arena": 1431.54,
+      "livebench": null
+    },
+    {
+      "patron": "phi-3-medium-4k",
+      "aa": null,
+      "arena": 1198.03,
+      "livebench": null
+    },
+    {
+      "patron": "phi-3-mini-128k",
+      "aa": null,
+      "arena": 1129.96,
+      "livebench": null
+    },
+    {
+      "patron": "qwen-max-(0919)",
+      "aa": null,
+      "arena": 1318.1,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-235b-a22b",
+      "aa": null,
+      "arena": 1374.69,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3.5-35b-a3b",
+      "aa": null,
+      "arena": 1393.99,
+      "livebench": null
+    },
+    {
+      "patron": "zephyr-7b-alpha",
+      "aa": null,
+      "arena": 1127.06,
+      "livebench": null
+    },
+    {
+      "patron": "aya-expanse-8b",
+      "aa": null,
+      "arena": 1223.12,
+      "livebench": null
+    },
+    {
+      "patron": "code-llama-34b",
+      "aa": null,
+      "arena": 1136.99,
+      "livebench": null
+    },
+    {
+      "patron": "code-llama-70b",
+      "aa": null,
+      "arena": 1119.28,
+      "livebench": null
+    },
+    {
+      "patron": "fastchat-t5-3b",
+      "aa": null,
+      "arena": 992.68,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-2.5-pro",
+      "aa": null,
+      "arena": 1445.44,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3-flash",
+      "aa": null,
+      "arena": 1472.96,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3.1-pro",
+      "aa": null,
+      "arena": 1486.7,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.1-(high)",
+      "aa": null,
+      "arena": 1455.4,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.2-(high)",
+      "aa": null,
+      "arena": 1437.31,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.4-(high)",
+      "aa": null,
+      "arena": 1474.91,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.5-(high)",
+      "aa": null,
+      "arena": 1481.15,
+      "livebench": null
+    },
+    {
+      "patron": "granite-3.0-2b",
+      "aa": null,
+      "arena": 1156.78,
+      "livebench": null
+    },
+    {
+      "patron": "granite-3.0-8b",
+      "aa": null,
+      "arena": 1183.26,
+      "livebench": null
+    },
+    {
+      "patron": "granite-3.1-2b",
+      "aa": null,
+      "arena": 1178.98,
+      "livebench": null
+    },
+    {
+      "patron": "granite-3.1-8b",
+      "aa": null,
+      "arena": 1208.63,
+      "livebench": null
+    },
+    {
+      "patron": "granite-4.1-8b",
+      "aa": null,
+      "arena": 1304.65,
+      "livebench": null
+    },
+    {
+      "patron": "granite-4.2-3b",
+      "aa": null,
+      "arena": 1289.14,
+      "livebench": null
+    },
+    {
+      "patron": "granite-4.2-8b",
+      "aa": null,
+      "arena": 1289.36,
+      "livebench": null
+    },
+    {
+      "patron": "grok-build-0.1",
+      "aa": null,
       "arena": null,
+      "livebench": 68.6
+    },
+    {
+      "patron": "inkling-2-mini",
+      "aa": null,
+      "arena": 1366.92,
       "livebench": null
     },
     {
-      "patron": "gemini-2.5-flash-lite",
+      "patron": "jamba-1.5-mini",
+      "aa": null,
+      "arena": 1239.81,
+      "livebench": null
+    },
+    {
+      "patron": "kimi-k2.7-code",
       "aa": null,
       "arena": null,
+      "livebench": 68.8
+    },
+    {
+      "patron": "ling-flash-2.0",
+      "aa": null,
+      "arena": 1343.15,
       "livebench": null
     },
     {
-      "patron": "gemma-4-31b-it",
+      "patron": "mistral-medium",
       "aa": null,
-      "arena": 1452.157980529933,
+      "arena": 1222.84,
       "livebench": null
     },
     {
-      "patron": "gemma-4-26b-a4b-it",
+      "patron": "muse-spark-1.1",
       "aa": null,
-      "arena": null,
+      "arena": 1491.25,
       "livebench": null
     },
     {
-      "patron": "gemma-4-31b-it",
+      "patron": "o3-mini-(high)",
       "aa": null,
-      "arena": 1452.157980529933,
+      "arena": 1363.56,
       "livebench": null
     },
     {
-      "patron": "gemma-4-26b-a4b-it",
+      "patron": "phi-3-small-8k",
       "aa": null,
-      "arena": null,
+      "arena": 1171.19,
       "livebench": null
     },
     {
-      "patron": "gemma-4-31b-it",
+      "patron": "ring-flash-2.0",
       "aa": null,
-      "arena": 1452.157980529933,
+      "arena": 1322.36,
       "livebench": null
     },
     {
-      "patron": "gemma-4-26b-a4b-it",
+      "patron": "step-3.5-flash",
       "aa": null,
-      "arena": null,
+      "arena": 1392.79,
       "livebench": null
     },
     {
-      "patron": "gemma-4-31b-it",
+      "patron": "tulu-2-dpo-70b",
       "aa": null,
-      "arena": 1452.157980529933,
+      "arena": 1177.79,
       "livebench": null
     },
     {
-      "patron": "gemma-3-12b-it",
+      "patron": "zephyr-7b-beta",
       "aa": null,
-      "arena": null,
+      "arena": 1130.94,
       "livebench": null
     },
     {
-      "patron": "llama-3.3-70b-versatile",
+      "patron": "deepseek-v2.5",
       "aa": null,
-      "arena": null,
+      "arena": 1307.15,
       "livebench": null
     },
     {
-      "patron": "Meta-Llama-3.3-70B-Instruct",
+      "patron": "deepseek-v3.1",
       "aa": null,
-      "arena": null,
+      "arena": 1417.18,
       "livebench": null
     },
     {
-      "patron": "meta-llama/llama-3.3-70b-instruct",
+      "patron": "deepseek-v3.2",
       "aa": null,
-      "arena": null,
+      "arena": 1424.7,
       "livebench": null
     },
     {
-      "patron": "meta-llama/llama-3.3-70b-instruct:free",
+      "patron": "dolly-2.0-12b",
       "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "llama-4-maverick-17b-128e-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "llama-4-scout-17b-16e-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "llama-4-scout-17b-16e-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "meta/llama-3.1-70b-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "@cf/meta/llama-3.1-70b-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "accounts/fireworks/models/llama-v3p3-70b-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gpt-5",
-      "aa": null,
-      "arena": 1485.180311561821,
-      "livebench": 75.2
-    },
-    {
-      "patron": "openai/gpt-5",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gpt-4.1",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "openai/gpt-4.1",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gpt-oss-120b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gpt-oss-20b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "openai/gpt-oss-120b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "openai/gpt-oss-20b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "llama3.1-8b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "llama-3.1-8b-instant",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "glm-4.5-flash",
-      "aa": null,
-      "arena": null,
+      "arena": 982.6,
       "livebench": null
     },
     {
       "patron": "glm-4.7-flash",
       "aa": null,
-      "arena": null,
+      "arena": 1364.61,
       "livebench": null
     },
     {
-      "patron": "z-ai/glm-4.5-air:free",
+      "patron": "glm-5.2-(max)",
       "aa": null,
-      "arena": null,
+      "arena": 1475.21,
       "livebench": null
     },
     {
-      "patron": "glm-4.6v-flash",
+      "patron": "glm-5.3-(max)",
       "aa": null,
-      "arena": null,
+      "arena": 1481.14,
       "livebench": null
     },
     {
-      "patron": "kimi-latest",
+      "patron": "glm-5.3-flash",
       "aa": null,
-      "arena": null,
+      "arena": 1475.8,
       "livebench": null
     },
     {
-      "patron": "moonshotai/kimi-k2",
+      "patron": "gpt-5.2-codex",
       "aa": null,
       "arena": null,
+      "livebench": 74
+    },
+    {
+      "patron": "gpt-5.4-xhigh",
+      "aa": null,
+      "arena": null,
+      "livebench": 78.8
+    },
+    {
+      "patron": "gpt-5.5-xhigh",
+      "aa": null,
+      "arena": null,
+      "livebench": 80.5
+    },
+    {
+      "patron": "grok-4-(0709)",
+      "aa": null,
+      "arena": 1410.88,
       "livebench": null
     },
     {
-      "patron": "moonshotai/kimi-k2:free",
+      "patron": "inkling-small",
       "aa": null,
-      "arena": null,
+      "arena": 1405.15,
       "livebench": null
     },
     {
-      "patron": "moonshotai/kimi-k2.6",
+      "patron": "kimi-k3-(max)",
       "aa": null,
-      "arena": null,
+      "arena": 1487.9,
       "livebench": null
     },
     {
-      "patron": "moonshotai/kimi-k2.6:free",
+      "patron": "llama-3.1-70b",
       "aa": null,
-      "arena": null,
+      "arena": 1293.4,
       "livebench": null
     },
     {
-      "patron": "moonshotai/kimi-k2.6",
+      "patron": "llama-3.3-70b",
       "aa": null,
-      "arena": null,
+      "arena": 1318.14,
       "livebench": null
     },
     {
-      "patron": "kimi-k2-thinking",
+      "patron": "longcat-flash",
       "aa": null,
-      "arena": null,
+      "arena": 1400.47,
       "livebench": null
     },
     {
-      "patron": "MiniMax-M1",
+      "patron": "mimo-v2.5-pro",
       "aa": null,
-      "arena": null,
+      "arena": 1466.34,
       "livebench": null
     },
     {
-      "patron": "minimax/minimax-m2.5:free",
+      "patron": "mimo-v2.6-pro",
       "aa": null,
-      "arena": null,
+      "arena": 1481.26,
       "livebench": null
     },
     {
-      "patron": "minimaxai/minimax-m2.7",
+      "patron": "phi-3-mini-4k",
       "aa": null,
-      "arena": null,
+      "arena": 1128.22,
       "livebench": null
     },
     {
-      "patron": "minimax-m3-free",
+      "patron": "qwen3-30b-a3b",
       "aa": null,
-      "arena": null,
-      "livebench": 67.5
-    },
-    {
-      "patron": "mistral-large-latest",
-      "aa": null,
-      "arena": null,
+      "arena": 1326.4,
       "livebench": null
     },
     {
-      "patron": "mistral-medium-latest",
+      "patron": "qwen3.5-flash",
+      "aa": null,
+      "arena": 1396.11,
+      "livebench": null
+    },
+    {
+      "patron": "trinity-large",
+      "aa": null,
+      "arena": 1378.94,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-3-pro",
+      "aa": null,
+      "arena": 1485.77,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-1.1-2b",
+      "aa": null,
+      "arena": 1116.75,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-1.1-7b",
+      "aa": null,
+      "arena": 1182.64,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-3n-e4b",
+      "aa": null,
+      "arena": 1317.63,
+      "livebench": null
+    },
+    {
+      "patron": "glm-4-(0520)",
+      "aa": null,
+      "arena": 1273.49,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4-(0314)",
+      "aa": null,
+      "arena": 1287.95,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-4-(0613)",
+      "aa": null,
+      "arena": 1276.34,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5-(high)",
+      "aa": null,
+      "arena": 1435,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.5-high",
       "aa": null,
       "arena": null,
+      "livebench": 79.6
+    },
+    {
+      "patron": "gpt-oss-120b",
+      "aa": null,
+      "arena": 1351.66,
       "livebench": null
     },
     {
-      "patron": "magistral-medium-latest",
+      "patron": "llama-3.1-8b",
+      "aa": null,
+      "arena": 1211.24,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.2-1b",
+      "aa": null,
+      "arena": 1111.21,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3.2-3b",
+      "aa": null,
+      "arena": 1166.88,
+      "livebench": null
+    },
+    {
+      "patron": "mimo-v2-omni",
+      "aa": null,
+      "arena": 1430.23,
+      "livebench": null
+    },
+    {
+      "patron": "minimax-m2.1",
+      "aa": null,
+      "arena": 1384.28,
+      "livebench": null
+    },
+    {
+      "patron": "minimax-m2.5",
+      "aa": null,
+      "arena": 1390.86,
+      "livebench": null
+    },
+    {
+      "patron": "minimax-m2.7",
+      "aa": null,
+      "arena": 1414.76,
+      "livebench": null
+    },
+    {
+      "patron": "muse-glimmer",
+      "aa": null,
+      "arena": 1424.91,
+      "livebench": null
+    },
+    {
+      "patron": "olmo-3.1-32b",
+      "aa": null,
+      "arena": 1329.27,
+      "livebench": null
+    },
+    {
+      "patron": "openchat-3.5",
+      "aa": null,
+      "arena": 1183.17,
+      "livebench": null
+    },
+    {
+      "patron": "qwen1.5-110b",
+      "aa": null,
+      "arena": 1234.28,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3.6-plus",
+      "aa": null,
+      "arena": 1442.83,
+      "livebench": 69
+    },
+    {
+      "patron": "qwen3.7-plus",
+      "aa": null,
+      "arena": 1455.44,
+      "livebench": null
+    },
+    {
+      "patron": "smollm2-1.7b",
+      "aa": null,
+      "arena": 1114.82,
+      "livebench": null
+    },
+    {
+      "patron": "wizardlm-13b",
+      "aa": null,
+      "arena": 1149.65,
+      "livebench": null
+    },
+    {
+      "patron": "wizardlm-70b",
+      "aa": null,
+      "arena": 1184.87,
+      "livebench": null
+    },
+    {
+      "patron": "yi-lightning",
+      "aa": null,
+      "arena": 1328.25,
+      "livebench": null
+    },
+    {
+      "patron": "chatglm2-6b",
+      "aa": null,
+      "arena": 1024.89,
+      "livebench": null
+    },
+    {
+      "patron": "chatglm3-6b",
+      "aa": null,
+      "arena": 1056.69,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-r1",
+      "aa": null,
+      "arena": 1398.05,
+      "livebench": null
+    },
+    {
+      "patron": "deepseek-v3",
+      "aa": null,
+      "arena": 1358.39,
+      "livebench": null
+    },
+    {
+      "patron": "falcon-180b",
+      "aa": null,
+      "arena": 1148.25,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-2-27b",
+      "aa": null,
+      "arena": 1289.52,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-3-12b",
+      "aa": null,
+      "arena": 1341.76,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-3-27b",
+      "aa": null,
+      "arena": 1365.4,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-4-31b",
+      "aa": null,
+      "arena": 1452.16,
+      "livebench": null
+    },
+    {
+      "patron": "glm-4.5-air",
+      "aa": null,
+      "arena": 1372.89,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-oss-20b",
+      "aa": null,
+      "arena": 1317.5,
+      "livebench": null
+    },
+    {
+      "patron": "guanaco-33b",
+      "aa": null,
+      "arena": 1127.62,
+      "livebench": null
+    },
+    {
+      "patron": "intellect-3",
+      "aa": null,
+      "arena": 1356.16,
+      "livebench": null
+    },
+    {
+      "patron": "llama-2-13b",
+      "aa": null,
+      "arena": 1141.54,
+      "livebench": null
+    },
+    {
+      "patron": "llama-2-70b",
+      "aa": null,
+      "arena": 1170.76,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3-70b",
+      "aa": null,
+      "arena": 1276.66,
+      "livebench": null
+    },
+    {
+      "patron": "mimo-v2-pro",
+      "aa": null,
+      "arena": 1447.96,
+      "livebench": null
+    },
+    {
+      "patron": "qwen1.5-14b",
+      "aa": null,
+      "arena": 1191.2,
+      "livebench": null
+    },
+    {
+      "patron": "qwen1.5-32b",
+      "aa": null,
+      "arena": 1204.12,
+      "livebench": null
+    },
+    {
+      "patron": "qwen1.5-72b",
+      "aa": null,
+      "arena": 1233.65,
+      "livebench": null
+    },
+    {
+      "patron": "qwen2.5-72b",
+      "aa": null,
+      "arena": 1302.83,
+      "livebench": null
+    },
+    {
+      "patron": "qwen2.5-max",
+      "aa": null,
+      "arena": 1373.65,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3.5-27b",
+      "aa": null,
+      "arena": 1408.64,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3.5-max",
+      "aa": null,
+      "arena": 1465.18,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3.6-27b",
       "aa": null,
       "arena": null,
-      "livebench": null
+      "livebench": 64.2
     },
     {
-      "patron": "mistral-medium-latest",
+      "patron": "qwen3.6-max",
       "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "mistral-small-latest",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "ministral-8b-latest",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "ministral-8b-2512",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "codestral-latest",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "command-r-plus-08-2024",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "command-r-08-2024",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "command-a-03-2025",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "command-a-reasoning-08-2025",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "llama-3.3-70b-versatile",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "llama-4-maverick-17b-128e-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "llama-4-scout-17b-16e-instruct",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gemma-4-31b-it",
-      "aa": null,
-      "arena": 1452.157980529933,
-      "livebench": null
-    },
-    {
-      "patron": "gemma-4-26b-a4b-it",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gemma-3-12b-it",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "arcee-ai/trinity-large-preview:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "arcee-ai/trinity-large-thinking:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "nousresearch/hermes-3-llama-3.1-405b:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "cogito-2.1:671b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "openrouter/owl-alpha",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "baidu/cobuddy:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "inclusionai/ling-2.6-flash:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "inclusionai/ling-2.6-1t:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "liquid/lfm-2.5-1.2b-instruct:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "liquid/lfm-2.5-1.2b-thinking:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "tencent/hy3-preview:free",
-      "aa": null,
-      "arena": 1455.4990095557773,
-      "livebench": null
-    },
-    {
-      "patron": "poolside/laguna-m.1:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "poolside/laguna-xs.2:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "stepfun/step-3.7-flash:free",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "devstral-latest",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "devstral-2:123b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "mistral-large-3:675b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "mistralai/mistral-large-3-675b-instruct-2512",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "openai/gpt-oss-safeguard-20b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "gpt-oss-safeguard-20b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "groq/compound",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "groq/compound-mini",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "qwen/qwen3-32b",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "claude-opus*",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "claude-sonnet*",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "grok-4.*",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "grok-3.*",
-      "aa": null,
-      "arena": null,
-      "livebench": null
-    },
-    {
-      "patron": "qwen3.8-max",
-      "aa": null,
-      "arena": null,
+      "arena": 1459.81,
       "livebench": null
     },
     {
       "patron": "qwen3.7-max",
       "aa": null,
-      "arena": null,
+      "arena": 1473.75,
+      "livebench": 74.1
+    },
+    {
+      "patron": "qwen3.8-27b",
+      "aa": null,
+      "arena": 1435.03,
       "livebench": null
     },
     {
-      "patron": "claude-3.7-sonnet",
+      "patron": "qwen3.8-max",
       "aa": null,
-      "arena": null,
+      "arena": 1483.52,
       "livebench": null
     },
     {
-      "patron": "claude-3.5-sonnet",
+      "patron": "solar-pro-4",
+      "aa": null,
+      "arena": 1387.59,
+      "livebench": null
+    },
+    {
+      "patron": "alpaca-13b",
+      "aa": null,
+      "arena": 1070.34,
+      "livebench": null
+    },
+    {
+      "patron": "chatglm-6b",
+      "aa": null,
+      "arena": 995.95,
+      "livebench": null
+    },
+    {
+      "patron": "command-r+",
+      "aa": null,
+      "arena": 1261.89,
+      "livebench": null
+    },
+    {
+      "patron": "gemini-pro",
+      "aa": null,
+      "arena": 1223.72,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-2-2b",
+      "aa": null,
+      "arena": 1200.13,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-2-9b",
+      "aa": null,
+      "arena": 1267.05,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-3-4b",
+      "aa": null,
+      "arena": 1303.25,
+      "livebench": null
+    },
+    {
+      "patron": "glm-4-plus",
+      "aa": null,
+      "arena": 1319.34,
+      "livebench": null
+    },
+    {
+      "patron": "llama-2-7b",
+      "aa": null,
+      "arena": 1108.04,
+      "livebench": null
+    },
+    {
+      "patron": "llama-3-8b",
+      "aa": null,
+      "arena": 1223.74,
+      "livebench": null
+    },
+    {
+      "patron": "minimax-m1",
+      "aa": null,
+      "arena": 1363.8,
+      "livebench": null
+    },
+    {
+      "patron": "minimax-m2",
+      "aa": null,
+      "arena": 1343.53,
+      "livebench": null
+    },
+    {
+      "patron": "minimax-m3",
+      "aa": null,
+      "arena": 1434.15,
+      "livebench": 67.5
+    },
+    {
+      "patron": "mistral-7b",
+      "aa": null,
+      "arena": 1110.49,
+      "livebench": null
+    },
+    {
+      "patron": "molmo-2-8b",
+      "aa": null,
+      "arena": 1320.73,
+      "livebench": null
+    },
+    {
+      "patron": "muse-spark",
+      "aa": null,
+      "arena": 1489.43,
+      "livebench": null
+    },
+    {
+      "patron": "qwen1.5-4b",
+      "aa": null,
+      "arena": 1091.26,
+      "livebench": null
+    },
+    {
+      "patron": "qwen1.5-7b",
+      "aa": null,
+      "arena": 1143.96,
+      "livebench": null
+    },
+    {
+      "patron": "vicuna-13b",
+      "aa": null,
+      "arena": 1141.69,
+      "livebench": null
+    },
+    {
+      "patron": "vicuna-33b",
+      "aa": null,
+      "arena": 1173.06,
+      "livebench": null
+    },
+    {
+      "patron": "yi-1.5-34b",
+      "aa": null,
+      "arena": 1212.93,
+      "livebench": null
+    },
+    {
+      "patron": "athene-v2",
+      "aa": null,
+      "arena": 1314.1,
+      "livebench": null
+    },
+    {
+      "patron": "command-r",
+      "aa": null,
+      "arena": 1227,
+      "livebench": null
+    },
+    {
+      "patron": "ernie-5.1",
+      "aa": null,
+      "arena": 1467.32,
+      "livebench": null
+    },
+    {
+      "patron": "kimi-k2.6",
+      "aa": null,
+      "arena": 1461,
+      "livebench": 70.9
+    },
+    {
+      "patron": "koala-13b",
+      "aa": null,
+      "arena": 1071.05,
+      "livebench": null
+    },
+    {
+      "patron": "llama-13b",
+      "aa": null,
+      "arena": 975.28,
+      "livebench": null
+    },
+    {
+      "patron": "mercury-2",
+      "aa": null,
+      "arena": 1342.99,
+      "livebench": null
+    },
+    {
+      "patron": "mimo-v2.5",
+      "aa": null,
+      "arena": 1433.73,
+      "livebench": null
+    },
+    {
+      "patron": "qwen2-72b",
+      "aa": null,
+      "arena": 1261.93,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-32b",
+      "aa": null,
+      "arena": 1346.71,
+      "livebench": null
+    },
+    {
+      "patron": "qwen3-max",
+      "aa": null,
+      "arena": 1434.45,
+      "livebench": null
+    },
+    {
+      "patron": "vicuna-7b",
+      "aa": null,
+      "arena": 1115.44,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-2b",
+      "aa": null,
+      "arena": 1093.73,
+      "livebench": null
+    },
+    {
+      "patron": "gemma-7b",
+      "aa": null,
+      "arena": 1137.79,
+      "livebench": null
+    },
+    {
+      "patron": "glm-4.5v",
+      "aa": null,
+      "arena": 1352.05,
+      "livebench": null
+    },
+    {
+      "patron": "glm-4.6v",
+      "aa": null,
+      "arena": 1378.19,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.1",
+      "aa": null,
+      "arena": 1459.29,
+      "livebench": null
+    },
+    {
+      "patron": "grok-4.3",
+      "aa": null,
+      "arena": 1441.56,
+      "livebench": 63.3
+    },
+    {
+      "patron": "grok-4.5",
+      "aa": null,
+      "arena": 1465.61,
+      "livebench": null
+    },
+    {
+      "patron": "qwen-14b",
+      "aa": null,
+      "arena": 1139.48,
+      "livebench": null
+    },
+    {
+      "patron": "glm-4.5",
+      "aa": null,
+      "arena": 1411.04,
+      "livebench": null
+    },
+    {
+      "patron": "glm-4.6",
+      "aa": null,
+      "arena": 1424.39,
+      "livebench": null
+    },
+    {
+      "patron": "glm-4.7",
+      "aa": null,
+      "arena": 1441.29,
+      "livebench": null
+    },
+    {
+      "patron": "glm-5.1",
+      "aa": null,
+      "arena": 1464.84,
+      "livebench": null
+    },
+    {
+      "patron": "glm-5.2",
       "aa": null,
       "arena": null,
+      "livebench": 73.4
+    },
+    {
+      "patron": "gpt-5.1",
+      "aa": null,
+      "arena": 1438.51,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.2",
+      "aa": null,
+      "arena": 1435.19,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.3",
+      "aa": null,
+      "arena": 1450.27,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.4",
+      "aa": null,
+      "arena": 1464.86,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5.5",
+      "aa": null,
+      "arena": 1476.15,
+      "livebench": 72.1
+    },
+    {
+      "patron": "inkling",
+      "aa": null,
+      "arena": 1443.36,
+      "livebench": null
+    },
+    {
+      "patron": "mercury",
+      "aa": null,
+      "arena": 1305.52,
+      "livebench": null
+    },
+    {
+      "patron": "mpt-30b",
+      "aa": null,
+      "arena": 1150.88,
+      "livebench": null
+    },
+    {
+      "patron": "o1-mini",
+      "aa": null,
+      "arena": 1336.78,
+      "livebench": null
+    },
+    {
+      "patron": "o3-mini",
+      "aa": null,
+      "arena": 1348.2,
+      "livebench": null
+    },
+    {
+      "patron": "olmo-7b",
+      "aa": null,
+      "arena": 1073.74,
+      "livebench": null
+    },
+    {
+      "patron": "qwq-32b",
+      "aa": null,
+      "arena": 1335.45,
+      "livebench": null
+    },
+    {
+      "patron": "mpt-7b",
+      "aa": null,
+      "arena": 1063.56,
+      "livebench": null
+    },
+    {
+      "patron": "palm-2",
+      "aa": null,
+      "arena": 1139.29,
+      "livebench": null
+    },
+    {
+      "patron": "step-3",
+      "aa": null,
+      "arena": 1348.85,
+      "livebench": null
+    },
+    {
+      "patron": "step-5",
+      "aa": null,
+      "arena": 1449.06,
+      "livebench": null
+    },
+    {
+      "patron": "yi-34b",
+      "aa": null,
+      "arena": 1183.85,
+      "livebench": null
+    },
+    {
+      "patron": "glm-5",
+      "aa": null,
+      "arena": 1457.22,
+      "livebench": null
+    },
+    {
+      "patron": "gpt-5",
+      "aa": null,
+      "arena": 1426.66,
+      "livebench": null
+    },
+    {
+      "patron": "phi-4",
+      "aa": null,
+      "arena": 1256.3,
+      "livebench": null
+    },
+    {
+      "patron": "dbrx",
+      "aa": null,
+      "arena": 1195.65,
+      "livebench": null
+    },
+    {
+      "patron": "hy3",
+      "aa": null,
+      "arena": 1455.5,
+      "livebench": null
+    },
+    {
+      "patron": "o1",
+      "aa": null,
+      "arena": 1388.6,
       "livebench": null
     }
   ]
