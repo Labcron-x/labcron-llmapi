@@ -124,6 +124,16 @@ async function benchmarkScore(modelId: string, benchmarks: BenchmarkNormalizado[
   return match ? match.valor : null;
 }
 
+// Quota exhaustion is not unreliability: a model that hit its free-tier limit
+// is benched by the router until the quota resets and then used again, so
+// 429 / quota / rate-limit errors (and canceled requests) are left out of the
+// score entirely. Only real failures count against the model.
+const ES_ERROR_DE_CUOTA = `(
+  error LIKE '%429%' OR LOWER(error) LIKE '%quota%' OR LOWER(error) LIKE '%rate limit%'
+  OR LOWER(error) LIKE '%rate_limit%' OR LOWER(error) LIKE '%too many requests%'
+  OR LOWER(error) LIKE '%cuota%'
+)`;
+
 async function fiabilidadScore(modelDbId: number): Promise<number | null> {
   const db = getDb();
   const hace7dias = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -131,20 +141,15 @@ async function fiabilidadScore(modelDbId: number): Promise<number | null> {
   const fila = db.prepare(`
     SELECT
       COALESCE(SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END), 0) AS exitos,
-      COALESCE(SUM(CASE WHEN status <> 'success' THEN 1 ELSE 0 END), 0) AS fallidos,
-      COALESCE(SUM(CASE WHEN status = 'error' AND error LIKE '%429%' THEN 1 ELSE 0 END), 0) AS rate429
+      COALESCE(SUM(CASE WHEN status = 'error' AND NOT ${ES_ERROR_DE_CUOTA} THEN 1 ELSE 0 END), 0) AS fallidos
     FROM requests
     WHERE model_db_id = ? AND created_at >= ?
-  `).get(modelDbId, hace7dias) as { exitos: number; fallidos: number; rate429: number } | undefined;
+  `).get(modelDbId, hace7dias) as { exitos: number; fallidos: number } | undefined;
 
   if (!fila) return null;
   const peticiones = fila.exitos + fila.fallidos;
   if (peticiones === 0) return null;
-
-  let fiabilidad = (fila.exitos + 1) / (peticiones + 2);
-  const proporcion429 = fila.rate429 / peticiones;
-  fiabilidad = Math.max(0, fiabilidad - proporcion429);
-  return fiabilidad;
+  return (fila.exitos + 1) / (peticiones + 2);
 }
 
 async function propiaScore(modelDbId: number): Promise<number | null> {

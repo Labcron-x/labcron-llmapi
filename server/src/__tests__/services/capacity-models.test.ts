@@ -200,4 +200,26 @@ describe('benchmark name matching (T63/T64)', () => {
     expect(capacidad.get(b)!.fuentes.benchmarks).toBe(capacidad.get(a)!.fuentes.benchmarks);
     expect(capacidad.get(c)!.fuentes.benchmarks).toBeNull();
   });
+
+  it('does not penalise a model for running out of quota (T64)', async () => {
+    const conCuota = addModel('captest', 'quota-hit-model', 50, 'Large');
+    const limpio = addModel('captest', 'clean-model', 50, 'Large');
+    setDefaultChain([conCuota, limpio]);
+    addKey('captest');
+    for (let i = 0; i < 5; i++) {
+      addRequests(conCuota, 'captest', 'quota-hit-model', 'success', null);
+      addRequests(limpio, 'captest', 'clean-model', 'success', null);
+    }
+    addRequests(conCuota, 'captest', 'quota-hit-model', 'error', 'HTTP 429: Too Many Requests');
+    addRequests(conCuota, 'captest', 'quota-hit-model', 'error', 'Daily quota exceeded');
+    addRequests(conCuota, 'captest', 'quota-hit-model', 'canceled', null);
+
+    const { capacidad } = await rankingCapacidadDefault();
+    expect(capacidad.get(conCuota)!.fuentes.fiabilidad).toBe(capacidad.get(limpio)!.fuentes.fiabilidad);
+
+    // A real failure still counts.
+    addRequests(limpio, 'captest', 'clean-model', 'error', 'HTTP 500: upstream crashed');
+    const despues = (await rankingCapacidadDefault()).capacidad;
+    expect(despues.get(limpio)!.fuentes.fiabilidad!).toBeLessThan(despues.get(conCuota)!.fuentes.fiabilidad!);
+  });
 });
