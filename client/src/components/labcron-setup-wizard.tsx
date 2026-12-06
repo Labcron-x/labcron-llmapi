@@ -757,7 +757,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
         {paso === 2 && (<>
           <h2 className="text-xl font-semibold">¿Cómo se reparten las peticiones?</h2>
           <p className="text-sm text-muted-foreground">
-            Recomendamos <b className="text-foreground">{t('modelConfig.rankingName')}</b>: usa primero los modelos más capaces según el ranking; o <b className="text-foreground">{t('strategies.labcron')}</b>: elige por ti en cada pedido y aprende de los resultados. Ambas saltan al siguiente proveedor si uno falla o se agota. Puedes cambiarlo después en el panel completo.
+            Recomendamos <b className="text-foreground">{t('strategies.manual')} ({t('modelConfig.rankingName')})</b>: usa primero los modelos más capaces según el ranking; o <b className="text-foreground">{t('strategies.labcron')}</b>: elige por ti en cada pedido y aprende de los resultados. Ambas saltan al siguiente proveedor si uno falla o se agota. Puedes cambiarlo después en el panel completo.
           </p>
           <div className="space-y-2">
             {ESTRATEGIAS.map(s => {
