@@ -512,6 +512,9 @@
     "enabledOfShown": "Gösterilen {shown} modelden {enabled} tanesi zincirde"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "Ölçülmemiş modelleri keşfet",
     "exploreHint": "Güvenilirlik veya hız verisi olmayan modellere, performans geçmişi oluşturabilmeleri için %10 olasılıkla ilk sırada denenme şansı verir. Test için gerçek isteğiniz gönderilir; bu nedenle yanıtı henüz ölçülmemiş bir model verebilir. Özel uç noktaları canlı trafik harcamadan denemek için Anahtarlar sayfasındaki «Uç noktayı test et» seçeneğini kullanın.",
     "keySelection": "Anahtar seçimi",

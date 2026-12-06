@@ -512,6 +512,9 @@
     "enabledOfShown": "У ланцюжку {enabled} із {shown} показаних моделей"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "Досліджувати невиміряні моделі",
     "exploreHint": "Give models with no reliability or speed data a 10% chance to go first so they build a track record. Your real request is what gets sent, so it may be answered by an untested model. For a custom endpoint, use Probe endpoint on the Keys page to test it without live traffic.",
     "keySelection": "Вибір ключа",

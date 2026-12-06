@@ -512,6 +512,9 @@
     "enabledOfShown": "{enabled} des {shown} modèles affichés sont dans la chaîne"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "Explorer les modèles non mesurés",
     "exploreHint": "Donne aux modèles sans données de fiabilité ni de vitesse 10 % de chances d'être essayés en premier, pour qu'ils se constituent un historique. C'est votre vraie requête qui part : elle peut donc être traitée par un modèle non testé. Pour un endpoint personnalisé, utilisez « Tester l'endpoint » sur la page Clés, sans trafic réel.",
     "keySelection": "Choix de la clé",

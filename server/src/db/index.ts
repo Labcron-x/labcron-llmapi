@@ -235,6 +235,10 @@ export function initDb(
   // services/keyless-defaults.ts ('pending' = new install, not yet applied).
   db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)')
     .run('keyless_defaults', freshDatabase ? 'pending' : 'skip');
+  if (freshDatabase) {
+    db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)')
+      .run('routing_strategy', 'labcron');
+  }
 
   keyStoreDecryptable = probeStoredSecrets(db);
   if (keyStoreDecryptable === false) {

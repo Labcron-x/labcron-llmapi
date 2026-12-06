@@ -2,8 +2,10 @@ import { createHash } from 'crypto';
 import type { ChatMessage, ChatContent } from '@freellmapi/shared/types.js';
 import { getSetting, setSetting } from '../db/index.js';
 import { setRequestRoutingStrategy } from '../lib/client-context.js';
+import { contentToString } from '../lib/content.js';
+import { deriveTaskType } from '../lib/task-type.js';
 import { isClairic, DecisionError, listDecisionModels, runDecision } from './decision.js';
-import { getRoutingStrategy } from './router.js';
+import { getRoutingStrategy, preferLabcronLocal } from './router.js';
 import type { PresetStrategy } from './scoring.js';
 
 // Decision routing (#1354). With the 'decision' strategy on, a decision model
@@ -75,11 +77,12 @@ export function setDecisionRoutingSettings(patch: Partial<DecisionRoutingSetting
   }
 }
 
-export type DecisionPickSource = 'decision' | 'cache' | 'low_confidence' | 'timeout' | 'unavailable' | 'error';
+export type DecisionPickSource = 'decision' | 'labcron' | 'cache' | 'low_confidence' | 'timeout' | 'unavailable' | 'error';
 
 export interface DecisionPick {
   strategy: PresetStrategy;
   source: DecisionPickSource;
+  localFirst?: boolean;
   /** The top probability the decision model gave (absent on fallback). */
   probability?: number;
   /** The decision model that answered. */
@@ -121,7 +124,7 @@ const stats: {
 
 function record(pick: DecisionPick): void {
   stats.counts[pick.strategy]++;
-  if (pick.source !== 'decision' && pick.source !== 'cache') {
+  if (pick.source !== 'decision' && pick.source !== 'labcron' && pick.source !== 'cache') {
     stats.fallbacks[pick.source] = (stats.fallbacks[pick.source] ?? 0) + 1;
   }
   stats.recent.unshift({ ...pick, at: Date.now() });
@@ -215,29 +218,51 @@ export async function chooseRoutingPreset(messages: readonly ChatMessage[], sign
 }
 
 /**
- * Called by the chat surfaces before routing. When the 'decision' strategy is
- * active and the request did not pin a model, picks the preset for this
- * request and stores it on the request context for the router. Returns the
- * pick (for the X-FreeLLM-Routing-Strategy header), or null when the strategy
- * is something else or the request pins a model.
+ * Picks a preset for the chat surfaces and stores it on the request context.
+ * Labcron uses the request's shape, and updates its header if the router
+ * selects a preferred local model first.
  */
 export async function applyDecisionRouting(
   messages: readonly ChatMessage[],
-  opts: { pinned?: boolean; preset?: PresetStrategy; signal?: AbortSignal } = {},
+  opts: { pinned?: boolean; preset?: PresetStrategy; signal?: AbortSignal; tools?: unknown[]; setHeader?: (value: string) => void } = {},
 ): Promise<DecisionPick | null> {
   // A request that named an `auto:<axis>` alias already picked its preset
   // (#1628): don't spend a decision call on it — the alias's axis routes the
   // request whatever the decision model would have said, and the pick would
   // only misreport it in X-FreeLLM-Routing-Strategy.
-  if (getRoutingStrategy() !== 'decision' || opts.pinned || opts.preset) return null;
-  const pick = await chooseRoutingPreset(messages, opts.signal);
+  const strategy = getRoutingStrategy();
+  if ((strategy !== 'decision' && strategy !== 'labcron') || opts.pinned || opts.preset) return null;
+
+  let pick: DecisionPick;
+  if (strategy === 'labcron') {
+    let chars = 0;
+    let longSystem = false;
+    for (const message of messages) {
+      const length = contentToString(message.content).length;
+      chars += length;
+      if (message.role === 'system' && length > 2000) longSystem = true;
+    }
+    const estimatedInputTokens = chars / 4;
+    const hard = longSystem || estimatedInputTokens > 4000 || deriveTaskType(opts.tools, [...messages]) === 'code';
+    pick = { strategy: hard ? 'smartest' : 'fastest', source: 'labcron' };
+    if (!hard) {
+      preferLabcronLocal(estimatedInputTokens + 1024, () => {
+        pick.localFirst = true;
+        opts.setHeader?.(routingStrategyHeader(pick));
+      });
+    }
+  } else {
+    pick = await chooseRoutingPreset(messages, opts.signal);
+  }
   setRequestRoutingStrategy(pick.strategy);
   record(pick);
+  opts.setHeader?.(routingStrategyHeader(pick));
   return pick;
 }
 
 /** Header value: the preset, plus why when it is a fallback. */
 export function routingStrategyHeader(pick: DecisionPick): string {
+  if (pick.source === 'labcron') return `labcron:${pick.strategy}${pick.localFirst ? '-local' : ''}`;
   return pick.source === 'decision' || pick.source === 'cache' ? pick.strategy : `${pick.strategy}; fallback=${pick.source}`;
 }
 

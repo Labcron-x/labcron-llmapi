@@ -512,6 +512,9 @@
     "enabledOfShown": "表示中の {shown} 件のうち {enabled} 件がチェーンに入っています"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "未計測のモデルを探索",
     "exploreHint": "信頼性や速度のデータがないモデルに 10% の確率で最初に試す機会を与え、実績を蓄積させます。送信されるのはあなたの実際のリクエストなので、未検証のモデルが応答することがあります。カスタムエンドポイントなら、「キー」ページの「エンドポイントをテスト」で実トラフィックを使わずに試せます。",
     "keySelection": "キーの選択",

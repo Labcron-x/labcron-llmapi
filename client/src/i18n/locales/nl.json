@@ -512,6 +512,9 @@
     "enabledOfShown": "{enabled} van {shown} getoonde modellen zitten in de keten"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "Ongemeten modellen verkennen",
     "exploreHint": "Geeft modellen zonder betrouwbaarheids- of snelheidsgegevens 10% kans om als eerste te worden geprobeerd, zodat ze meetwaarden opbouwen. Wat er uitgaat is je echte verzoek, dus het kan door een ongetest model worden beantwoord. Test een eigen endpoint liever met «Endpoint testen» op de pagina Sleutels, zonder echt verkeer.",
     "keySelection": "Sleutelkeuze",

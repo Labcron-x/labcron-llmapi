@@ -512,6 +512,9 @@
     "enabledOfShown": "{enabled} من {shown} من النماذج المعروضة داخل السلسلة"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "استكشاف النماذج غير المقيسة",
     "exploreHint": "يمنح النماذج التي لا توجد لها بيانات موثوقية أو سرعة فرصة بنسبة 10% لتُجرَّب أولاً حتى تراكم سجلاً. ما يُرسَل هو طلبك الحقيقي، لذا قد يجيب عنه نموذج لم يُختبر بعد. أما نقطة النهاية المخصّصة فاختبرها من صفحة المفاتيح عبر «اختبار نقطة النهاية» دون استهلاك حركة حقيقية.",
     "keySelection": "اختيار المفتاح",

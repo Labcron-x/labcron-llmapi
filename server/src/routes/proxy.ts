@@ -44,7 +44,7 @@ import { advertisedContextWindow, autoMaxContextWindow, buildModelListing, serva
 import { buildCodexCatalog } from '../services/codex-catalog.js';
 import { claudeFamilyDiscoveryEntries, resolveListedClaudeAlias } from '../services/anthropic-map.js';
 import { compressRequest, formatCompressionHeader } from '../services/compression/pipeline.js';
-import { applyDecisionRouting, routingStrategyHeader } from '../services/routing-decision.js';
+import { applyDecisionRouting } from '../services/routing-decision.js';
 import { startStreamKeepalive, streamKeepaliveMs } from '../lib/stream-keepalive.js';
 
 export const proxyRouter = Router();
@@ -2591,12 +2591,15 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   // controller, so a silent-window failover gets a fresh signal (#1960).
   let hedgeAbort = new AbortController();
 
-  // Decision routing (#1354): with the 'decision' strategy on, a decision
-  // model picks which preset (Smartest / Fastest / Balanced / Most reliable)
-  // this turn routes with. Skipped when the client pinned a model or the
-  // conversation is sticky to one. Any doubt routes as Balanced.
-  const routingPick = await applyDecisionRouting(messages, { pinned: pinnedModelId != null || preferredModel != null, preset: resolvedChain?.strategyOverride, signal: clientAbort.signal });
-  if (routingPick && !res.headersSent) res.setHeader('X-FreeLLM-Routing-Strategy', routingStrategyHeader(routingPick));
+  await applyDecisionRouting(messages, {
+    pinned: pinnedModelId != null || preferredModel != null,
+    preset: resolvedChain?.strategyOverride,
+    signal: clientAbort.signal,
+    tools,
+    setHeader: value => {
+      if (!res.headersSent) res.setHeader('X-FreeLLM-Routing-Strategy', value);
+    },
+  });
 
   await runFallbackLoop({
     maxRetries: MAX_RETRIES,

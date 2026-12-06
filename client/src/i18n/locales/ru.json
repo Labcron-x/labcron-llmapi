@@ -512,6 +512,9 @@
     "enabledOfShown": "В цепочке {enabled} из {shown} показанных моделей"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "Исследовать неизмеренные модели",
     "exploreHint": "Даёт моделям без данных о надёжности и скорости 10 % шанс пойти первыми, чтобы они набрали статистику. Уходит ваш настоящий запрос, поэтому ответить может непроверенная модель. Для пользовательской конечной точки используйте «Протестировать конечную точку» на странице «Ключи» — без боевого трафика.",
     "keySelection": "Выбор ключа",

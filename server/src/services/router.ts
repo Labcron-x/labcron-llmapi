@@ -38,6 +38,7 @@ import { passesContextWindowFloor } from '../lib/min-context-window.js';
 import { isUnifyEnabled, getModelGroups, resolveRequestedIdForDispatch } from './model-groups.js';
 import { getActiveProfileId } from './profile-models.js';
 import { getClientContext } from '../lib/client-context.js';
+import { alcanceMotorLocalEncendido } from './motor-local.js';
 import { customEndpointKeyIds } from './custom-endpoint.js';
 import { isDegraded } from './degradation.js';
 import { modelStatsKey, endpointScopeForBaseUrl } from '../lib/endpoint-scope.js';
@@ -567,7 +568,7 @@ export const EXPLORE_CHANCE = 0.1;
 /** A model counts as "has data" once its decay-weighted success+failure
  *  pseudo-count reaches this many samples. */
 export const EXPLORE_MIN_SAMPLES = 5;
-const VALID_STRATEGIES: RoutingStrategy[] = ['priority', 'balanced', 'smartest', 'fastest', 'reliable', 'custom', 'decision'];
+const VALID_STRATEGIES: RoutingStrategy[] = ['priority', 'balanced', 'smartest', 'fastest', 'reliable', 'custom', 'decision', 'labcron'];
 
 export function getRoutingStrategy(): RoutingStrategy {
   const raw = getSetting(STRATEGY_KEY);
@@ -809,19 +810,25 @@ export function setCommunityPriors(priors: CommunityPriorMap): number {
 function weightsWithPeak(strategy: RoutingStrategy): { weights: RoutingWeights | null; adjusted: boolean } {
   if (strategy === 'priority') return { weights: null, adjusted: false };
   if (strategy === 'custom') return { weights: getCustomWeights(), adjusted: false };
-  // 'decision' outside a picked request (display, fusion, background) scores
-  // as Balanced, the same preset an unsure or unavailable decision falls to.
-  if (strategy === 'decision') return weightsWithPeak('balanced');
+  // Without a request-specific pick, both automatic strategies use Balanced.
+  if (strategy === 'decision' || strategy === 'labcron') return weightsWithPeak('balanced');
   return peakAdjustedWeights(BANDIT_PRESETS[strategy], strategy, getPeakHoursConfig());
 }
 
-/** The strategy THIS request routes with. Under 'decision' (#1354) that is the
- *  preset the decision model picked for the request, else Balanced; every
- *  other strategy is used as set. */
+/** Automatic strategies use the request's preset when present. */
 export function effectiveRoutingStrategy(): RoutingStrategy {
   const strategy = getRoutingStrategy();
-  if (strategy !== 'decision') return strategy;
+  if (strategy !== 'decision' && strategy !== 'labcron') return strategy;
   return getClientContext().routingStrategy ?? 'balanced';
+}
+
+const labcronRequests = new WeakMap<ReturnType<typeof getClientContext>, {
+  minLocalContext: number;
+  onFirstLocal?: () => void;
+}>();
+
+export function preferLabcronLocal(minLocalContext: number, onFirstLocal: () => void): void {
+  labcronRequests.set(getClientContext(), { minLocalContext, onFirstLocal });
 }
 
 function weightsFor(strategy: RoutingStrategy): RoutingWeights | null {
@@ -2276,12 +2283,12 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
 
   const rawChain = prefetchedChain ?? getActiveChain(db);
   // A chain may carry its own routing preset (profiles.routing_strategy, #1696).
-  // Precedence for THIS request: an `auto:<axis>` alias (#1628) first, then the
-  // chain's own preset, then whatever the request otherwise routes with (the
-  // operator's setting, or the preset the 'decision' model picked, #1354).
+  // The alias axis comes first, then the chain's own preset, then the
+  // effective global strategy (including a per-request pick).
   // Ranking still goes through orderChain, so the reliability floor and the
   // rate-limit/failure penalties keep applying; only the base preset changes.
   const chainPreset = rawChain.find(e => e.profile_strategy)?.profile_strategy;
+  const labcron = strategyOverride || chainPreset || preferredModelDbId ? undefined : labcronRequests.get(getClientContext());
   const strategy = strategyOverride
     ?? ((chainPreset && VALID_STRATEGIES.includes(chainPreset as RoutingStrategy))
       ? (chainPreset as RoutingStrategy)
@@ -2291,6 +2298,10 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
   const chain = rawChain.filter(e => e.enabled);
 
   const sortedChain = orderChain(chain, strategy, true, task);
+  const minLocalContext = labcron?.minLocalContext;
+  const localScope = strategy === 'fastest' && minLocalContext != null ? alcanceMotorLocalEncendido() : null;
+  const prefersLocal = (e: ChainRow) => localScope !== null && e.platform === 'custom'
+    && e.endpoint_scope === localScope && minLocalContext != null && (e.context_window ?? 0) >= minLocalContext;
 
   // Exploration toggle (#685/#707 follow-up): when enabled, give a model with
   // no reliability/speed samples a guaranteed chance to be tried, so it stops
@@ -2433,6 +2444,9 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
     (fitsContextWindow(e.platform, e.context_window, estimatedTokens, exactOutputReserve) ? servingChain : marginDeferred).push(e);
   }
   servingChain.push(...marginDeferred, ...toolDeferred);
+  if (localScope !== null) {
+    servingChain.sort((a, b) => Number(prefersLocal(b)) - Number(prefersLocal(a)));
+  }
 
   for (const entry of servingChain) {
     const label = `${entry.platform}/${entry.model_id}`;
@@ -2501,7 +2515,14 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
     // can serve right now — in which case we fall through to the next model in
     // the sorted chain for THIS request (no explicit penalty needed).
     const route = selectKeyForModel(entry, estimatedTokens, skipKeys, diag);
-    if (route) return route;
+    if (route) {
+      if (labcron?.onFirstLocal) {
+        const { onFirstLocal } = labcron;
+        labcron.onFirstLocal = undefined;
+        if (prefersLocal(entry)) onFirstLocal();
+      }
+      return route;
+    }
   }
 
   // The aggregate keyless line rides in diagnostics but NOT in the summary's

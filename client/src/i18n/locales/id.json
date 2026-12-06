@@ -512,6 +512,9 @@
     "enabledOfShown": "{enabled} dari {shown} model yang tampil ada di rantai"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "Jelajahi model yang belum terukur",
     "exploreHint": "Memberi model tanpa data keandalan atau kecepatan peluang 10% untuk dicoba lebih dulu agar mengumpulkan rekam jejak. Yang dikirim adalah permintaan Anda yang sebenarnya, jadi bisa dijawab oleh model yang belum teruji. Untuk endpoint kustom, pakai «Uji endpoint» di halaman Kunci tanpa memakai lalu lintas nyata.",
     "keySelection": "Pemilihan kunci",

@@ -512,6 +512,9 @@
     "enabledOfShown": "顯示的 {shown} 個模型中有 {enabled} 個在鏈中"
   },
   "strategies": {
+    "labcron": "Labcron Auto",
+    "labcronBlurb": "Chooses for you on every request: hard tasks (code, agents, tools, long texts) go to the smartest model, and simple tasks go to the fastest. It prefers your local models when the local engine is running and the request fits. No extra API keys needed.",
+    "recommended": "Recommended",
     "explore": "探索未測模型",
     "exploreHint": "讓沒有可靠性或速度資料的模型有 10% 的機率優先嘗試，以便累積紀錄。送出的是你的真實請求，因此可能由未經測試的模型回答。若是自訂端點，可在「金鑰」頁面用「立即探測」測試，不必動用真實流量。",
     "keySelection": "金鑰選擇",
