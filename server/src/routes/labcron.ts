@@ -381,29 +381,12 @@ labcronRouter.post('/iniciar-orquestador', async (req: Request, res: Response) =
     return;
   }
   const home = os.homedir();
-  if (consulta === true) {
-    if (continuar === true) {
-      res.status(400).json({ error: { message: 'Una consulta nueva no se puede retomar.' } });
-      return;
-    }
-    const codex = modo === 'codex' || modo === 'codex-api';
-    const ruta = rutaPerfil(req, codex ? 'codex' : 'claude');
-    const key = leerKeyCodex(home);
-    if (modo === 'codex-api' && !key) {
-      res.status(400).json({ error: { message: 'Configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config.' } });
-      return;
-    }
-    const c = carpetaConsultas(home);
-    try {
-      await abrirTerminal(modo, false, c, home, true, ruta ? undefined : key, undefined, ruta);
-    } catch {
-      res.status(500).json({ error: { message: 'No pude abrir la terminal del orquestador.' } });
-      return;
-    }
-    res.json({ ok: true });
+  const nueva = consulta === true;
+  if (nueva && continuar === true) {
+    res.status(400).json({ error: { message: 'Una consulta nueva no se puede retomar.' } });
     return;
   }
-  if (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd)) {
+  if (!nueva && (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd))) {
     res.status(400).json({ error: { message: 'Selecciona una carpeta de proyecto de la lista.' } });
     return;
   }
@@ -422,7 +405,9 @@ labcronRouter.post('/iniciar-orquestador', async (req: Request, res: Response) =
     const codex = modo === 'codex' || modo === 'codex-api';
     const ruta = rutaPerfil(req, codex ? 'codex' : 'claude');
     const sesion = codex && continuar && (ruta || modo === 'codex-api') ? listCodexSessions(1, cwd)[0]?.sessionId : undefined;
-    await abrirTerminal(modo, continuar === true, cwd, home, false, ruta ? undefined : key, sesion, ruta);
+    // Una consulta nueva no tiene proyecto: abre siempre una conversación nueva en ~/.labcron/consultas.
+    const carpeta = nueva ? carpetaConsultas(home) : cwd;
+    await abrirTerminal(modo, continuar === true, carpeta, home, nueva, ruta ? undefined : key, sesion, ruta);
   } catch {
     res.status(500).json({ error: { message: 'No pude abrir la terminal del orquestador.' } });
     return;

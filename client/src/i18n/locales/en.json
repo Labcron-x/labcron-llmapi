@@ -1574,8 +1574,9 @@
     },
     "agents": {
       "title": "Open an agent",
-      "opcionProyecto": "In a project",
-      "opcionConsulta": "New consultation, without a project",
+      "inProject": "In a project",
+      "newChat": "New chat, no project",
+      "where": "Where to open",
       "codex": "orq-code (Codex)",
       "codexApi": "Codex with API key",
       "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."

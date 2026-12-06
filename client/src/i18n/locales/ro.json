@@ -1574,11 +1574,12 @@
     },
     "agents": {
       "title": "Open an agent",
+      "inProject": "In a project",
+      "newChat": "New chat, no project",
+      "where": "Where to open",
       "codex": "orq-code (Codex)",
       "codexApi": "Codex with API key",
-      "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project.",
-      "opcionProyecto": "În proiect",
-      "opcionConsulta": "Consultare nouă, fără proiect"
+      "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
     },
     "missing": {
       "login": "Sign in",
