@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api'
 import { copyText } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { useI18n } from '@/i18n'
 import { LISTED_PLATFORMS } from '@/components/keys/shared'
 import { ConfirmarBorrarKey } from '@/components/keys/confirmar-borrar-key'
 import { invalidateSearchQueries, SEARCH_PLATFORMS } from '@/lib/search'
@@ -87,6 +88,25 @@ const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, MISTRAL, NVIDIA, ...LISTED_PL
 const FREE_VISIBLES = 8
 
 const PASOS = ['Bienvenida', 'Proveedores', 'Estrategia', 'Tu clave', 'Probar', 'Listo'] as const
+
+// Estrategias que se ofrecen en el paso 2, en este orden. `tKey` es el sufijo de i18n bajo `strategies.*`
+// (nombre) y `strategies.*Blurb` (descripción), igual que en el panel completo (allí `priority` es `manual`).
+const ESTRATEGIAS: { key: string; tKey: string }[] = [
+  { key: 'labcron', tKey: 'labcron' },
+  { key: 'smartest', tKey: 'smartest' },
+  { key: 'fastest', tKey: 'fastest' },
+  { key: 'balanced', tKey: 'balanced' },
+  { key: 'reliable', tKey: 'reliable' },
+  { key: 'priority', tKey: 'manual' },
+]
+// Estrategias del panel completo que necesitan configuración extra: no van como botón en el asistente.
+const ESTRATEGIAS_AVANZADAS: { key: string; tKey: string }[] = [
+  { key: 'custom', tKey: 'custom' },
+  { key: 'decision', tKey: 'decision' },
+]
+const TKEY_ESTRATEGIA: Record<string, string> = Object.fromEntries(
+  [...ESTRATEGIAS, ...ESTRATEGIAS_AVANZADAS].map(s => [s.key, s.tKey]),
+)
 
 type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; maskedKey?: string; status?: string; enabled?: boolean; lastHealthError?: string | null; autoHealthCheck?: boolean }
 type Routing = { strategy?: string }
@@ -610,6 +630,7 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
 }
 
 export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   // El paso se recuerda: "Ir a Claves" sale de esta página y al volver sigue donde iba.
   const [paso, setPasoState] = useState(() => {
@@ -625,15 +646,18 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   const { data: keyData } = useQuery<{ apiKey: string }>({ queryKey: ['unified-key'], queryFn: () => apiFetch('/api/settings/api-key') })
 
   const estrategia = useMutation({
-    mutationFn: () => apiFetch('/api/fallback/routing', { method: 'PUT', body: JSON.stringify({ strategy: 'smartest' }) }),
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['fallback', 'routing'] }); toast.success('Estrategia Inteligente activada') },
+    mutationFn: (strategy: string) => apiFetch('/api/fallback/routing', { method: 'PUT', body: JSON.stringify({ strategy }) }),
+    onSuccess: (_data, strategy) => {
+      void queryClient.invalidateQueries({ queryKey: ['fallback', 'routing'] })
+      toast.success(`Estrategia ${t(`strategies.${TKEY_ESTRATEGIA[strategy] ?? strategy}`)} activada`)
+    },
     onError: () => toast.error('No se pudo guardar la estrategia. Inténtalo de nuevo.'),
   })
 
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
   const proveedores = new Set(reales.map(k => k.platform ?? '')).size
   const apiKey = keyData?.apiKey ?? ''
-  const esInteligente = routing?.strategy === 'smartest'
+  const nombreEstrategia = (key: string | undefined) => (key ? t(`strategies.${TKEY_ESTRATEGIA[key] ?? key}`) : '—')
   const comando = `bash ~/.claude/skills/orquestar-agentes/scripts/labcron-llm.sh clave ${apiKey || 'freellmapi-TU-CLAVE'}`
 
   async function probar() {
@@ -711,20 +735,39 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
         {paso === 2 && (<>
           <h2 className="text-xl font-semibold">¿Cómo se reparten las peticiones?</h2>
           <p className="text-sm text-muted-foreground">
-            Para trabajar con agentes de código recomendamos <b className="text-foreground">Inteligente</b>: usa primero los
-            modelos más capaces y salta al siguiente si uno falla o se agota. Puedes cambiarlo después en el panel completo.
+            Para trabajar con agentes de código recomendamos <b className="text-foreground">{t('strategies.labcron')}</b>:
+            elige por ti en cada pedido y salta al siguiente proveedor si uno falla o se agota. Puedes cambiarlo
+            después en el panel completo.
           </p>
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border p-4">
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium">Inteligente <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[11px]">Recomendado</span></div>
-              <div className="text-xs text-muted-foreground">Ideal para programar y para el orquestador Labcron.</div>
-            </div>
-            {esInteligente
-              ? <span className="inline-flex items-center gap-1 text-sm font-medium"><Check className="size-4" /> Activada</span>
-              : <Button size="sm" disabled={estrategia.isPending} onClick={() => estrategia.mutate()}>
-                  {estrategia.isPending && <Loader2 className="size-3.5 animate-spin" />} Usar Inteligente
-                </Button>}
+          <div className="space-y-2">
+            {ESTRATEGIAS.map(s => {
+              const activa = routing?.strategy === s.key
+              return (
+                <div key={s.key} className="flex flex-wrap items-center gap-3 rounded-xl border p-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium">
+                      {t(`strategies.${s.tKey}`)}
+                      {s.key === 'labcron' && (
+                        <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[11px]">{t('strategies.recommended')}</span>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted-foreground">{t(`strategies.${s.tKey}Blurb`)}</div>
+                  </div>
+                  {activa
+                    ? <span className="inline-flex items-center gap-1 text-sm font-medium"><Check className="size-4" /> Activada</span>
+                    : <Button size="sm" disabled={estrategia.isPending} onClick={() => estrategia.mutate(s.key)}>
+                        {estrategia.isPending && <Loader2 className="size-3.5 animate-spin" />} Usar
+                      </Button>}
+                </div>
+              )
+            })}
           </div>
+          {routing?.strategy && !ESTRATEGIAS.some(s => s.key === routing.strategy) && (
+            <p className="text-sm">Estrategia actual: <b className="text-foreground">{nombreEstrategia(routing.strategy)}</b></p>
+          )}
+          <Link to="/models/chat" className="text-xs underline underline-offset-2">
+            Más estrategias en el panel completo
+          </Link>
         </>)}
 
         {paso === 3 && (<>
@@ -761,7 +804,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
           <h2 className="text-xl font-semibold">¡Listo! Labcron está configurado</h2>
           <ul className="space-y-2 text-sm">
             <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0" /> {reales.length} key{reales.length === 1 ? '' : 's'} de proveedores conectada{reales.length === 1 ? '' : 's'}</li>
-            <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0" /> Estrategia: {esInteligente ? 'Inteligente' : (routing?.strategy ?? '—')}</li>
+            <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0" /> Estrategia: {nombreEstrategia(routing?.strategy)}</li>
             <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0" /> Clave lista para el orquestador</li>
           </ul>
           <p className="text-sm text-muted-foreground">
