@@ -81,7 +81,7 @@ const queryClient = new QueryClient({
 
 const navItems = [
   // Labcron: lanzador que abre el ícono del instalador de Windows.
-  { to: '/inicio', labelKey: 'nav.inicio', label: 'Inicio' },
+  { to: '/inicio', labelKey: 'nav.inicio', label: 'Arranque' },
   { to: '/models', labelKey: 'nav.models' },
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/keys', labelKey: 'nav.keys' },
