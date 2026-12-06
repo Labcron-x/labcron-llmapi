@@ -139,6 +139,20 @@ export default function FallbackPage() {
   })
   const activeProfileId = active?.activeProfileId ?? null
 
+  // Fetch the profile list to get the active profile's name for the 'By profile' strategy label.
+  const { data: profileListData } = useQuery<{ id: number; name: string; type: string }[]>({
+    queryKey: ['profiles'],
+    queryFn: () => apiFetch('/api/profiles'),
+  })
+  // "If no profiles have been loaded yet: 'By profile'"
+  const profileList = Array.isArray(profileListData) ? profileListData : undefined
+  const defaultProfileName = profileList?.find(p => p.type === 'default')?.name
+  const byProfileName = !activePending && profileList
+    ? (activeProfileId != null
+        ? profileList.find(p => p.id === activeProfileId)?.name ?? defaultProfileName
+        : defaultProfileName ?? 'Default')
+    : undefined
+
   const { data: entries = [], isLoading: entriesLoading } = useQuery<FallbackEntry[]>({
     queryKey: ['fallback', 'chain', activeProfileId],
     // The chain id rides in the request itself (#1047): keyed-but-unpinned, a
@@ -489,6 +503,7 @@ export default function FallbackPage() {
                       className={pillClass}
                     >
                       {t(`strategies.${s.tKey}`)}
+                      {s.key === 'priority' && byProfileName ? ` (${byProfileName})` : ''}
                       {s.key === 'labcron' && (
                         <span className="ms-1.5 rounded-full border border-current/30 px-1.5 py-0.5 text-[0.65rem] font-medium">
                           {t('strategies.recommended')}
@@ -526,7 +541,9 @@ export default function FallbackPage() {
           </div>
 
           <p className="mt-2 text-xs text-muted-foreground">
-            {isManual ? t('strategies.modeManualHint') : t('strategies.modeScoreHint')}
+            {isManual
+              ? <>{t('strategies.manualBlurb')} <Link to="/perfiles-modelos" className="underline">{t('nav.modelConfig')}</Link></>
+              : t('strategies.modeScoreHint')}
           </p>
 
           {!optionsCollapsed && (

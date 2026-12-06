@@ -648,6 +648,24 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
   const { data: routing } = useQuery<Routing>({ queryKey: ['fallback', 'routing'], queryFn: () => apiFetch('/api/fallback/routing') })
   const { data: keyData } = useQuery<{ apiKey: string }>({ queryKey: ['unified-key'], queryFn: () => apiFetch('/api/settings/api-key') })
 
+  // Fetch the active profile and profile list to show the active profile name in the 'By profile' strategy.
+  const { data: activeProfile } = useQuery<{ activeProfileId: number | null }>({
+    queryKey: ['profiles', 'active'],
+    queryFn: () => apiFetch('/api/profiles/active'),
+  })
+  const { data: profilesData } = useQuery<{ id: number; name: string; type: string }[]>({
+    queryKey: ['profiles'],
+    queryFn: () => apiFetch('/api/profiles'),
+  })
+  const profiles = Array.isArray(profilesData) ? profilesData : undefined
+  const defaultProfileName = profiles?.find(p => p.type === 'default')?.name
+  const activeProfileId = activeProfile?.activeProfileId ?? null
+  const byProfileName = profiles
+    ? (activeProfileId != null
+        ? profiles.find(p => p.id === activeProfileId)?.name ?? defaultProfileName
+        : defaultProfileName ?? 'Default')
+    : undefined
+
   const estrategia = useMutation({
     mutationFn: (strategy: string) => apiFetch('/api/fallback/routing', { method: 'PUT', body: JSON.stringify({ strategy }) }),
     onSuccess: (_data, strategy) => {
@@ -750,11 +768,17 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium">
                       {t(`strategies.${s.tKey}`)}
+                      {s.key === 'priority' && byProfileName ? ` (${byProfileName})` : ''}
                       {s.key === 'labcron' && (
                         <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[11px]">{t('strategies.recommended')}</span>
                       )}
                     </div>
-                    <div className="text-xs text-muted-foreground">{t(`strategies.${s.tKey}Blurb`)}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {t(`strategies.${s.tKey}Blurb`)}
+                      {s.key === 'priority' && (
+                        <Link to="/perfiles-modelos" className="underline underline-offset-2"> {t('nav.modelConfig')}</Link>
+                      )}
+                    </div>
                   </div>
                   {activa
                     ? <span className="inline-flex items-center gap-1 text-sm font-medium"><Check className="size-4" /> Activada</span>
