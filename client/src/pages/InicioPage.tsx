@@ -56,6 +56,7 @@ function TarjetaAgentes() {
   const { t } = useI18n()
   const [seleccion, setSeleccion] = useState('')
   const [continuar, setContinuar] = useState(false)
+  const [opcionConsulta, setOpcionConsulta] = useState<'proyecto' | 'consulta'>('proyecto')
   const proyectos = useQuery({
     queryKey: ['labcron', 'proyectos'],
     queryFn: async (): Promise<Proyectos> => {
@@ -69,10 +70,12 @@ function TarjetaAgentes() {
     },
   })
   const carpetas = proyectos.data?.carpetas
-  const cwd = carpetas?.includes(seleccion) ? seleccion : (carpetas?.length === 1 ? carpetas[0] : '')
+  const cwdsDisponibles = carpetas ?? []
+  const cwd = cwdsDisponibles.includes(seleccion) ? seleccion : (cwdsDisponibles.length === 1 ? cwdsDisponibles[0] : '')
+  const puedeAbrir = !!proyectos.data?.puedeAbrir && (cwd || opcionConsulta === 'consulta')
   const abrir = useMutation({
     mutationFn: (modo: Modo) => apiFetch<{ ok: true }>('/api/labcron/iniciar-orquestador', {
-      method: 'POST', body: JSON.stringify({ modo, cwd, continuar }),
+      method: 'POST', body: JSON.stringify({ modo, cwd, continuar, consulta: opcionConsulta === 'consulta' }),
     }),
     onSuccess: () => toast.success(t('orquestador.opened')),
     onError: () => {
@@ -87,31 +90,56 @@ function TarjetaAgentes() {
   ]
   if (proyectos.data?.codexApi) modos.push(['codex-api', t('inicio.agents.codexApi')])
 
+  const usarConsultaPorDefecto = cwdsDisponibles.length === 0 && proyectos.isSuccess
+
   return (
     <section aria-labelledby="inicio-agentes" className="space-y-4 rounded-3xl border bg-card p-6">
       <h2 id="inicio-agentes" className="text-lg font-semibold">{t('inicio.agents.title')}</h2>
+      {!usarConsultaPorDefecto && (
+        <div className="mb-2 flex items-center gap-4">
+          <label className="flex items-center gap-2">
+            <input type="radio" checked={opcionConsulta === 'proyecto'} onChange={() => setOpcionConsulta('proyecto')} disabled={abrir.isPending} />
+            <span>{t('inicio.agents.opcionProyecto')}</span>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" checked={opcionConsulta === 'consulta'} onChange={() => setOpcionConsulta('consulta')} disabled={abrir.isPending} />
+            <span>{t('inicio.agents.opcionConsulta')}</span>
+          </label>
+        </div>
+      )}
+      {usarConsultaPorDefecto && (
+        <div className="mb-2">
+          <label className="text-sm font-medium">
+            {t('inicio.agents.opcionConsulta')}
+          </label>
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-4">
-        <label className="grid w-full gap-1 text-sm sm:max-w-xl">
-          {t('orquestador.projectFolder')}
-          <select value={cwd} title={cwd || undefined} onChange={e => setSeleccion(e.target.value)}
-            disabled={!carpetas?.length || abrir.isPending}
-            className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
-            <option value="" disabled>{t('orquestador.chooseFolder')}</option>
-            {carpetas?.map(carpeta => {
-              const nombre = carpeta.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1)
-              return <option key={carpeta} value={carpeta}>{nombre ? `${nombre} — ${carpeta}` : carpeta}</option>
-            })}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 py-2 text-sm">
-          <input type="checkbox" checked={continuar} onChange={e => setContinuar(e.target.checked)} disabled={abrir.isPending} />
-          {t('orquestador.resumeLast')}
-        </label>
+        {(opcionConsulta === 'proyecto' || usarConsultaPorDefecto) && (
+          <label className="grid w-full gap-1 text-sm sm:max-w-xl">
+            {t('orquestador.projectFolder')}
+            <select value={cwd} title={cwd || undefined} onChange={e => setSeleccion(e.target.value)}
+              disabled={!carpetas?.length || abrir.isPending}
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
+              <option value="" disabled>{t('orquestador.chooseFolder')}</option>
+              {carpetas?.map(carpeta => {
+                const nombre = carpeta.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1)
+                return <option key={carpeta} value={carpeta}>{nombre ? `${nombre} — ${carpeta}` : carpeta}</option>
+              })}
+            </select>
+          </label>
+        )}
+        {(opcionConsulta === 'proyecto' || usarConsultaPorDefecto) && (
+          <label className="flex items-center gap-2 py-2 text-sm">
+            <input type="checkbox" checked={continuar} onChange={e => setContinuar(e.target.checked)} disabled={abrir.isPending} />
+            {t('orquestador.resumeLast')}
+          </label>
+        )}
       </div>
       <div className="flex flex-wrap gap-3">
         {modos.map(([modo, etiqueta]) => (
           <Button key={modo} size="lg" variant={modo === 'claude' ? 'default' : 'outline'}
-            disabled={!cwd || !proyectos.data?.puedeAbrir || abrir.isPending}
+            disabled={!puedeAbrir || abrir.isPending}
             onClick={() => abrir.mutate(modo)}>
             {abrir.isPending && abrir.variables === modo && <Loader2 className="size-4 animate-spin" />}
             {etiqueta}
@@ -121,7 +149,7 @@ function TarjetaAgentes() {
       {proyectos.isPending && <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {proyectos.isError && <p role="status" className="text-sm text-muted-foreground">{t('orquestador.projectsError')}</p>}
       {proyectos.data?.puedeAbrir === false && <p className="text-sm text-muted-foreground">{t('orquestador.localOnly')}</p>}
-      {carpetas?.length === 0 && <p className="text-sm text-muted-foreground">{t('inicio.agents.noProjects')}</p>}
+      {(carpetas?.length === 0 || usarConsultaPorDefecto) && <p className="text-sm text-muted-foreground">{t('inicio.agents.noProjects')}</p>}
     </section>
   )
 }
@@ -213,7 +241,7 @@ function TarjetaFalta({ consulta }: { consulta: ReturnType<typeof useInstalacion
                     guardarClave()
                   }}>
                     {guardandoClave && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
-                    {t('inicio.missing.saveKey')}
+                    {guardandoClave ? t('inicio.missing.saving') : t('inicio.missing.saveKey')}
                   </Button>
                 )}
               </div>

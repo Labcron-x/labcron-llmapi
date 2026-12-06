@@ -292,7 +292,7 @@ describe('rutas del orquestador', () => {
 
   it('construye los cuatro comandos con los argumentos esperados y el prompt de Windows entre comillas', () => {
     const armar = (modo: Parameters<typeof comandoTerminal>[0], continuar = false, plataforma: NodeJS.Platform = 'linux') =>
-      comandoTerminal(modo, continuar, cwd, home, plataforma);
+      comandoTerminal(modo, continuar, cwd, home, false, plataforma);
 
     expect(armar('claude')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude', '/' + prompt] });
     expect(armar('claude', true).args).toEqual(['-e', 'claude', '--continue', '/' + prompt]);
@@ -310,6 +310,12 @@ describe('rutas del orquestador', () => {
     expect(armar('codex', false, 'win32').args.at(-1)).toBe(`codex "$${prompt}"`);
     expect(armar('labcron', true, 'win32').args.at(-1)).toBe(`claude-labcron --continue "/${prompt}"`);
     expect(armar('codex-api', false, 'darwin').args[1]).toContain('ORQ_OPENAI_API_KEY=');
+  });
+
+  it('construye comando para consulta nueva con el skill', () => {
+    expect(comandoTerminal('claude', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude', '/' + prompt] });
+    expect(comandoTerminal('labcron', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude-labcron', '/' + prompt] });
+    expect(comandoTerminal('codex', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'codex', '$' + prompt] });
   });
 
   it('devuelve motivos si faltan lecturas y toma el último evento con límites del rollout más reciente', async () => {
@@ -425,5 +431,36 @@ describe('rutas del orquestador', () => {
     expect(run('{}')).toMatchObject({ status: 0, stdout: '' });
     expect(run('{')).toMatchObject({ status: 0, stdout: '' });
     expect(fs.readFileSync(file, 'utf8')).toBe(antes);
+  });
+
+  it('abrir una consulta nueva con consulta: true usa la carpeta ~/.labcron/consultas', async () => {
+    const c = path.join(home, '.labcron', 'consultas');
+    fs.mkdirSync(c, { recursive: true });
+    const res = await iniciar({ modo: 'claude', consulta: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    const [, args] = vi.mocked(spawn).mock.calls[vi.mocked(spawn).mock.calls.length - 1]!;
+    expect(args.join(' ')).toContain('/' + prompt);
+  });
+
+  it('consulta: true con continuar: true devuelve 400', async () => {
+    const res = await iniciar({ modo: 'claude', consulta: true, continuar: true });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { message: 'Una consulta nueva no se puede retomar.' } });
+  });
+
+  it('consulta no booleano devuelve 400', async () => {
+    const res = await iniciar({ modo: 'claude', consulta: 'true' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { message: 'El campo consulta debe ser un booleano.' } });
+  });
+
+  it('Codex con consulta: true usa $orquestar-codex', async () => {
+    const c = path.join(home, '.labcron', 'consultas');
+    fs.mkdirSync(c, { recursive: true });
+    const res = await iniciar({ modo: 'codex', consulta: true });
+    expect(res.status).toBe(200);
+    const [, args] = vi.mocked(spawn).mock.calls[vi.mocked(spawn).mock.calls.length - 1]!;
+    expect(args.join(' ')).toContain('$' + prompt);
   });
 });

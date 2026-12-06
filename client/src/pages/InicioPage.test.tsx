@@ -93,7 +93,30 @@ it('abre orq-code (Codex) en la única carpeta con modo codex', async () => {
 
   const llamada = mocked.mock.calls.find(([ruta]) => ruta === '/api/labcron/iniciar-orquestador')
   expect(JSON.parse(String(llamada?.[1]?.body))).toEqual({
-    modo: 'codex', cwd: 'C:\\Users\\cliente\\proyectos\\tienda', continuar: false,
+    modo: 'codex', cwd: 'C:\\Users\\cliente\\proyectos\\tienda', continuar: false, consulta: true,
+  })
+})
+
+it('abre una consulta nueva sin proyecto con consulta: true', async () => {
+  mocked.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/labcron/instalacion') return instalacion([], true)
+    if (ruta === '/api/labcron/iniciar-orquestador') return { ok: true }
+    throw new Error(`inesperado ${ruta}`)
+  })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(
+    JSON.stringify({ carpetas: [], puedeAbrir: true }),
+    { headers: { 'Content-Type': 'application/json', 'X-Orquestador-Codex-Api': 'false' } },
+  )))
+  await mount()
+
+  expect(boton('Claude')).toBeTruthy()
+  expect(container.textContent).toContain('No folders yet')
+  await act(async () => boton('Claude')!.click())
+  await flush()
+
+  const llamada = mocked.mock.calls.find(([ruta]) => ruta === '/api/labcron/iniciar-orquestador')
+  expect(JSON.parse(String(llamada?.[1]?.body))).toEqual({
+    modo: 'claude', cwd: '', continuar: false, consulta: true,
   })
 })
 
@@ -223,6 +246,7 @@ it('incluye los textos nuevos de Inicio en los 60 idiomas', () => {
     'missing.login', 'missing.loginOpened', 'missing.loginError', 'missing.addKeys', 'missing.createShortcut',
     'missing.shortcutError', 'missing.saveKey', 'missing.keySaved', 'missing.keyError',
     'items.accesoDirecto.name', 'items.accesoDirecto.fix',
+    'agents.opcionProyecto', 'agents.opcionConsulta',
   ]
   expect(idiomas).toHaveLength(60)
   for (const idioma of idiomas) {

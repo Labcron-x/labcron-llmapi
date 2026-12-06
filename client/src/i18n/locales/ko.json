@@ -1576,7 +1576,9 @@
       "title": "Open an agent",
       "codex": "orq-code (Codex)",
       "codexApi": "Codex with API key",
-      "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
+      "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project.",
+      "opcionProyecto": "프로젝트 내",
+      "opcionConsulta": "프로젝트 없는 새 상담"
     },
     "missing": {
       "login": "로그인",

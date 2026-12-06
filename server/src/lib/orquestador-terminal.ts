@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { parseEnv } from 'node:util';
@@ -30,6 +31,12 @@ export function leerKeyCodex(home: string): string | undefined {
   } catch { return undefined; }
 }
 
+export function carpetaConsultas(home: string): string {
+  const raiz = path.join(home, '.labcron', 'consultas');
+  try { fs.mkdirSync(raiz, { recursive: true }); } catch { /* Ya existe o error. */ }
+  return raiz;
+}
+
 export function carpetasOrquestador(home: string, sesiones: { cwd: string }[]): string[] {
   const raiz = path.join(home, 'proyectos');
   let proyectos: string[] = [];
@@ -57,7 +64,7 @@ function entornoLabcron(codex: boolean, ruta: RutaLabcron): Record<string, strin
 }
 
 export function comandoTerminal(
-  modo: Modo, continuar: boolean, cwd: string, home: string, plataforma = process.platform, sesion?: string, ruta?: RutaLabcron,
+  modo: Modo, continuar: boolean, cwd: string, home: string, esConsulta = false, plataforma = process.platform, sesion?: string, ruta?: RutaLabcron,
 ) {
   const codex = modo === 'codex' || modo === 'codex-api';
   const opcionesCodex = ruta
@@ -65,9 +72,9 @@ export function comandoTerminal(
     : modo === 'codex-api' ? opcionesApi : [];
   const args = codex
     ? [...opcionesCodex, ...(ruta?.seguir ? ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'] : []),
-      ...(continuar ? ['resume', sesion ?? '--last'] : ['$' + instruccion])]
+      ...(esConsulta ? ['$' + instruccion] : (continuar ? ['resume', sesion ?? '--last'] : ['$' + instruccion]))]
     : [...(ruta ? ['--model', ruta.modelo] : []),
-      ...(sesion ? ['--resume', sesion] : [...(continuar ? ['--continue'] : []), '/' + instruccion])];
+      ...(esConsulta ? ['/' + instruccion] : (sesion ? ['--resume', sesion] : [...(continuar ? ['--continue'] : []), '/' + instruccion]))];
   const cmd = ruta && modo === 'labcron' ? 'claude' : comandos[modo];
   if (plataforma === 'win32') {
     const linea = [cmd, ...args.map(arg => arg.includes(' ') ? '"' + arg + '"' : arg)].join(' ');
@@ -94,9 +101,9 @@ export function comandoTerminal(
 }
 
 export function abrirTerminal(
-  modo: Modo, continuar: boolean, cwd: string, home: string, key?: string, sesion?: string, ruta?: RutaLabcron,
+  modo: Modo, continuar: boolean, cwd: string, home: string, esConsulta = false, key?: string, sesion?: string, ruta?: RutaLabcron,
 ): Promise<void> {
-  const comando = comandoTerminal(modo, continuar, cwd, home, process.platform, sesion, ruta);
+  const comando = comandoTerminal(modo, continuar, cwd, home, esConsulta, process.platform, sesion, ruta);
   return new Promise((resolve, reject) => {
     const child = spawn(comando.file, comando.args, {
       cwd,

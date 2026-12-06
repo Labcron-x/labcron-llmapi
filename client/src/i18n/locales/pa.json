@@ -1576,7 +1576,9 @@
       "title": "Open an agent",
       "codex": "orq-code (Codex)",
       "codexApi": "Codex with API key",
-      "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project."
+      "noProjects": "No folders yet: create one in ~/proyectos or open Claude once in your project.",
+      "opcionProyecto": "ਪ੍ਰੋਜੈਕਟ ਵਿੱਚ",
+      "opcionConsulta": "ਪ੍ਰੋਜੈਕਟ ਦੇ ਬਿਨਾਂ ਨਵੀਂ ਸਲਾਹ"
     },
     "missing": {
       "login": "Sign in",
