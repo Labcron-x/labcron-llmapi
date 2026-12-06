@@ -122,6 +122,21 @@
       "licencia": "apache-2.0"
     },
     {
+      "id": "ggml-org/gpt-oss-20b-GGUF:MXFP4",
+      "nombre": "gpt-oss 20B",
+      "familia": "gpt-oss",
+      "descripcion": {
+        "es": "Razona y usa herramientas como un modelo grande; pide GPU o 16 GB de RAM",
+        "en": "Reasons and uses tools like a big model; needs a GPU or 16 GB of RAM"
+      },
+      "tamanoMb": 11549,
+      "ramMinMb": 14883,
+      "contexto": 131072,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0"
+    },
+    {
       "id": "ggml-org/gemma-4-26B-A4B-it-GGUF:Q4_0",
       "nombre": "Gemma 4 26B A4B",
       "familia": "gemma",
@@ -191,21 +206,6 @@
       },
       "tamanoMb": 19105,
       "ramMinMb": 23950,
-      "contexto": 262144,
-      "vision": true,
-      "herramientas": true,
-      "licencia": "apache-2.0"
-    },
-    {
-      "id": "unsloth/Qwen3.5-27B-GGUF:Q4_K_M",
-      "nombre": "Qwen3.5 27B",
-      "familia": "qwen",
-      "descripcion": {
-        "es": "Modelo grande multimodal de alta calidad; requiere 24-32 GB de RAM.",
-        "en": "Large high-quality multimodal model; requires 24-32 GB of RAM."
-      },
-      "tamanoMb": 16850,
-      "ramMinMb": 21244,
       "contexto": 262144,
       "vision": true,
       "herramientas": true,
