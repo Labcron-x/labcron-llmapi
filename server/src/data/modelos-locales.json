@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "modelos": [
+    {
+      "id": "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M",
+      "nombre": "Gemma 3 1B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "Muy ligero y rápido, ideal para chats simples en PCs de 8 GB.",
+        "en": "Very light and fast, ideal for simple chats on 8 GB PCs."
+      },
+      "tamanoMb": 769,
+      "ramMinMb": 1947,
+      "contexto": 32768,
+      "vision": false,
+      "herramientas": false,
+      "licencia": "gemma"
+    },
+    {
+      "id": "unsloth/Qwen3-1.7B-GGUF:Q4_K_M",
+      "nombre": "Qwen3 1.7B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Pequeño con buen razonamiento y tools; va bien en PCs de 8 GB.",
+        "en": "Small with solid reasoning and tools; runs well on 8 GB PCs."
+      },
+      "tamanoMb": 1057,
+      "ramMinMb": 2293,
+      "contexto": 40960,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0"
+    },
+    {
+      "id": "ggml-org/Qwen2.5-Coder-1.5B-Instruct-Q8_0-GGUF:Q8_0",
+      "nombre": "Qwen2.5 Coder 1.5B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Ligero para código y scripts; funciona bien en PCs de 8 GB.",
+        "en": "Lightweight for code and scripts; works well on 8 GB PCs."
+      },
+      "tamanoMb": 1571,
+      "ramMinMb": 2910,
+      "contexto": 32768,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0"
+    },
+    {
+      "id": "ggml-org/SmolLM3-3B-GGUF:Q4_K_M",
+      "nombre": "SmolLM3 3B",
+      "familia": "smollm",
+      "descripcion": {
+        "es": "Compacto y multilingüe con tools; cómodo en PCs de 8 GB.",
+        "en": "Compact and multilingual with tools; comfortable on 8 GB PCs."
+      },
+      "tamanoMb": 1827,
+      "ramMinMb": 3217,
+      "contexto": 65536,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0"
+    },
+    {
+      "id": "bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M",
+      "nombre": "Llama 3.2 3B",
+      "familia": "llama",
+      "descripcion": {
+        "es": "Asistente general rápido con tools; recomendado para 8 GB de RAM.",
+        "en": "Fast general assistant with tools; recommended for 8 GB RAM."
+      },
+      "tamanoMb": 1926,
+      "ramMinMb": 3336,
+      "contexto": 131072,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "llama3.2"
+    },
+    {
+      "id": "ggml-org/Qwen3-4B-GGUF:Q4_K_M",
+      "nombre": "Qwen3 4B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Buen equilibrio calidad y velocidad con tools; ideal para 8-16 GB.",
+        "en": "Good quality-speed balance with tools; ideal for 8-16 GB."
+      },
+      "tamanoMb": 2382,
+      "ramMinMb": 3883,
+      "contexto": 40960,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0"
+    },
+    {
+      "id": "ggml-org/gemma-3-4b-it-GGUF:Q4_K_M",
+      "nombre": "Gemma 3 4B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "Multimodal (visión) y capaz; corre bien con 8-16 GB de RAM.",
+        "en": "Multimodal (vision) and capable; runs well with 8-16 GB RAM."
+      },
+      "tamanoMb": 3187,
+      "ramMinMb": 4849,
+      "contexto": 131072,
+      "vision": true,
+      "herramientas": false,
+      "licencia": "gemma"
+    },
+    {
+      "id": "unsloth/gemma-3n-E4B-it-GGUF:Q4_K_M",
+      "nombre": "Gemma 3n E4B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "Modelo eficiente de Google para tareas diarias; mejor con 16 GB.",
+        "en": "Efficient Google model for daily tasks; best with 16 GB RAM."
+      },
+      "tamanoMb": 4329,
+      "ramMinMb": 6219,
+      "contexto": 32768,
+      "vision": false,
+      "herramientas": false,
+      "licencia": "gemma"
+    },
+    {
+      "id": "bartowski/Qwen2.5-7B-Instruct-GGUF:Q4_K_M",
+      "nombre": "Qwen2.5 7B Instruct",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Asistente sólido para redacción y análisis; recomendado 16 GB.",
+        "en": "Solid assistant for writing and analysis; 16 GB recommended."
+      },
+      "tamanoMb": 4467,
+      "ramMinMb": 6385,
+      "contexto": 32768,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0"
+    },
+    {
+      "id": "bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M",
+      "nombre": "Llama 3.1 8B Instruct",
+      "familia": "llama",
+      "descripcion": {
+        "es": "Muy capaz para chat y tools, contexto largo; recomendado 16 GB.",
+        "en": "Very capable for chat and tools, long context; 16 GB recommended."
+      },
+      "tamanoMb": 4693,
+      "ramMinMb": 6656,
+      "contexto": 131072,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "llama3.1"
+    },
+    {
+      "id": "ggml-org/Qwen2.5-Coder-7B-Instruct-Q8_0-GGUF:Q8_0",
+      "nombre": "Qwen2.5 Coder 7B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Potente para programación y depuración; necesita 16 GB de RAM.",
+        "en": "Strong for coding and debugging; needs 16 GB of RAM."
+      },
+      "tamanoMb": 7724,
+      "ramMinMb": 10293,
+      "contexto": 32768,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0"
+    },
+    {
+      "id": "ggml-org/gemma-3-12b-it-GGUF:Q4_K_M",
+      "nombre": "Gemma 3 12B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "Multimodal (visión) de alta calidad; requiere 16 GB o más.",
+        "en": "High-quality multimodal (vision); requires 16 GB or more."
+      },
+      "tamanoMb": 7777,
+      "ramMinMb": 10357,
+      "contexto": 131072,
+      "vision": true,
+      "herramientas": false,
+      "licencia": "gemma"
+    },
+    {
+      "id": "bartowski/Qwen2.5-14B-Instruct-GGUF:Q4_K_M",
+      "nombre": "Qwen2.5 14B Instruct",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Respuestas de alta calidad para tareas complejas; requiere 16 GB+.",
+        "en": "High-quality answers for complex tasks; requires 16 GB+."
+      },
+      "tamanoMb": 8572,
+      "ramMinMb": 11311,
+      "contexto": 32768,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0"
+    },
+    {
+      "id": "bartowski/gemma-2-27b-it-GGUF:Q4_K_M",
+      "nombre": "Gemma 2 27B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "Modelo grande y preciso para análisis; necesita 24-32 GB de RAM.",
+        "en": "Large, precise model for analysis; needs 24-32 GB of RAM."
+      },
+      "tamanoMb": 15875,
+      "ramMinMb": 20074,
+      "contexto": 8192,
+      "vision": false,
+      "herramientas": false,
+      "licencia": "gemma"
+    }
+  ]
+}
