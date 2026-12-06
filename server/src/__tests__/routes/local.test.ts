@@ -12,9 +12,10 @@ import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
 import { decrypt } from '../../lib/crypto.js';
 import { endpointScopeForBaseUrl } from '../../lib/endpoint-scope.js';
 import {
-  apagarMotorLocal, backendSugerido, cerrarMotorLocal, detectarHardware, getCatalogoLocal, nombresAssets,
+  apagarMotorLocal, backendSugerido, cerrarMotorLocal, detectarHardware, encenderMotorLocal, getCatalogoLocal, nombresAssets,
 } from '../../services/motor-local.js';
 import { registerCustomModels } from '../../services/custom-model-register.js';
+import { customModelSeed } from '../../services/custom-model-seed.js';
 import { mintDashboardToken } from '../helpers/auth.js';
 
 const procesos = vi.hoisted(() => ({ execFile: vi.fn(), execFileSync: vi.fn(), spawn: vi.fn() }));
@@ -424,9 +425,9 @@ describe('/api/local', () => {
     expect(credencial.encrypted_key).not.toBe(key);
     expect(decrypt(credencial.encrypted_key, credencial.iv, credencial.auth_tag)).toBe(key);
     const filas = (baseUrl: string) => getDb().prepare(
-      'SELECT model_id, display_name, supports_vision FROM models WHERE endpoint_scope = ? ORDER BY id',
+      'SELECT model_id, display_name, supports_vision, context_window FROM models WHERE endpoint_scope = ? ORDER BY id',
     ).all(endpointScopeForBaseUrl(baseUrl));
-    expect(filas(propio)).toEqual([{ model_id: id, display_name: id, supports_vision: 1 }]);
+    expect(filas(propio)).toEqual([{ model_id: id, display_name: id, supports_vision: 1, context_window: 8192 }]);
     const estado = await peticion('/estado');
     expect(estado.body.proveedor).toEqual({ registrado: true, modelos: 1 });
     expect(JSON.stringify(estado.body)).not.toContain(key);
@@ -467,13 +468,68 @@ describe('/api/local', () => {
     }));
 
     expect(await peticion('/modelos?id=' + encodeURIComponent(id), 'DELETE')).toEqual({ status: 200, body: { ok: true } });
-    expect(filas(propio)).toEqual([{ model_id: segundoId, display_name: segundoId, supports_vision: 0 }]);
-    expect(filas(otro)).toEqual([{ model_id: id, display_name: 'Otro modelo', supports_vision: 0 }]);
+    expect(filas(propio)).toEqual([{ model_id: segundoId, display_name: segundoId, supports_vision: 0, context_window: 8192 }]);
     expect((await peticion('/ajustes', 'PUT', { contexto: 4096 })).body.contexto).toBe(4096);
     expect(procesos.spawn.mock.lastCall?.[1]).toContain('4096');
+    expect(filas(propio)).toEqual([{ model_id: segundoId, display_name: segundoId, supports_vision: 0, context_window: 4096 }]);
+    expect(filas(otro)).toEqual([{ model_id: id, display_name: 'Otro modelo', supports_vision: 0, context_window: null }]);
     expect(readFileSync(archivoKey, 'utf8').trim()).toBe(key);
     expect((await peticion('/servidor/apagar', 'POST')).body.servidor.estado).toBe('apagado');
     expect(procesos.execFile).toHaveBeenCalledWith('taskkill', ['/PID', '8012', '/T', '/F'], expect.any(Object), expect.any(Function));
+  });
+
+  it('siembra puntajes por parámetros totales y activos y conserva los puntajes editados', async () => {
+    prepararMotor();
+    const semilla = customModelSeed(getDb());
+    const esperados = [
+      { model_id: 'ggml-org/Qwen3.5-0.8B-GGUF:Q4_0', size_label: 'Small', intelligence_rank: 110, speed_rank: 3 },
+      { model_id: 'ggml-org/gpt-oss-20b-GGUF:MXFP4', size_label: 'Medium', intelligence_rank: 89, speed_rank: 15 },
+      { model_id: 'ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q4_K_M', size_label: 'Medium', intelligence_rank: 89, speed_rank: 6 },
+      { model_id: 'ggml-org/gemma-3n-E4B-GGUF:Q4_K_M', size_label: 'Small', intelligence_rank: 100, speed_rank: 6 },
+      { model_id: 'equipo-20B/modelo:Q4_4B', size_label: semilla.sizeLabel, intelligence_rank: semilla.intelligenceRank, speed_rank: semilla.speedRank },
+    ];
+    internet.mockImplementation(async () => Response.json({ data: esperados.map(modelo => ({ id: modelo.model_id })) }));
+    const alcance = endpointScopeForBaseUrl(`http://127.0.0.1:${puerto}/v1`);
+    const filas = () => getDb().prepare(
+      'SELECT model_id, size_label, intelligence_rank, speed_rank FROM models WHERE endpoint_scope = ? ORDER BY id',
+    ).all(alcance);
+    await encenderMotorLocal();
+    expect(filas()).toEqual(esperados);
+
+    const editado = { ...esperados[0], size_label: 'Large', intelligence_rank: 75, speed_rank: 15 };
+    getDb().prepare('UPDATE models SET size_label = ?, intelligence_rank = ?, speed_rank = ? WHERE endpoint_scope = ? AND model_id = ?')
+      .run(editado.size_label, editado.intelligence_rank, editado.speed_rank, alcance, editado.model_id);
+    expect((await peticion('/ajustes', 'PUT', { contexto: 4096 })).status).toBe(200);
+    expect(filas()).toEqual([editado, ...esperados.slice(1)]);
+  });
+
+  it('pausa los modelos activos y reanuda solo los que pausó el motor', async () => {
+    prepararMotor();
+    const propio = `http://127.0.0.1:${puerto}/v1`;
+    const otro = 'http://127.0.0.1:9001/v1';
+    const ajeno = registerCustomModels(getDb(), otro, 'otra-key', 'Otro', undefined, [{ modelId: id, displayName: null }])
+      .registered[0].modelDbId;
+    internet.mockImplementation(async () => Response.json({ data: [{ id }, { id: segundoId }] }));
+    const filas = () => getDb().prepare('SELECT id, enabled FROM models WHERE endpoint_scope = ? ORDER BY id')
+      .all(endpointScopeForBaseUrl(propio)) as { id: number; enabled: number }[];
+    await encenderMotorLocal();
+    const [activo, manual] = filas();
+    expect(filas().map(modelo => modelo.enabled)).toEqual([1, 1]);
+    getDb().prepare('UPDATE models SET enabled = 0 WHERE id = ?').run(manual.id);
+
+    await apagarMotorLocal();
+    expect(filas().map(modelo => modelo.enabled)).toEqual([0, 0]);
+    const tercero = registerCustomModels(getDb(), propio, undefined, undefined, undefined, [{ modelId: tercerId, displayName: null }])
+      .registered[0].modelDbId;
+    await apagarMotorLocal();
+    expect(filas().map(modelo => modelo.enabled)).toEqual([0, 0, 0]);
+    expect(JSON.parse(getSetting('motor_local_pausados')!)).toEqual([activo.id, tercero]);
+    expect(getDb().prepare('SELECT enabled FROM models WHERE id = ?').get(ajeno)).toEqual({ enabled: 1 });
+
+    internet.mockImplementation(async () => Response.json({ data: [{ id }, { id: segundoId }, { id: tercerId }] }));
+    await encenderMotorLocal();
+    expect(filas().map(modelo => modelo.enabled)).toEqual([1, 0, 1]);
+    expect(JSON.parse(getSetting('motor_local_pausados')!)).toEqual([]);
   });
 
   it('permite borrar un fallo del POST aunque el motor no tenga el modelo', async () => {
@@ -502,19 +558,29 @@ describe('/api/local', () => {
   it('detecta un puerto ocupado y muestra el stderr reciente si muere el proceso', async () => {
     prepararMotor();
     vi.stubEnv('LABCRON_MOTOR_LOCAL_PUERTO', new URL(origen).port);
+    const ocupado = registerCustomModels(getDb(), origen + '/v1', 'key-ocupado', etiqueta, undefined, [{ modelId: id, displayName: null }])
+      .registered[0].modelDbId;
+    const habilitado = getDb().prepare('SELECT enabled FROM models WHERE id = ?');
     expect((await peticion('/servidor/encender', 'POST')).body.servidor).toMatchObject({
       estado: 'error', error: `El puerto ${new URL(origen).port} está ocupado.`,
     });
     expect(procesos.spawn).not.toHaveBeenCalled();
+    expect(habilitado.get(ocupado)).toEqual({ enabled: 0 });
+    expect(JSON.parse(getSetting('motor_local_pausados')!)).toEqual([ocupado]);
     vi.stubEnv('LABCRON_MOTOR_LOCAL_PUERTO', puerto);
-    internet.mockResolvedValueOnce(Response.json({ status: 'ok' })).mockResolvedValueOnce(Response.json({ data: [] }));
+    internet.mockResolvedValueOnce(Response.json({ status: 'ok' })).mockResolvedValueOnce(Response.json({ data: [{ id }] }));
     expect((await peticion('/servidor/encender', 'POST')).body.servidor.estado).toBe('encendido');
+    const alcance = endpointScopeForBaseUrl(`http://127.0.0.1:${puerto}/v1`);
+    const modelo = getDb().prepare('SELECT id FROM models WHERE endpoint_scope = ?').get(alcance) as { id: number };
+    expect(habilitado.get(modelo.id)).toEqual({ enabled: 1 });
     const key = readFileSync(path.join(raiz, 'api-key'), 'utf8').trim();
     hijo!.stderr.write('Error de prueba\n' + key + '\n');
     terminarProceso(1, null);
     const { body } = await peticion('/estado');
     expect(body.servidor).toMatchObject({ estado: 'error', error: expect.stringContaining('Error de prueba') });
     expect(JSON.stringify(body)).not.toContain(key);
+    expect(habilitado.get(modelo.id)).toEqual({ enabled: 0 });
+    expect(JSON.parse(getSetting('motor_local_pausados')!)).toEqual([modelo.id]);
   });
 
   it('mantiene el servidor encendido si falla el intento de apagarlo', async () => {
