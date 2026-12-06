@@ -19,6 +19,8 @@ const FIJOS: Partial<Record<IdAgente, string[]>> = {
 };
 
 const COMANDO: Partial<Record<IdAgente, string>> = { agy: 'agy', opencode: 'opencode' };
+// Ejecutable nativo junto al .cmd de npm (prefijo global de npm en Windows).
+const NATIVO: Partial<Record<IdAgente, string[]>> = { opencode: ['node_modules', 'opencode-ai', 'bin', 'opencode.exe'] };
 
 export function esIdModelo(id: unknown): id is IdAgente {
   return IDS.some(permitido => permitido === id);
@@ -88,13 +90,16 @@ export async function listarModelos(id: IdAgente): Promise<ListaModelos> {
     return valor;
   }
 
-  const archivo = buscarCli(comando);
+  let archivo = buscarCli(comando);
   if (!archivo) {
     const valor: ListaModelos = { modelos: [], error: `No se encontró ${comando} en el PATH.` };
     cache.set(id, { en: Date.now(), valor });
     return valor;
   }
-  // Los .cmd/.bat de npm no se pueden lanzar sin shell (igual que en actualizaciones.ts).
+  // Los .cmd/.bat de npm no se pueden lanzar sin shell (igual que en actualizaciones.ts); opencode-ai trae
+  // además su ejecutable nativo dentro del paquete, que sí se lanza directo.
+  const nativo = NATIVO[id] && path.join(path.dirname(archivo), ...NATIVO[id]!);
+  if (/\.(cmd|bat)$/i.test(archivo) && nativo && fs.existsSync(nativo)) archivo = nativo;
   if (/\.(cmd|bat)$/i.test(archivo)) {
     const valor: ListaModelos = { modelos: [], error: `${comando} es un .cmd y no se puede ejecutar sin shell.` };
     cache.set(id, { en: Date.now(), valor });
