@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
 import { leerLimitesClaude, leerLimitesCodex } from '../lib/orquestador-limites.js';
+import { conectarStatusLineClaude } from '../lib/claude-statusline.js';
 import {
   abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
 } from '../lib/instalacion.js';
@@ -356,6 +357,20 @@ labcronRouter.get('/limites', async (_req: Request, res: Response) => {
   const claude = leerLimitesClaude(os.homedir());
   const codex = await leerLimitesCodex(rolloutsPorFecha().slice(0, 30).map(r => r.file));
   res.json({ claude, codex });
+});
+
+labcronRouter.post('/limites/conectar-claude', (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede conectar desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  try {
+    const { estado, statusLine, error } = conectarStatusLineClaude(os.homedir());
+    if (error) res.status(estado).json({ error: { message: error }, ...(statusLine && { statusLine }) });
+    else res.json({ ok: true, statusLine });
+  } catch {
+    res.status(500).json({ error: { message: 'No se pudo escribir ~/.claude/settings.json.' } });
+  }
 });
 
 labcronRouter.get('/proyectos', (req: Request, res: Response) => {

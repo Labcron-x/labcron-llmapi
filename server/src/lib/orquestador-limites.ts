@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { comandoStatusLine, leerStatusLineClaude, type ClaudeStatusLine } from './claude-statusline.js';
 
 type Ventana = { usado: number; renueva?: string };
 type Bloqueo = { tipo: string; desde: string };
 type Medidor = {
   disponible: boolean; motivo?: string; actualizado?: string; cincoHoras?: Ventana; semanal?: Ventana; bloqueo?: Bloqueo;
+  statusLine?: ClaudeStatusLine; comandoStatusLine?: string;
 };
 
 function fecha(value: unknown): string | undefined {
@@ -19,19 +21,26 @@ function ventana(usado: unknown, renueva?: string): Ventana | undefined {
   return { usado, ...(renueva && { renueva }) };
 }
 
+function leerConexionClaude(home: string): Pick<Medidor, 'statusLine' | 'comandoStatusLine'> {
+  const statusLine = leerStatusLineClaude(home);
+  // Con una statusLine propia, el panel muestra el comando para agregarlo a mano.
+  return statusLine === 'otra' ? { statusLine, comandoStatusLine: comandoStatusLine().command } : { statusLine };
+}
+
 export function leerLimitesClaude(home: string): Medidor {
+  const conexion = leerConexionClaude(home);
   try {
     const dato = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'orq-limites.json'), 'utf8'));
     const actualizado = fecha(dato?.actualizado);
-    if (!actualizado) return { disponible: false, motivo: 'claudeMissing' };
+    if (!actualizado) return { disponible: false, motivo: 'claudeMissing', ...conexion };
     if (Date.now() - Date.parse(actualizado) > 6 * 60 * 60 * 1000) {
-      return { disponible: false, motivo: 'claudeStale' };
+      return { disponible: false, motivo: 'claudeStale', ...conexion };
     }
     const cincoHoras = ventana(dato.cincoHoras?.usado, fecha(dato.cincoHoras?.renueva));
     const semanal = ventana(dato.semanal?.usado, fecha(dato.semanal?.renueva));
-    if (cincoHoras || semanal) return { disponible: true, actualizado, cincoHoras, semanal };
+    if (cincoHoras || semanal) return { disponible: true, actualizado, cincoHoras, semanal, ...conexion };
   } catch { /* Archivo ausente o ilegible. */ }
-  return { disponible: false, motivo: 'claudeMissing' };
+  return { disponible: false, motivo: 'claudeMissing', ...conexion };
 }
 
 function ventanaCodex(dato: any, actualizado?: string, ahora = Date.now()): Ventana | undefined {

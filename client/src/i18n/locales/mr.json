@@ -142,7 +142,7 @@
     "resetsOn": "Resets on {renueva}",
     "resetUnknown": "Reset time unavailable",
     "claudeWarning": "Your Claude limit is nearly reached. Switch to a free orchestrator.",
-    "claudeMissing": "Set up the Claude status line and make a request with your subscription to see its limits.",
+    "claudeMissing": "Use the \"Connect Claude\" button to set up the status line and see your limits. Then send a message in Claude Code (new session) and click Refresh.",
     "claudeStale": "The last Claude reading is over 6 hours old. Make another request to refresh it.",
     "codexMissing": "The latest Codex session did not record subscription limits. This is common with API keys or before the first request.",
     "codexCreditsDepleted": "Codex is out of credits: your user ran out of credits in the ChatGPT workspace. Ask the admin for more or wait until they renew.",
@@ -166,7 +166,13 @@
     "profileTitle": "Profile orchestrator",
     "profileReplace": "Replace with {profile}. Press to continue.",
     "profileInvalid": "Profiles with invalid names cannot be activated.",
-    "toggleProfile": "Activate {name} with this profile"
+    "toggleProfile": "Activate {name} with this profile",
+    "claudeConnectedNoData": "Connected. Send a message in Claude Code (in a new session) and click Refresh.",
+    "connectClaude": "Connect Claude",
+    "connectedOk": "Claude connected.",
+    "connectError": "Could not connect Claude.",
+    "connectedOther": "You already have your own status line; it was not changed.",
+    "claudeHasOtherStatusLine": "You already have your own status line in Claude. Add Labcron’s command manually if you want to see limits:"
   },
   "modelConfig": {
     "routerProfile": "राउटरचे प्रोफाइल",
