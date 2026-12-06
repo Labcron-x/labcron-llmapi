@@ -14,7 +14,8 @@ import {
   abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
 } from '../lib/instalacion.js';
 import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizaciones.js';
-import { guardarPrioridad, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
+import { guardarPrioridad, leerModelos, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
+import { esIdModelo, leerModeloPredeterminado, listarModelos } from '../lib/orquestador-modelos.js';
 import { abrirTerminal, carpetaConsultas, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
 
 export const labcronRouter = Router();
@@ -103,10 +104,19 @@ function rutaPerfil(req: Request, proveedor: Proveedor) {
   return { url: routerUrl(req), modelo: `auto:${nombrePerfil(id) ?? 'balanced'}`, clave: getUnifiedApiKey() };
 }
 
+function agentesConModelos(home: string) {
+  const modelos = leerModelos(home);
+  return leerPrioridad(home).map(agente => ({
+    ...agente,
+    modelo: modelos[agente.id] ?? null,
+    predeterminado: leerModeloPredeterminado(home, agente.id),
+  }));
+}
+
 labcronRouter.route('/orquestador-prioridad')
   .get((_req, res) => {
     try {
-      res.json({ agentes: leerPrioridad(os.homedir()) });
+      res.json({ agentes: agentesConModelos(os.homedir()) });
     } catch {
       res.status(500).json({ error: { message: 'No se pudo leer la prioridad de agentes.' } });
     }
@@ -118,12 +128,26 @@ labcronRouter.route('/orquestador-prioridad')
       return;
     }
     try {
-      guardarPrioridad(os.homedir(), agentes);
-      res.json({ agentes });
+      const home = os.homedir();
+      guardarPrioridad(home, agentes);
+      res.json({ agentes: agentesConModelos(home) });
     } catch {
       res.status(500).json({ error: { message: 'No se pudo guardar la prioridad de agentes.' } });
     }
   });
+
+labcronRouter.get('/orquestador-modelos/:id', async (req, res) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede consultar desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  const id = req.params.id;
+  if (!esIdModelo(id)) {
+    res.status(404).json({ error: { message: 'Agente inválido.' } });
+    return;
+  }
+  res.json(await listarModelos(id));
+});
 
 labcronRouter.route('/orquestador-perfil/:proveedor')
   .all((req, res, next) => {
