@@ -94,13 +94,14 @@ const PASOS = ['Bienvenida', 'Proveedores', 'Estrategia', 'Tu clave', 'Probar', 
 
 // Estrategias que se ofrecen en el paso 2, en este orden. `tKey` es el sufijo de i18n bajo `strategies.*`
 // (nombre) y `strategies.*Blurb` (descripción), igual que en el panel completo (allí `priority` es `manual`).
+// `priority` (Por perfil) se muestra como "Por perfil (Ranking)" cuando el perfil activo es Default.
 const ESTRATEGIAS: { key: string; tKey: string }[] = [
   { key: 'labcron', tKey: 'labcron' },
+  { key: 'priority', tKey: 'manual' },
   { key: 'smartest', tKey: 'smartest' },
   { key: 'fastest', tKey: 'fastest' },
   { key: 'balanced', tKey: 'balanced' },
   { key: 'reliable', tKey: 'reliable' },
-  { key: 'priority', tKey: 'manual' },
 ]
 // Estrategias del panel completo que necesitan configuración extra: no van como botón en el asistente.
 const ESTRATEGIAS_AVANZADAS: { key: string; tKey: string }[] = [
@@ -768,7 +769,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium">
                       {t(`strategies.${s.tKey}`)}
-                      {s.key === 'priority' && byProfileName ? ` (${byProfileName})` : ''}
+                      {s.key === 'priority' && byProfileName ? ` (${byProfileName === defaultProfileName ? t('modelConfig.rankingName') : byProfileName})` : ''}
                       {s.key === 'labcron' && (
                         <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[11px]">{t('strategies.recommended')}</span>
                       )}

@@ -75,9 +75,9 @@ it('shows Activado/Desactivado per profile, activates with POST /active + PUT /r
       expect(row('programador')?.textContent).toContain('Activado')
     })
 
-    // The editor initially shows Default (first in list): Activar perfil button + Default help box.
+    // The editor initially shows Default (first in list): Activar perfil button + Ranking help box.
     await wait(() => expect(button('Activar perfil')).toBeDefined())
-    expect(container.textContent).toContain('Cómo funciona el perfil Default')
+    expect(container.textContent).toContain('Cómo funciona el perfil Ranking')
     // No drag/reorder controls in Default (no grip, no up/down buttons).
     expect(container.querySelectorAll('button[aria-label^="Arrastra"], button[aria-label^="Subir"], button[aria-label^="Bajar"]')).toHaveLength(0)
     // Capacity badge shown when the row has capacidad.

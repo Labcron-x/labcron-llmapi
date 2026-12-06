@@ -213,7 +213,7 @@
     "profileDeactivatedToast": "Profile deactivated: routing is back to Labcron Auto.",
     "profileActivateError": "Could not activate the profile",
     "profileDeactivateError": "Could not deactivate the profile",
-    "defaultHowTitle": "How the Default profile works",
+    "defaultHowTitle": "How the Ranking profile works",
     "defaultHowBody": "It orders itself from highest to lowest capability, using the models of your providers that have an active key (the rest go last). It combines its own test (50%), public benchmarks (30%: LMArena and LiveBench) and real reliability on this install (20%: successes and 429 errors). It is recalculated every 6 h and whenever your keys change. You can enable or disable models, but not move them; for your own order create another profile.",
     "capPotente": "Powerful",
     "capEquilibrado": "Balanced",
@@ -223,7 +223,8 @@
     "evaluateWarning": "Uses your free provider quota and can take several minutes.",
     "evaluateProgress": "Evaluating {hechos} of {total}",
     "evaluateAlreadyRunning": "An evaluation is already running.",
-    "evaluateError": "Could not start the evaluation"
+    "evaluateError": "Could not start the evaluation",
+    "rankingName": "Ranking"
   },
   "nav": {
     "modelConfig": "Model profiles",

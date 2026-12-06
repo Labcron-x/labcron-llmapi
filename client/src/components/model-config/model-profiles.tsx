@@ -22,6 +22,7 @@ import { ModelPerformance } from './model-performance'
 import { ModelStatus } from './model-status'
 import { ProfileConnection } from './profile-connection'
 import { ProfileOrchestrator } from './profile-orchestrator'
+import { nombreVisiblePerfil } from '@/lib/profile-display-name'
 
 // The Default-own-test evaluation status the panel polls while a pass runs
 // (T66). `actual`/`ultima` are only sent while/after a pass runs.
@@ -309,7 +310,7 @@ function ProfileEditor({ profile, keys, profiles, activated }: {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">{profile.name}</h2>
+            <h2 className="text-base font-semibold">{nombreVisiblePerfil(profile, t)}</h2>
             <div className="flex gap-2">
               {activated ? (
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => deactivate.mutate()}>{t('modelConfig.deactivate')}</Button>

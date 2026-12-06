@@ -92,7 +92,7 @@ function mockResponses(overrides: Record<string, unknown> = {}) {
 }
 
 describe('FallbackPage "By profile" strategy label (T65)', () => {
-  it('shows "By profile (Default)" when activeProfileId is null and strategy is priority', async () => {
+  it('shows "By profile (Ranking)" when activeProfileId is null and strategy is priority', async () => {
     localStorage.setItem('labcron.setup.completed', '1')
     mockResponses()
 
@@ -100,7 +100,7 @@ describe('FallbackPage "By profile" strategy label (T65)', () => {
     await vi.waitFor(() => {
       const pill = [...container.querySelectorAll('button')]
         .find(b => b.textContent?.includes('By profile'))
-      expect(pill?.textContent).toBe('By profile (Default)')
+      expect(pill?.textContent).toBe('By profile (Ranking)')
     })
     await flush()
 
