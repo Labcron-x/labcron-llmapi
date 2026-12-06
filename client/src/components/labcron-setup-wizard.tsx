@@ -95,9 +95,9 @@ const PASOS = ['Bienvenida', 'Proveedores', 'Estrategia', 'Tu clave', 'Probar', 
 // Estrategias que se ofrecen en el paso 2, en este orden. `tKey` es el sufijo de i18n bajo `strategies.*`
 // (nombre) y `strategies.*Blurb` (descripción), igual que en el panel completo (allí `priority` es `manual`).
 // `priority` (Por perfil) se muestra como "Por perfil (Ranking)" cuando el perfil activo es Default.
-const ESTRATEGIAS: { key: string; tKey: string }[] = [
-  { key: 'labcron', tKey: 'labcron' },
-  { key: 'priority', tKey: 'manual' },
+const ESTRATEGIAS: { key: string; tKey: string; recommended?: boolean }[] = [
+  { key: 'priority', tKey: 'manual', recommended: true },
+  { key: 'labcron', tKey: 'labcron', recommended: true },
   { key: 'smartest', tKey: 'smartest' },
   { key: 'fastest', tKey: 'fastest' },
   { key: 'balanced', tKey: 'balanced' },
@@ -757,9 +757,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
         {paso === 2 && (<>
           <h2 className="text-xl font-semibold">¿Cómo se reparten las peticiones?</h2>
           <p className="text-sm text-muted-foreground">
-            Para trabajar con agentes de código recomendamos <b className="text-foreground">{t('strategies.labcron')}</b>:
-            elige por ti en cada pedido y salta al siguiente proveedor si uno falla o se agota. Puedes cambiarlo
-            después en el panel completo.
+            Recomendamos <b className="text-foreground">{t('modelConfig.rankingName')}</b>: usa primero los modelos más capaces según el ranking; o <b className="text-foreground">{t('strategies.labcron')}</b>: elige por ti en cada pedido y aprende de los resultados. Ambas saltan al siguiente proveedor si uno falla o se agota. Puedes cambiarlo después en el panel completo.
           </p>
           <div className="space-y-2">
             {ESTRATEGIAS.map(s => {
@@ -770,7 +768,7 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
                     <div className="text-sm font-medium">
                       {t(`strategies.${s.tKey}`)}
                       {s.key === 'priority' && byProfileName ? ` (${byProfileName === defaultProfileName ? t('modelConfig.rankingName') : byProfileName})` : ''}
-                      {s.key === 'labcron' && (
+                      {s.recommended && (
                         <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[11px]">{t('strategies.recommended')}</span>
                       )}
                     </div>
@@ -793,9 +791,6 @@ export function LabcronSetupWizard({ onFinish }: { onFinish: () => void }) {
           {routing?.strategy && !ESTRATEGIAS.some(s => s.key === routing.strategy) && (
             <p className="text-sm">Estrategia actual: <b className="text-foreground">{nombreEstrategia(routing.strategy)}</b></p>
           )}
-          <Link to="/models/chat" className="text-xs underline underline-offset-2">
-            Más estrategias en el panel completo
-          </Link>
         </>)}
 
         {paso === 3 && (<>

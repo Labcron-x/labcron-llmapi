@@ -348,7 +348,7 @@ describe('FallbackPage per-model "On" switch persistence (#2024)', () => {
   })
 })
 
-it('shows Labcron Auto first as recommended and selects it after saving', async () => {
+it('shows "Labcron IA Adaptativo" second as recommended and selects it after saving', async () => {
   let strategy = 'balanced'
   const putPayloads: unknown[] = []
   apiFetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -371,7 +371,7 @@ it('shows Labcron Auto first as recommended and selects it after saving', async 
 
   await mountPage()
   const labcron = container.querySelector<HTMLButtonElement>('button[aria-pressed]')!
-  expect(labcron.textContent).toContain('Labcron Auto')
+  expect(labcron.textContent).toContain('Labcron IA Adaptativo')
   expect(labcron.textContent).toContain('Recommended')
   expect(labcron.getAttribute('aria-pressed')).toBe('false')
 

@@ -60,8 +60,8 @@ async function mount() {
   await flush()
 }
 
-describe('LabcronSetupWizard — T59 estrategia del paso 2', () => {
-  it('lista las 6 estrategias con Labcron Auto primero, "Por perfil (Ranking)" segundo, y "Usar" manda PUT con strategy labcron', async () => {
+describe('LabcronSetupWizard — T68 estrategia del paso 2', () => {
+  it('lista las 6 estrategias con "Por perfil (Ranking)" [Recomendado] primero y "Labcron IA Adaptativo" [Recomendado] segundo', async () => {
     let strategy = 'balanced'
     vi.mocked(apiFetch).mockImplementation(async (path: string, options?: RequestInit) => {
       if (path === '/api/fallback/routing') {
@@ -77,8 +77,7 @@ describe('LabcronSetupWizard — T59 estrategia del paso 2', () => {
     await mount()
 
     const texto = container.textContent ?? ''
-    expect(texto).toContain('Labcron Auto')
-    // When the active profile is Default, it shows "By profile (Ranking)" instead of "By profile (Default)"
+    expect(texto).toContain('Labcron IA Adaptativo')
     expect(texto).toContain('By profile (Ranking)')
     expect(texto).toContain('Smartest')
     expect(texto).toContain('Fastest')
@@ -87,10 +86,9 @@ describe('LabcronSetupWizard — T59 estrategia del paso 2', () => {
     expect(texto).toContain('Recommended')
 
     const usar = () => [...container.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Usar')
-    // 6 strategies, but Balanced is already active so only 5 "Usar" buttons
     expect(usar()).toHaveLength(5)
 
-    const botonLabcron = usar().find(b => b.closest('div')?.textContent?.includes('Labcron Auto'))
+    const botonLabcron = usar().find(b => b.closest('div')?.textContent?.includes('Labcron IA Adaptativo'))
     expect(botonLabcron).toBeDefined()
     await act(async () => { botonLabcron!.click() })
     await flush()
@@ -99,10 +97,10 @@ describe('LabcronSetupWizard — T59 estrategia del paso 2', () => {
       method: 'PUT',
       body: JSON.stringify({ strategy: 'labcron' }),
     }))
-    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Estrategia Labcron Auto activada')
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Estrategia Labcron IA Adaptativo activada')
 
     const filaLabcron = [...container.querySelectorAll('div.rounded-xl')]
-      .find(d => d.textContent?.includes('Labcron Auto') && d.textContent?.includes('Recommended'))
+      .find(d => d.textContent?.includes('Labcron IA Adaptativo') && d.textContent?.includes('Recommended'))
     expect(filaLabcron?.textContent).toContain('Activada')
   })
 })

@@ -210,7 +210,7 @@
     "activate": "Activar perfil",
     "deactivate": "Desactivar",
     "profileActivatedToast": "Perfil {name} activado: el enrutamiento ahora sigue su orden.",
-    "profileDeactivatedToast": "Perfil desactivado: el enrutamiento volvió a Labcron Auto.",
+    "profileDeactivatedToast": "Perfil desactivado: el enrutamiento volvió a Labcron IA Adaptativo.",
     "profileActivateError": "No se pudo activar el perfil",
     "profileDeactivateError": "No se pudo desactivar el perfil",
     "defaultHowTitle": "Cómo funciona el perfil Ranking",
@@ -545,7 +545,7 @@
     "enabledOfShown": "{enabled} de {shown} modelos mostrados están en la cadena"
   },
   "strategies": {
-    "labcron": "Labcron Auto",
+    "labcron": "Labcron IA Adaptativo",
     "labcronBlurb": "Elige por ti en cada pedido: lo difícil (código, agentes, herramientas, textos largos) va al modelo más inteligente; lo simple, al más rápido, usando tus modelos locales cuando el motor está encendido y el pedido cabe. No necesita keys extra.",
     "recommended": "Recomendado",
     "explore": "Explorar modelos sin mediciones",
