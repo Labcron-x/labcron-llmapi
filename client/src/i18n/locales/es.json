@@ -218,7 +218,12 @@
     "capPotente": "Potente",
     "capEquilibrado": "Equilibrado",
     "capLigero": "Ligero",
-    "capEstimated": "estimado"
+    "capEstimated": "estimado",
+    "evaluateNow": "Evaluar modelos ahora",
+    "evaluateWarning": "Usa la cuota gratuita de tus proveedores y puede tardar varios minutos.",
+    "evaluateProgress": "Evaluando {hechos} de {total}",
+    "evaluateAlreadyRunning": "Ya hay una evaluación en curso.",
+    "evaluateError": "No se pudo iniciar la evaluación"
   },
   "nav": {
     "modelConfig": "Perfiles de modelos",

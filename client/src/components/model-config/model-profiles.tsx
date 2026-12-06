@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, pointerWithin, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -22,6 +22,17 @@ import { ModelPerformance } from './model-performance'
 import { ModelStatus } from './model-status'
 import { ProfileConnection } from './profile-connection'
 import { ProfileOrchestrator } from './profile-orchestrator'
+
+// The Default-own-test evaluation status the panel polls while a pass runs
+// (T66). `actual`/`ultima` are only sent while/after a pass runs.
+interface DefaultEvaluacion {
+  corriendo: boolean
+  total: number
+  hechos: number
+  actual?: string
+  errores: string[]
+  ultima?: string
+}
 
 export function ModelProfiles({ keys }: { keys: ApiKey[] | undefined }) {
   const { t, locale } = useI18n()
@@ -240,6 +251,45 @@ function ProfileEditor({ profile, keys, profiles, activated }: {
   const unselected = available.filter(row => !selected.includes(row.modelDbId) &&
     `${row.displayName} ${row.modelId} ${memberProviderLabel(row, available)}`.toLowerCase().includes(term))
 
+  // T66: the Default profile's own-test capacity evaluation. It spends the
+  // operators' free quota, so it is a manual trigger, not a poll: while a pass
+  // runs the status endpoint is polled every 3 s, and the button stays hidden.
+  const evalState = useQuery({
+    queryKey: ['profiles', 'default', 'evaluacion'],
+    queryFn: () => apiFetch<DefaultEvaluacion>('/api/profiles/default/evaluacion'),
+    enabled: isDefault,
+    refetchInterval: (query) => (query.state.data?.corriendo ? 3000 : false),
+  })
+  const runEval = useMutation({
+    meta: { silenceToast: true },
+    mutationFn: () => apiFetch('/api/profiles/default/evaluar', {
+      method: 'POST', body: JSON.stringify({}),
+    }),
+    onSuccess: () => { void evalState.refetch() },
+    onError: (error: Error & { status?: number }) => {
+      // 409 = a pass is already running: the status poll below already shows it,
+      // so just nudge the refresh and say so; anything else is a real failure.
+      if (error.status === 409) {
+        toast.info(t('modelConfig.evaluateAlreadyRunning'))
+        void evalState.refetch()
+      } else {
+        toast.error(`${t('modelConfig.evaluateError')}: ${error.message}`)
+      }
+    },
+  })
+  const evalData = evalState.data
+  const prevCorriendo = useRef(false)
+  // When a pass just finished (corriendo true→false) the Default chain was
+  // re-sorted by capacity, so refresh the profile's queries to show the new order.
+  useEffect(() => {
+    const corriendo = evalData?.corriendo ?? false
+    if (prevCorriendo.current && !corriendo) {
+      void queryClient.invalidateQueries({ queryKey: ['profiles'] })
+      void queryClient.invalidateQueries({ queryKey: ['fallback'] })
+    }
+    prevCorriendo.current = corriendo
+  }, [evalData?.corriendo, queryClient])
+
   function move(index: number, offset: number) {
     const ordered = [...selected]
     const [modelDbId] = ordered.splice(index, 1)
@@ -292,6 +342,18 @@ function ProfileEditor({ profile, keys, profiles, activated }: {
             <div className="rounded-lg border bg-muted/50 p-3 text-xs text-muted-foreground space-y-2">
               <p className="font-medium text-foreground">{t('modelConfig.defaultHowTitle')}</p>
               <p>{t('modelConfig.defaultHowBody')}</p>
+              <p>{t('modelConfig.evaluateWarning')}</p>
+              {evalData?.corriendo ? (
+                <p role="status" className="font-medium text-foreground">
+                  {t('modelConfig.evaluateProgress', { hechos: evalData.hechos, total: evalData.total })}
+                  {evalData.actual ? ` · ${evalData.actual}` : ''}
+                </p>
+              ) : (
+                <Button type="button" size="sm" variant="outline" className="w-full sm:w-auto"
+                  disabled={runEval.isPending} onClick={() => runEval.mutate()}>
+                  {t('modelConfig.evaluateNow')}
+                </Button>
+              )}
             </div>
           )}
           {chain.isPending && <p role="status">{t('common.loading')}</p>}

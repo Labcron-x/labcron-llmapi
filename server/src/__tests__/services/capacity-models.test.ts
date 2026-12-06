@@ -112,11 +112,10 @@ describe('Default capacity order (T64)', () => {
   });
 
   it('computes puntaje from all three sources when present', async () => {
-    getDb().exec(`CREATE TABLE evaluaciones_modelos (model_db_id INTEGER, puntaje REAL, fecha TEXT)`);
     const m = addModel('captest', 'llama-3.3-70b-versatile', 50, 'Large');
     setDefaultChain([m]);
     addKey('captest');
-    getDb().prepare("INSERT INTO evaluaciones_modelos VALUES (?, 0.8, datetime('now'))").run(m);
+    getDb().prepare("INSERT INTO evaluaciones_modelos (model_db_id, puntaje, detalle, fecha) VALUES (?, 0.8, '{}', datetime('now'))").run(m);
     addRequests(m, 'captest', 'llama-3.3-70b-versatile', 'success', null);
 
     const { capacidad } = await rankingCapacidadDefault();
@@ -132,11 +131,10 @@ describe('Default capacity order (T64)', () => {
   });
 
   it('renormalises weights when a source is missing', async () => {
-    getDb().exec(`CREATE TABLE evaluaciones_modelos (model_db_id INTEGER, puntaje REAL, fecha TEXT)`);
     const onlyPropia = addModel('groq', 'no-match-propia', 50, 'Large');
     setDefaultChain([onlyPropia]);
     addKey('groq');
-    getDb().prepare("INSERT INTO evaluaciones_modelos VALUES (?, 0.4, datetime('now'))").run(onlyPropia);
+    getDb().prepare("INSERT INTO evaluaciones_modelos (model_db_id, puntaje, detalle, fecha) VALUES (?, 0.4, '{}', datetime('now'))").run(onlyPropia);
 
     const { capacidad } = await rankingCapacidadDefault();
     const c = capacidad.get(onlyPropia)!;

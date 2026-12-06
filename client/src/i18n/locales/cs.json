@@ -218,7 +218,12 @@
     "capPotente": "Powerful",
     "capEquilibrado": "Balanced",
     "capLigero": "Light",
-    "capEstimated": "estimated"
+    "capEstimated": "estimated",
+    "evaluateNow": "Evaluate models now",
+    "evaluateWarning": "Uses your free provider quota and can take several minutes.",
+    "evaluateProgress": "Evaluating {hechos} of {total}",
+    "evaluateAlreadyRunning": "An evaluation is already running.",
+    "evaluateError": "Could not start the evaluation"
   },
   "nav": {
     "modelConfig": "Profily modelů",
