@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
 import { leerLimitesClaude, leerLimitesCodex } from '../lib/orquestador-limites.js';
+import { comandoStatusLine, leerStatusLineClaude } from '../lib/claude-statusline.js';
 import {
   abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
 } from '../lib/instalacion.js';
@@ -356,6 +357,56 @@ labcronRouter.get('/limites', async (_req: Request, res: Response) => {
   const claude = leerLimitesClaude(os.homedir());
   const codex = await leerLimitesCodex(rolloutsPorFecha().slice(0, 30).map(r => r.file));
   res.json({ claude, codex });
+});
+
+labcronRouter.post('/limites/conectar-claude', (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede conectar desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  const home = os.homedir();
+  const estado = leerStatusLineClaude(home);
+  if (estado === 'otra') {
+    res.status(409).json({ error: { message: 'otra' } });
+    return;
+  }
+  const { command, script } = comandoStatusLine();
+  if (!fs.existsSync(script)) {
+    res.status(500).json({ error: { message: 'No se encontró el script de statusLine.' } });
+    return;
+  }
+  const claudeDir = path.join(home, '.claude');
+  const settingsFile = path.join(claudeDir, 'settings.json');
+  let data: any = {};
+  if (fs.existsSync(settingsFile)) {
+    try {
+      const raw = fs.readFileSync(settingsFile, 'utf8');
+      data = JSON.parse(raw);
+    } catch {
+      res.status(422).json({ error: { message: 'settings.json inválido' } });
+      return;
+    }
+  }
+  // Si ya conectada, idempotente
+  if (leerStatusLineClaude(home) === 'conectada') {
+    res.json({ ok: true, statusLine: 'conectada' });
+    return;
+  }
+  try {
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const backup = path.join(claudeDir, 'settings.json.antes-de-labcron');
+    if (fs.existsSync(settingsFile) && !fs.existsSync(backup)) {
+      fs.copyFileSync(settingsFile, backup);
+    }
+    data = data && typeof data === 'object' ? data : {};
+    data.statusLine = { type: 'command', command };
+    const tmp = path.join(claudeDir, `.settings-${Date.now()}.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8');
+    fs.renameSync(tmp, settingsFile);
+    res.json({ ok: true, statusLine: 'conectada' });
+  } catch (err: any) {
+    res.status(500).json({ error: { message: `No se pudo escribir settings.json: ${err?.message ?? err}` } });
+  }
 });
 
 labcronRouter.get('/proyectos', (req: Request, res: Response) => {

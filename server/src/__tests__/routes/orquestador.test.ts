@@ -488,4 +488,45 @@ describe('rutas del orquestador', () => {
     expect(carpetas).toContain(cwd);
     expect(carpetas.map(c => fs.realpathSync(c))).not.toContain(fs.realpathSync(consultas));
   });
+
+  it('POST /limites/conectar-claude: ninguna -> escribe statusLine, conserva claves y crea copia; otra -> 409; json invalido -> 422; idempotente; no loopback -> 403', async () => {
+    const post = async (externa = false) => fetch(base + '/limites/conectar-claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(externa && { 'X-Test-Remote': '1' }) },
+    });
+    // no loopback
+    expect((await post(true)).status).toBe(403);
+
+    const claudeDir = path.join(home, '.claude');
+    const settingsFile = path.join(claudeDir, 'settings.json');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.writeFileSync(settingsFile, JSON.stringify({ foo: 'bar', otraClave: 1 }, null, 2), 'utf8');
+
+    // ninguna (no tiene statusLine) -> escribe
+    const r1 = await post(false);
+    expect(r1.status).toBe(200);
+    expect(await r1.json()).toEqual({ ok: true, statusLine: 'conectada' });
+    const written = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+    expect(written.foo).toBe('bar');
+    expect(written.otraClave).toBe(1);
+    expect(String(written.statusLine?.command || '')).toContain('claude-limites-statusline.mjs');
+    expect(fs.existsSync(path.join(claudeDir, 'settings.json.antes-de-labcron'))).toBe(true);
+
+    // idempotente
+    const r2 = await post(false);
+    expect(r2.status).toBe(200);
+    expect(await r2.json()).toEqual({ ok: true, statusLine: 'conectada' });
+
+    // otra -> 409
+    fs.writeFileSync(settingsFile, JSON.stringify({ statusLine: { type: 'command', command: 'otra-cosa' } }, null, 2), 'utf8');
+    const r3 = await post(false);
+    expect(r3.status).toBe(409);
+    const body3 = await r3.json();
+    expect(body3?.error?.message).toBeTruthy();
+
+    // json invalido -> 422
+    fs.writeFileSync(settingsFile, '{no-json', 'utf8');
+    const r4 = await post(false);
+    expect(r4.status).toBe(422);
+  });
 });

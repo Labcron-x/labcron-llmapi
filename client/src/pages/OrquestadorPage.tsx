@@ -21,6 +21,7 @@ type Ventana = { usado: number; renueva?: string }
 type Medidor = {
   disponible: boolean; motivo?: 'claudeMissing' | 'claudeStale' | 'codexMissing'; actualizado?: string
   cincoHoras?: Ventana; semanal?: Ventana; bloqueo?: { tipo: string; desde: string }
+  statusLine?: 'conectada' | 'ninguna' | 'otra'
 }
 type Limites = Record<Proveedor, Medidor>
 type Proyectos = { carpetas: string[]; puedeAbrir: boolean }
@@ -84,6 +85,18 @@ function MedidoresLimites() {
     queryFn: () => apiFetch('/api/labcron/limites'),
     refetchInterval: 30_000,
   })
+  const conectarClaude = useMutation({
+    mutationFn: () => apiFetch<{ ok: true; statusLine: string }>('/api/labcron/limites/conectar-claude', { method: 'POST' }),
+    onSuccess: () => {
+      toast.success(t('orquestador.connectedOk'))
+      void queryClient.invalidateQueries({ queryKey: ['labcron', 'limites'] })
+    },
+    onError: (e: any) => {
+      const msg = e?.message || ''
+      if (msg.includes('otra')) toast.error(t('orquestador.connectedOther'))
+      else toast.error(t('orquestador.connectError'))
+    },
+  })
   const actualizando = useIsFetching({ queryKey: ['labcron'] }) > 0
   const medidores = limites.data
   const claude = medidores?.claude
@@ -104,6 +117,8 @@ function MedidoresLimites() {
         <div className="grid gap-3 md:grid-cols-2">
           {(['claude', 'codex'] as const).map(proveedor => {
             const medidor = medidores[proveedor]
+            const isClaude = proveedor === 'claude'
+            const statusLine = medidor.statusLine
             return (
               <div key={proveedor} className="space-y-3 rounded-xl border p-4">
                 <h3 className="font-semibold">{proveedor === 'claude' ? 'Claude' : 'Codex'}</h3>
@@ -116,10 +131,28 @@ function MedidoresLimites() {
                 )}
                 <VentanaLimite titulo={t('orquestador.fiveHours')} ventana={medidor.cincoHoras} />
                 <VentanaLimite titulo={t('orquestador.weekly')} ventana={medidor.semanal} semanal />
-                {!medidor.disponible && medidor.motivo && (
+                {isClaude && statusLine !== 'conectada' && !medidor.disponible && (
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">{t('orquestador.claudeMissing')}</p>
+                    <Button size="sm" variant="outline" disabled={conectarClaude.isPending} onClick={() => conectarClaude.mutate()}>
+                      {conectarClaude.isPending && <Loader2 className="size-3.5 animate-spin" />}
+                      {t('orquestador.connectClaude')}
+                    </Button>
+                  </div>
+                )}
+                {isClaude && statusLine === 'conectada' && !medidor.disponible && (
+                  <p className="text-xs text-muted-foreground">{t('orquestador.claudeConnectedNoData')}</p>
+                )}
+                {isClaude && statusLine === 'otra' && !medidor.disponible && (
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">{t('orquestador.claudeHasOtherStatusLine')}</p>
+                    <code className="block rounded bg-muted px-2 py-1 text-[11px] break-all">{'"' + (typeof window !== 'undefined' ? '' : '') + 'node' + ' .../scripts/claude-limites-statusline.mjs' + '"'}</code>
+                  </div>
+                )}
+                {!isClaude && !medidor.disponible && medidor.motivo && (
                   <p className="text-xs text-muted-foreground">{t(`orquestador.${medidor.motivo}`)}</p>
                 )}
-                {medidor.disponible && (!medidor.cincoHoras || !medidor.semanal) && (
+                {!isClaude && medidor.disponible && (!medidor.cincoHoras || !medidor.semanal) && (
                   <p className="text-xs text-muted-foreground">{t('orquestador.missingWindow')}</p>
                 )}
                 {medidor.disponible && medidor.actualizado && (

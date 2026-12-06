@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { leerStatusLineClaude } from './claude-statusline.js';
 
 type Ventana = { usado: number; renueva?: string };
 type Bloqueo = { tipo: string; desde: string };
@@ -20,18 +21,19 @@ function ventana(usado: unknown, renueva?: string): Ventana | undefined {
 }
 
 export function leerLimitesClaude(home: string): Medidor {
+  const statusLine = leerStatusLineClaude(home);
   try {
     const dato = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'orq-limites.json'), 'utf8'));
     const actualizado = fecha(dato?.actualizado);
-    if (!actualizado) return { disponible: false, motivo: 'claudeMissing' };
+    if (!actualizado) return { disponible: false, motivo: 'claudeMissing', statusLine };
     if (Date.now() - Date.parse(actualizado) > 6 * 60 * 60 * 1000) {
-      return { disponible: false, motivo: 'claudeStale' };
+      return { disponible: false, motivo: 'claudeStale', statusLine };
     }
     const cincoHoras = ventana(dato.cincoHoras?.usado, fecha(dato.cincoHoras?.renueva));
     const semanal = ventana(dato.semanal?.usado, fecha(dato.semanal?.renueva));
-    if (cincoHoras || semanal) return { disponible: true, actualizado, cincoHoras, semanal };
+    if (cincoHoras || semanal) return { disponible: true, actualizado, cincoHoras, semanal, statusLine };
   } catch { /* Archivo ausente o ilegible. */ }
-  return { disponible: false, motivo: 'claudeMissing' };
+  return { disponible: false, motivo: 'claudeMissing', statusLine };
 }
 
 function ventanaCodex(dato: any, actualizado?: string, ahora = Date.now()): Ventana | undefined {
