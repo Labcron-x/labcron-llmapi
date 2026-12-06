@@ -24,6 +24,7 @@ const VERSION_AJUSTE = 'motor_local_version';
 const BACKEND_AJUSTE = 'motor_local_backend';
 const AUTO_AJUSTE = 'motor_local_auto';
 const CONTEXTO_AJUSTE = 'motor_local_contexto';
+const PAUSADOS_AJUSTE = 'motor_local_pausados';
 const RELEASE = 'https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/' + VERSION;
 const ORIGEN_ASSETS = 'https://github.com/ggml-org/llama.cpp/releases/download/' + VERSION + '/';
 const archivosPorPlataforma: Record<string, Record<string, string>> = {
@@ -205,7 +206,10 @@ export function getServidorLocal() {
 }
 
 function registrarError(error: unknown, actual?: Sesion, detalle = '') {
-  if (!sesion || estado === 'arrancando') estado = 'error';
+  if (!sesion || estado === 'arrancando') {
+    estado = 'error';
+    pausarModelos(actual?.puerto ?? puertoLocal());
+  }
   const texto = [mensaje(error), detalle].filter(Boolean).join('\n');
   errorServidor = actual ? texto.replaceAll(actual.key, '[redactado]') : texto;
 }
@@ -412,6 +416,29 @@ function matarGrupo(pid: number) {
   }
 }
 
+function modelosPausados(): Set<number> {
+  const ajuste = getSetting(PAUSADOS_AJUSTE);
+  try {
+    const ids: unknown = JSON.parse(ajuste ?? '[]');
+    if (Array.isArray(ids)) return new Set(ids.filter(id => Number.isSafeInteger(id)));
+  } catch { /* El ajuste puede estar dañado. */ }
+  return new Set();
+}
+
+function pausarModelos(puerto: number) {
+  const db = getDb();
+  const alcance = endpointScopeForBaseUrl(baseMotor(puerto) + '/v1');
+  db.transaction(() => {
+    const activos = db.prepare("SELECT id FROM models WHERE platform = 'custom' AND endpoint_scope = ? AND enabled = 1")
+      .all(alcance) as { id: number }[];
+    if (!activos.length) return;
+    const pausados = modelosPausados();
+    for (const { id } of activos) pausados.add(id);
+    db.prepare("UPDATE models SET enabled = 0 WHERE platform = 'custom' AND endpoint_scope = ? AND enabled = 1").run(alcance);
+    setSetting(PAUSADOS_AJUSTE, JSON.stringify([...pausados]));
+  })();
+}
+
 async function apagar() {
   const actual = sesion;
   if (actual) {
@@ -439,13 +466,15 @@ async function apagar() {
   }
   estado = 'apagado';
   errorServidor = null;
+  pausarModelos(actual?.puerto ?? puertoLocal());
 }
 
 export function cerrarMotorLocal() {
   cerrando = true;
   const actual = sesion;
-  actual?.cierre.abort();
-  const pid = actual?.proceso.pid;
+  if (!actual) return;
+  actual.cierre.abort();
+  const pid = actual.proceso.pid;
   if (!pid) return;
   try {
     if (esWindows()) execFileSync('taskkill', opcionesTaskkill(pid), { timeout: 5000, windowsHide: true, stdio: 'ignore' });
@@ -456,6 +485,14 @@ export function cerrarMotorLocal() {
     return;
   }
   sesion = undefined;
+  estado = 'apagado';
+  errorServidor = null;
+  try {
+    pausarModelos(actual.puerto);
+  } catch (error) {
+    // El evento exit puede reintentar el cierre con la base de datos ya cerrada.
+    console.warn('No se pudieron pausar los modelos locales durante el cierre:', mensaje(error));
+  }
 }
 
 async function fetchMotor(actual: Sesion, ruta: string, init: RequestInit = {}, timeout = 15_000) {
@@ -483,11 +520,25 @@ async function leerModelos(actual: Sesion, ruta = '/models'): Promise<ModeloMoto
 
 const tieneVision = (modelo: ModeloMotor) => (modelo.architecture?.input_modalities ?? modelo.input_modalities)?.includes('image') === true;
 
+function puntajesModeloLocal(id: string) {
+  const nombre = id.slice(id.lastIndexOf('/') + 1).split(':', 1)[0];
+  const parametros = [...nombre.matchAll(/(\d+(?:\.\d+)?)B/gi)].map(coincidencia => Number(coincidencia[1]));
+  if (!parametros.length) return;
+  const total = Math.max(...parametros);
+  const activos = nombre.match(/-A(\d+(?:\.\d+)?)B/i);
+  const activosB = activos ? Number(activos[1]) : total;
+  const sizeLabel = total < 15 ? 'Small' : total < 100 ? 'Medium' : 'Large';
+  const intelligenceRank = [[2, 110], [6, 100], [15, 92], [40, 89], [100, 83]]
+    .find(([limite]) => total < limite)?.[1] ?? 75;
+  const speedRank = [[2, 3], [6, 6], [15, 10]].find(([limite]) => activosB < limite)?.[1] ?? 15;
+  return { sizeLabel, intelligenceRank, speedRank };
+}
+
 function sincronizarProveedor(actual: Sesion) {
   const sincronizacion = actual.sincronizacion.then(async () => {
     const modelos = (await leerModelos(actual, '/v1/models'))
       .filter(modelo => modelo.status?.value !== 'incomplete' && modelo.status?.value !== 'downloading');
-    if (actual.cierre.signal.aborted) return;
+    if (actual.cierre.signal.aborted || estado === 'error') return;
     const baseUrl = baseMotor(actual.puerto) + '/v1';
     const alcance = endpointScopeForBaseUrl(baseUrl);
     const db = getDb();
@@ -505,9 +556,26 @@ function sincronizarProveedor(actual: Sesion) {
         db.prepare('UPDATE api_keys SET encrypted_key = ?, iv = ?, auth_tag = ? WHERE id = ?')
           .run(encrypted, iv, authTag, existente.id);
       }
-      registerCustomModels(db, baseUrl, actual.key, ETIQUETA, undefined, modelos.map(modelo => ({
+      const pausados = modelosPausados();
+      const desactivados = db.prepare("SELECT id FROM models WHERE platform = 'custom' AND endpoint_scope = ? AND enabled = 0")
+        .all(alcance) as { id: number }[];
+      const { registered } = registerCustomModels(db, baseUrl, actual.key, ETIQUETA, undefined, modelos.map(modelo => ({
         modelId: modelo.id, displayName: null, supportsVision: tieneVision(modelo),
       })));
+      const actualizarPuntajes = db.prepare('UPDATE models SET size_label = ?, intelligence_rank = ?, speed_rank = ? WHERE id = ?');
+      for (const modelo of registered) {
+        if (!modelo.created) continue;
+        const puntajes = puntajesModeloLocal(modelo.model);
+        if (puntajes) actualizarPuntajes.run(puntajes.sizeLabel, puntajes.intelligenceRank, puntajes.speedRank, modelo.modelDbId);
+      }
+      // El registro compartido activa los modelos existentes. Conserva las desactivaciones manuales.
+      const desactivar = db.prepare('UPDATE models SET enabled = 0 WHERE id = ?');
+      for (const { id } of desactivados) {
+        if (!pausados.has(id)) desactivar.run(id);
+      }
+      if (pausados.size) setSetting(PAUSADOS_AJUSTE, '[]');
+      db.prepare("UPDATE models SET context_window = ? WHERE platform = 'custom' AND endpoint_scope = ?")
+        .run(getAjustesLocal().contexto, alcance);
       const presentes = new Set(modelos.map(modelo => modelo.id));
       const registrados = db.prepare("SELECT id, model_id FROM models WHERE platform = 'custom' AND endpoint_scope = ?")
         .all(alcance) as { id: number; model_id: string }[];
@@ -529,13 +597,13 @@ function sincronizarProveedor(actual: Sesion) {
 
 async function encender() {
   if (cerrando || sesion) return;
-  const binario = motorInstalado()?.binario;
-  if (!binario) throw new MotorSinInstalarError();
-  estado = 'arrancando';
-  errorServidor = null;
   const puerto = puertoLocal();
   let actual: Sesion | undefined;
   try {
+    const binario = motorInstalado()?.binario;
+    if (!binario) throw new MotorSinInstalarError();
+    estado = 'arrancando';
+    errorServidor = null;
     await comprobarPuerto(puerto);
     const cache = path.join(raiz(), 'modelos');
     await mkdir(cache, { recursive: true, mode: 0o700 });
@@ -586,6 +654,10 @@ async function encender() {
     if (sesion === iniciada && !iniciada.cierre.signal.aborted) estado = 'encendido';
   } catch (error) {
     if (cerrando || (actual && sesion !== actual)) return;
+    if (error instanceof MotorSinInstalarError) {
+      pausarModelos(puerto);
+      throw error;
+    }
     const salida = actual?.stderr.trim().split(/\r?\n/).slice(-8).join('\n');
     const motivo = (error as Error).name === 'AbortError'
       ? new Error('llama-server no respondió a /health en 30 segundos.')
@@ -611,6 +683,7 @@ export function apagarMotorLocal() {
 
 export function arrancarMotorLocal() {
   if (process.env.NODE_ENV === 'test') return;
+  if (!sesion) pausarModelos(puertoLocal());
   if (!process.listeners('exit').includes(cerrarMotorLocal)) process.once('exit', cerrarMotorLocal);
   setImmediate(() => {
     void enCiclo(async () => {
