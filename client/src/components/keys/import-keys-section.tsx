@@ -122,12 +122,19 @@ export function ImportKeysSection({ onImported }: { onImported?: () => void } = 
     setBundleError(null)
     preview.reset()
     importSelected.reset()
+    if (nextFiles.length === 0) return
     if (nextFiles.length === 1) {
       const file = nextFiles[0]
       const isBundle = file.name.toLowerCase().endsWith('.labcron')
         || (/\.jsonc?$/i.test(file.name) && parseKeyBundle(await file.text()) !== null)
-      if (isBundle) setNeedsBundlePassword(true)
+      if (isBundle) {
+        // An encrypted bundle needs its password first; unlockBundle previews
+        // the decrypted file once it succeeds.
+        setNeedsBundlePassword(true)
+        return
+      }
     }
+    preview.mutate(nextFiles)
   }
 
   async function unlockBundle() {
@@ -305,8 +312,8 @@ export function ImportKeysSection({ onImported }: { onImported?: () => void } = 
           </div>
         )}
 
-        {rows.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+        {files.length > 0 && (
+          <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center gap-3 border-t bg-card pt-3">
             {rows.some(r => r.isDuplicate) && (
               <span className="text-xs text-amber-600 dark:text-amber-400">
                 {t('keys.duplicatesFound', { count: rows.filter(r => r.isDuplicate).length })}
@@ -316,20 +323,21 @@ export function ImportKeysSection({ onImported }: { onImported?: () => void } = 
               type="button"
               size="sm"
               onClick={() => importSelected.mutate(selectedKeys)}
-              disabled={selectedKeys.length === 0 || importSelected.isPending}
+              disabled={selectedKeys.length === 0 || preview.isPending || importSelected.isPending}
             >
-              {importSelected.isPending
-                ? t('keys.importing')
-                : t('keys.importSelected', { count: selectedKeys.length })}
+              {preview.isPending
+                ? t('keys.previewing')
+                : importSelected.isPending
+                  ? t('keys.importing')
+                  : t('keys.importSelected', { count: selectedKeys.length })}
             </Button>
             {selectedKeys.length === 0 && (
               <span className="text-xs text-muted-foreground">{t('keys.noImportSelection')}</span>
             )}
+            {importSelected.isError && (
+              <p className="text-xs text-destructive">{(importSelected.error as Error).message}</p>
+            )}
           </div>
-        )}
-
-        {importSelected.isError && (
-          <p className="mt-3 text-xs text-destructive">{(importSelected.error as Error).message}</p>
         )}
     </>
   )
