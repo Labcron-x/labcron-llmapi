@@ -8,7 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { Server } from 'node:http';
 import { connectDb, getDb } from '../../db/index.js';
-import { comandoTerminal } from '../../lib/orquestador-terminal.js';
+import { carpetasOrquestador, comandoTerminal } from '../../lib/orquestador-terminal.js';
 import { labcronRouter } from '../../routes/labcron.js';
 
 vi.mock('node:child_process', async (original) => ({
@@ -17,6 +17,7 @@ vi.mock('node:child_process', async (original) => ({
 }));
 
 const prompt = 'orquestar-agentes Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
+const promptCodex = 'orquestar-codex Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
 const keyFalsa = 'sk-fixture-orquestador-t10';
 let home: string;
 let cwd: string;
@@ -292,24 +293,42 @@ describe('rutas del orquestador', () => {
 
   it('construye los cuatro comandos con los argumentos esperados y el prompt de Windows entre comillas', () => {
     const armar = (modo: Parameters<typeof comandoTerminal>[0], continuar = false, plataforma: NodeJS.Platform = 'linux') =>
-      comandoTerminal(modo, continuar, cwd, home, plataforma);
+      comandoTerminal(modo, continuar, cwd, home, false, plataforma);
 
     expect(armar('claude')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude', '/' + prompt] });
     expect(armar('claude', true).args).toEqual(['-e', 'claude', '--continue', '/' + prompt]);
     expect(armar('labcron').args).toEqual(['-e', 'claude-labcron', '/' + prompt]);
     expect(armar('labcron', true).args).toEqual(['-e', 'claude-labcron', '--continue', '/' + prompt]);
-    expect(armar('codex').args).toEqual(['-e', 'codex', '$' + prompt]);
+    expect(armar('codex').args).toEqual(['-e', 'codex', '$' + promptCodex]);
     expect(armar('codex', true).args).toEqual(['-e', 'codex', 'resume', '--last']);
     const api = armar('codex-api').args;
     expect(api.slice(0, 3)).toEqual(['-e', 'codex', '--no-daemon']);
     expect(api).toContain('model_provider=orq_openai_api');
     expect(api).toContain('model_providers.orq_openai_api.base_url=https://api.openai.com/v1');
     expect(api).toContain('model_providers.orq_openai_api.env_key=ORQ_OPENAI_API_KEY');
-    expect(api.at(-1)).toBe('$' + prompt);
+    expect(api.at(-1)).toBe('$' + promptCodex);
     expect(armar('codex-api', true).args.slice(-2)).toEqual(['resume', '--last']);
-    expect(armar('codex', false, 'win32').args.at(-1)).toBe(`codex "$${prompt}"`);
+    expect(armar('codex', false, 'win32').args.at(-1)).toBe(`codex "$${promptCodex}"`);
     expect(armar('labcron', true, 'win32').args.at(-1)).toBe(`claude-labcron --continue "/${prompt}"`);
     expect(armar('codex-api', false, 'darwin').args[1]).toContain('ORQ_OPENAI_API_KEY=');
+  });
+
+  it('una consulta nueva arranca con la skill sola en Windows, macOS y Linux', () => {
+    const consulta = (modo: Parameters<typeof comandoTerminal>[0], plataforma: NodeJS.Platform) =>
+      comandoTerminal(modo, false, cwd, home, true, plataforma).args;
+
+    expect(consulta('claude', 'linux')).toEqual(['-e', 'claude', '/orquestar-agentes']);
+    expect(consulta('labcron', 'linux')).toEqual(['-e', 'claude-labcron', '/orquestar-agentes']);
+    expect(consulta('codex', 'linux')).toEqual(['-e', 'codex', '$orquestar-codex']);
+    expect(consulta('codex-api', 'linux').at(-1)).toBe('$orquestar-codex');
+    expect(consulta('claude', 'win32').at(-1)).toBe('claude /orquestar-agentes');
+    expect(consulta('codex', 'win32').at(-1)).toBe('codex $orquestar-codex');
+    for (const [modo, orden] of [['labcron', '/orquestar-agentes'], ['codex', '$orquestar-codex']] as const) {
+      expect(consulta(modo, 'darwin')[1]).toContain(orden);
+      expect(consulta(modo, 'darwin')[1]).not.toContain('Lee docs');
+    }
+    expect(comandoTerminal('codex', false, cwd, home, false, 'darwin').args[1]).toContain('$' + promptCodex);
+    expect(comandoTerminal('claude', false, cwd, home, false, 'darwin').args[1]).toContain('/' + prompt);
   });
 
   it('devuelve motivos si faltan lecturas y toma el último evento con límites del rollout más reciente', async () => {
@@ -425,5 +444,48 @@ describe('rutas del orquestador', () => {
     expect(run('{}')).toMatchObject({ status: 0, stdout: '' });
     expect(run('{')).toMatchObject({ status: 0, stdout: '' });
     expect(fs.readFileSync(file, 'utf8')).toBe(antes);
+  });
+
+  it('consulta: true abre una conversación nueva en ~/.labcron/consultas, creada si falta', async () => {
+    const consultas = path.join(home, '.labcron', 'consultas');
+    expect(fs.existsSync(consultas)).toBe(false);
+    const res = await iniciar({ modo: 'claude', consulta: true, cwd: path.join(home, 'fuera-de-la-lista') });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(fs.statSync(consultas).isDirectory()).toBe(true);
+    const [, args, options] = vi.mocked(spawn).mock.lastCall!;
+    expect(options).toMatchObject({ cwd: consultas });
+    expect(String(args.at(-1))).toMatch(/(^| )\/orquestar-agentes$/);
+    expect(args.join(' ')).not.toContain('--continue');
+
+    expect((await iniciar({ modo: 'codex', consulta: true, continuar: false })).status).toBe(200);
+    const [, argsCodex, opcionesCodex] = vi.mocked(spawn).mock.lastCall!;
+    expect(opcionesCodex).toMatchObject({ cwd: consultas });
+    expect(String(argsCodex.at(-1))).toMatch(/(^| )\$orquestar-codex$/);
+    expect(argsCodex.join(' ')).not.toContain('resume');
+  });
+
+  it('valida consulta y no la deja retomar', async () => {
+    const malo = await iniciar({ modo: 'claude', consulta: 'true' });
+    expect(malo.status).toBe(400);
+    expect(await malo.json()).toEqual({ error: { message: 'El campo consulta debe ser un booleano.' } });
+    const retomar = await iniciar({ modo: 'claude', consulta: true, continuar: true });
+    expect(retomar.status).toBe(400);
+    expect(await retomar.json()).toEqual({ error: { message: 'Una consulta nueva no se puede retomar.' } });
+    const sinKey = await iniciar({ modo: 'codex-api', consulta: true });
+    expect(sinKey.status).toBe(400);
+    expect(await sinKey.json()).toEqual({ error: { message: 'Configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config.' } });
+    expect((await iniciar({ modo: 'claude', consulta: true }, true)).status).toBe(403);
+    expect(vi.mocked(spawn)).not.toHaveBeenCalled();
+  });
+
+  it('la carpeta de consultas no aparece como proyecto', () => {
+    const consultas = path.join(home, '.labcron', 'consultas');
+    fs.mkdirSync(consultas, { recursive: true });
+    const sesiones = [{ cwd: consultas }, { cwd }];
+    if (process.platform === 'win32') sesiones.push({ cwd: consultas.toUpperCase() });
+    const carpetas = carpetasOrquestador(home, sesiones);
+    expect(carpetas).toContain(cwd);
+    expect(carpetas.map(c => fs.realpathSync(c))).not.toContain(fs.realpathSync(consultas));
   });
 });

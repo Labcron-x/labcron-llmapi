@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { parseEnv } from 'node:util';
 
 const comandos = { claude: 'claude', labcron: 'claude-labcron', codex: 'codex', 'codex-api': 'codex' } as const;
-const instruccion = 'orquestar-agentes Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
+const tarea = ' Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
 const variableKey = 'ORQ_OPENAI_API_KEY';
 const rutaConfig = (home: string) => path.join(home, '.config', 'orquestar-agentes', 'config');
 const opcionesProveedorCodex = (id: string, nombre: string, url: string, clave: string) => [
@@ -30,8 +30,19 @@ export function leerKeyCodex(home: string): string | undefined {
   } catch { return undefined; }
 }
 
+const rutaConsultas = (home: string) => path.join(home, '.labcron', 'consultas');
+
+/** Carpeta de las consultas sin proyecto; la crea si falta. */
+export function carpetaConsultas(home: string): string {
+  const carpeta = rutaConsultas(home);
+  fs.mkdirSync(carpeta, { recursive: true });
+  return carpeta;
+}
+
 export function carpetasOrquestador(home: string, sesiones: { cwd: string }[]): string[] {
   const raiz = path.join(home, 'proyectos');
+  let consultas = rutaConsultas(home);
+  try { consultas = fs.realpathSync(consultas); } catch { /* Todavía no existe. */ }
   let proyectos: string[] = [];
   try { proyectos = fs.readdirSync(raiz).map(nombre => path.join(raiz, nombre)); } catch { /* Carpeta opcional. */ }
   const carpetas = new Map<string, string>();
@@ -40,7 +51,8 @@ export function carpetasOrquestador(home: string, sesiones: { cwd: string }[]): 
     if (!path.isAbsolute(cwd)) continue;
     try {
       const real = fs.realpathSync(cwd);
-      if (fs.statSync(real).isDirectory() && !carpetas.has(real)) carpetas.set(real, cwd);
+      // path.relative compara sin mayúsculas en Windows.
+      if (fs.statSync(real).isDirectory() && !carpetas.has(real) && path.relative(consultas, real) !== '') carpetas.set(real, cwd);
     } catch { /* Carpeta eliminada o inaccesible. */ }
   }
   return [...carpetas.values()];
@@ -57,17 +69,19 @@ function entornoLabcron(codex: boolean, ruta: RutaLabcron): Record<string, strin
 }
 
 export function comandoTerminal(
-  modo: Modo, continuar: boolean, cwd: string, home: string, plataforma = process.platform, sesion?: string, ruta?: RutaLabcron,
+  modo: Modo, continuar: boolean, cwd: string, home: string, esConsulta = false, plataforma = process.platform, sesion?: string, ruta?: RutaLabcron,
 ) {
   const codex = modo === 'codex' || modo === 'codex-api';
   const opcionesCodex = ruta
     ? [...opcionesProveedorCodex('orq_labcron', 'Labcron', ruta.url + '/v1', 'LABCRON_KEY'), '-m', ruta.modelo]
     : modo === 'codex-api' ? opcionesApi : [];
+  // En Codex la skill se llama orquestar-codex. Una consulta nueva arranca con la skill sola, sin tarea.
+  const orden = (codex ? '$orquestar-codex' : '/orquestar-agentes') + (esConsulta ? '' : tarea);
   const args = codex
     ? [...opcionesCodex, ...(ruta?.seguir ? ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'] : []),
-      ...(continuar ? ['resume', sesion ?? '--last'] : ['$' + instruccion])]
+      ...(continuar ? ['resume', sesion ?? '--last'] : [orden])]
     : [...(ruta ? ['--model', ruta.modelo] : []),
-      ...(sesion ? ['--resume', sesion] : [...(continuar ? ['--continue'] : []), '/' + instruccion])];
+      ...(sesion ? ['--resume', sesion] : [...(continuar ? ['--continue'] : []), orden])];
   const cmd = ruta && modo === 'labcron' ? 'claude' : comandos[modo];
   if (plataforma === 'win32') {
     const linea = [cmd, ...args.map(arg => arg.includes(' ') ? '"' + arg + '"' : arg)].join(' ');
@@ -94,9 +108,9 @@ export function comandoTerminal(
 }
 
 export function abrirTerminal(
-  modo: Modo, continuar: boolean, cwd: string, home: string, key?: string, sesion?: string, ruta?: RutaLabcron,
+  modo: Modo, continuar: boolean, cwd: string, home: string, esConsulta = false, key?: string, sesion?: string, ruta?: RutaLabcron,
 ): Promise<void> {
-  const comando = comandoTerminal(modo, continuar, cwd, home, process.platform, sesion, ruta);
+  const comando = comandoTerminal(modo, continuar, cwd, home, esConsulta, process.platform, sesion, ruta);
   return new Promise((resolve, reject) => {
     const child = spawn(comando.file, comando.args, {
       cwd,

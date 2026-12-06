@@ -56,6 +56,7 @@ function TarjetaAgentes() {
   const { t } = useI18n()
   const [seleccion, setSeleccion] = useState('')
   const [continuar, setContinuar] = useState(false)
+  const [donde, setDonde] = useState<'proyecto' | 'consulta'>()
   const proyectos = useQuery({
     queryKey: ['labcron', 'proyectos'],
     queryFn: async (): Promise<Proyectos> => {
@@ -70,9 +71,11 @@ function TarjetaAgentes() {
   })
   const carpetas = proyectos.data?.carpetas
   const cwd = carpetas?.includes(seleccion) ? seleccion : (carpetas?.length === 1 ? carpetas[0] : '')
+  // Sin carpetas de proyecto, la opción por defecto es la consulta nueva.
+  const consulta = donde ? donde === 'consulta' : carpetas?.length === 0
   const abrir = useMutation({
     mutationFn: (modo: Modo) => apiFetch<{ ok: true }>('/api/labcron/iniciar-orquestador', {
-      method: 'POST', body: JSON.stringify({ modo, cwd, continuar }),
+      method: 'POST', body: JSON.stringify(consulta ? { modo, consulta: true } : { modo, cwd, continuar }),
     }),
     onSuccess: () => toast.success(t('orquestador.opened')),
     onError: () => {
@@ -90,7 +93,18 @@ function TarjetaAgentes() {
   return (
     <section aria-labelledby="inicio-agentes" className="space-y-4 rounded-3xl border bg-card p-6">
       <h2 id="inicio-agentes" className="text-lg font-semibold">{t('inicio.agents.title')}</h2>
-      <div className="flex flex-wrap items-end gap-4">
+      <fieldset className="flex flex-wrap gap-x-6 gap-y-2 text-sm" disabled={abrir.isPending}>
+        <legend className="sr-only">{t('inicio.agents.where')}</legend>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="inicio-donde" checked={!consulta} onChange={() => setDonde('proyecto')} />
+          {t('inicio.agents.inProject')}
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="inicio-donde" checked={consulta} onChange={() => setDonde('consulta')} />
+          {t('inicio.agents.newChat')}
+        </label>
+      </fieldset>
+      {!consulta && <div className="flex flex-wrap items-end gap-4">
         <label className="grid w-full gap-1 text-sm sm:max-w-xl">
           {t('orquestador.projectFolder')}
           <select value={cwd} title={cwd || undefined} onChange={e => setSeleccion(e.target.value)}
@@ -107,11 +121,11 @@ function TarjetaAgentes() {
           <input type="checkbox" checked={continuar} onChange={e => setContinuar(e.target.checked)} disabled={abrir.isPending} />
           {t('orquestador.resumeLast')}
         </label>
-      </div>
+      </div>}
       <div className="flex flex-wrap gap-3">
         {modos.map(([modo, etiqueta]) => (
           <Button key={modo} size="lg" variant={modo === 'claude' ? 'default' : 'outline'}
-            disabled={!cwd || !proyectos.data?.puedeAbrir || abrir.isPending}
+            disabled={(!consulta && !cwd) || !proyectos.data?.puedeAbrir || abrir.isPending}
             onClick={() => abrir.mutate(modo)}>
             {abrir.isPending && abrir.variables === modo && <Loader2 className="size-4 animate-spin" />}
             {etiqueta}
@@ -121,7 +135,7 @@ function TarjetaAgentes() {
       {proyectos.isPending && <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {proyectos.isError && <p role="status" className="text-sm text-muted-foreground">{t('orquestador.projectsError')}</p>}
       {proyectos.data?.puedeAbrir === false && <p className="text-sm text-muted-foreground">{t('orquestador.localOnly')}</p>}
-      {carpetas?.length === 0 && <p className="text-sm text-muted-foreground">{t('inicio.agents.noProjects')}</p>}
+      {!consulta && carpetas?.length === 0 && <p className="text-sm text-muted-foreground">{t('inicio.agents.noProjects')}</p>}
     </section>
   )
 }

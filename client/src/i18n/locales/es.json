@@ -1574,6 +1574,9 @@
     },
     "agents": {
       "title": "Abrir un agente",
+      "inProject": "En un proyecto",
+      "newChat": "Consulta nueva, sin proyecto",
+      "where": "Dónde abrir",
       "codex": "orq-code (Codex)",
       "codexApi": "Codex con API key",
       "noProjects": "No hay carpetas todavía: crea una en ~/proyectos o abre Claude una vez en tu proyecto."

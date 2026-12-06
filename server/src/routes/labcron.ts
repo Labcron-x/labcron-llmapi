@@ -14,7 +14,7 @@ import {
 } from '../lib/instalacion.js';
 import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizaciones.js';
 import { guardarPrioridad, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
-import { abrirTerminal, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
+import { abrirTerminal, carpetaConsultas, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
 
 export const labcronRouter = Router();
 
@@ -184,7 +184,7 @@ labcronRouter.post('/claude-continue', async (req: Request, res: Response) => {
   try {
     const ruta = rutaPerfil(req, 'claude');
     if (ruta) {
-      await abrirTerminal('claude', true, s.cwd, os.homedir(), undefined, sessionId, ruta);
+      await abrirTerminal('claude', true, s.cwd, os.homedir(), false, undefined, sessionId, ruta);
     } else {
       abrirClaudeAnterior(sessionId, s.cwd, routerUrl(req));
     }
@@ -371,13 +371,22 @@ labcronRouter.post('/iniciar-orquestador', async (req: Request, res: Response) =
     res.status(403).json({ error: { message: 'Solo se puede abrir desde la misma computadora donde corre Labcron.' } });
     return;
   }
-  const { modo, cwd, continuar } = req.body ?? {};
+  const { modo, cwd, continuar, consulta } = req.body ?? {};
+  if (consulta !== undefined && typeof consulta !== 'boolean') {
+    res.status(400).json({ error: { message: 'El campo consulta debe ser un booleano.' } });
+    return;
+  }
   if (!modoOrquestador(modo)) {
     res.status(400).json({ error: { message: 'Modo de orquestador inválido.' } });
     return;
   }
   const home = os.homedir();
-  if (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd)) {
+  const nueva = consulta === true;
+  if (nueva && continuar === true) {
+    res.status(400).json({ error: { message: 'Una consulta nueva no se puede retomar.' } });
+    return;
+  }
+  if (!nueva && (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd))) {
     res.status(400).json({ error: { message: 'Selecciona una carpeta de proyecto de la lista.' } });
     return;
   }
@@ -396,7 +405,9 @@ labcronRouter.post('/iniciar-orquestador', async (req: Request, res: Response) =
     const codex = modo === 'codex' || modo === 'codex-api';
     const ruta = rutaPerfil(req, codex ? 'codex' : 'claude');
     const sesion = codex && continuar && (ruta || modo === 'codex-api') ? listCodexSessions(1, cwd)[0]?.sessionId : undefined;
-    await abrirTerminal(modo, continuar === true, cwd, home, ruta ? undefined : key, sesion, ruta);
+    // Una consulta nueva no tiene proyecto: abre siempre una conversación nueva en ~/.labcron/consultas.
+    const carpeta = nueva ? carpetaConsultas(home) : cwd;
+    await abrirTerminal(modo, continuar === true, carpeta, home, nueva, ruta ? undefined : key, sesion, ruta);
   } catch {
     res.status(500).json({ error: { message: 'No pude abrir la terminal del orquestador.' } });
     return;
@@ -450,7 +461,7 @@ labcronRouter.post('/codex-continue', async (req: Request, res: Response) => {
   try {
     const ruta = rutaPerfil(req, 'codex');
     if (ruta) {
-      await abrirTerminal('codex', true, s.cwd, os.homedir(), undefined, sessionId, { ...ruta, seguir: true });
+      await abrirTerminal('codex', true, s.cwd, os.homedir(), false, undefined, sessionId, { ...ruta, seguir: true });
     } else {
       abrirCodexAnterior(sessionId, s.cwd, cadenaExiste('codex-primero') || req.body?.cadena === true, routerUrl(req));
     }

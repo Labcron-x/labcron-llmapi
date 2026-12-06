@@ -97,6 +97,61 @@ it('abre orq-code (Codex) en la única carpeta con modo codex', async () => {
   })
 })
 
+const radio = (texto: string) => [...container.querySelectorAll('label')]
+  .find(l => l.textContent?.trim() === texto)?.querySelector('input[type="radio"]') as HTMLInputElement | undefined
+const cuerpoIniciar = () => JSON.parse(String(mocked.mock.calls
+  .filter(([ruta]) => ruta === '/api/labcron/iniciar-orquestador').at(-1)?.[1]?.body))
+
+it('con carpetas elige proyecto por defecto y la consulta nueva oculta lista y Retomar', async () => {
+  mocked.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/labcron/instalacion') return instalacion([], true)
+    if (ruta === '/api/labcron/iniciar-orquestador') return { ok: true }
+    throw new Error(`inesperado ${ruta}`)
+  })
+  await mount()
+
+  expect(container.querySelector('fieldset legend')?.textContent).toBe('Where to open')
+  expect(radio('In a project')!.checked).toBe(true)
+  expect(container.querySelector('select')).toBeTruthy()
+  await act(async () => radio('New chat, no project')!.click())
+  expect(radio('New chat, no project')!.checked).toBe(true)
+  expect(container.querySelector('select')).toBeNull()
+  expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+  await act(async () => boton('Claude')!.click())
+  await flush()
+  expect(cuerpoIniciar()).toEqual({ modo: 'claude', consulta: true })
+
+  await act(async () => radio('In a project')!.click())
+  expect(container.querySelector('select')).toBeTruthy()
+  await act(async () => boton('Claude')!.click())
+  await flush()
+  expect(cuerpoIniciar()).toEqual({ modo: 'claude', cwd: 'C:\\Users\\cliente\\proyectos\\tienda', continuar: false })
+})
+
+it('sin carpetas abre por defecto una consulta nueva', async () => {
+  mocked.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/labcron/instalacion') return instalacion([], true)
+    if (ruta === '/api/labcron/iniciar-orquestador') return { ok: true }
+    throw new Error(`inesperado ${ruta}`)
+  })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(
+    JSON.stringify({ carpetas: [], puedeAbrir: true }),
+    { headers: { 'Content-Type': 'application/json', 'X-Orquestador-Codex-Api': 'false' } },
+  )))
+  await mount()
+
+  expect(radio('New chat, no project')!.checked).toBe(true)
+  expect(container.querySelector('select')).toBeNull()
+  expect(boton('orq-code (Codex)')!.disabled).toBe(false)
+  await act(async () => boton('orq-code (Codex)')!.click())
+  await flush()
+  expect(cuerpoIniciar()).toEqual({ modo: 'codex', consulta: true })
+
+  await act(async () => radio('In a project')!.click())
+  expect(container.textContent).toContain('No folders yet')
+  expect(boton('Claude')!.disabled).toBe(true)
+})
+
 it('muestra qué hacer con lo que falta y abre el instalador', async () => {
   mocked.mockImplementation(async (ruta: string) => {
     if (ruta === '/api/labcron/instalacion') return instalacion(['login-codex', 'keys-proveedores'], true)
@@ -223,6 +278,7 @@ it('incluye los textos nuevos de Inicio en los 60 idiomas', () => {
     'missing.login', 'missing.loginOpened', 'missing.loginError', 'missing.addKeys', 'missing.createShortcut',
     'missing.shortcutError', 'missing.saveKey', 'missing.keySaved', 'missing.keyError',
     'items.accesoDirecto.name', 'items.accesoDirecto.fix',
+    'agents.inProject', 'agents.newChat', 'agents.where',
   ]
   expect(idiomas).toHaveLength(60)
   for (const idioma of idiomas) {
