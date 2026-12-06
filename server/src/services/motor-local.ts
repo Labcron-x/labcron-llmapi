@@ -1,0 +1,863 @@
+import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { createReadStream, createWriteStream, readFileSync, readdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { getDb, getSetting, setSetting } from '../db/index.js';
+import { decrypt, encrypt } from '../lib/crypto.js';
+import { endpointScopeForBaseUrl } from '../lib/endpoint-scope.js';
+import { registerCustomModels } from './custom-model-register.js';
+import { recordCustomModelTombstone } from './custom-model-tombstone.js';
+
+const ejecutar = promisify(execFile);
+const VERSION = 'b13023';
+const ETIQUETA = 'Labcron local (llama.cpp)';
+const MB = 1024 * 1024;
+const VERSION_AJUSTE = 'motor_local_version';
+const BACKEND_AJUSTE = 'motor_local_backend';
+const AUTO_AJUSTE = 'motor_local_auto';
+const CONTEXTO_AJUSTE = 'motor_local_contexto';
+const RELEASE = 'https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/' + VERSION;
+const ORIGEN_ASSETS = 'https://github.com/ggml-org/llama.cpp/releases/download/' + VERSION + '/';
+const archivosPorPlataforma: Record<string, Record<string, string>> = {
+  'win32-x64': { cpu: 'win-cpu-x64.zip', vulkan: 'win-vulkan-x64.zip', 'cuda-12.4': 'win-cuda-12.4-x64.zip', 'cuda-13.5': 'win-cuda-13.5-x64.zip' },
+  'win32-arm64': { cpu: 'win-cpu-arm64.zip' },
+  'darwin-arm64': { metal: 'macos-arm64.tar.gz' },
+  'darwin-x64': { cpu: 'macos-x64.tar.gz' },
+  'linux-x64': { cpu: 'ubuntu-x64.tar.gz', vulkan: 'ubuntu-vulkan-x64.tar.gz' },
+  'linux-arm64': { cpu: 'ubuntu-arm64.tar.gz' },
+};
+
+type Gpu = { nombre: string; vramMb: number | null; tipo: 'nvidia' | 'amd' | 'intel' | 'apple' | 'otra'; driver?: string };
+type Hardware = { ramTotalMb: number; ramLibreMb: number; cpuNucleos: number; gpus: Gpu[] };
+type EstadoServidor = 'apagado' | 'arrancando' | 'encendido' | 'error';
+type EstadoModelo = 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado';
+type Modelo = { id: string; estado: EstadoModelo; progreso: number | null; vision: boolean };
+type ProgresoArchivos = Record<string, { done: number; total: number }>;
+type ModeloMotor = {
+  id: string;
+  status?: { value: string; progress?: ProgresoArchivos };
+  architecture?: { input_modalities?: string[] };
+  input_modalities?: string[];
+};
+type Descarga = { progreso: number | null };
+type Sesion = {
+  proceso: ChildProcess;
+  puerto: number;
+  key: string;
+  cierre: AbortController;
+  stderr: string;
+  descargas: Map<string, Descarga>;
+  seguimiento?: AbortController;
+  sincronizacion: Promise<void>;
+};
+type Tarea = {
+  tipo: 'instalar-motor';
+  fase: 'descargando' | 'verificando' | 'extrayendo';
+  progreso: number;
+  error: string | null;
+};
+type Ajustes = { autoArranque: boolean; contexto: number };
+type Asset = { name: string; browser_download_url: string; digest: string; size: number };
+type EntradaCatalogo = { id: string; ramMinMb: number };
+
+const raiz = () => path.join(os.homedir(), '.labcron', 'motor-local');
+const plataforma = () => `${os.platform()}-${os.arch()}`;
+const esWindows = () => os.platform() === 'win32';
+const mensaje = (error: unknown) => error instanceof Error ? error.message : String(error);
+const baseMotor = (puerto: number) => `http://127.0.0.1:${puerto}`;
+let tarea: Tarea | null = null;
+let sesion: Sesion | undefined;
+let estado: EstadoServidor = 'apagado';
+let errorServidor: string | null = null;
+let cerrando = false;
+let ciclo = Promise.resolve();
+
+export class MotorSinInstalarError extends Error {
+  constructor() {
+    super('Primero instala el motor.');
+  }
+}
+
+function puertoLocal(): number {
+  const puerto = Number(process.env.LABCRON_MOTOR_LOCAL_PUERTO);
+  return Number.isInteger(puerto) && puerto > 0 && puerto <= 65535 ? puerto : 3011;
+}
+
+function tipoGpu(nombre: string): Gpu['tipo'] {
+  if (/nvidia/i.test(nombre)) return 'nvidia';
+  if (/amd|radeon/i.test(nombre)) return 'amd';
+  if (/intel/i.test(nombre)) return 'intel';
+  if (/apple/i.test(nombre)) return 'apple';
+  return 'otra';
+}
+
+export async function detectarHardware(): Promise<Hardware> {
+  const hardware: Hardware = {
+    ramTotalMb: Math.floor(os.totalmem() / MB),
+    ramLibreMb: Math.floor(os.freemem() / MB),
+    cpuNucleos: os.cpus().length,
+    gpus: [],
+  };
+  if (plataforma() === 'darwin-arm64') {
+    hardware.gpus.push({ nombre: 'Apple GPU', vramMb: hardware.ramTotalMb, tipo: 'apple' });
+    return hardware;
+  }
+  try {
+    const { stdout } = await ejecutar('nvidia-smi', [
+      '--query-gpu=name,memory.total,driver_version', '--format=csv,noheader,nounits',
+    ], { timeout: 5000, windowsHide: true });
+    for (const linea of stdout.trim().split(/\r?\n/)) {
+      const [nombre, memoria, driver] = linea.split(',').map(valor => valor.trim());
+      if (!nombre || !driver) continue;
+      hardware.gpus.push({ nombre, tipo: 'nvidia', vramMb: Number(memoria) > 0 ? Number(memoria) : null, driver });
+    }
+  } catch { /* El controlador NVIDIA puede no estar instalado. */ }
+  if (esWindows() && !hardware.gpus.length) {
+    try {
+      const { stdout } = await ejecutar('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-Command',
+        'Get-CimInstance Win32_VideoController | Select-Object Name,AdapterRAM,DriverVersion | ConvertTo-Json -Compress',
+      ], { timeout: 5000, windowsHide: true });
+      type Controlador = { Name?: string; AdapterRAM?: number; DriverVersion?: string };
+      const datos = JSON.parse(stdout) as Controlador | Controlador[] | null;
+      for (const gpu of [datos].flat()) {
+        if (!gpu?.Name) continue;
+        const bytes = Number(gpu.AdapterRAM);
+        hardware.gpus.push({
+          nombre: gpu.Name, tipo: tipoGpu(gpu.Name),
+          vramMb: bytes > 0 && bytes < 0xffffffff ? Math.floor(bytes / MB) : null,
+          driver: gpu.DriverVersion,
+        });
+      }
+    } catch { /* En equipos sin información de GPU queda la lista vacía. */ }
+  }
+  return hardware;
+}
+
+export function backendSugerido(sistema: string, gpus: Gpu[]): string {
+  if (sistema === 'darwin-arm64') return 'metal';
+  const nvidia = gpus.filter(gpu => gpu.tipo === 'nvidia');
+  if (sistema === 'win32-x64') {
+    if (nvidia.some(gpu => Number.parseFloat(gpu.driver ?? '') >= 580)) return 'cuda-13.5';
+    if (nvidia.some(gpu => Number.parseFloat(gpu.driver ?? '') >= 550)) return 'cuda-12.4';
+    if (gpus.length > 0) return 'vulkan';
+  }
+  if (sistema === 'linux-x64' && nvidia.length > 0) return 'vulkan';
+  return 'cpu';
+}
+
+export function nombresAssets(sistema: string, backend: string): string[] {
+  const archivo = Object.hasOwn(archivosPorPlataforma[sistema] ?? {}, backend) && archivosPorPlataforma[sistema][backend];
+  if (!archivo) return [];
+  const nombres = [`llama-${VERSION}-bin-${archivo}`];
+  if (sistema === 'win32-x64' && backend.startsWith('cuda-')) nombres.push(`cudart-llama-bin-${archivo}`);
+  return nombres;
+}
+
+function buscarBinario(carpeta: string): string | undefined {
+  const nombre = esWindows() ? 'llama-server.exe' : 'llama-server';
+  try {
+    for (const archivo of readdirSync(carpeta, { recursive: true, withFileTypes: true })) {
+      if (archivo.isFile() && archivo.name === nombre) return path.join(archivo.parentPath, archivo.name);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+}
+
+function motorInstalado() {
+  const version = getSetting(VERSION_AJUSTE);
+  const backend = getSetting(BACKEND_AJUSTE);
+  if (!version || !/^b\d+$/.test(version) || !backend || !nombresAssets(plataforma(), backend).length) return null;
+  const carpeta = path.join(raiz(), `${version}-${backend}`);
+  return { version, backend, carpeta, binario: buscarBinario(carpeta) };
+}
+
+export function getAjustesLocal(): Ajustes {
+  const contexto = Number(getSetting(CONTEXTO_AJUSTE));
+  return {
+    autoArranque: getSetting(AUTO_AJUSTE) !== '0',
+    contexto: Number.isInteger(contexto) && contexto >= 2048 && contexto <= 131072 ? contexto : 8192,
+  };
+}
+
+export function getServidorLocal() {
+  return { estado, puerto: sesion?.puerto ?? puertoLocal(), error: errorServidor };
+}
+
+function registrarError(error: unknown, actual?: Sesion, detalle = '') {
+  estado = 'error';
+  const texto = [mensaje(error), detalle].filter(Boolean).join('\n');
+  errorServidor = actual ? texto.replaceAll(actual.key, '[redactado]') : texto;
+}
+
+export async function getEstadoLocal(puedeGestionar: boolean) {
+  const hardware = await detectarHardware();
+  const sistema = plataforma();
+  const sugerido = backendSugerido(sistema, hardware.gpus);
+  const motor = motorInstalado();
+  const db = getDb();
+  const baseUrl = baseMotor(sesion?.puerto ?? puertoLocal()) + '/v1';
+  const registrado = db.prepare("SELECT 1 FROM api_keys WHERE platform = 'custom' AND base_url = ? AND label = ?").get(baseUrl, ETIQUETA);
+  const cantidad = db.prepare("SELECT count(*) AS cantidad FROM models WHERE platform = 'custom' AND endpoint_scope = ?")
+    .get(endpointScopeForBaseUrl(baseUrl)) as { cantidad: number };
+  return {
+    plataforma: sistema, hardware,
+    motor: { instalado: Boolean(motor?.binario), version: motor?.version ?? VERSION, backend: motor?.backend ?? sugerido, backendSugerido: sugerido, backends: Object.keys(archivosPorPlataforma[sistema] ?? {}) },
+    servidor: getServidorLocal(), ajustes: getAjustesLocal(),
+    proveedor: { registrado: Boolean(registrado), modelos: registrado ? cantidad.cantidad : 0 },
+    tarea, puedeGestionar,
+  };
+}
+
+// A restart, an explicit start/stop and the final swap of an installation
+// share the same process. Keep those changes ordered even across HTTP awaits.
+function enCiclo<T>(operacion: () => Promise<T>): Promise<T> {
+  const resultado = ciclo.then(operacion);
+  ciclo = resultado.then(() => undefined, () => undefined);
+  return resultado;
+}
+
+async function descargarAsset(asset: Asset, carpeta: string, actual: Tarea, previo: number, total: number) {
+  const archivo = path.join(carpeta, asset.name);
+  const respuesta = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(30 * 60_000) });
+  if (!respuesta.ok || !respuesta.body) throw new Error(`No se pudo descargar ${asset.name} (HTTP ${respuesta.status}).`);
+  let bytes = previo;
+  const progreso = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      bytes += chunk.length;
+      actual.progreso = total > 0 ? Math.min(100, Math.floor(bytes * 100 / total)) : 0;
+      callback(null, chunk);
+    },
+  });
+  await pipeline(respuesta.body, progreso, createWriteStream(archivo, { flags: 'wx' }));
+  return archivo;
+}
+
+async function instalar(backend: string, nombres: string[], actual: Tarea) {
+  let temporal: string | undefined;
+  let fallo: string | null = null;
+  try {
+    const respuesta = await fetch(RELEASE, { signal: AbortSignal.timeout(15_000) });
+    if (!respuesta.ok) throw new Error(`No se pudo consultar la release ${VERSION} (HTTP ${respuesta.status}).`);
+    const { assets } = await respuesta.json() as { assets: Asset[] };
+    const seleccionados = nombres.map(nombre => {
+      const asset = assets.find(entrada => entrada.name === nombre);
+      if (!asset) throw new Error(`La release ${VERSION} no contiene ${nombre}.`);
+      if (asset.browser_download_url !== ORIGEN_ASSETS + nombre || !/^sha256:[0-9a-f]{64}$/i.test(asset.digest)) {
+        throw new Error(`URL o SHA-256 inválido para ${nombre}.`);
+      }
+      return asset;
+    });
+
+    await mkdir(raiz(), { recursive: true, mode: 0o700 });
+    const etapa = temporal = await mkdtemp(path.join(raiz(), 'instalacion-'));
+    const total = seleccionados.reduce((suma, asset) => suma + asset.size, 0);
+    const archivos = [];
+    let previo = 0;
+    for (const asset of seleccionados) {
+      archivos.push(await descargarAsset(asset, etapa, actual, previo, total));
+      previo += asset.size;
+    }
+    actual.fase = 'verificando';
+    actual.progreso = 0;
+    for (const [indice, archivo] of archivos.entries()) {
+      const hash = createHash('sha256');
+      for await (const chunk of createReadStream(archivo)) hash.update(chunk);
+      if ('sha256:' + hash.digest('hex') !== seleccionados[indice].digest.toLowerCase()) {
+        throw new Error(`El SHA-256 no coincide para ${seleccionados[indice].name}.`);
+      }
+      actual.progreso = Math.floor((indice + 1) * 100 / archivos.length);
+    }
+
+    actual.fase = 'extrayendo';
+    actual.progreso = 0;
+    const extraido = path.join(etapa, 'motor');
+    const runtime = path.join(etapa, 'runtime');
+    for (const [indice, archivo] of archivos.entries()) {
+      const destino = indice === 0 ? extraido : runtime;
+      await mkdir(destino, { mode: 0o700 });
+      // Windows ships bsdtar, which reads both ZIP and tar.gz. GNU tar from
+      // Git for Windows can be first on PATH and does not read ZIP.
+      const tar = esWindows() ? path.win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+      await ejecutar(tar, ['-xf', archivo, '-C', destino], { windowsHide: true, timeout: 120_000 });
+      actual.progreso = Math.floor((indice + 1) * 100 / archivos.length);
+    }
+    const binario = buscarBinario(extraido);
+    if (!binario) throw new Error('El archivo extraído no contiene llama-server.');
+    if (archivos.length > 1) {
+      const dlls = readdirSync(runtime, { recursive: true, withFileTypes: true })
+        .filter(archivo => archivo.isFile() && /\.dll$/i.test(archivo.name));
+      if (!dlls.length) throw new Error('El runtime CUDA no contiene las DLL necesarias.');
+      for (const dll of dlls) await cp(path.join(dll.parentPath, dll.name), path.join(path.dirname(binario), dll.name));
+    }
+
+    await enCiclo(async () => {
+      if (cerrando) throw new Error('Labcron se está cerrando.');
+      const anterior = motorInstalado();
+      const destino = path.join(raiz(), `${VERSION}-${backend}`);
+      const respaldo = path.join(etapa, 'anterior');
+      const reiniciar = Boolean(sesion);
+      if (reiniciar) await apagar();
+      let respaldado = false;
+      let movido = false;
+      try {
+        try {
+          await rename(destino, respaldo);
+          respaldado = true;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+        await rename(extraido, destino);
+        movido = true;
+        getDb().transaction(() => {
+          setSetting(VERSION_AJUSTE, VERSION);
+          setSetting(BACKEND_AJUSTE, backend);
+        })();
+      } catch (error) {
+        if (movido) await rename(destino, extraido);
+        if (respaldado) await rename(respaldo, destino);
+        if (reiniciar) await encender();
+        throw error;
+      }
+      try {
+        if (anterior && anterior.carpeta !== destino) await rm(anterior.carpeta, { recursive: true, force: true });
+      } finally {
+        if (reiniciar) await encender();
+      }
+      if (reiniciar && estado === 'error') throw new Error(errorServidor ?? 'No se pudo reiniciar el motor.');
+    });
+  } catch (error) {
+    fallo = mensaje(error);
+  } finally {
+    try {
+      if (temporal) await rm(temporal, { recursive: true, force: true });
+    } catch (error) {
+      fallo ??= mensaje(error);
+    }
+    actual.error = fallo;
+    if (!fallo) tarea = null;
+  }
+}
+
+export async function instalarMotorLocal(solicitado?: string) {
+  const sistema = plataforma();
+  if (tarea && !tarea.error) return { status: 409, error: 'Ya hay una instalación en curso.' } as const;
+  const backend = solicitado ?? backendSugerido(sistema, (await detectarHardware()).gpus);
+  const nombres = nombresAssets(sistema, backend);
+  if (nombres.length === 0) return { status: 400, error: 'Backend inválido para este sistema.' } as const;
+  if (tarea && !tarea.error) return { status: 409, error: 'Ya hay una instalación en curso.' } as const;
+  const actual: Tarea = { tipo: 'instalar-motor', fase: 'descargando', progreso: 0, error: null };
+  tarea = actual;
+  void instalar(backend, nombres, actual);
+  return { status: 202, tarea: { ...actual } } as const;
+}
+
+function keyLocal(archivo: string): string {
+  try {
+    writeFileSync(archivo, 'labcron-local-' + randomBytes(32).toString('base64url') + '\n', { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  if (!esWindows()) chmodSync(archivo, 0o600);
+  const key = readFileSync(archivo, 'utf8').trim();
+  if (!/^labcron-local-[A-Za-z0-9_-]{43}$/.test(key)) throw new Error('El archivo api-key del motor local es inválido.');
+  return key;
+}
+
+async function comprobarPuerto(puerto: number) {
+  await new Promise<void>((resolve, reject) => {
+    const prueba = createServer();
+    prueba.once('error', error => reject(
+      (error as NodeJS.ErrnoException).code === 'EADDRINUSE' ? new Error(`El puerto ${puerto} está ocupado.`) : error,
+    ));
+    prueba.listen(puerto, '127.0.0.1', () => prueba.close(error => error ? reject(error) : resolve()));
+  });
+}
+
+function opcionesTaskkill(pid: number) {
+  return ['/PID', String(pid), '/T', '/F'];
+}
+
+function matarGrupo(pid: number) {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+}
+
+async function apagar() {
+  const actual = sesion;
+  if (actual) {
+    const { proceso } = actual;
+    const pid = proceso.pid;
+    // Keep the session visible until taskkill completes, so an exit signal can
+    // still clean up while the asynchronous stop is in flight.
+    actual.cierre.abort();
+    if (pid) {
+      const salida = proceso.exitCode === null && proceso.signalCode === null
+        ? new Promise<void>(resolve => proceso.once('exit', () => resolve()))
+        : Promise.resolve();
+      if (esWindows()) {
+        try {
+          await ejecutar('taskkill', opcionesTaskkill(pid), { timeout: 5000, windowsHide: true });
+        } catch (error) {
+          if (proceso.exitCode === null && proceso.signalCode === null) throw error;
+        }
+      } else {
+        matarGrupo(pid);
+      }
+      await salida;
+    }
+    if (sesion === actual) sesion = undefined;
+  }
+  estado = 'apagado';
+  errorServidor = null;
+}
+
+export function cerrarMotorLocal() {
+  cerrando = true;
+  const actual = sesion;
+  actual?.cierre.abort();
+  const pid = actual?.proceso.pid;
+  if (!pid) return;
+  try {
+    if (esWindows()) execFileSync('taskkill', opcionesTaskkill(pid), { timeout: 5000, windowsHide: true, stdio: 'ignore' });
+    else matarGrupo(pid);
+  } catch (error) {
+    // The exit handler can retry an unsuccessful signal-time cleanup.
+    registrarError(error, actual);
+    return;
+  }
+  sesion = undefined;
+}
+
+async function fetchMotor(actual: Sesion, ruta: string, init: RequestInit = {}, timeout = 15_000) {
+  const headers = new Headers(init.headers);
+  headers.set('Authorization', `Bearer ${actual.key}`);
+  const signal = AbortSignal.any([actual.cierre.signal, init.signal ?? AbortSignal.timeout(timeout)]);
+  const respuesta = await fetch(baseMotor(actual.puerto) + ruta, { ...init, headers, signal, redirect: 'error' });
+  if (!respuesta.ok) {
+    const datos = await respuesta.json().catch(() => null) as { error?: { message?: unknown } } | null;
+    const motivo = datos?.error?.message;
+    throw new Error(typeof motivo === 'string' && motivo
+      ? motivo.replaceAll(actual.key, '[redactado]') : `llama.cpp respondió HTTP ${respuesta.status} en ${ruta}.`);
+  }
+  return respuesta;
+}
+
+async function leerModelos(actual: Sesion, ruta = '/models'): Promise<ModeloMotor[]> {
+  const respuesta = await fetchMotor(actual, ruta);
+  const datos = await respuesta.json() as { data?: ModeloMotor[] };
+  if (!Array.isArray(datos.data) || datos.data.some(modelo => typeof modelo?.id !== 'string' || !modelo.id)) {
+    throw new Error('llama.cpp devolvió una lista de modelos inválida.');
+  }
+  return datos.data;
+}
+
+const tieneVision = (modelo: ModeloMotor) => (modelo.architecture?.input_modalities ?? modelo.input_modalities)?.includes('image') === true;
+
+function sincronizarProveedor(actual: Sesion) {
+  const sincronizacion = actual.sincronizacion.then(async () => {
+    const modelos = (await leerModelos(actual, '/v1/models'))
+      .filter(modelo => modelo.status?.value !== 'incomplete' && modelo.status?.value !== 'downloading');
+    if (actual.cierre.signal.aborted) return;
+    const baseUrl = baseMotor(actual.puerto) + '/v1';
+    const alcance = endpointScopeForBaseUrl(baseUrl);
+    const db = getDb();
+    db.transaction(() => {
+      // Restore a regenerated machine key on our credential instead of
+      // adding an invalid alternative to the endpoint's credential pool.
+      const existente = db.prepare("SELECT id, encrypted_key, iv, auth_tag FROM api_keys WHERE platform = 'custom' AND base_url = ? AND label = ? ORDER BY id LIMIT 1")
+        .get(baseUrl, ETIQUETA) as { id: number; encrypted_key: string; iv: string; auth_tag: string } | undefined;
+      let anterior: string | undefined;
+      if (existente) {
+        try { anterior = decrypt(existente.encrypted_key, existente.iv, existente.auth_tag); } catch { /* Se restaura con la key local. */ }
+      }
+      if (existente && anterior !== actual.key) {
+        const { encrypted, iv, authTag } = encrypt(actual.key);
+        db.prepare('UPDATE api_keys SET encrypted_key = ?, iv = ?, auth_tag = ? WHERE id = ?')
+          .run(encrypted, iv, authTag, existente.id);
+      }
+      registerCustomModels(db, baseUrl, actual.key, ETIQUETA, undefined, modelos.map(modelo => ({
+        modelId: modelo.id, displayName: null, supportsVision: tieneVision(modelo),
+      })));
+      const presentes = new Set(modelos.map(modelo => modelo.id));
+      const registrados = db.prepare("SELECT id, model_id FROM models WHERE platform = 'custom' AND endpoint_scope = ?")
+        .all(alcance) as { id: number; model_id: string }[];
+      const borrarFallback = db.prepare('DELETE FROM fallback_config WHERE model_db_id = ?');
+      const borrarPerfil = db.prepare('DELETE FROM profile_models WHERE model_db_id = ?');
+      const borrar = db.prepare('DELETE FROM models WHERE id = ?');
+      for (const modelo of registrados) {
+        if (presentes.has(modelo.model_id)) continue;
+        recordCustomModelTombstone(db, alcance, modelo.model_id);
+        borrarFallback.run(modelo.id);
+        borrarPerfil.run(modelo.id);
+        borrar.run(modelo.id);
+      }
+    })();
+  });
+  actual.sincronizacion = sincronizacion.catch(() => {});
+  return sincronizacion;
+}
+
+async function encender() {
+  if (cerrando || sesion) return;
+  const binario = motorInstalado()?.binario;
+  if (!binario) throw new MotorSinInstalarError();
+  estado = 'arrancando';
+  errorServidor = null;
+  const puerto = puertoLocal();
+  let actual: Sesion | undefined;
+  try {
+    await comprobarPuerto(puerto);
+    const cache = path.join(raiz(), 'modelos');
+    await mkdir(cache, { recursive: true, mode: 0o700 });
+    if (cerrando) return;
+    const archivo = path.join(raiz(), 'api-key');
+    const key = keyLocal(archivo);
+    const proceso = spawn(binario, [
+      '--host', '127.0.0.1', '--port', String(puerto), '--api-key-file', archivo,
+      '--models-max', '1', '--ctx-size', String(getAjustesLocal().contexto), '--no-webui',
+    ], {
+      cwd: path.dirname(binario), env: { ...process.env, LLAMA_CACHE: cache },
+      windowsHide: true, detached: !esWindows(), stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    const iniciada: Sesion = {
+      proceso, puerto, key, cierre: new AbortController(), stderr: '',
+      descargas: new Map(), sincronizacion: Promise.resolve(),
+    };
+    actual = sesion = iniciada;
+    proceso.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+      iniciada.stderr = (iniciada.stderr + chunk).slice(-8192);
+    });
+    const fallo = (error: Error) => {
+      if (sesion !== iniciada || iniciada.cierre.signal.aborted) return;
+      iniciada.cierre.abort();
+      sesion = undefined;
+      const salida = iniciada.stderr.trim().split(/\r?\n/).slice(-8).join('\n');
+      registrarError(/address already in use|10048/i.test(salida) ? new Error(`El puerto ${puerto} está ocupado.`) : error, iniciada, salida);
+    };
+    proceso.once('error', fallo);
+    proceso.once('exit', () => {
+      if (!esWindows() && proceso.pid && !iniciada.cierre.signal.aborted) matarGrupo(proceso.pid);
+    });
+    proceso.once('close', (codigo, senal) => fallo(new Error(`llama-server terminó (${codigo ?? senal}).`)));
+
+    const limite = AbortSignal.any([iniciada.cierre.signal, AbortSignal.timeout(30_000)]);
+    while (!limite.aborted) {
+      try {
+        const salud = await fetch(baseMotor(puerto) + '/health', {
+          signal: AbortSignal.any([limite, AbortSignal.timeout(1000)]), redirect: 'error',
+        });
+        await salud.body?.cancel();
+        if (salud.status === 200) break;
+      } catch { /* El proceso aún puede estar inicializándose. */ }
+      await esperar(250, undefined, { signal: limite });
+    }
+    if (limite.aborted) throw new Error('llama-server no respondió a /health en 30 segundos.');
+    await sincronizarProveedor(iniciada);
+    if (sesion === iniciada && !iniciada.cierre.signal.aborted) estado = 'encendido';
+  } catch (error) {
+    if (cerrando || (actual && sesion !== actual)) return;
+    const salida = actual?.stderr.trim().split(/\r?\n/).slice(-8).join('\n');
+    const motivo = (error as Error).name === 'AbortError'
+      ? new Error('llama-server no respondió a /health en 30 segundos.')
+      : error;
+    try {
+      await apagar();
+      registrarError(motivo, actual, salida);
+    } catch (errorApagado) {
+      registrarError(`${mensaje(motivo)} ${mensaje(errorApagado)}`, actual, salida);
+    }
+  }
+}
+
+export function encenderMotorLocal() {
+  return enCiclo(encender);
+}
+
+export function apagarMotorLocal() {
+  return enCiclo(async () => {
+    try { await apagar(); } catch (error) { registrarError(error, sesion); }
+  });
+}
+
+export function arrancarMotorLocal() {
+  if (process.env.NODE_ENV === 'test') return;
+  if (!process.listeners('exit').includes(cerrarMotorLocal)) process.once('exit', cerrarMotorLocal);
+  setImmediate(() => {
+    void enCiclo(async () => {
+      if (getAjustesLocal().autoArranque && motorInstalado()?.binario) await encender();
+    }).catch(error => registrarError(error));
+  });
+}
+
+export function actualizarAjustesLocal(cambios: Partial<Ajustes>) {
+  return enCiclo(async () => {
+    const anterior = getAjustesLocal();
+    getDb().transaction(() => {
+      if (cambios.autoArranque !== undefined) setSetting(AUTO_AJUSTE, cambios.autoArranque ? '1' : '0');
+      if (cambios.contexto !== undefined) setSetting(CONTEXTO_AJUSTE, String(cambios.contexto));
+    })();
+    if (sesion && cambios.contexto !== undefined && cambios.contexto !== anterior.contexto) {
+      try {
+        await apagar();
+        await encender();
+      } catch (error) {
+        registrarError(error, sesion);
+      }
+    }
+    return getAjustesLocal();
+  });
+}
+
+function progresoModelo(archivos?: ProgresoArchivos) {
+  let hechos = 0;
+  let total = 0;
+  for (const archivo of Object.values(archivos ?? {})) {
+    if (archivo?.total > 0 && Number.isFinite(archivo.done)) {
+      hechos += archivo.done;
+      total += archivo.total;
+    }
+  }
+  return total > 0 ? Math.max(0, Math.min(100, Math.floor(100 * hechos / total))) : null;
+}
+
+function estadoModelo(valor?: string): EstadoModelo {
+  switch (valor) {
+    case 'loaded': return 'cargado';
+    case 'downloading': return 'descargando';
+    case 'incomplete': return 'incompleto';
+    default: return 'descargado';
+  }
+}
+
+export async function getModelosLocales(): Promise<Modelo[]> {
+  const actual = sesion;
+  if (!actual || actual.cierre.signal.aborted || estado === 'arrancando') return [];
+  const modelos = new Map<string, Modelo>();
+  for (const modelo of await leerModelos(actual)) {
+    modelos.set(modelo.id, {
+      id: modelo.id, estado: estadoModelo(modelo.status?.value),
+      progreso: progresoModelo(modelo.status?.progress), vision: tieneVision(modelo),
+    });
+  }
+  for (const [id, descarga] of actual.descargas) {
+    const modelo = modelos.get(id);
+    modelos.set(id, { id, estado: 'descargando', progreso: descarga.progreso ?? modelo?.progreso ?? null, vision: modelo?.vision ?? false });
+  }
+  return [...modelos.values()];
+}
+
+function finalizarDescarga(actual: Sesion, id: string, descarga: Descarga, fallo?: string) {
+  if (actual.descargas.get(id) !== descarga) return;
+  actual.descargas.delete(id);
+  if (!actual.descargas.size) actual.seguimiento?.abort();
+  if (actual.cierre.signal.aborted) return;
+  if (fallo) {
+    registrarError(fallo, actual);
+  } else {
+    void sincronizarProveedor(actual).catch(error => {
+      if (!actual.cierre.signal.aborted) registrarError(error, actual);
+    });
+  }
+}
+
+async function seguirDescargas(actual: Sesion, seguimiento: AbortController) {
+  const signal = AbortSignal.any([actual.cierre.signal, seguimiento.signal]);
+  let consultando = false;
+  // Router SSE can miss a terminal event while a connection is opening or
+  // reconnecting. Compare with the cache while waiting for events.
+  const consulta = setInterval(async () => {
+    if (consultando || signal.aborted) return;
+    consultando = true;
+    const descargas = [...actual.descargas];
+    try {
+      const modelos = new Map((await leerModelos(actual)).map(modelo => [modelo.id, modelo]));
+      if (signal.aborted) return;
+      for (const [id, descarga] of descargas) {
+        const modelo = modelos.get(id) ?? (!id.includes(':')
+          ? [...modelos.values()].find(item => item.id.startsWith(id + ':')) : undefined);
+        if (modelo?.status?.value === 'downloading') {
+          descarga.progreso = progresoModelo(modelo.status.progress) ?? descarga.progreso;
+        } else {
+          finalizarDescarga(actual, id, descarga, !modelo || modelo.status?.value === 'incomplete'
+            ? `No se pudo completar la descarga de ${id}.` : undefined);
+        }
+      }
+    } catch {
+      // The next cache check or an SSE event can still report the outcome.
+    } finally {
+      consultando = false;
+    }
+  }, 5000);
+  consulta.unref();
+  try {
+    while (!signal.aborted) {
+      try {
+        const respuesta = await fetchMotor(actual, '/models/sse', { signal });
+        const reader = respuesta.body?.getReader();
+        if (!reader) throw new Error('llama.cpp no devolvió un flujo de progreso.');
+        const cancelar = () => { void reader.cancel().catch(() => {}); };
+        signal.addEventListener('abort', cancelar, { once: true });
+        try {
+          const decoder = new TextDecoder();
+          let datos = '';
+          while (!signal.aborted) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            datos += decoder.decode(value, { stream: true });
+            const lineas = datos.split(/\r?\n/);
+            datos = lineas.pop() ?? '';
+            for (const linea of lineas) {
+              if (!linea.startsWith('data:')) continue;
+              const evento = JSON.parse(linea.slice(5)) as {
+                model: string;
+                event: string;
+                data?: { progress?: ProgresoArchivos; stopped?: boolean; error?: string };
+              };
+              const descarga = actual.descargas.get(evento.model);
+              if (!descarga) continue;
+              if (evento.event === 'download_progress') {
+                // b13023 wraps file progress in data.progress in router mode.
+                descarga.progreso = progresoModelo(evento.data?.progress ?? evento.data as ProgresoArchivos | undefined);
+              } else if (evento.event === 'download_finished') {
+                // GET /models refreshes the cache after the download worker exits.
+                await leerModelos(actual);
+                finalizarDescarga(actual, evento.model, descarga);
+              } else if (evento.event === 'download_failed') {
+                finalizarDescarga(actual, evento.model, descarga, evento.data?.stopped
+                  ? `Se detuvo la descarga de ${evento.model}.`
+                  : evento.data?.error ?? `No se pudo completar la descarga de ${evento.model}.`);
+              }
+            }
+          }
+        } finally {
+          signal.removeEventListener('abort', cancelar);
+          await reader.cancel().catch(() => {});
+          reader.releaseLock();
+        }
+      } catch {
+        // Reconnect while downloads are active. The cache check covers missed events.
+      }
+      if (!signal.aborted) await esperar(1000, undefined, { signal }).catch(() => {});
+    }
+  } finally {
+    clearInterval(consulta);
+  }
+}
+
+export function descargarModeloLocal(id: string) {
+  return enCiclo(async () => {
+    await encender();
+    const actual = sesion;
+    if (!actual || actual.cierre.signal.aborted || actual.descargas.has(id)) return;
+    try {
+      await fetchMotor(actual, '/models', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: id }),
+      });
+      actual.descargas.set(id, { progreso: null });
+      estado = 'encendido';
+      errorServidor = null;
+      if (!actual.seguimiento || actual.seguimiento.signal.aborted) {
+        const seguimiento = new AbortController();
+        actual.seguimiento = seguimiento;
+        void seguirDescargas(actual, seguimiento);
+      }
+    } catch (error) {
+      if (!actual.cierre.signal.aborted) registrarError(error, actual);
+    }
+  });
+}
+
+export function borrarModeloLocal(id: string) {
+  return enCiclo(async () => {
+    const actual = sesion;
+    if (!actual || actual.cierre.signal.aborted) return false;
+    await fetchMotor(actual, '/models?' + new URLSearchParams({ model: id }), { method: 'DELETE' });
+    actual.descargas.delete(id);
+    if (!actual.descargas.size) actual.seguimiento?.abort();
+    await sincronizarProveedor(actual);
+    estado = 'encendido';
+    errorServidor = null;
+    return true;
+  });
+}
+
+const rutaCatalogo = (directorio: string) => fileURLToPath(new URL(`../${directorio}modelos-locales.json`, import.meta.url));
+
+export async function getCatalogoLocal(archivos = [
+  rutaCatalogo('data/'), rutaCatalogo('../src/data/'),
+]) {
+  let entradas: EntradaCatalogo[] = [];
+  for (const archivo of archivos) {
+    try {
+      const catalogo = JSON.parse(await readFile(archivo, 'utf8')) as { version: number; modelos: EntradaCatalogo[] };
+      if (catalogo.version !== 1 || !Array.isArray(catalogo.modelos)) throw new Error('El catálogo de modelos locales es inválido.');
+      entradas = catalogo.modelos;
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  if (!entradas.length) return [];
+  const [hardware, modelos] = await Promise.all([detectarHardware(), getModelosLocales()]);
+  const sistema = plataforma();
+  const backend = motorInstalado()?.backend ?? backendSugerido(sistema, hardware.gpus);
+  const { ramTotalMb } = hardware;
+  const vram = Math.max(0, ...hardware.gpus.filter(gpu => !backend.startsWith('cuda') || gpu.tipo === 'nvidia')
+    .map(gpu => gpu.vramMb ?? 0));
+  let util = ramTotalMb * 0.6;
+  if (sistema === 'darwin-arm64') util = ramTotalMb * 0.75;
+  else if (vram > 0 && (backend.startsWith('cuda') || backend === 'vulkan')) util = vram + ramTotalMb * 0.25;
+  const locales = new Map(modelos.map(modelo => [modelo.id.toLowerCase(), modelo]));
+  return entradas.map(entrada => {
+    const modelo = locales.get(entrada.id.toLowerCase());
+    return {
+      ...entrada,
+      encaja: entrada.ramMinMb <= util * 0.8 ? 'si' : entrada.ramMinMb <= util ? 'justo' : 'no',
+      estado: modelo?.estado ?? 'no',
+      progreso: modelo?.progreso ?? null,
+    };
+  });
+}
+
+async function consultarHuggingFace<T>(ruta: string): Promise<T> {
+  const respuesta = await fetch('https://huggingface.co/api/models' + ruta, { signal: AbortSignal.timeout(15_000) });
+  if (!respuesta.ok) throw new Error(`Hugging Face respondió HTTP ${respuesta.status}.`);
+  return await respuesta.json() as T;
+}
+
+export async function buscarRepositoriosLocal(q: string) {
+  const params = new URLSearchParams({ search: q, filter: 'gguf', sort: 'downloads', direction: '-1', limit: '20' });
+  const modelos = await consultarHuggingFace<{ id: string; downloads: number; likes: number }[]>('?' + params);
+  return modelos.map(modelo => ({ repo: modelo.id, descargas: modelo.downloads, likes: modelo.likes }));
+}
+
+export async function buscarArchivosLocal(repo: string) {
+  const datos = await consultarHuggingFace<{
+    siblings?: { rfilename: string; size?: number; lfs?: { size?: number } }[];
+  }>('/' + repo + '?blobs=true');
+  const quants = new Map<string, number>();
+  for (const archivo of datos.siblings ?? []) {
+    const nombre = archivo.rfilename.split('/').at(-1) ?? '';
+    if (!/\.gguf$/i.test(nombre) || /^mmproj/i.test(nombre)) continue;
+    const sinShard = nombre.replace(/(?:-\d+-of-\d+)?\.gguf$/i, '');
+    const quant = /(?:^|[-.])((?:UD-)?(?:(?:IQ|Q|TQ|MXFP|NVFP)\d[\w]*|BF16|F16|F32))$/i.exec(sinShard)?.[1]?.toUpperCase();
+    const bytes = archivo.size ?? archivo.lfs?.size ?? 0;
+    if (quant) quants.set(quant, (quants.get(quant) ?? 0) + bytes);
+  }
+  return [...quants]
+    .sort((a, b) => a[1] - b[1])
+    .map(([quant, bytes]) => ({ id: `${repo}:${quant}`, quant, tamanoMb: Math.round(bytes / MB) }));
+}

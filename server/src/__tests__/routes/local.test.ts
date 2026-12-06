@@ -1,0 +1,410 @@
+import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { PassThrough } from 'node:stream';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../app.js';
+import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
+import { decrypt } from '../../lib/crypto.js';
+import { endpointScopeForBaseUrl } from '../../lib/endpoint-scope.js';
+import {
+  apagarMotorLocal, backendSugerido, cerrarMotorLocal, detectarHardware, getCatalogoLocal, nombresAssets,
+} from '../../services/motor-local.js';
+import { registerCustomModels } from '../../services/custom-model-register.js';
+import { mintDashboardToken } from '../helpers/auth.js';
+
+const procesos = vi.hoisted(() => ({ execFile: vi.fn(), execFileSync: vi.fn(), spawn: vi.fn() }));
+vi.mock('node:child_process', async importar => ({
+  ...(await importar<typeof import('node:child_process')>()),
+  ...procesos,
+}));
+
+const B = 'b13023';
+const TAG = 'https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/' + B;
+const carpetaBinarios = `${B}-cpu`;
+const nombreCpu = `llama-${B}-bin-win-cpu-x64.zip`;
+const ARCHIVO = 'archivo simulado';
+const digest = 'sha256:' + createHash('sha256').update(ARCHIVO).digest('hex');
+const internet = vi.fn<typeof fetch>();
+const fetchHttp = globalThis.fetch;
+const id = 'equipo/modelo:Q4_K_M';
+const segundoId = 'equipo/segundo:Q8_0';
+const tercerId = 'equipo/tercero:F16';
+const etiqueta = 'Labcron local (llama.cpp)';
+
+function nuevoProceso() {
+  return Object.assign(new EventEmitter(), {
+    pid: 8012, stderr: new PassThrough(), exitCode: null as number | null, signalCode: null as string | null,
+  });
+}
+
+describe('/api/local', () => {
+  let home: string;
+  let raiz: string;
+  let servidor: Server;
+  let origen: string;
+  let token: string;
+  let puerto: string;
+  let hijo: ReturnType<typeof nuevoProceso> | undefined;
+  let gpu: string;
+  let videoControllers: string;
+
+  async function peticion(ruta: string, method = 'GET', body?: unknown, remota = false, autenticar = true) {
+    const headers = new Headers();
+    if (autenticar) headers.set('Authorization', `Bearer ${token}`);
+    if (body !== undefined) headers.set('Content-Type', 'application/json');
+    if (remota) headers.set('X-Forwarded-For', '127.0.0.1, 192.0.2.9');
+    const respuesta = await fetchHttp(origen + '/api/local' + ruta, { method, headers, body: JSON.stringify(body) });
+    return { status: respuesta.status, body: await respuesta.json() };
+  }
+
+  function prepararMotor() {
+    const carpeta = path.join(raiz, carpetaBinarios, 'bin');
+    mkdirSync(carpeta, { recursive: true });
+    writeFileSync(path.join(carpeta, 'llama-server.exe'), '');
+    setSetting('motor_local_version', B);
+    setSetting('motor_local_backend', 'cpu');
+    return carpeta;
+  }
+
+  function release(hash = digest) {
+    const browser_download_url = `https://github.com/ggml-org/llama.cpp/releases/download/${B}/${nombreCpu}`;
+    return { assets: [{ name: nombreCpu, browser_download_url, digest: hash, size: ARCHIVO.length }] };
+  }
+
+  function terminarProceso(codigo: number | null, senal: string | null) {
+    if (!hijo) return;
+    hijo.exitCode = codigo;
+    hijo.signalCode = senal;
+    hijo.emit('exit', codigo, senal);
+    hijo.emit('close', codigo, senal);
+    hijo = undefined;
+  }
+
+  beforeEach(async () => {
+    home = mkdtempSync(path.join(os.tmpdir(), 'local-test-'));
+    raiz = path.join(home, '.labcron', 'motor-local');
+    vi.spyOn(os, 'homedir').mockReturnValue(home);
+    vi.spyOn(os, 'platform').mockReturnValue('win32');
+    vi.spyOn(os, 'arch').mockReturnValue('x64');
+    vi.spyOn(os, 'totalmem').mockReturnValue(10_000 * 1024 ** 2);
+    vi.stubEnv('ENCRYPTION_KEY', '0'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test');
+    const libre = createServer().listen(0, '127.0.0.1');
+    await new Promise<void>(resolve => libre.once('listening', resolve));
+    puerto = String((libre.address() as { port: number }).port);
+    await new Promise<void>(resolve => libre.close(() => resolve()));
+    vi.stubEnv('LABCRON_MOTOR_LOCAL_PUERTO', puerto);
+    initDb(':memory:');
+    token = mintDashboardToken();
+    servidor = createApp().listen(0, '127.0.0.1');
+    await new Promise<void>(resolve => servidor.once('listening', resolve));
+    origen = 'http://127.0.0.1:' + (servidor.address() as { port: number }).port;
+    gpu = '';
+    videoControllers = 'null';
+    hijo = undefined;
+    procesos.execFile.mockImplementation((exe: string, args: string[], _opts: unknown, cb: (error: Error | null, result?: { stdout: string; stderr: string }) => void) => {
+      const resolver = (stdout = '') => cb(null, { stdout, stderr: '' });
+      if (exe === 'nvidia-smi' && gpu) return resolver(gpu);
+      if (exe === 'powershell.exe') return resolver(videoControllers);
+      if (exe === 'taskkill') {
+        terminarProceso(null, 'SIGTERM');
+        return resolver();
+      }
+      if (exe.endsWith('tar.exe') || exe === 'tar') {
+        const carpeta = path.join(args[3], 'bin');
+        mkdirSync(carpeta);
+        writeFileSync(path.join(carpeta, 'llama-server.exe'), '');
+        return resolver();
+      }
+      cb(new Error(`Comando simulado sin resultado: ${exe}`));
+    });
+    procesos.spawn.mockImplementation(() => hijo = nuevoProceso());
+    internet.mockReset();
+    internet.mockImplementation(async () => { throw new Error('Fetch sin simular.'); });
+    vi.stubGlobal('fetch', internet);
+  });
+
+  afterEach(async () => {
+    await apagarMotorLocal();
+    servidor.closeAllConnections();
+    await new Promise<void>(resolve => servidor.close(() => resolve()));
+    getDb().close?.();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    procesos.execFile.mockClear();
+    procesos.execFileSync.mockClear();
+    procesos.spawn.mockClear();
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it('elige los backends según sistema y driver y detecta VRAM desconocida en Windows', async () => {
+    const nvidia = (driver: string) => [{ tipo: 'nvidia' as const, nombre: 'NVIDIA', vramMb: 8192, driver }];
+    expect(backendSugerido('win32-x64', nvidia('580.01'))).toBe('cuda-13.5');
+    expect(backendSugerido('win32-x64', nvidia('550.00'))).toBe('cuda-12.4');
+    expect(backendSugerido('win32-x64', nvidia('549.99'))).toBe('vulkan');
+    expect(backendSugerido('win32-x64', [])).toBe('cpu');
+    expect(backendSugerido('win32-arm64', nvidia('580.01'))).toBe('cpu');
+    expect(backendSugerido('darwin-arm64', [])).toBe('metal');
+    expect(backendSugerido('darwin-x64', [])).toBe('cpu');
+    expect(backendSugerido('linux-x64', nvidia('550.00'))).toBe('vulkan');
+    expect(backendSugerido('linux-x64', [])).toBe('cpu');
+    expect(backendSugerido('linux-arm64', nvidia('580.01'))).toBe('cpu');
+
+    gpu = 'NVIDIA GeForce RTX, 8192, 580.01';
+    expect(await detectarHardware()).toMatchObject({ gpus: [{ tipo: 'nvidia', vramMb: 8192, driver: '580.01' }] });
+    gpu = '';
+    videoControllers = JSON.stringify([{ Name: 'AMD Radeon', AdapterRAM: 0xffffffff, DriverVersion: '1.0' }]);
+    expect(await detectarHardware()).toMatchObject({ gpus: [{ tipo: 'amd', vramMb: null }] });
+    expect((await peticion('/estado')).body.motor.backendSugerido).toBe('vulkan');
+    vi.mocked(os.platform).mockReturnValue('darwin');
+    vi.mocked(os.arch).mockReturnValue('arm64');
+    expect(await detectarHardware()).toMatchObject({ gpus: [{ tipo: 'apple', vramMb: 10000 }] });
+  });
+
+  it('selecciona los assets de b13023, incluidas las dos variantes de runtime CUDA', () => {
+    expect(nombresAssets('win32-x64', 'cpu')).toEqual([nombreCpu]);
+    expect(nombresAssets('win32-x64', 'vulkan')).toEqual([`llama-${B}-bin-win-vulkan-x64.zip`]);
+    for (const version of ['12.4', '13.5']) {
+      expect(nombresAssets('win32-x64', `cuda-${version}`)).toEqual([
+        `llama-${B}-bin-win-cuda-${version}-x64.zip`, `cudart-llama-bin-win-cuda-${version}-x64.zip`,
+      ]);
+    }
+    expect(nombresAssets('win32-arm64', 'cpu')).toEqual([`llama-${B}-bin-win-cpu-arm64.zip`]);
+    expect(nombresAssets('darwin-arm64', 'metal')).toEqual([`llama-${B}-bin-macos-arm64.tar.gz`]);
+    expect(nombresAssets('darwin-x64', 'cpu')).toEqual([`llama-${B}-bin-macos-x64.tar.gz`]);
+    expect(nombresAssets('linux-x64', 'cpu')).toEqual([`llama-${B}-bin-ubuntu-x64.tar.gz`]);
+    expect(nombresAssets('linux-x64', 'vulkan')).toEqual([`llama-${B}-bin-ubuntu-vulkan-x64.tar.gz`]);
+    expect(nombresAssets('linux-arm64', 'cpu')).toEqual([`llama-${B}-bin-ubuntu-arm64.tar.gz`]);
+    expect(nombresAssets('linux-x64', 'cuda-12.4')).toEqual([]);
+    expect(nombresAssets('win32-x64', 'constructor')).toEqual([]);
+  });
+
+  it('rechaza instalaciones simultáneas y limpia un asset con SHA-256 incorrecto', async () => {
+    let responder: (respuesta: Response) => void = () => {};
+    internet.mockImplementationOnce(() => new Promise(resolve => { responder = resolve; }));
+    internet.mockResolvedValueOnce(new Response(ARCHIVO));
+    expect(await peticion('/motor/instalar', 'POST', { backend: 'metal' })).toMatchObject({ status: 400 });
+    expect(await peticion('/motor/instalar', 'POST', { backend: 'cpu' })).toMatchObject({
+      status: 202, body: { tarea: { tipo: 'instalar-motor', fase: 'descargando', progreso: 0, error: null } },
+    });
+    expect((await peticion('/motor/instalar', 'POST')).status).toBe(409);
+    expect(internet).toHaveBeenCalledWith(TAG, expect.any(Object));
+    responder(Response.json(release('sha256:' + '0'.repeat(64))));
+    await vi.waitFor(async () => {
+      const { body } = await peticion('/estado');
+      expect(body.tarea?.error).toContain('SHA-256 no coincide');
+      expect(body.motor.instalado).toBe(false);
+      expect(readdirSync(raiz)).toEqual([]);
+    });
+    expect(getSetting('motor_local_version')).toBeUndefined();
+    expect(procesos.execFile.mock.calls.some(([programa]) => String(programa).endsWith('tar.exe'))).toBe(false);
+  });
+
+  it('instala el archivo verificado y retira la versión anterior', async () => {
+    const anterior = path.join(raiz, 'b100-cpu');
+    mkdirSync(anterior, { recursive: true });
+    setSetting('motor_local_version', 'b100');
+    setSetting('motor_local_backend', 'cpu');
+    internet.mockResolvedValueOnce(Response.json(release()));
+    internet.mockResolvedValueOnce(new Response(ARCHIVO));
+    expect((await peticion('/motor/instalar', 'POST', { backend: 'cpu' })).status).toBe(202);
+    await vi.waitFor(async () => {
+      expect((await peticion('/estado')).body).toMatchObject({
+        motor: { instalado: true, version: B, backend: 'cpu' }, tarea: null,
+      });
+    });
+    expect(readdirSync(raiz)).toEqual([carpetaBinarios]);
+    expect(getSetting('motor_local_backend')).toBe('cpu');
+  });
+
+  it('exige sesión, permite lecturas remotas y bloquea cambios fuera de loopback', async () => {
+    expect((await peticion('/estado', 'GET', undefined, false, false)).status).toBe(401);
+    expect((await peticion('/estado', 'GET', undefined, true)).body.puedeGestionar).toBe(false);
+    for (const [ruta, method] of [
+      ['/motor/instalar', 'POST'], ['/servidor/encender', 'POST'], ['/servidor/apagar', 'POST'],
+      ['/ajustes', 'PUT'], ['/modelos', 'POST'], ['/modelos', 'DELETE'],
+    ]) {
+      expect(await peticion(ruta, method, undefined, true)).toEqual({
+        status: 403, body: { error: { message: 'Solo se puede gestionar desde la misma computadora donde corre Labcron.' } },
+      });
+    }
+  });
+
+  it('valida ID, contexto, búsqueda y los repositorios de Hugging Face', async () => {
+    expect(await peticion('/servidor/encender', 'POST')).toMatchObject({
+      status: 409, body: { error: { message: 'Primero instala el motor.' } },
+    });
+    expect(await peticion('/modelos')).toEqual({ status: 200, body: { modelos: [] } });
+    expect(await peticion('/modelos', 'POST', { id: '../path con espacios' })).toMatchObject({ status: 400 });
+    expect(await peticion('/modelos?id=local.gguf', 'DELETE')).toMatchObject({ status: 400 });
+    for (const contexto of [2047, 131073, 4096.1, '8192']) {
+      expect((await peticion('/ajustes', 'PUT', { contexto })).status).toBe(400);
+    }
+    expect((await peticion('/ajustes', 'PUT', { autoArranque: false, contexto: 2048 })).body)
+      .toEqual({ autoArranque: false, contexto: 2048 });
+    expect((await peticion('/ajustes', 'PUT', { contexto: 131072 })).status).toBe(200);
+    expect(await peticion('/buscar?q=a')).toMatchObject({ status: 400 });
+    expect(await peticion('/buscar?q=' + 'a'.repeat(81))).toMatchObject({ status: 400 });
+    expect(await peticion('/buscar/archivos?repo=' + encodeURIComponent(id))).toMatchObject({ status: 400 });
+    expect(internet).not.toHaveBeenCalled();
+  });
+
+  it('calcula los tres niveles de encaje desde un catálogo temporal', async () => {
+    const archivo = path.join(home, 'catalogo.json');
+    writeFileSync(archivo, JSON.stringify({ version: 1, modelos: [
+      { id, ramMinMb: 4800, nombre: 'Sí' },
+      { id: segundoId, ramMinMb: 6000, nombre: 'Justo' },
+      { id: 'equipo/grande:F16', ramMinMb: 6001, nombre: 'No' },
+    ] }));
+    expect((await getCatalogoLocal([archivo])).map(modelo => modelo.encaja)).toEqual(['si', 'justo', 'no']);
+    expect(await getCatalogoLocal([path.join(home, 'ausente.json')])).toEqual([]);
+    gpu = 'NVIDIA GeForce RTX, 8192, 580.01';
+    expect((await getCatalogoLocal([archivo])).map(modelo => modelo.encaja)).toEqual(['si', 'si', 'si']);
+  });
+
+  it('busca repositorios y agrupa shards por cuantización sin incluir mmproj', async () => {
+    const mb = 1024 ** 2;
+    internet.mockResolvedValueOnce(Response.json([{ id: 'equipo/modelo', downloads: 5, likes: 2 }]));
+    internet.mockResolvedValueOnce(Response.json({ siblings: [
+      { rfilename: 'Q4/modelo-Q4_K_M-00001-of-00002.gguf', size: 3 * mb },
+      { rfilename: 'Q4/modelo-Q4_K_M-00002-of-00002.gguf', lfs: { size: 2 * mb } },
+      { rfilename: 'modelo-IQ4_XS.gguf', size: 4 * mb },
+      { rfilename: 'modelo-F16.gguf', size: 10 * mb },
+      { rfilename: 'Q4/mmproj-F16.gguf', size: 99 * mb },
+    ] }));
+    internet.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    expect((await peticion('/buscar?q=gemma+gguf')).body).toEqual({
+      resultados: [{ repo: 'equipo/modelo', descargas: 5, likes: 2 }],
+    });
+    expect(internet).toHaveBeenCalledWith(
+      'https://huggingface.co/api/models?search=gemma+gguf&filter=gguf&sort=downloads&direction=-1&limit=20', expect.any(Object),
+    );
+    expect((await peticion('/buscar/archivos?repo=equipo/modelo')).body).toEqual({ opciones: [
+      { id: 'equipo/modelo:IQ4_XS', quant: 'IQ4_XS', tamanoMb: 4 },
+      { id, quant: 'Q4_K_M', tamanoMb: 5 },
+      { id: 'equipo/modelo:F16', quant: 'F16', tamanoMb: 10 },
+    ] });
+    expect(await peticion('/buscar?q=gemma')).toMatchObject({ status: 502 });
+  });
+
+  it('arranca con argumentos exactos y sincroniza modelos y visión solo en su endpoint', async () => {
+    const carpeta = prepararMotor();
+    const otro = 'http://127.0.0.1:9001/v1';
+    const propio = `http://127.0.0.1:${puerto}/v1`;
+    registerCustomModels(getDb(), otro, 'otra-key', 'Otro', undefined, [{ modelId: id, displayName: 'Otro modelo' }]);
+    let modelos: { id: string; status: { value: string }; architecture?: { input_modalities: string[] } }[] = [
+      { id, status: { value: 'unloaded' }, architecture: { input_modalities: ['text', 'image'] } },
+    ];
+    const encoder = new TextEncoder();
+    let flujo: ReadableStreamDefaultController<Uint8Array>;
+    let suscripciones = 0;
+    function enviar(event: string, model: string, data?: unknown) {
+      flujo.enqueue(encoder.encode('data: ' + JSON.stringify({ event, model, data }) + '\n\n'));
+    }
+    internet.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/health') return Response.json({ status: 'ok' });
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer ' + readFileSync(path.join(raiz, 'api-key'), 'utf8').trim());
+      if (url.pathname === '/models/sse') {
+        suscripciones++;
+        return new Response(new ReadableStream({ start(controller) { flujo = controller; } }));
+      }
+      if (init?.method === 'POST') {
+        expect([segundoId, tercerId]).toContain(JSON.parse(String(init.body)).model);
+        return Response.json({ success: true });
+      }
+      if (init?.method === 'DELETE') {
+        expect(url.searchParams.get('model')).toBe(id);
+        modelos = modelos.filter(modelo => modelo.id !== id);
+        return Response.json({ success: true });
+      }
+      expect(['/models', '/v1/models']).toContain(url.pathname);
+      return Response.json({ data: modelos });
+    });
+    expect((await peticion('/servidor/encender', 'POST')).body.servidor.estado).toBe('encendido');
+    const archivoKey = path.join(raiz, 'api-key');
+    const key = readFileSync(archivoKey, 'utf8').trim();
+    expect(key).toMatch(/^labcron-local-[A-Za-z0-9_-]{43}$/);
+    expect(procesos.spawn).toHaveBeenCalledWith(path.join(carpeta, 'llama-server.exe'), [
+      '--host', '127.0.0.1', '--port', puerto, '--api-key-file', archivoKey,
+      '--models-max', '1', '--ctx-size', '8192', '--no-webui',
+    ], expect.objectContaining({
+      windowsHide: true, cwd: carpeta, env: expect.objectContaining({ LLAMA_CACHE: path.join(raiz, 'modelos') }),
+    }));
+    const credencial = getDb().prepare('SELECT label, encrypted_key, iv, auth_tag FROM api_keys WHERE base_url = ?')
+      .get(propio) as { label: string; encrypted_key: string; iv: string; auth_tag: string };
+    expect(credencial.label).toBe(etiqueta);
+    expect(credencial.encrypted_key).not.toBe(key);
+    expect(decrypt(credencial.encrypted_key, credencial.iv, credencial.auth_tag)).toBe(key);
+    const filas = (baseUrl: string) => getDb().prepare(
+      'SELECT model_id, display_name, supports_vision FROM models WHERE endpoint_scope = ? ORDER BY id',
+    ).all(endpointScopeForBaseUrl(baseUrl));
+    expect(filas(propio)).toEqual([{ model_id: id, display_name: id, supports_vision: 1 }]);
+    const estado = await peticion('/estado');
+    expect(estado.body.proveedor).toEqual({ registrado: true, modelos: 1 });
+    expect(JSON.stringify(estado.body)).not.toContain(key);
+
+    expect((await peticion('/modelos', 'POST', { id: segundoId })).status).toBe(202);
+    expect((await peticion('/modelos', 'POST', { id: segundoId })).status).toBe(202);
+    expect((await peticion('/modelos', 'POST', { id: tercerId })).status).toBe(202);
+    expect(suscripciones).toBe(1);
+    enviar('download_progress', segundoId, { progress: { primera: { done: 3, total: 3 }, segunda: { done: 1, total: 5 } } });
+    expect((await peticion('/modelos')).body.modelos).toContainEqual({
+      id: segundoId, estado: 'descargando', progreso: 50, vision: false,
+    });
+    modelos.push({ id: segundoId, status: { value: 'loaded' } });
+    enviar('download_finished', segundoId);
+    await vi.waitFor(() => expect(filas(propio)).toHaveLength(2));
+    expect((await peticion('/modelos')).body.modelos).toContainEqual({
+      id: segundoId, estado: 'cargado', progreso: null, vision: false,
+    });
+    modelos.push({ id: tercerId, status: { value: 'incomplete' } });
+    enviar('download_failed', tercerId, { error: 'Descarga interrumpida.' });
+    expect((await peticion('/estado')).body.servidor).toMatchObject({ estado: 'error', error: 'Descarga interrumpida.' });
+    expect((await peticion('/modelos')).body.modelos).toContainEqual({
+      id: tercerId, estado: 'incompleto', progreso: null, vision: false,
+    });
+
+    expect(await peticion('/modelos?id=' + encodeURIComponent(id), 'DELETE')).toEqual({ status: 200, body: { ok: true } });
+    expect(filas(propio)).toEqual([{ model_id: segundoId, display_name: segundoId, supports_vision: 0 }]);
+    expect(filas(otro)).toEqual([{ model_id: id, display_name: 'Otro modelo', supports_vision: 0 }]);
+    expect((await peticion('/ajustes', 'PUT', { contexto: 4096 })).body.contexto).toBe(4096);
+    expect(procesos.spawn.mock.lastCall?.[1]).toContain('4096');
+    expect(readFileSync(archivoKey, 'utf8').trim()).toBe(key);
+    expect((await peticion('/servidor/apagar', 'POST')).body.servidor.estado).toBe('apagado');
+    expect(procesos.execFile).toHaveBeenCalledWith('taskkill', ['/PID', '8012', '/T', '/F'], expect.any(Object), expect.any(Function));
+  });
+
+  it('detecta un puerto ocupado y muestra el stderr reciente si muere el proceso', async () => {
+    prepararMotor();
+    vi.stubEnv('LABCRON_MOTOR_LOCAL_PUERTO', new URL(origen).port);
+    expect((await peticion('/servidor/encender', 'POST')).body.servidor).toMatchObject({
+      estado: 'error', error: `El puerto ${new URL(origen).port} está ocupado.`,
+    });
+    expect(procesos.spawn).not.toHaveBeenCalled();
+    vi.stubEnv('LABCRON_MOTOR_LOCAL_PUERTO', puerto);
+    internet.mockResolvedValueOnce(Response.json({ status: 'ok' })).mockResolvedValueOnce(Response.json({ data: [] }));
+    expect((await peticion('/servidor/encender', 'POST')).body.servidor.estado).toBe('encendido');
+    const key = readFileSync(path.join(raiz, 'api-key'), 'utf8').trim();
+    hijo!.stderr.write('Error de prueba\n' + key + '\n');
+    terminarProceso(1, null);
+    const { body } = await peticion('/estado');
+    expect(body.servidor).toMatchObject({ estado: 'error', error: expect.stringContaining('Error de prueba') });
+    expect(JSON.stringify(body)).not.toContain(key);
+  });
+
+  it('termina síncronamente el árbol en el cierre de Labcron', async () => {
+    prepararMotor();
+    internet.mockResolvedValueOnce(Response.json({ status: 'ok' })).mockResolvedValueOnce(Response.json({ data: [] }));
+    expect((await peticion('/servidor/encender', 'POST')).body.servidor.estado).toBe('encendido');
+    procesos.execFileSync.mockImplementationOnce(() => terminarProceso(null, 'SIGTERM'));
+    cerrarMotorLocal();
+    expect(procesos.execFileSync).toHaveBeenCalledWith('taskkill', ['/PID', '8012', '/T', '/F'], expect.any(Object));
+  });
+});
