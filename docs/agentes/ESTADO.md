@@ -85,6 +85,8 @@
 | T64 | Default ordenado solo por capacidad (50 % prueba propia, 30 % benchmarks, 20 % fiabilidad), por instalación y solo con proveedores con key activa; se recalcula cada 6 h y al cambiar keys/catálogo; reorder manual del Default → 409 | labcron + Claude | auto:balanced | Integrada (f2ba6226). Claude corrigió emparejamiento de nombres, escala min-max, recálculo y copia a dist. Sin subir |
 | T65 | Perfiles: Activado/Desactivado, «Activar perfil», recuadro «Cómo funciona el Default», insignias de capacidad; estrategia «Por perfil (nombre)» | labcron + Claude | auto:balanced | Integrada (82536e00). Sin subir |
 | T66 | Prueba propia: 24 preguntas, juez ciego, tabla `evaluaciones_modelos`, botón «Evaluar modelos ahora» con progreso | labcron + Claude | auto:balanced | Integrada (f2ab9b95). Claude corrigió estado, lease, registro de consumo y 16 preguntas; escribió las pruebas. Sin subir |
+| T67 | Asistente: «Por perfil» 2.º; el Default se muestra como «Ranking» (solo en la UI, el nombre real sigue Default) | labcron (auto) + Claude | auto | Integrada y subida (752181ed). 13 min |
+| T68 | Asistente: Por perfil (Ranking) 1.º y Labcron IA Adaptativo 2.º, ambos Recomendado; sin «Más estrategias»; «Labcron Auto» → «Labcron IA Adaptativo» | labcron (auto) + Claude | auto | Integrada y subida (c47e7fb5). 12 min |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -93,6 +95,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
+000000000000000. 2026-12-06 (noche): T67-T68 subidas, CI verde. Reparto: todo a labcron con LABCRON_MODELO=labcron/auto (sigue el perfil activo); codex para lo complejo. Copia de la config anterior: ~/.config/orquestar-agentes/config.antes-labcron.
 00000000000000. 2026-12-06 (tarde): T63-T66 (Default por capacidad, activar perfil, prueba propia) integradas y subidas (CI verde), más 9e8ffbdb: agotar la cuota (429/cuota/cancelada) ya no resta fiabilidad. Router de esta PC al día. Falta que el usuario lo revise en Perfiles de modelos. En la skill (orquestador-labcron) esperan aprobación: PR de `fix/no-abrir-panel` (e5b8394) y `fix/instalador-redirection-guard` (9d9bc0f, falta versión). Carpetas vacías a borrar a mano: ~/wt-labcron-llmapi-T63, T64, T66. opencode (gratis) colgado: usar labcron.
 0000000000000. 2026-12-06: T57 (binarios de better-sqlite3 en el repo) integrada y subida. Al subir de versión better-sqlite3, correr `node scripts/prebuilds-sqlite.mjs` (la prueba de vendor lo exige). Desinstalar y Reparar están en orquestador-labcron (instalador-v1.11).
 000000000000. 2026-12-05 (noche, 5): T55 (modelos locales en el enrutamiento) y T56 («Labcron Auto») integradas y subidas. En esta PC la estrategia sigue en Smartest: para usar Labcron Auto, elegirla en Fallback → Estrategia de enrutamiento. Ideas abiertas: subir Contexto a 32768 en /locales para tareas de agentes con gpt-oss; arreglar en la skill el vigilante (`comun.sh` toma frases de cuota leídas en el código como bloqueo; se usó una copia en el scratchpad), solo si el usuario lo pide.
