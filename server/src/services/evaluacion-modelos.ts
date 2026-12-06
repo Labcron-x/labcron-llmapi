@@ -15,11 +15,14 @@ import type { ChatMessage } from '@freellmapi/shared/types.js';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { routePinnedModel } from './router.js';
+import { routePinnedModel, failureAttributionFor } from './router.js';
 import { rankingCapacidadDefault, ordenarDefaultPorCapacidad } from './capacidad-modelos.js';
 import { withKeyProxy } from '../lib/proxy.js';
 import { contentToString } from '../lib/content.js';
 import type { ProviderHttpError } from '../providers/base.js';
+import { logRequest } from '../lib/request-log.js';
+import { sanitizeProviderErrorMessage } from '../lib/error-redaction.js';
+import { recordRequest, recordTokens } from './ratelimit.js';
 
 export interface Pregunta {
   id: string;
@@ -93,14 +96,25 @@ async function llamarModeloDirecto(db: Db, modelDbId: number, mensajes: ChatMess
   for (let intento = 0; intento < MAX_INTENTOS_429; intento++) {
     const route = routePinnedModel(modelDbId, estimado);
     if (!route) return null; // no valid key → not routable
+    const inicio = Date.now();
     try {
       const res = await withKeyProxy(route.proxyUrl, () => route.provider.chatCompletion(
         route.apiKey, mensajes, route.modelId, { max_tokens: maxTokens, timeoutMs: CALL_TIMEOUT_MS },
       ));
+      // Count the call against the key's quotas exactly like the model test does,
+      // so an evaluation pass cannot silently overspend a free tier.
+      const entrada = res.usage?.prompt_tokens ?? Math.ceil(estimado - maxTokens);
+      const salida = res.usage?.completion_tokens ?? 0;
+      recordRequest(route.platform, route.modelId, route.keyId);
+      recordTokens(route.platform, route.modelId, route.keyId, res.usage?.total_tokens ?? entrada + salida);
+      logRequest(route.platform, route.modelId, route.keyId, 'success', entrada, salida,
+        Date.now() - inicio, null, null, route.modelId, null, 'evaluacion');
       return contentToString(res.choices?.[0]?.message?.content ?? '');
     } catch (err) {
-      route.release?.();
       const e = err as ProviderHttpError;
+      const mensaje = sanitizeProviderErrorMessage(err instanceof Error ? err.message : String(err));
+      logRequest(route.platform, route.modelId, route.keyId, 'error', 0, 0,
+        Date.now() - inicio, mensaje, null, route.modelId, null, 'evaluacion', failureAttributionFor(err));
       if (e?.status === 429 && intento < MAX_INTENTOS_429 - 1) {
         // Respect a stated Retry-After, bounded so a hostile header cannot stall
         // the whole pass.
@@ -109,6 +123,8 @@ async function llamarModeloDirecto(db: Db, modelDbId: number, mensajes: ChatMess
         continue;
       }
       return null; // transport / non-429 error → treat this question as failed.
+    } finally {
+      route.release?.();
     }
   }
   return null;
@@ -222,7 +238,7 @@ const estadoInicial = (): EstadoEvaluacion => ({
 });
 
 let estado: EstadoEvaluacion = estadoInicial();
-let inFlight: Promise<void> | null = null;
+let inFlight: Promise<unknown> | null = null;
 
 export function obtenerEstadoEvaluacion(): EstadoEvaluacion {
   return {
@@ -234,9 +250,10 @@ export function obtenerEstadoEvaluacion(): EstadoEvaluacion {
 
 export function iniciarEvaluacion(forzar: boolean): boolean {
   if (inFlight) return false;
+  estado.corriendo = true;
   inFlight = correrEvaluacion(forzar).catch((err) => {
     console.warn(`[evaluacion] pass failed: ${(err as Error)?.message ?? err}`);
-  }).finally(() => { inFlight = null; });
+  }).finally(() => { estado.corriendo = false; estado.actual = null; inFlight = null; });
   return true;
 }
 
@@ -255,7 +272,7 @@ function procesarEnParalelo<T>(items: T[], concurrencia: number, worker: (item: 
     await siguiente();
   }
   const trabajadores = Array.from({ length: Math.min(concurrencia, items.length) }, () => siguiente());
-  return Promise.all(trabajadores);
+  return Promise.all(trabajadores).then(() => undefined);
 }
 
 // ── Dependency seams: tests replace the provider calls ───────────────────────
@@ -405,4 +422,3 @@ export async function correrEvaluacion(forzar: boolean, deps: EvaluationDeps = {
   return { candidatos: candidatos.length, guardados: evaluados.length };
 }
 
-export type { DetalleEvaluacion };
