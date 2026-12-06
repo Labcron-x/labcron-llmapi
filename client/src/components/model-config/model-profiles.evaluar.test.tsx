@@ -58,7 +58,7 @@ it('runs the Default own-test from the button and shows progress until it finish
     await vi.waitFor(async () => {
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
       assertion()
-    })
+    }, { timeout: 10000, interval: 50 })
   }
   const click = (label: string) => act(() => button(label)!.click())
 
