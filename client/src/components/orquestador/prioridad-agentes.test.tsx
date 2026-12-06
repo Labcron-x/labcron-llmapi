@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
@@ -102,5 +105,75 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
     act(() => root.unmount())
     container.remove()
     vi.unstubAllGlobals()
+  }
+})
+
+it('muestra el modelo de cada agente y permite elegir otro y guardarlo', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const ids = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron']
+  let persistida = {
+    agentes: ids.map(id => ({
+      id, activo: true, modelo: null, predeterminado: id === 'agy' ? 'gemini-4-hydrogen-medium' : null,
+    })),
+  }
+  const cuerpos: { agentes: { id: string; modelo?: string | null }[] }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/labcron/orquestador-modelos/agy') {
+      return Response.json({ modelos: ['gemini-4-hydrogen-low', 'gemini-4-hydrogen-high'] })
+    }
+    expect(url).toBe('/api/labcron/orquestador-prioridad')
+    if (init?.method === 'PUT') {
+      const datos = JSON.parse(String(init.body))
+      cuerpos.push(datos)
+      persistida = datos
+    }
+    return Response.json(persistida)
+  }))
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const esperar = (comprobar: () => void) => vi.waitFor(async () => {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    comprobar()
+  })
+  const filaAgy = () => [...container.querySelectorAll('li')].find(li => li.textContent?.includes('agy'))!
+  try {
+    act(() => root.render(
+      <QueryClientProvider client={client}>
+        <I18nProvider initialLocale="en"><PrioridadAgentes /></I18nProvider>
+      </QueryClientProvider>,
+    ))
+    await esperar(() => expect(filaAgy().textContent).toContain('Model: default (gemini-4-hydrogen-medium)'))
+    const selector = filaAgy().querySelector('select')!
+    act(() => { selector.focus() })
+    await esperar(() => expect(filaAgy().querySelectorAll('option').length).toBeGreaterThanOrEqual(4))
+    act(() => {
+      selector.value = 'gemini-4-hydrogen-high'
+      selector.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await esperar(() => expect(filaAgy().textContent).toContain('Model: gemini-4-hydrogen-high'))
+    const guardar = [...container.querySelectorAll('button')]
+      .find(el => (el.getAttribute('aria-label') ?? el.textContent) === 'Save')!
+    act(() => guardar.click())
+    await esperar(() => expect(cuerpos.length).toBe(1))
+    expect(cuerpos[0]).toEqual({
+      agentes: ids.map(id => ({ id, activo: true, modelo: id === 'agy' ? 'gemini-4-hydrogen-high' : null })),
+    })
+  } finally {
+    act(() => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('tiene los textos del modelo en todos los idiomas', () => {
+  const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../i18n/locales')
+  const files = readdirSync(dir).filter(file => file.endsWith('.json'))
+  expect(files).toHaveLength(60)
+  const keys = ['priorityModel', 'priorityModelDefault', 'priorityModelDefaultEmpty', 'priorityModelOther',
+    'priorityModelMissing', 'priorityModelListError', 'priorityModelChoose']
+  for (const file of files) {
+    const dictionary = JSON.parse(readFileSync(path.join(dir, file), 'utf8'))
+    for (const key of keys) expect(typeof dictionary.orquestador?.[key], `${file} ${key}`).toBe('string')
   }
 })

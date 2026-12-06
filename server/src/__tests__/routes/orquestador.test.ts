@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { Server } from 'node:http';
 import { connectDb, getDb } from '../../db/index.js';
 import { carpetasOrquestador, comandoTerminal } from '../../lib/orquestador-terminal.js';
+import { olvidarModelos } from '../../lib/orquestador-modelos.js';
 import { labcronRouter } from '../../routes/labcron.js';
 
 vi.mock('node:child_process', async (original) => ({
@@ -134,7 +135,8 @@ describe('rutas del orquestador', () => {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agentes }),
     });
     const { agentes: iniciales } = await (await fetch(url)).json();
-    expect(iniciales).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'].map(id => ({ id, activo: true })));
+    expect(iniciales).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'].map(id =>
+      ({ id, activo: true, modelo: null, predeterminado: null })));
     const [codex, agy, opencode, gemini, labcron] = iniciales;
     const agentes = [gemini, { ...agy, activo: false }, codex, labcron, { ...opencode, activo: false }];
     const guardada = await put(agentes);
@@ -149,12 +151,61 @@ describe('rutas del orquestador', () => {
     for (const lista of [null, [], [codex, agy, opencode, gemini, codex],
       [codex, agy, opencode, gemini, { id: 'otro', activo: true }],
       [codex, agy, opencode, gemini, { id: '$(comando)', activo: true }],
-      [codex, agy, opencode, gemini, { id: 'labcron', activo: 'true' }]]) {
+      [codex, agy, opencode, gemini, { id: 'labcron', activo: 'true' }],
+      [codex, agy, opencode, gemini, { ...labcron, modelo: 'x'.repeat(121) }],
+      [codex, agy, opencode, gemini, { ...labcron, modelo: 'dos palabras' }]]) {
       const respuesta = await put(lista);
       expect(respuesta.status).toBe(400);
       expect(await respuesta.json()).toEqual({ error: { message: 'Prioridad de agentes inválida.' } });
       expect(fs.readFileSync(archivo)).toEqual(config);
     }
+  });
+
+  it('guarda y vacía el modelo de un agente sin tocar el resto del archivo', async () => {
+    const archivo = guardar('.config/orquestar-agentes/config', [
+      '# Conservar',
+      'ORQ_PRIORIDAD="codex agy opencode gemini-cli labcron"',
+      'AGY_MODELO="gemini-4-hydrogen-low" # elegido',
+      'seleccionar() {',
+      '  AGY_MODELO="dentro"',
+      '}',
+      '',
+    ].join('\r\n'));
+    const url = base + '/orquestador-prioridad';
+    const get = async () => (await (await fetch(url)).json()).agentes;
+    const put = (agentes: unknown) => fetch(url, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agentes }),
+    });
+    const iniciales = await get();
+    expect(iniciales.find((a: { id: string }) => a.id === 'agy'))
+      .toMatchObject({ modelo: 'gemini-4-hydrogen-low', predeterminado: null });
+
+    const cambiados = iniciales.map((a: { id: string }) =>
+      a.id === 'agy' ? { ...a, modelo: 'gemini-4-hydrogen-high' } : a);
+    expect((await put(cambiados)).status).toBe(200);
+    const texto = fs.readFileSync(archivo, 'utf8');
+    expect(texto).toContain('AGY_MODELO="gemini-4-hydrogen-high" # elegido');
+    expect(texto).toContain('  AGY_MODELO="dentro"');
+    expect(texto).toContain('seleccionar()');
+
+    const vaciados = (await get()).map((a: { id: string }) => a.id === 'agy' ? { ...a, modelo: null } : a);
+    expect((await put(vaciados)).status).toBe(200);
+    expect(fs.readFileSync(archivo, 'utf8')).toContain('# AGY_MODELO="gemini-4-hydrogen-high" # elegido');
+    expect((await get()).find((a: { id: string }) => a.id === 'agy')).toMatchObject({ modelo: null });
+  });
+
+  it('lista los modelos de cada agente solo en loopback y avisa si el CLI falta', async () => {
+    olvidarModelos();
+    const url = (id: string) => base + '/orquestador-modelos/' + id;
+    expect((await fetch(url('agy'), { headers: { 'X-Test-Remote': '1' } })).status).toBe(403);
+    expect((await fetch(url('otro'))).status).toBe(404);
+    expect(await (await fetch(url('codex'))).json()).toEqual({ modelos: ['@low', '@medium', '@high', '@xhigh'] });
+    expect(await (await fetch(url('labcron'))).json()).toEqual({
+      modelos: ['labcron/auto', 'labcron/auto:fast', 'labcron/auto:balanced', 'labcron/auto:smart', 'labcron/auto:reliable'],
+    });
+    expect(await (await fetch(url('gemini-cli'))).json()).toEqual({ modelos: [] });
+    vi.stubEnv('PATH', '');
+    expect(await (await fetch(url('agy'))).json()).toEqual({ modelos: [], error: expect.any(String) });
   });
 
   it('guarda perfiles independientes y los aplica al abrir y reanudar una terminal', async () => {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { guardarPrioridad, leerPrioridad } from '../../lib/orquestador-prioridad.js';
+import { guardarPrioridad, leerModelos, leerPrioridad } from '../../lib/orquestador-prioridad.js';
 
 let home: string;
 let archivo: string;
@@ -54,6 +54,40 @@ it('conserva los bytes de otras líneas y reconstruye el orden intercalado', () 
   guardarPrioridad(home, inicial);
   expect(leerPrioridad(home)).toEqual(inicial);
   expect(fs.readFileSync(archivo, 'latin1')).not.toContain('orq-orden');
+});
+
+it('lee, escribe y vacía el modelo de un agente sin tocar funciones ni comentarios', () => {
+  fs.mkdirSync(path.dirname(archivo), { recursive: true });
+  fs.writeFileSync(archivo, [
+    '# comentario',
+    'AGY_MODELO="gemini-4-hydrogen-low" # elegido',
+    'tarea() {',
+    '  AGY_MODELO="dentro"',
+    '}',
+    'LABCRON_KEY="k"',
+    '',
+  ].join('\r\n'));
+  expect(leerModelos(home)).toEqual({
+    codex: null, agy: 'gemini-4-hydrogen-low', opencode: null, 'gemini-cli': null, labcron: null,
+  });
+
+  const cambiados = leerPrioridad(home).map(agente => ({
+    ...agente, modelo: agente.id === 'agy' ? 'gemini-4-hydrogen-high' : null,
+  }));
+  guardarPrioridad(home, cambiados);
+  const texto = fs.readFileSync(archivo, 'utf8');
+  expect(texto).toContain('AGY_MODELO="gemini-4-hydrogen-high" # elegido');
+  expect(texto).toContain('  AGY_MODELO="dentro"');
+  expect(texto).toContain('tarea() {');
+  expect(texto).toContain('LABCRON_KEY="k"');
+  expect(leerModelos(home).agy).toBe('gemini-4-hydrogen-high');
+
+  const vaciados = leerPrioridad(home).map(agente => ({
+    ...agente, modelo: agente.id === 'agy' ? '' : undefined,
+  }));
+  guardarPrioridad(home, vaciados);
+  expect(fs.readFileSync(archivo, 'utf8')).toContain('# AGY_MODELO="gemini-4-hydrogen-high" # elegido');
+  expect(leerModelos(home).agy).toBeNull();
 });
 
 it('mantiene el archivo anterior si falla el renombrado', () => {

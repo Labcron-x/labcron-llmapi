@@ -4,12 +4,24 @@ import { randomUUID } from 'node:crypto';
 import { parseEnv } from 'node:util';
 import { restrictToOwner } from './file-permissions.js';
 
-const IDS = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'] as const;
-type IdAgente = (typeof IDS)[number];
-type Agente = { id: IdAgente; activo: boolean };
-type Variable = 'ORQ_PRIORIDAD' | 'ORQ_DESACTIVADOS';
-const VARIABLES = ['ORQ_PRIORIDAD', 'ORQ_DESACTIVADOS'] as const;
-const ASIGNACION = /^([ \t]*(?:export[ \t]+)?)(ORQ_PRIORIDAD|ORQ_DESACTIVADOS)([ \t]*=[ \t]*)("(?:\\.|[^"\\])*"|'[^']*'|[\w-]*)([ \t]+#[^\r\n]*|[ \t]*)$/;
+export const IDS = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'] as const;
+export type IdAgente = (typeof IDS)[number];
+export type Agente = { id: IdAgente; activo: boolean; modelo?: string | null };
+type Variable =
+  | 'ORQ_PRIORIDAD' | 'ORQ_DESACTIVADOS'
+  | 'CODEX_MODELO' | 'AGY_MODELO' | 'OPENCODE_MODELO' | 'GEMINI_CLI_MODELO' | 'LABCRON_MODELO';
+const VARIABLE_MODELO: Record<IdAgente, Variable> = {
+  codex: 'CODEX_MODELO',
+  agy: 'AGY_MODELO',
+  opencode: 'OPENCODE_MODELO',
+  'gemini-cli': 'GEMINI_CLI_MODELO',
+  labcron: 'LABCRON_MODELO',
+};
+const VARIABLES: readonly Variable[] = ['ORQ_PRIORIDAD', 'ORQ_DESACTIVADOS', ...Object.values(VARIABLE_MODELO)];
+const ASIGNACION = new RegExp(
+  `^([ \\t]*(?:export[ \\t]+)?)(${VARIABLES.join('|')})([ \\t]*=[ \\t]*)("(?:\\\\.|[^"\\\\])*"|'[^']*'|[\\w.:/@-]*)([ \\t]+#[^\\r\\n]*|[ \\t]*)$`,
+);
+const MODELO = /^[\w.:/@-]{1,120}$/;
 const ORDEN = / # orq-orden=([\w -]+)$/;
 const FUNCION = /^[ \t]*(?:function[ \t]+[\w.-]+(?:[ \t]*\(\))?|[\w.-]+[ \t]*\(\))[ \t]*(?:\{[ \t]*)?(?:#.*)?$/;
 const FIN_FUNCION = /^[ \t]*}(?=[ \t;]|$)/;
@@ -21,12 +33,21 @@ function esId(id: unknown): id is IdAgente {
   return IDS.some(permitido => permitido === id);
 }
 
+export function esIdAgente(id: unknown): id is IdAgente {
+  return esId(id);
+}
+
 export function validarPrioridad(valor: unknown): Agente[] | null {
   if (!Array.isArray(valor) || valor.length !== IDS.length) return null;
   const agentes: Agente[] = [];
   for (const fila of valor) {
     if (!esId(fila?.id) || typeof fila.activo !== 'boolean' || agentes.some(a => a.id === fila.id)) return null;
-    agentes.push({ id: fila.id, activo: fila.activo });
+    let modelo: string | null | undefined;
+    if (fila.modelo === undefined) modelo = undefined;
+    else if (fila.modelo === null) modelo = null;
+    else if (typeof fila.modelo === 'string' && (fila.modelo === '' || MODELO.test(fila.modelo))) modelo = fila.modelo;
+    else return null;
+    agentes.push(modelo === undefined ? { id: fila.id, activo: fila.activo } : { id: fila.id, activo: fila.activo, modelo });
   }
   return agentes;
 }
@@ -93,6 +114,16 @@ export function leerPrioridad(home: string): Agente[] {
   return [...activos.filter(esId), ...faltantes, ...inactivos.filter(esId)].map(id => ({ id, activo: !inactivos.includes(id) }));
 }
 
+/** Modelo elegido por agente en la config; `null` si no hay línea (se usa el predeterminado). */
+export function leerModelos(home: string): Record<IdAgente, string | null> {
+  const lineas = leerConfig(rutaConfig(home)).replace(/^\xef\xbb\xbf/, '').split(/(\r?\n)/);
+  const guardadas = asignaciones(lineas);
+  const env = parseEnv([...guardadas.values()].map(({ partes }) => partes[0]).join('\n'));
+  const modelos = {} as Record<IdAgente, string | null>;
+  for (const id of IDS) modelos[id] = env[VARIABLE_MODELO[id]]?.trim() || null;
+  return modelos;
+}
+
 export function guardarPrioridad(home: string, agentes: Agente[]): void {
   const archivo = rutaConfig(home);
   const config = leerConfig(archivo);
@@ -105,17 +136,28 @@ export function guardarPrioridad(home: string, agentes: Agente[]): void {
   const orden = agentes.map(a => a.id).join(' ');
   // The two Bash values encode each group's order. A comment retains interleaved positions for the panel.
   const comentarioOrden = orden === [activos, inactivos].filter(Boolean).join(' ') ? '' : ` # orq-orden=${orden}`;
-  const valores = { ORQ_PRIORIDAD: activos, ORQ_DESACTIVADOS: inactivos };
-  const nuevas = [];
+  const valores = new Map<Variable, string>([
+    ['ORQ_PRIORIDAD', activos],
+    ['ORQ_DESACTIVADOS', inactivos],
+  ]);
+  for (const agente of agentes) {
+    if (agente.modelo !== undefined) valores.set(VARIABLE_MODELO[agente.id], agente.modelo ?? '');
+  }
+  const nuevas: string[] = [];
   for (const variable of VARIABLES) {
-    const guardada = guardadas.get(variable);
+    if (!valores.has(variable)) continue;
+    const valor = valores.get(variable)!;
     const esPrioridad = variable === 'ORQ_PRIORIDAD';
+    const esModelo = !esPrioridad && variable !== 'ORQ_DESACTIVADOS';
     const comentario = esPrioridad ? comentarioOrden : '';
+    const guardada = guardadas.get(variable);
     if (guardada) {
       const [, prefijo, , igual, , sufijo] = guardada.partes;
-      lineas[guardada.indice] = `${prefijo}${variable}${igual}"${valores[variable]}"${esPrioridad ? sufijo.replace(ORDEN, '') : sufijo}${comentario}`;
-    } else {
-      nuevas.push(`${variable}="${valores[variable]}"${comentario}`);
+      // Vaciar un modelo comenta la línea para que vuelva a mandar el MODELO_DEF de la skill.
+      if (esModelo && valor === '') lineas[guardada.indice] = `# ${lineas[guardada.indice]}`;
+      else lineas[guardada.indice] = `${prefijo}${variable}${igual}"${valor}"${esPrioridad ? sufijo.replace(ORDEN, '') : sufijo}${comentario}`;
+    } else if (!(esModelo && valor === '')) {
+      nuevas.push(`${variable}="${valor}"${comentario}`);
     }
   }
 

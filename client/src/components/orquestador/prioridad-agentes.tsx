@@ -10,25 +10,60 @@ import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-type Agente = { id: string; activo: boolean }
+type Agente = { id: string; activo: boolean; modelo?: string | null; predeterminado?: string | null }
 type Prioridad = { agentes: Agente[] }
+type Modelos = { modelos: string[]; error?: string }
 const ruta = '/api/labcron/orquestador-prioridad'
+const rutaModelos = (id: string) => `/api/labcron/orquestador-modelos/${encodeURIComponent(id)}`
 const queryKey = ['labcron', 'orquestador-prioridad']
 const NOMBRES = new Map([['labcron', 'Labcron LLM Router']])
+const PREDETERMINADO = '__predeterminado__'
+const OTRO = '__otro__'
 
-function FilaAgente({ agente, indice, total, guardando, mover, activar }: {
+function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarModelo }: {
   agente: Agente
   indice: number
   total: number
   guardando: boolean
   mover: (offset: number) => void
   activar: (activo: boolean) => void
+  cambiarModelo: (modelo: string | null) => void
 }) {
   const { t, locale } = useI18n()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: agente.id, disabled: guardando })
+  const [listaAbierta, setListaAbierta] = useState(false)
+  const [otro, setOtro] = useState(false)
+  const [textoOtro, setTextoOtro] = useState('')
+  const modelos = useQuery({
+    queryKey: ['labcron', 'orquestador-modelos', agente.id],
+    queryFn: ({ signal }) => apiFetch<Modelos>(rutaModelos(agente.id), { signal }),
+    enabled: listaAbierta,
+  })
   const posicion = t('orquestador.priorityPosition', { position: new Intl.NumberFormat(locale).format(indice + 1) })
   const nombre = NOMBRES.get(agente.id) ?? agente.id
+  const opciones = modelos.data?.modelos ?? []
+  const guardado = agente.modelo ?? null
+  const predeterminado = agente.predeterminado ?? null
+  const noAparece = guardado !== null && modelos.data !== undefined && !opciones.includes(guardado)
+  const textoModelo = guardado ?? (predeterminado
+    ? t('orquestador.priorityModelDefault', { model: predeterminado })
+    : t('orquestador.priorityModelDefaultEmpty'))
+  const seleccion = otro ? OTRO : guardado ?? PREDETERMINADO
+
+  function elegir(valor: string) {
+    setListaAbierta(true)
+    if (valor === PREDETERMINADO) {
+      setOtro(false)
+      cambiarModelo(null)
+    } else if (valor === OTRO) {
+      setOtro(true)
+      setTextoOtro(guardado ?? '')
+    } else {
+      setOtro(false)
+      cambiarModelo(valor)
+    }
+  }
 
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -37,13 +72,35 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar }: {
         className="shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing" disabled={guardando}
         aria-label={`${t('models.dragToReorder')} ${nombre}`}><GripVertical /></Button>
       <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{posicion}</span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span className="break-all text-sm font-medium">{nombre}</span>
-        {nombre !== agente.id && <code className="text-xs text-muted-foreground">{agente.id}</code>}
-        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', agente.activo ? 'bg-emerald-500' : 'bg-gray-500')} />
-          {t(agente.activo ? 'common.active' : 'common.inactive')}
-        </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+          <span className="break-all text-sm font-medium">{nombre}</span>
+          {nombre !== agente.id && <code className="text-xs text-muted-foreground">{agente.id}</code>}
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', agente.activo ? 'bg-emerald-500' : 'bg-gray-500')} />
+            {t(agente.activo ? 'common.active' : 'common.inactive')}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span>{t('orquestador.priorityModel', { model: textoModelo })}</span>
+          <select value={seleccion} disabled={guardando} onFocus={() => setListaAbierta(true)}
+            onMouseDown={() => setListaAbierta(true)} onChange={event => elegir(event.target.value)}
+            aria-label={t('orquestador.priorityModelChoose', { name: nombre })}
+            className="max-w-full rounded-md border bg-background px-2 py-1 text-xs text-foreground">
+            <option value={PREDETERMINADO}>{t('orquestador.priorityModelDefaultEmpty')}</option>
+            {guardado !== null && !opciones.includes(guardado) && <option value={guardado}>{guardado}</option>}
+            {opciones.map(modelo => <option key={modelo} value={modelo}>{modelo}</option>)}
+            <option value={OTRO}>{t('orquestador.priorityModelOther')}</option>
+          </select>
+          {otro && (
+            <input type="text" value={textoOtro} maxLength={120} disabled={guardando}
+              onChange={event => { setTextoOtro(event.target.value); cambiarModelo(event.target.value) }}
+              aria-label={t('orquestador.priorityModelOther')}
+              className="w-44 rounded-md border bg-background px-2 py-1 text-xs text-foreground" />
+          )}
+          {noAparece && <span className="text-amber-600">{t('orquestador.priorityModelMissing')}</span>}
+          {modelos.data?.error && <span>{t('orquestador.priorityModelListError')}</span>}
+        </div>
       </div>
       <div className="flex shrink-0">
         <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveUp')} ${nombre}`}
@@ -63,10 +120,13 @@ export function PrioridadAgentes() {
   const consulta = useQuery({ queryKey, queryFn: ({ signal }) => apiFetch<Prioridad>(ruta, { signal }) })
   const guardados = consulta.data?.agentes
   const agentes = borrador ?? guardados ?? []
-  const cambios = borrador?.some((a, i) => a.id !== guardados?.[i]?.id || a.activo !== guardados?.[i]?.activo) ?? false
+  const cambios = borrador?.some((a, i) => a.id !== guardados?.[i]?.id || a.activo !== guardados?.[i]?.activo
+    || (a.modelo ?? null) !== (guardados?.[i]?.modelo ?? null)) ?? false
   const guardar = useMutation({
     onMutate: () => queryClient.cancelQueries({ queryKey }),
-    mutationFn: (agentes: Agente[]) => apiFetch<Prioridad>(ruta, { method: 'PUT', body: JSON.stringify({ agentes }) }),
+    mutationFn: (agentes: Agente[]) => apiFetch<Prioridad>(ruta, {
+      method: 'PUT', body: JSON.stringify({ agentes: agentes.map(({ id, activo, modelo }) => ({ id, activo, modelo })) }),
+    }),
     onSuccess: data => {
       queryClient.setQueryData(queryKey, data)
       setBorrador(null)
@@ -100,7 +160,8 @@ export function PrioridadAgentes() {
               {agentes.map((agente, indice) => (
                 <FilaAgente key={agente.id} agente={agente} indice={indice} total={agentes.length} guardando={guardar.isPending}
                   mover={offset => editar(arrayMove(agentes, indice, indice + offset))}
-                  activar={activo => editar(agentes.map(a => a.id === agente.id ? { ...a, activo } : a))} />
+                  activar={activo => editar(agentes.map(a => a.id === agente.id ? { ...a, activo } : a))}
+                  cambiarModelo={modelo => editar(agentes.map(a => a.id === agente.id ? { ...a, modelo } : a))} />
               ))}
             </ol>
           </SortableContext>
