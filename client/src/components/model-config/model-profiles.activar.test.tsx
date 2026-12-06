@@ -71,7 +71,7 @@ it('shows Activado/Desactivado per profile, activates with POST /active + PUT /r
 
     // With active profile X (id 2) and strategy 'priority', X is Activado, Default is Desactivado.
     await wait(() => {
-      expect(row('Default')?.textContent).toContain('Desactivado')
+      expect(row('Ranking')?.textContent).toContain('Desactivado')
       expect(row('programador')?.textContent).toContain('Activado')
     })
 
@@ -93,12 +93,12 @@ it('shows Activado/Desactivado per profile, activates with POST /active + PUT /r
     click('Desactivar')
     await wait(() => {
       // After deactivation, strategy is 'labcron', so all profiles are Desactivado.
-      expect(row('Default')?.textContent).toContain('Desactivado')
+      expect(row('Ranking')?.textContent).toContain('Desactivado')
       expect(row('programador')?.textContent).toContain('Desactivado')
     })
 
     // Click Activar perfil on Default (id 1): POST /api/profiles/active then PUT /api/fallback/routing in order.
-    click('Default')
+    click('Ranking')
     await wait(() => expect(button('Activar perfil')).toBeDefined())
     click('Activar perfil')
     await wait(() => {
@@ -107,7 +107,7 @@ it('shows Activado/Desactivado per profile, activates with POST /active + PUT /r
       expect(lastTwo[0]).toBe('POST /api/profiles/active {"profileId":1}')
       expect(lastTwo[1]).toBe('PUT /api/fallback/routing {"strategy":"priority"}')
       // Now Default is Activado, programador is Desactivado.
-      expect(row('Default')?.textContent).toContain('Activado')
+      expect(row('Ranking')?.textContent).toContain('Activado')
       expect(row('programador')?.textContent).toContain('Desactivado')
     })
   } finally {

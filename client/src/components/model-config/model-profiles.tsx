@@ -137,7 +137,7 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
               <li key={item.id} className="flex items-center gap-2">
                 <Button type="button" className="flex-1 justify-start" aria-pressed={item.id === profile?.id}
                   variant={item.id === profile?.id ? 'secondary' : 'ghost'} onClick={() => setSelectedId(item.id)}>
-                  {item.name}
+                  {nombreVisiblePerfil(item, t)}
                 </Button>
                 <Badge variant={isActivated(item) ? 'secondary' : 'outline'}>
                   {isActivated(item) ? t('modelConfig.activated') : t('modelConfig.deactivated')}
@@ -178,7 +178,7 @@ function ProfileEditor({ profile, keys, profiles, activated }: {
       await apiFetch('/api/fallback/routing', { method: 'PUT', body: JSON.stringify({ strategy: 'priority' }) })
     },
     onSuccess: () => {
-      toast.success(t('modelConfig.profileActivatedToast', { name: profile.name }))
+      toast.success(t('modelConfig.profileActivatedToast', { name: nombreVisiblePerfil(profile, t) }))
       void queryClient.invalidateQueries({ queryKey: ['profiles', 'active'] })
       void queryClient.invalidateQueries({ queryKey: ['fallback', 'routing'] })
       void queryClient.invalidateQueries({ queryKey: ['fallback', 'chain'] })
