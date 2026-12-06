@@ -43,6 +43,7 @@
     "tools": "Herramientas",
     "download": "Descargar",
     "resume": "Reanudar",
+    "retry": "Reintentar",
     "delete": "Borrar",
     "installed": "Instalado",
     "downloadProgress": "Progreso de descarga de {name}",
@@ -63,7 +64,8 @@
       "descargando": "Descargando…",
       "incompleto": "Incompleto",
       "descargado": "Descargado",
-      "cargado": "Cargado"
+      "cargado": "Cargado",
+      "error": "Error"
     },
     "localOnly": "Solo se puede gestionar desde la PC donde corre Labcron",
     "loading": "Cargando…"

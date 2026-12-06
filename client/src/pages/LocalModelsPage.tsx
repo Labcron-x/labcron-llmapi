@@ -35,9 +35,10 @@ type LocalStatus = {
 
 type LocalModel = {
   id: string
-  estado: 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado'
+  estado: 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado' | 'error'
   progreso: number | null
   vision: boolean
+  error: string | null
 }
 
 type CatalogModel = LocalModel & {
@@ -309,15 +310,17 @@ export default function LocalModelsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-medium">{model.nombre}</h3>
                         <Badge variant="outline" className={fitColors[model.encaja]}>{t(`localModels.fit.${model.encaja}`)}</Badge>
+                        {model.estado === 'error' && <Badge variant="outline">{t('localModels.modelState.error')}</Badge>}
                       </div>
                       <p className="text-muted-foreground">{model.descripcion[locale === 'es' ? 'es' : 'en']}</p>
+                      {model.estado === 'error' && <p role="alert" className="text-destructive wrap-anywhere">{model.error}</p>}
                       <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                         <span>{gb(model.tamanoMb)}</span>
                         {model.vision && <Badge variant="outline">{t('localModels.vision')}</Badge>}
                         {model.herramientas && <Badge variant="outline">{t('localModels.tools')}</Badge>}
                       </div>
                     </div>
-                    {(model.estado === 'no' || model.estado === 'incompleto') && (
+                    {(model.estado === 'no' || model.estado === 'incompleto' || model.estado === 'error') && (
                       <Button
                         size="sm"
                         disabled={downloadDisabled}
@@ -326,7 +329,8 @@ export default function LocalModelsPage() {
                           if (model.encaja !== 'no' || window.confirm(t('localModels.confirmFit'))) download.mutate(model.id)
                         }}
                       >
-                        {t(model.estado === 'incompleto' ? 'localModels.resume' : 'localModels.download')}
+                        {t(model.estado === 'error' ? 'localModels.retry'
+                          : model.estado === 'incompleto' ? 'localModels.resume' : 'localModels.download')}
                       </Button>
                     )}
                     {model.estado === 'descargando' && (
@@ -427,6 +431,19 @@ export default function LocalModelsPage() {
                         <span className="min-w-0 wrap-anywhere font-medium">{model.id}</span>
                         <Badge variant="outline">{t(`localModels.modelState.${model.estado}`)}</Badge>
                         {model.estado === 'descargando' && <Progress value={model.progreso} label={t('localModels.downloadProgress', { name: model.id })} />}
+                        {model.estado === 'error' && (
+                          <>
+                            <p role="alert" className="text-destructive wrap-anywhere">{model.error}</p>
+                            <Button
+                              size="sm"
+                              disabled={downloadDisabled}
+                              aria-describedby={engineReady ? undefined : 'local-model-engine-required'}
+                              onClick={() => download.mutate(model.id)}
+                            >
+                              {t('localModels.retry')}
+                            </Button>
+                          </>
+                        )}
                         {deleteButton(model.id, model.id)}
                       </li>
                     ))}

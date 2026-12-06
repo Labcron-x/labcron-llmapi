@@ -40,6 +40,7 @@ const catalogBase = {
   herramientas: false,
   licencia: 'MIT',
   progreso: null,
+  error: null,
 }
 const installedId = 'sample/models/model + small.gguf'
 const catalog = [
@@ -47,7 +48,7 @@ const catalog = [
   { ...catalogBase, id: 'small', nombre: 'Small model', encaja: 'si', ramMinMb: 4096, estado: 'no' },
   { ...catalogBase, id: installedId, nombre: 'Medium model', encaja: 'justo', ramMinMb: 8192, estado: 'descargado' },
 ]
-const installed = [{ id: installedId, estado: 'cargado', progreso: null, vision: false }]
+const installed = [{ id: installedId, estado: 'cargado', progreso: null, vision: false, error: null }]
 const repo = 'org/example-gguf'
 const remoteId = `${repo}/model.gguf`
 const noEngine = {
@@ -184,6 +185,30 @@ it('downloads a model by ID and asks before resuming one that does not fit', asy
   expect(mocked).toHaveBeenCalledWith('/api/local/modelos', { method: 'POST', body: '{"id":"big"}' })
 })
 
+it('shows a download failure and retries by ID from both model lists', async () => {
+  mockApi()
+  const mockGet = mocked.getMockImplementation()!
+  const failed = { ...installed[0], id: 'small', estado: 'error', error: 'Download interrupted.' }
+  mocked.mockImplementation(async (url, options) => {
+    if (!options?.method && url === '/api/local/catalogo') {
+      return { modelos: catalog.map(model => model.id === failed.id ? { ...model, ...failed } : model) }
+    }
+    if (!options?.method && url === '/api/local/modelos') return { modelos: [failed] }
+    return mockGet(url, options)
+  })
+  await mount()
+
+  for (const name of ['Small model', failed.id]) {
+    const model = row(name)
+    expect([...model.querySelectorAll('[data-slot="badge"]')].map(badge => badge.textContent)).toContain('Error')
+    expect(model.querySelector('[role="alert"]')?.textContent).toBe(failed.error)
+    mocked.mockClear()
+    await click(button('Retry', model))
+    expect(mocked).toHaveBeenCalledWith('/api/local/modelos', { method: 'POST', body: '{"id":"small"}' })
+  }
+  expect(button('Delete', row(failed.id)).disabled).toBe(false)
+})
+
 it('disables downloads and explains how to enable them when the engine is missing', async () => {
   mockApi(noEngine)
   await mount()
@@ -278,5 +303,7 @@ it('includes the local model keys in all 60 locales', () => {
     const dictionary = JSON.parse(readFileSync(path.join(directory, file), 'utf8'))
     expect(dictionary.nav.localModels, file).toEqual(expect.any(String))
     expect(Object.keys(dictionary.localModels).sort(), file).toEqual(Object.keys(en.localModels).sort())
+    expect(dictionary.localModels.modelState.error, file).toBe('Error')
+    expect(dictionary.localModels.retry, file).toBe(file === 'es.json' ? 'Reintentar' : 'Retry')
   }
 })

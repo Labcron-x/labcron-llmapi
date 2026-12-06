@@ -43,6 +43,7 @@
     "tools": "Tool use",
     "download": "Download",
     "resume": "Resume",
+    "retry": "Retry",
     "delete": "Delete",
     "installed": "Installed",
     "downloadProgress": "Download progress for {name}",
@@ -63,7 +64,8 @@
       "descargando": "Downloading…",
       "incompleto": "Incomplete",
       "descargado": "Downloaded",
-      "cargado": "Loaded"
+      "cargado": "Loaded",
+      "error": "Error"
     },
     "localOnly": "You can only manage local models from the PC running Labcron",
     "loading": "Loading…"
