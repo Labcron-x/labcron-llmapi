@@ -213,8 +213,8 @@
     "profileDeactivatedToast": "Perfil desactivado: el enrutamiento volvió a Labcron Auto.",
     "profileActivateError": "No se pudo activar el perfil",
     "profileDeactivateError": "No se pudo desactivar el perfil",
-    "defaultHowTitle": "Cómo funciona el perfil Default",
-    "defaultHowBody": "Se ordena solo, de mayor a menor capacidad, con los modelos de tus proveedores que tienen una key activa (los demás quedan al final). Combina prueba propia (50 %), benchmarks públicos (30 %: LMArena y LiveBench) y fiabilidad real en esta instalación (20 %: éxito y errores 429). Se recalcula cada 6 h y cuando cambian tus keys. Puedes activar o desactivar modelos, pero no moverlos; para un orden propio crea otro perfil.",
+    "defaultHowTitle": "Cómo funciona el perfil Ranking",
+    "defaultHowBody": "Se ordena solo, de mayor a menor capacidad, con los modelos de tus proveedores que tienen una key activa (los demás quedan al final). Combina prueba propia (50 %), benchmarks públicos (30 %: LMArena y LiveBench) y fiabilidad real en esta instalación (20 %: éxitos y fallos reales; quedarse sin cuota no resta). Se recalcula cada 6 h y cuando cambian tus keys. Puedes activar o desactivar modelos, pero no moverlos; para un orden propio crea otro perfil.",
     "capPotente": "Potente",
     "capEquilibrado": "Equilibrado",
     "capLigero": "Ligero",
@@ -223,7 +223,8 @@
     "evaluateWarning": "Usa la cuota gratuita de tus proveedores y puede tardar varios minutos.",
     "evaluateProgress": "Evaluando {hechos} de {total}",
     "evaluateAlreadyRunning": "Ya hay una evaluación en curso.",
-    "evaluateError": "No se pudo iniciar la evaluación"
+    "evaluateError": "No se pudo iniciar la evaluación",
+    "rankingName": "Ranking"
   },
   "nav": {
     "modelConfig": "Perfiles de modelos",

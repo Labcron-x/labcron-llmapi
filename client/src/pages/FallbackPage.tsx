@@ -56,8 +56,6 @@ import { ChainManager } from '@/components/chain-manager'
 
 type PanelRoutingStrategy = RoutingStrategy | 'labcron'
 
-// `tKey` is the i18n suffix under `strategies.*` (label) and `strategies.*Blurb`.
-// It differs from the routing `key` for Manual, whose strategy id is 'priority'.
 const STRATEGIES: { key: PanelRoutingStrategy; tKey: string }[] = [
   { key: 'labcron', tKey: 'labcron' },
   { key: 'priority', tKey: 'manual' },
@@ -145,12 +143,14 @@ export default function FallbackPage() {
     queryFn: () => apiFetch('/api/profiles'),
   })
   // "If no profiles have been loaded yet: 'By profile'"
+  // The Default profile (type: 'default') shows as "Ranking" in the UI
+  // while custom profiles show their actual name.
   const profileList = Array.isArray(profileListData) ? profileListData : undefined
-  const defaultProfileName = profileList?.find(p => p.type === 'default')?.name
+  const defaultProfile = profileList?.find(p => p.type === 'default')
+  const activeProfile = profileList?.find(p => p.id === activeProfileId)
+  const isActiveDefault = defaultProfile && (activeProfileId === null || activeProfileId === defaultProfile.id)
   const byProfileName = !activePending && profileList
-    ? (activeProfileId != null
-        ? profileList.find(p => p.id === activeProfileId)?.name ?? defaultProfileName
-        : defaultProfileName ?? 'Default')
+    ? (isActiveDefault ? t('modelConfig.rankingName') : (activeProfile?.name ?? defaultProfile?.name))
     : undefined
 
   const { data: entries = [], isLoading: entriesLoading } = useQuery<FallbackEntry[]>({

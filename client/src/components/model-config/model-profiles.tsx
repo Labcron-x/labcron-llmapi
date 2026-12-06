@@ -22,6 +22,7 @@ import { ModelPerformance } from './model-performance'
 import { ModelStatus } from './model-status'
 import { ProfileConnection } from './profile-connection'
 import { ProfileOrchestrator } from './profile-orchestrator'
+import { nombreVisiblePerfil } from '@/lib/profile-display-name'
 
 // The Default-own-test evaluation status the panel polls while a pass runs
 // (T66). `actual`/`ultima` are only sent while/after a pass runs.
@@ -136,7 +137,7 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
               <li key={item.id} className="flex items-center gap-2">
                 <Button type="button" className="flex-1 justify-start" aria-pressed={item.id === profile?.id}
                   variant={item.id === profile?.id ? 'secondary' : 'ghost'} onClick={() => setSelectedId(item.id)}>
-                  {item.name}
+                  {nombreVisiblePerfil(item, t)}
                 </Button>
                 <Badge variant={isActivated(item) ? 'secondary' : 'outline'}>
                   {isActivated(item) ? t('modelConfig.activated') : t('modelConfig.deactivated')}
@@ -177,7 +178,7 @@ function ProfileEditor({ profile, keys, profiles, activated }: {
       await apiFetch('/api/fallback/routing', { method: 'PUT', body: JSON.stringify({ strategy: 'priority' }) })
     },
     onSuccess: () => {
-      toast.success(t('modelConfig.profileActivatedToast', { name: profile.name }))
+      toast.success(t('modelConfig.profileActivatedToast', { name: nombreVisiblePerfil(profile, t) }))
       void queryClient.invalidateQueries({ queryKey: ['profiles', 'active'] })
       void queryClient.invalidateQueries({ queryKey: ['fallback', 'routing'] })
       void queryClient.invalidateQueries({ queryKey: ['fallback', 'chain'] })
@@ -309,7 +310,7 @@ function ProfileEditor({ profile, keys, profiles, activated }: {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">{profile.name}</h2>
+            <h2 className="text-base font-semibold">{nombreVisiblePerfil(profile, t)}</h2>
             <div className="flex gap-2">
               {activated ? (
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => deactivate.mutate()}>{t('modelConfig.deactivate')}</Button>

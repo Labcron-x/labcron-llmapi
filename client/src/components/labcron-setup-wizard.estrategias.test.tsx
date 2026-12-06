@@ -61,7 +61,7 @@ async function mount() {
 }
 
 describe('LabcronSetupWizard — T59 estrategia del paso 2', () => {
-  it('lista las 6 estrategias con Labcron Auto primero y "Usar" manda PUT con strategy labcron', async () => {
+  it('lista las 6 estrategias con Labcron Auto primero, "Por perfil (Ranking)" segundo, y "Usar" manda PUT con strategy labcron', async () => {
     let strategy = 'balanced'
     vi.mocked(apiFetch).mockImplementation(async (path: string, options?: RequestInit) => {
       if (path === '/api/fallback/routing') {
@@ -70,18 +70,24 @@ describe('LabcronSetupWizard — T59 estrategia del paso 2', () => {
       }
       if (path === '/api/keys') return []
       if (path === '/api/settings/api-key') return { apiKey: 'sk-test' }
+      if (path === '/api/profiles') return [{ id: 1, name: 'Default', type: 'default' }]
       return {}
     })
 
     await mount()
 
     const texto = container.textContent ?? ''
-    for (const nombre of ['Labcron Auto', 'Smartest', 'Fastest', 'Balanced', 'Most reliable', 'By profile']) {
-      expect(texto).toContain(nombre)
-    }
+    expect(texto).toContain('Labcron Auto')
+    // When the active profile is Default, it shows "By profile (Ranking)" instead of "By profile (Default)"
+    expect(texto).toContain('By profile (Ranking)')
+    expect(texto).toContain('Smartest')
+    expect(texto).toContain('Fastest')
+    expect(texto).toContain('Balanced')
+    expect(texto).toContain('Most reliable')
     expect(texto).toContain('Recommended')
 
     const usar = () => [...container.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Usar')
+    // 6 strategies, but Balanced is already active so only 5 "Usar" buttons
     expect(usar()).toHaveLength(5)
 
     const botonLabcron = usar().find(b => b.closest('div')?.textContent?.includes('Labcron Auto'))
