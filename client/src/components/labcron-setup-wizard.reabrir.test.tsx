@@ -10,7 +10,7 @@ import { LabcronSetupWizard, reabrirAsistente } from './labcron-setup-wizard'
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock('react-router-dom', () => ({
-  Link: (props: { to: string; children?: unknown; className?: string }) => <a href={props.to} className={props.className}>{props.children as any}</a>,
+  Link: (props: { to: string; children?: React.ReactNode; className?: string }) => <a href={props.to} className={props.className}>{props.children}</a>,
 }))
 
 let root: Root
