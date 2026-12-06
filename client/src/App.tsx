@@ -33,6 +33,7 @@ import { ThemeProvider } from '@/theme'
 // Route pages are code-split: each loads on first navigation instead of
 // shipping in the entry chunk. Shell, navbar and auth gate stay eager.
 const KeysPage = lazy(() => import('@/pages/KeysPage'))
+const LocalModelsPage = lazy(() => import('@/pages/LocalModelsPage'))
 const ModelConfigPage = lazy(() => import('@/pages/ModelConfigPage'))
 const PlaygroundPage = lazy(() => import('@/pages/PlaygroundPage'))
 const FallbackPage = lazy(() => import('@/pages/FallbackPage'))
@@ -84,6 +85,7 @@ const navItems = [
   { to: '/models', labelKey: 'nav.models' },
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/keys', labelKey: 'nav.keys' },
+  { to: '/locales', labelKey: 'nav.localModels' },
   { to: '/perfiles-modelos', labelKey: 'nav.modelConfig' },
   { to: '/agents', labelKey: 'nav.agents' },
   // Labcron: sección propia (texto en español, sin clave de i18n).
@@ -291,7 +293,8 @@ function Navbar() {
   const showLocalCredentials = authStatus?.hasLocalPassword !== false
   const { data: premium, licensed, isLoading: premiumLoading, isError: premiumError } = usePremium()
   // Labcron: sin botón 'Actualizar' a Premium para los usuarios (ver navItems).
-  const showUpgrade = false && Boolean(premium) && !licensed && !premiumLoading && !premiumError
+  const showUpgrade = navItems.some(item => item.to === '/premium') &&
+    Boolean(premium) && !licensed && !premiumLoading && !premiumError
 
   return (
     <>
@@ -555,6 +558,7 @@ function App() {
                       <Route path="/models/decision" element={<DecisionPage />} />
                       <Route path="/playground" element={<PlaygroundPage />} />
                       <Route path="/keys" element={<KeysPage />} />
+                      <Route path="/locales" element={<LocalModelsPage />} />
                       <Route path="/perfiles-modelos" element={<ModelConfigPage />} />
                       <Route path="/config-modelos" element={<Navigate to="/perfiles-modelos" replace />} />
                       <Route path="/agents" element={<AgentsPage />} />
