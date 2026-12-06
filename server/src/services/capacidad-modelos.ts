@@ -33,14 +33,58 @@ interface BenchmarksFile {
 
 const BENCHMARKS_PATH = join(dirname(fileURLToPath(import.meta.url)), '../data/benchmarks-modelos.json');
 
-function cargarBenchmarks(): BenchmarkModelo[] {
+/**
+ * Same rules as `normalizar` in server/scripts/actualizar-benchmarks.mjs (the
+ * file's `patron` values come from it): keep both in sync.
+ */
+export function normalizarModelo(nombre: string): string {
+  let n = String(nombre ?? '').toLowerCase();
+  const slash = n.lastIndexOf('/');
+  if (slash !== -1) n = n.slice(slash + 1);
+  n = n.replace(/:(free|\d.*)$/, '');
+  n = n.replace(/_+/g, '-').replace(/ +/g, '-');
+  n = n.replace(/v?(\d+)p(\d+)/g, '$1.$2');
+  const SUFIJOS = ['instruct', 'it', 'chat', 'versatile', 'latest', 'preview', 'exp', 'thinking', 'reasoning', 'v1'];
+  let prev: string;
+  do {
+    prev = n;
+    for (const s of SUFIJOS) {
+      const suf = '-' + s;
+      if (n.endsWith(suf) && n.length > suf.length) n = n.slice(0, -suf.length);
+    }
+    n = n.replace(/-\d{4}-\d{2}-\d{2}$/, '').replace(/-\d{8}$/, '').replace(/-\d{4}$/, '');
+  } while (n !== prev);
+  return n.replace(/^-+|-+$/g, '');
+}
+
+interface BenchmarkNormalizado { patron: string; valor: number }
+
+/** Each source min-max normalised over the whole file, then averaged per model. */
+function cargarBenchmarks(): BenchmarkNormalizado[] {
+  let modelos: BenchmarkModelo[];
   try {
-    const content = readFileSync(BENCHMARKS_PATH, 'utf-8');
-    const data = JSON.parse(content) as BenchmarksFile;
-    return data.modelos ?? [];
+    const data = JSON.parse(readFileSync(BENCHMARKS_PATH, 'utf-8')) as BenchmarksFile;
+    modelos = Array.isArray(data.modelos) ? data.modelos : [];
   } catch {
     return [];
   }
+  const fuentes = ['aa', 'arena', 'livebench'] as const;
+  const rangos = fuentes.map(f => {
+    const vals = modelos.map(m => m[f]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    return vals.length ? { min: Math.min(...vals), max: Math.max(...vals) } : null;
+  });
+  const salida: BenchmarkNormalizado[] = [];
+  for (const m of modelos) {
+    if (typeof m.patron !== 'string' || !m.patron) continue;
+    const partes: number[] = [];
+    fuentes.forEach((f, i) => {
+      const v = m[f], r = rangos[i];
+      if (typeof v !== 'number' || !Number.isFinite(v) || !r) return;
+      partes.push(r.max > r.min ? (v - r.min) / (r.max - r.min) : 1);
+    });
+    if (partes.length) salida.push({ patron: m.patron.toLowerCase(), valor: partes.reduce((s, v) => s + v, 0) / partes.length });
+  }
+  return salida;
 }
 
 /**
@@ -58,25 +102,26 @@ function platformConKeyActiva(db: Db, platform: string): boolean {
   return !!fila;
 }
 
-async function benchmarkScore(modelId: string, benchmarks: BenchmarkModelo[]): Promise<number | null> {
-  const idLower = modelId.toLowerCase();
-  // The file lists patterns most-specific→most-general; the first hit wins
-  // (T64 contract, T63.md).
-  let match: BenchmarkModelo | null = null;
-  for (const modelo of benchmarks) {
-    if (idLower.includes(modelo.patron)) {
-      match = modelo;
-      break;
-    }
+/** `patron` appears in `id` as whole '-'-separated pieces ("gpt-5" in "gpt-5-high", not in "gpt-50"). */
+function contieneEnLimite(id: string, patron: string): boolean {
+  for (let i = id.indexOf(patron); i !== -1; i = id.indexOf(patron, i + 1)) {
+    const antes = i === 0 || id[i - 1] === '-';
+    const fin = i + patron.length;
+    if (antes && (fin === id.length || id[fin] === '-')) return true;
   }
-  if (!match) return null;
+  return false;
+}
 
-  const partes: number[] = [];
-  if (match.aa !== null) partes.push(Math.min(100, Math.max(0, match.aa)) / 100);
-  if (match.arena !== null) partes.push(Math.min(2000, Math.max(0, match.arena)) / 2000);
-  if (match.livebench !== null) partes.push(Math.min(100, Math.max(0, match.livebench)) / 100);
-  if (partes.length === 0) return null;
-  return partes.reduce((s, v) => s + v, 0) / partes.length;
+/** Exact normalised name first; otherwise the longest `patron` contained in it. */
+async function benchmarkScore(modelId: string, benchmarks: BenchmarkNormalizado[]): Promise<number | null> {
+  const id = normalizarModelo(modelId);
+  if (!id) return null;
+  let match: BenchmarkNormalizado | null = null;
+  for (const b of benchmarks) {
+    if (b.patron === id) return b.valor;
+    if (contieneEnLimite(id, b.patron) && (!match || b.patron.length > match.patron.length)) match = b;
+  }
+  return match ? match.valor : null;
 }
 
 async function fiabilidadScore(modelDbId: number): Promise<number | null> {
@@ -311,6 +356,24 @@ export async function ordenarDefaultPorCapacidad(): Promise<void> {
     }
   });
   transaction();
+}
+
+let pendiente: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Debounced re-sort for events that change what the install can route (a key
+ * added, removed, enabled or disabled; a model entering the catalog). Bursts —
+ * an import of 80 keys, a catalog sync — collapse into one pass 5 s later.
+ */
+export function programarOrdenDefault(): void {
+  if (pendiente) clearTimeout(pendiente);
+  pendiente = setTimeout(() => {
+    pendiente = null;
+    void ordenarDefaultPorCapacidad().catch((err) => {
+      console.warn(`[capacity] re-sort after change failed: ${(err as Error)?.message ?? err}`);
+    });
+  }, 5_000);
+  pendiente.unref?.();
 }
 
 /**

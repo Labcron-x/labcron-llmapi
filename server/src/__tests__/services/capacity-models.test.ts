@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
-import { rankingCapacidadDefault, ordenarDefaultPorCapacidad } from '../../services/capacidad-modelos.js';
+import { rankingCapacidadDefault, ordenarDefaultPorCapacidad, normalizarModelo } from '../../services/capacidad-modelos.js';
 
 function defaultProfileId(): number {
   return (getDb().prepare("SELECT id FROM profiles WHERE type = 'default'").get() as { id: number }).id;
@@ -113,11 +113,11 @@ describe('Default capacity order (T64)', () => {
 
   it('computes puntaje from all three sources when present', async () => {
     getDb().exec(`CREATE TABLE evaluaciones_modelos (model_db_id INTEGER, puntaje REAL, fecha TEXT)`);
-    const m = addModel('groq', 'gpt-4o-full', 50, 'Large');
+    const m = addModel('captest', 'llama-3.3-70b-versatile', 50, 'Large');
     setDefaultChain([m]);
-    addKey('groq');
+    addKey('captest');
     getDb().prepare("INSERT INTO evaluaciones_modelos VALUES (?, 0.8, datetime('now'))").run(m);
-    addRequests(m, 'groq', 'gpt-4o-full', 'success', null);
+    addRequests(m, 'captest', 'llama-3.3-70b-versatile', 'success', null);
 
     const { capacidad } = await rankingCapacidadDefault();
     const c = capacidad.get(m)!;
@@ -176,5 +176,30 @@ describe('Default capacity order (T64)', () => {
       capacidad: expect.anything(),
       disponible: expect.anything(),
     }));
+  });
+});
+
+describe('benchmark name matching (T63/T64)', () => {
+  beforeEach(() => {
+    process.env.ENCRYPTION_KEY = '0'.repeat(64);
+    initDb(':memory:');
+  });
+
+  it('normalises provider ids to the base model name', () => {
+    for (const id of ['llama-3.3-70b-versatile', 'meta-llama/llama-3.3-70b-instruct:free', 'accounts/fireworks/models/llama-v3p3-70b-instruct']) {
+      expect(normalizarModelo(id)).toBe('llama-3.3-70b');
+    }
+  });
+
+  it('matches whole name pieces only and finds the same score for every provider alias', async () => {
+    addKey('captest');
+    const a = addModel('captest', 'llama-3.3-70b-versatile', 50, 'Large');
+    const b = addModel('captest', 'meta-llama/llama-3.3-70b-instruct:free', 50, 'Large');
+    const c = addModel('captest', 'gpt-50-imaginario', 50, 'Large');
+    setDefaultChain([a, b, c]);
+    const { capacidad } = await rankingCapacidadDefault();
+    expect(capacidad.get(a)!.fuentes.benchmarks).not.toBeNull();
+    expect(capacidad.get(b)!.fuentes.benchmarks).toBe(capacidad.get(a)!.fuentes.benchmarks);
+    expect(capacidad.get(c)!.fuentes.benchmarks).toBeNull();
   });
 });

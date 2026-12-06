@@ -1,4 +1,5 @@
 import type { Db } from '../db/types.js';
+import { programarOrdenDefault } from './capacidad-modelos.js';
 
 export function getActiveProfileId(db: Db): number | null {
   const setting = db.prepare("SELECT value FROM settings WHERE key = 'active_profile_id'").get() as { value: string } | undefined;
@@ -25,11 +26,15 @@ export function ensureModelInProfiles(db: Db, modelDbId: number): void {
   const maxPriority = db.prepare('SELECT COALESCE(MAX(priority), 0) AS max_priority FROM profile_models WHERE profile_id = ?');
   const insert = db.prepare('INSERT INTO profile_models (profile_id, model_db_id, priority, enabled) VALUES (?, ?, ?, ?)');
 
+  let agregado = false;
   for (const profile of profiles) {
     if (exists.get(profile.id, modelDbId)) continue;
     const max = maxPriority.get(profile.id) as { max_priority: number };
     insert.run(profile.id, modelDbId, max.max_priority + 1, fallback.enabled);
+    agregado = true;
   }
+  // A new model lands at the end of every chain; the Default one re-sorts by capacity.
+  if (agregado) programarOrdenDefault();
 }
 
 export function ensureAllModelsInProfiles(db: Db): void {
