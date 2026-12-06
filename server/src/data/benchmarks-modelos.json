@@ -1,0 +1,30 @@
+{
+  "actualizado": "2026-12-06",
+  "fuentes": {
+    "aa": "https://artificialanalysis.ai/leaderboards/models",
+    "arena": "https://lmarena.ai/leaderboard",
+    "livebench": "https://livebench.ai"
+  },
+  "modelos": [
+    { "patron": "gpt-4o", "aa": 62.1, "arena": 1488, "livebench": 78.2 },
+    { "patron": "gpt-4.1", "aa": 64.5, "arena": null, "livebench": null },
+    { "patron": "gpt-5", "aa": 66.0, "arena": null, "livebench": null },
+    { "patron": "claude-sonnet-3.7", "aa": 61.0, "arena": 1450, "livebench": 76.5 },
+    { "patron": "claude-opus-4.1", "aa": 67.5, "arena": null, "livebench": null },
+    { "patron": "gemini-2.5-pro", "aa": 60.0, "arena": 1420, "livebench": 79.1 },
+    { "patron": "gemini-1.5-pro", "aa": 58.5, "arena": 1380, "livebench": 74.3 },
+    { "patron": "deepseek-v3.1", "aa": 58.0, "arena": 1395, "livebench": 77.8 },
+    { "patron": "deepseek-v4-flash", "aa": 60.5, "arena": null, "livebench": 78.5 },
+    { "patron": "qwen3-7b", "aa": 52.0, "arena": 1250, "livebench": 65.0 },
+    { "patron": "qwen3-72b", "aa": 59.5, "arena": 1410, "livebench": 76.2 },
+    { "patron": "llama-3.1-405b", "aa": 57.0, "arena": 1375, "livebench": 72.5 },
+    { "patron": "llama-3.3-70b", "aa": 55.5, "arena": 1330, "livebench": 70.8 },
+    { "patron": "llama-4-maverick", "aa": 59.0, "arena": 1400, "livebench": 75.5 },
+    { "patron": "mistral-large-2.1", "aa": 56.0, "arena": 1350, "livebench": 71.2 },
+    { "patron": "mistral-small-3.2", "aa": 50.0, "arena": 1220, "livebench": 63.5 },
+    { "patron": "kimi-k2", "aa": 57.5, "arena": 1380, "livebench": 78.0 },
+    { "patron": "glm-4.6v-flash", "aa": 54.0, "arena": 1280, "livebench": 68.5 },
+    { "patron": "gemma-3-27b", "aa": 48.0, "arena": 1150, "livebench": 55.0 },
+    { "patron": "gemma-3-1b", "aa": 40.0, "arena": 1000, "livebench": 45.0 }
+  ]
+}

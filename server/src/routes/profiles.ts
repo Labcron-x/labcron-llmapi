@@ -9,6 +9,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { getDb } from '../db/index.js';
 import { monthlyBudgetScore } from '../lib/budget.js';
+import { ordenarDefaultPorCapacidad, rankingCapacidadDefault } from '../services/capacidad-modelos.js';
 
 export const profilesRouter = Router();
 
@@ -66,14 +67,18 @@ function getId(req: Request): number {
  * Fetches all available profiles. 
  * Sorting order: Default profile first -> Favorited profiles -> Custom sorting order.
  */
-profilesRouter.get('/', (_req: Request, res: Response) => {
+profilesRouter.get('/', (req: Request, res: Response) => {
   const db = getDb();
   const profiles = db.prepare(`
     SELECT id, name, emoji, color, type, is_favorite, sort_order, auto_sort, routing_strategy, layout_config, auto_include_new_models, created_at
     FROM profiles
     ORDER BY (CASE WHEN type = 'default' THEN 1 ELSE 0 END) DESC, is_favorite DESC, sort_order ASC, id ASC
   `).all();
-  res.json(profiles);
+  const profilesWithAuto = profiles.map((p: any) => ({
+    ...p,
+    ...(p.type === 'default' ? { ordenAutomatico: true } : {}),
+  }));
+  res.json(profilesWithAuto);
 });
 
 // GET /api/profiles/active — get the currently active profile id
@@ -109,10 +114,10 @@ profilesRouter.post('/active', (req: Request, res: Response) => {
 });
 
 // GET /api/profiles/:id/models — get profile model order
-profilesRouter.get('/:id/models', (req: Request, res: Response) => {
+profilesRouter.get('/:id/models', async (req: Request, res: Response) => {
   const db = getDb();
   const profileId = getId(req);
-  const profile = db.prepare('SELECT id FROM profiles WHERE id = ?').get(profileId) as any;
+  const profile = db.prepare('SELECT id, type FROM profiles WHERE id = ?').get(profileId) as any;
   if (!profile) {
     res.status(404).json({ error: { message: 'Profile not found' } });
     return;
@@ -130,8 +135,25 @@ profilesRouter.get('/:id/models', (req: Request, res: Response) => {
     ORDER BY pm.priority ASC
   `).all(profileId);
 
-  // Normalize SQLite 0/1 integers to proper booleans for TypeScript client
-  res.json(rows.map((r: any) => ({ ...r, enabled: r.enabled === 1 })));
+  const baseRows = rows.map((r: any) => ({ ...r, enabled: r.enabled === 1 }));
+
+  if (profile.type === 'default') {
+    // Read-only capacity attach: the ranking is recomputed, not written back, so
+    // a GET never reshuffles the chain the periodic pass owns.
+    const { capacidad } = await rankingCapacidadDefault();
+    res.json(baseRows.map((r: any) => ({
+      ...r,
+      capacidad: capacidad.get(r.model_db_id) ?? {
+        puntaje: 0.5,
+        nivel: null,
+        estimado: true,
+        fuentes: { propia: null, benchmarks: null, fiabilidad: null },
+      },
+    })));
+    return;
+  }
+
+  res.json(baseRows);
 });
 
 /**
@@ -265,8 +287,10 @@ profilesRouter.put('/:id', (req: Request, res: Response) => {
     db.prepare(`UPDATE profiles SET ${updates.join(', ')} WHERE id = ?`).run(...values);
   }
 
-  // If auto_sort was updated to a preset, automatically physically sort the models in DB
-  if (parsed.data.auto_sort) {
+  // If auto_sort was updated to a preset, automatically physically sort the models in DB.
+  // The Default profile orders itself by capacity, so a preset auto_sort is ignored
+  // for it (the metadata is kept, the physical sort is left to the capacity pass).
+  if (parsed.data.auto_sort && profile.type !== 'default') {
     sortProfileModels(db, profileId, parsed.data.auto_sort);
   }
 
@@ -284,9 +308,14 @@ const reorderSchema = z.array(z.object({
 profilesRouter.put('/:id/reorder', (req: Request, res: Response) => {
   const db = getDb();
   const profileId = getId(req);
-  const profile = db.prepare('SELECT id FROM profiles WHERE id = ?').get(profileId) as any;
+  const profile = db.prepare('SELECT id, type FROM profiles WHERE id = ?').get(profileId) as any;
   if (!profile) {
     res.status(404).json({ error: { message: 'Profile not found' } });
+    return;
+  }
+
+  if (profile.type === 'default') {
+    res.status(409).json({ error: { message: 'El perfil Default se ordena solo por capacidad' } });
     return;
   }
 
@@ -309,10 +338,10 @@ profilesRouter.put('/:id/reorder', (req: Request, res: Response) => {
 });
 
 // POST /api/profiles/:id/reset — reset a profile to fallback baseline
-profilesRouter.post('/:id/reset', (req: Request, res: Response) => {
+profilesRouter.post('/:id/reset', async (req: Request, res: Response) => {
   const db = getDb();
   const profileId = getId(req);
-  const profile = db.prepare('SELECT id FROM profiles WHERE id = ?').get(profileId) as any;
+  const profile = db.prepare('SELECT id, type FROM profiles WHERE id = ?').get(profileId) as any;
   if (!profile) {
     res.status(404).json({ error: { message: 'Profile not found' } });
     return;
@@ -342,6 +371,13 @@ profilesRouter.post('/:id/reset', (req: Request, res: Response) => {
     `).run(profileId);
   });
   transaction();
+
+  // The Default profile orders itself by capacity, so a reset (baseline copy)
+  // is immediately re-sorted by the periodic pass rather than kept in the
+  // hand order it was just restored from.
+  if (profile.type === 'default') {
+    await ordenarDefaultPorCapacidad();
+  }
 
   const updated = db.prepare('SELECT id, name, emoji, color, type, is_favorite, sort_order, auto_sort, routing_strategy, layout_config, auto_include_new_models, created_at FROM profiles WHERE id = ?').get(profileId);
   res.json(updated);
@@ -425,12 +461,17 @@ function sortProfileModels(db: any, profileId: number, preset: string) {
   transaction();
 }
 
-profilesRouter.post('/:id/sort/:preset', (req: Request, res: Response) => {
+profilesRouter.post('/:id/sort/:preset', async (req: Request, res: Response) => {
   const db = getDb();
   const profileId = getId(req);
-  const profile = db.prepare('SELECT id FROM profiles WHERE id = ?').get(profileId) as any;
+  const profile = db.prepare('SELECT id, type FROM profiles WHERE id = ?').get(profileId) as any;
   if (!profile) {
     res.status(404).json({ error: { message: 'Profile not found' } });
+    return;
+  }
+
+  if (profile.type === 'default') {
+    res.status(409).json({ error: { message: 'El perfil Default se ordena solo por capacidad' } });
     return;
   }
 

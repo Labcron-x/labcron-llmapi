@@ -726,3 +726,16 @@ export interface ModelTestResult {
   latencyMs: number;
   error?: string;
 }
+
+export interface CapacidadFuentes {
+  propia: number | null;
+  benchmarks: number | null;
+  fiabilidad: number | null;
+}
+
+export interface CapacidadModelo {
+  puntaje: number;
+  nivel: 'potente' | 'equilibrado' | 'ligero' | null;
+  estimado: boolean;
+  fuentes: CapacidadFuentes;
+}

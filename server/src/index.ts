@@ -24,6 +24,7 @@ import { cleanupExpiredCooldowns } from './services/ratelimit.js';
 import { loadCacheFromDb } from './services/cache.js';
 import { installGracefulShutdown } from './lib/graceful-shutdown.js';
 import { cerrarMotorLocal } from './services/motor-local.js';
+import { ordenarDefaultPorCapacidad, startCapacityScheduler } from './services/capacidad-modelos.js';
 
 // Before any other statement runs, so no provider key can reach stdout — users
 // paste server output into bug reports. Module scope, not inside main(), so it
@@ -48,6 +49,14 @@ async function main() {
   }
   initDb(config.dbPath ?? undefined);
   applyDeclarativeConfigFromEnv();
+
+  // After the migrations have seeded the Default profile, order it by
+  // capacity instead of the hand order it was seeded with. Best-effort: a
+  // failure here (no Default profile, catalog not yet populated) must not stop
+  // boot — the periodic pass and the dashboard's read recompute it on demand.
+  await ordenarDefaultPorCapacidad().catch((err) => {
+    console.warn(`[capacity] startup re-sort failed: ${(err as Error)?.message ?? err}`);
+  });
   // After initDb: the unknown-model half of this check reads the catalog.
   warnOnRoutingOverrideDrift();
 
@@ -91,6 +100,7 @@ async function main() {
     startBackupScheduler(scheduler);
     startCustomModelSync(getDb(), scheduler);
     startBuiltinModelDiscovery(getDb(), scheduler);
+    startCapacityScheduler(scheduler);
 
     // Post-sleep recovery: while the host was suspended (laptop lid, VM
     // pause) timers and keep-alive sockets froze, so the first requests after

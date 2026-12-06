@@ -19,6 +19,7 @@ import { overriddenFieldNames } from '../services/model-state.js';
 import { parseModelScope, scopeAllows } from '../lib/model-scope.js';
 import { getQuotaOutlook } from '../services/quota-outlook.js';
 import { getDecisionRoutingStatus, setDecisionRoutingSettings } from '../services/routing-decision.js';
+import { ordenarDefaultPorCapacidad } from '../services/capacidad-modelos.js';
 
 export const fallbackRouter = Router();
 
@@ -373,7 +374,7 @@ function knownModelIds(db: ReturnType<typeof getDb>): Set<number> {
 }
 
 // Update fallback chain (full replace)
-fallbackRouter.put('/', (req: Request, res: Response) => {
+fallbackRouter.put('/', async (req: Request, res: Response) => {
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { message: parsed.error.issues.map(e => e.message).join(', ') } });
@@ -396,6 +397,17 @@ fallbackRouter.put('/', (req: Request, res: Response) => {
     }
     activeProfileId = requested;
   }
+
+  // The Default profile orders itself by capacity. Only an EXPLICIT
+  // ?profile= pointing at it is intercepted: such a save applies just the
+  // enabled switches and re-sorts the chain by capacity (the manual order the
+  // request carried is ignored, and the response reflects the automatic
+  // order). A plain save to the active chain — which may itself be the
+  // Default profile, exactly as the existing routing/sort tests assume —
+  // keeps its manual ordering so it does not change behaviour.
+  const explicitDefaultProfile = requestedRaw !== undefined && activeProfileId != null
+    ? Boolean(db.prepare("SELECT 1 FROM profiles WHERE id = ? AND type = 'default'").get(activeProfileId))
+    : false;
 
   // Writing to the active chain UPSERTS: the row may not be in the chain yet,
   // which is the normal state of every model in a hand-built one. The old
@@ -425,6 +437,10 @@ fallbackRouter.put('/', (req: Request, res: Response) => {
         });
       })();
   writeAll();
+
+  if (explicitDefaultProfile) {
+    await ordenarDefaultPorCapacidad();
+  }
 
   res.json({ success: true });
 });
