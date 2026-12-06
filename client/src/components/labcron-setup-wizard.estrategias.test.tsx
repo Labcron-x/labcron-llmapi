@@ -76,7 +76,7 @@ describe('LabcronSetupWizard — T59 estrategia del paso 2', () => {
     await mount()
 
     const texto = container.textContent ?? ''
-    for (const nombre of ['Labcron Auto', 'Smartest', 'Fastest', 'Balanced', 'Most reliable', 'Manual']) {
+    for (const nombre of ['Labcron Auto', 'Smartest', 'Fastest', 'Balanced', 'Most reliable', 'By profile']) {
       expect(texto).toContain(nombre)
     }
     expect(texto).toContain('Recommended')

@@ -53,7 +53,7 @@ it('refreshes the active profile, both orchestrators and the last response every
     replies.set('/api/labcron/orquestador-perfil/codex', { perfilId: 2 })
     replies.set('/api/model-config/last-response', { lastResponse: { platform: 'custom', keyLabel: 'Relay', modelId: 'served-model', createdAt } })
     await tick(10_000)
-    expect(row('Router profile').textContent).toMatch(/Active with writer.*Manual/)
+    expect(row('Router profile').textContent).toMatch(/Active with writer.*By profile/)
     expect(row('Claude orchestrator').textContent).toContain('Off')
     expect(row('Codex orchestrator').textContent).toContain('Active with writer')
     expect(row('Last model to respond').textContent).toContain('Relay · served-model · 10 seconds ago')

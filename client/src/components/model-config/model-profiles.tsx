@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
+import { toast } from '@/lib/toast'
 import { memberProviderLabel, type FallbackEntry } from '@/lib/routing'
 import { cn } from '@/lib/utils'
 import type { ApiKey } from '../../../../shared/types'
@@ -56,6 +57,20 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
     queryKey: ['profiles'],
     queryFn: () => apiFetch<Chain[]>('/api/profiles'),
   })
+  const active = useQuery({
+    queryKey: ['profiles', 'active'],
+    queryFn: () => apiFetch<{ activeProfileId: number | null }>('/api/profiles/active'),
+  })
+  const routing = useQuery({
+    queryKey: ['fallback', 'routing'],
+    queryFn: () => apiFetch<{ strategy: string }>('/api/fallback/routing'),
+  })
+  // With no active profile set, the Default profile is the one in use.
+  const defaultId = profiles.data?.find(item => item.type === 'default')?.id
+  const activeId = active.isPending || active.isError
+    ? null
+    : (active.data?.activeProfileId ?? defaultId ?? null)
+  const isActivated = (item: Chain) => activeId === item.id && routing.data?.strategy === 'priority'
   const create = useMutation({
     mutationFn: (name: string) => apiFetch<Chain>('/api/profiles', {
       method: 'POST', body: JSON.stringify({ name, empty: true }),
@@ -107,23 +122,31 @@ function ProfileSettings({ keys }: { keys: ApiKey[] | undefined }) {
           )}
           <ul className="space-y-1">
             {profiles.data?.map(item => (
-              <li key={item.id}>
-                <Button type="button" className="w-full justify-start" aria-pressed={item.id === profile?.id}
+              <li key={item.id} className="flex items-center gap-2">
+                <Button type="button" className="flex-1 justify-start" aria-pressed={item.id === profile?.id}
                   variant={item.id === profile?.id ? 'secondary' : 'ghost'} onClick={() => setSelectedId(item.id)}>
                   {item.name}
                 </Button>
+                <Badge variant={isActivated(item) ? 'secondary' : 'outline'}>
+                  {isActivated(item) ? t('modelConfig.activated') : t('modelConfig.deactivated')}
+                </Badge>
               </li>
             ))}
           </ul>
         </CardContent>
       </Card>
-      {profile && <ProfileEditor key={profile.id} profile={profile} keys={keys} profiles={profiles} />}
+      {profile && <ProfileEditor key={profile.id} profile={profile} keys={keys} profiles={profiles} activated={isActivated(profile)} />}
     </div>
     </>
   )
 }
 
-function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiKey[] | undefined; profiles: { data: Chain[] | undefined } }) {
+function ProfileEditor({ profile, keys, profiles, activated }: {
+  profile: Chain
+  keys: ApiKey[] | undefined
+  profiles: { data: Chain[] | undefined }
+  activated: boolean
+}) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [newName, setNewName] = useState<string | null>(null)
@@ -136,6 +159,30 @@ function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiK
   const fallbackUrl = `/api/fallback?profile=${profile.id}`
   const chainKey = ['fallback', 'chain', profile.id]
   const chain = useQuery({ queryKey: chainKey, queryFn: () => apiFetch<FallbackEntry[]>(fallbackUrl) })
+  const activate = useMutation({
+    meta: { silenceToast: true },
+    mutationFn: async () => {
+      await apiFetch('/api/profiles/active', { method: 'POST', body: JSON.stringify({ profileId: profile.id }) })
+      await apiFetch('/api/fallback/routing', { method: 'PUT', body: JSON.stringify({ strategy: 'priority' }) })
+    },
+    onSuccess: () => {
+      toast.success(t('modelConfig.profileActivatedToast', { name: profile.name }))
+      void queryClient.invalidateQueries({ queryKey: ['profiles', 'active'] })
+      void queryClient.invalidateQueries({ queryKey: ['fallback', 'routing'] })
+      void queryClient.invalidateQueries({ queryKey: ['fallback', 'chain'] })
+    },
+    onError: (error: Error) => toast.error(`${t('modelConfig.profileActivateError')}: ${error.message}`),
+  })
+  const deactivate = useMutation({
+    meta: { silenceToast: true },
+    mutationFn: () => apiFetch('/api/fallback/routing', { method: 'PUT', body: JSON.stringify({ strategy: 'labcron' }) }),
+    onSuccess: () => {
+      toast.success(t('modelConfig.profileDeactivatedToast'))
+      void queryClient.invalidateQueries({ queryKey: ['fallback', 'routing'] })
+      void queryClient.invalidateQueries({ queryKey: ['fallback', 'chain'] })
+    },
+    onError: (error: Error) => toast.error(`${t('modelConfig.profileDeactivateError')}: ${error.message}`),
+  })
   const edit = useMutation({
     mutationFn: (changes: { name: string } | { routing_strategy: 'priority' }) => apiFetch<Chain>(`/api/profiles/${profile.id}`, {
       method: 'PUT', body: JSON.stringify(changes),
@@ -186,8 +233,9 @@ function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiK
     },
   })
 
-  const busy = save.isPending || edit.isPending || remove.isPending
+  const busy = save.isPending || edit.isPending || remove.isPending || activate.isPending || deactivate.isPending
   const canEditName = profile.type === 'custom'
+  const isDefault = profile.type === 'default'
   const term = search.trim().toLowerCase()
   const unselected = available.filter(row => !selected.includes(row.modelDbId) &&
     `${row.displayName} ${row.modelId} ${memberProviderLabel(row, available)}`.toLowerCase().includes(term))
@@ -200,7 +248,7 @@ function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiK
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
-    if (busy || !over || active.id === over.id) return
+    if (busy || isDefault || !over || active.id === over.id) return
     const from = selected.findIndex(id => id === active.id)
     const to = selected.findIndex(id => id === over.id)
     if (from >= 0 && to >= 0) move(from, to - from)
@@ -212,13 +260,20 @@ function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiK
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold">{profile.name}</h2>
-            {canEditName && newName === null && (
-              <div className="flex gap-1">
-                <Button type="button" variant="ghost" size="sm" disabled={busy}
-                  onClick={() => setNewName(profile.name)}>{t('playgroundSessions.rename')}</Button>
-                <ConfirmButton size="sm" disabled={busy} onConfirm={() => remove.mutate()}>{t('common.delete')}</ConfirmButton>
-              </div>
-            )}
+            <div className="flex gap-2">
+              {activated ? (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => deactivate.mutate()}>{t('modelConfig.deactivate')}</Button>
+              ) : (
+                <Button size="sm" disabled={busy} onClick={() => activate.mutate()}>{t('modelConfig.activate')}</Button>
+              )}
+              {canEditName && newName === null && (
+                <div className="flex gap-1">
+                  <Button type="button" variant="ghost" size="sm" disabled={busy}
+                    onClick={() => setNewName(profile.name)}>{t('playgroundSessions.rename')}</Button>
+                  <ConfirmButton size="sm" disabled={busy} onConfirm={() => remove.mutate()}>{t('common.delete')}</ConfirmButton>
+                </div>
+              )}
+            </div>
           </div>
           {newName !== null && (
             <form className="flex flex-wrap gap-2" onSubmit={event => {
@@ -233,6 +288,12 @@ function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiK
           )}
         </CardHeader>
         <CardContent className="space-y-3">
+          {isDefault && (
+            <div className="rounded-lg border bg-muted/50 p-3 text-xs text-muted-foreground space-y-2">
+              <p className="font-medium text-foreground">{t('modelConfig.defaultHowTitle')}</p>
+              <p>{t('modelConfig.defaultHowBody')}</p>
+            </div>
+          )}
           {chain.isPending && <p role="status">{t('common.loading')}</p>}
           {chain.isError && (
             <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
@@ -253,7 +314,8 @@ function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiK
                       return (
                         <ProfileModelRow key={row.modelDbId} row={row} provider={memberProviderLabel(row, available)}
                           index={index} count={selected.length} busy={busy} onMove={offset => move(index, offset)}
-                          onToggle={checked => setDraft(checked ? [...selected, row.modelDbId] : selected.filter(id => id !== row.modelDbId))} />
+                          onToggle={checked => setDraft(checked ? [...selected, row.modelDbId] : selected.filter(id => id !== row.modelDbId))}
+                          readOnly={isDefault} />
                       )
                     })}
                   </ul>
@@ -284,7 +346,7 @@ function ProfileEditor({ profile, keys, profiles }: { profile: Chain; keys: ApiK
   )
 }
 
-function ProfileModelRow({ row, provider, index, count, busy, onMove, onToggle }: {
+function ProfileModelRow({ row, provider, index, count, busy, onMove, onToggle, readOnly }: {
   row: FallbackEntry
   provider: string
   index: number
@@ -292,12 +354,19 @@ function ProfileModelRow({ row, provider, index, count, busy, onMove, onToggle }
   busy: boolean
   onMove: (offset: number) => void
   onToggle: (checked: boolean) => void
+  readOnly?: boolean
 }) {
   const { t } = useI18n()
   const selected = index >= 0
-  const canDrag = selected && count > 1 && !busy
+  const canDrag = selected && count > 1 && !busy && !readOnly
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, activeIndex } =
     useSortable({ id: row.modelDbId, disabled: { draggable: !canDrag, droppable: !canDrag } })
+
+  // Capacidad label for Default profile (T64, optional)
+  const capacidad = (row as FallbackEntry & {
+    capacidad?: { puntaje: number; nivel: 'potente' | 'equilibrado' | 'ligero'; estimado?: boolean }
+  }).capacidad
+  const NIVEL_LABELS: Record<string, string> = { potente: 'capPotente', equilibrado: 'capEquilibrado', ligero: 'capLigero' }
 
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -313,8 +382,13 @@ function ProfileModelRow({ row, provider, index, count, busy, onMove, onToggle }
           {row.displayName} <span className="text-xs text-muted-foreground">· {provider}</span>
         </span>
       </label>
+      {capacidad && (
+        <Badge variant="secondary" className="shrink-0">
+          {t(`modelConfig.${NIVEL_LABELS[capacidad.nivel] ?? 'capEquilibrado'}`)} · {Math.round(capacidad.puntaje * 100)} %{capacidad.estimado ? ` ${t('modelConfig.capEstimated')}` : ''}
+        </Badge>
+      )}
       {index === 0 && <Badge variant="secondary">{t('modelConfig.primary')}</Badge>}
-      {selected && (
+      {selected && !readOnly && (
         <div className="flex shrink-0">
           <Button {...attributes} {...listeners} ref={setActivatorNodeRef} type="button" variant="ghost" size="icon-xs"
             className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing" disabled={!canDrag}
