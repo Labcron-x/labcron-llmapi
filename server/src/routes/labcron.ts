@@ -386,8 +386,17 @@ labcronRouter.post('/iniciar-orquestador', async (req: Request, res: Response) =
       res.status(400).json({ error: { message: 'Una consulta nueva no se puede retomar.' } });
       return;
     }
+    const codex = modo === 'codex' || modo === 'codex-api';
+    const ruta = rutaPerfil(req, codex ? 'codex' : 'claude');
+    const key = leerKeyCodex(home);
+    if (modo === 'codex-api' && !key) {
+      res.status(400).json({ error: { message: 'Configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config.' } });
+      return;
+    }
     const c = carpetaConsultas(home);
-    try { abrirTerminal(modo, false, c, home, true); } catch {
+    try {
+      await abrirTerminal(modo, false, c, home, true, ruta ? undefined : key, undefined, ruta);
+    } catch {
       res.status(500).json({ error: { message: 'No pude abrir la terminal del orquestador.' } });
       return;
     }

@@ -17,6 +17,9 @@ vi.mock('node:child_process', async (original) => ({
 }));
 
 const prompt = 'orquestar-agentes Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
+const promptCodex = 'orquestar-codex Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
+const promptConsulta = 'orquestar-agentes';
+const promptConsultaCodex = 'orquestar-codex';
 const keyFalsa = 'sk-fixture-orquestador-t10';
 let home: string;
 let cwd: string;
@@ -298,24 +301,42 @@ describe('rutas del orquestador', () => {
     expect(armar('claude', true).args).toEqual(['-e', 'claude', '--continue', '/' + prompt]);
     expect(armar('labcron').args).toEqual(['-e', 'claude-labcron', '/' + prompt]);
     expect(armar('labcron', true).args).toEqual(['-e', 'claude-labcron', '--continue', '/' + prompt]);
-    expect(armar('codex').args).toEqual(['-e', 'codex', '$' + prompt]);
+    expect(armar('codex').args).toEqual(['-e', 'codex', '$' + promptCodex]);
     expect(armar('codex', true).args).toEqual(['-e', 'codex', 'resume', '--last']);
     const api = armar('codex-api').args;
     expect(api.slice(0, 3)).toEqual(['-e', 'codex', '--no-daemon']);
     expect(api).toContain('model_provider=orq_openai_api');
     expect(api).toContain('model_providers.orq_openai_api.base_url=https://api.openai.com/v1');
     expect(api).toContain('model_providers.orq_openai_api.env_key=ORQ_OPENAI_API_KEY');
-    expect(api.at(-1)).toBe('$' + prompt);
+    expect(api.at(-1)).toBe('$' + promptCodex);
     expect(armar('codex-api', true).args.slice(-2)).toEqual(['resume', '--last']);
-    expect(armar('codex', false, 'win32').args.at(-1)).toBe(`codex "$${prompt}"`);
+    expect(armar('codex', false, 'win32').args.at(-1)).toBe(`codex "$${promptCodex}"`);
     expect(armar('labcron', true, 'win32').args.at(-1)).toBe(`claude-labcron --continue "/${prompt}"`);
     expect(armar('codex-api', false, 'darwin').args[1]).toContain('ORQ_OPENAI_API_KEY=');
   });
 
-  it('construye comando para consulta nueva con el skill', () => {
-    expect(comandoTerminal('claude', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude', '/' + prompt] });
-    expect(comandoTerminal('labcron', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude-labcron', '/' + prompt] });
-    expect(comandoTerminal('codex', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'codex', '$' + prompt] });
+  it('construye comando para consulta nueva con el skill (sin tarea)', () => {
+    expect(comandoTerminal('claude', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude', '/' + promptConsulta] });
+    expect(comandoTerminal('labcron', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'claude-labcron', '/' + promptConsulta] });
+    expect(comandoTerminal('codex', false, cwd, home, true, 'linux')).toEqual({ file: 'x-terminal-emulator', args: ['-e', 'codex', '$' + promptConsultaCodex] });
+  });
+
+  it('construye comandos para consulta y proyecto en win32/darwin/linux con claude y codex', () => {
+    const proyectoCmd = (modo: Parameters<typeof comandoTerminal>[0], plataforma: NodeJS.Platform) =>
+      comandoTerminal(modo, false, cwd, home, false, plataforma);
+    const consultaCmd = (modo: Parameters<typeof comandoTerminal>[0], plataforma: NodeJS.Platform) =>
+      comandoTerminal(modo, false, cwd, home, true, plataforma);
+
+    for (const plataforma of ['linux', 'darwin', 'win32'] as const) {
+      for (const modo of ['claude', 'labcron', 'codex', 'codex-api'] as const) {
+        const proyectos = proyectoCmd(modo, plataforma);
+        const consultas = consultaCmd(modo, plataforma);
+        expect(proyectos.args).toBeDefined();
+        expect(consultas.args).toBeDefined();
+        expect(consultas.args).not.toContain('--continue');
+        expect(consultas.args).not.toContain('resume');
+      }
+    }
   });
 
   it('devuelve motivos si faltan lecturas y toma el último evento con límites del rollout más reciente', async () => {
@@ -440,7 +461,16 @@ describe('rutas del orquestador', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
     const [, args] = vi.mocked(spawn).mock.calls[vi.mocked(spawn).mock.calls.length - 1]!;
-    expect(args.join(' ')).toContain('/' + prompt);
+    expect(args.join(' ')).toContain('/' + promptConsulta);
+  });
+
+  it('consultas con codex: true usa $orquestar-codex', async () => {
+    const c = path.join(home, '.labcron', 'consultas');
+    fs.mkdirSync(c, { recursive: true });
+    const res = await iniciar({ modo: 'codex', consulta: true });
+    expect(res.status).toBe(200);
+    const [, args] = vi.mocked(spawn).mock.calls[vi.mocked(spawn).mock.calls.length - 1]!;
+    expect(args.join(' ')).toContain('$' + promptConsultaCodex);
   });
 
   it('consulta: true con continuar: true devuelve 400', async () => {
@@ -461,6 +491,14 @@ describe('rutas del orquestador', () => {
     const res = await iniciar({ modo: 'codex', consulta: true });
     expect(res.status).toBe(200);
     const [, args] = vi.mocked(spawn).mock.calls[vi.mocked(spawn).mock.calls.length - 1]!;
-    expect(args.join(' ')).toContain('$' + prompt);
+    expect(args.join(' ')).toContain('$' + promptConsultaCodex);
+  });
+
+  it('codex-api sin key devuelve 400 en consulta', async () => {
+    const c = path.join(home, '.labcron', 'consultas');
+    fs.mkdirSync(c, { recursive: true });
+    const res = await iniciar({ modo: 'codex-api', consulta: true });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { message: 'Configura ORQ_OPENAI_API_KEY en ~/.config/orquestar-agentes/config.' } });
   });
 });

@@ -93,7 +93,7 @@ it('abre orq-code (Codex) en la única carpeta con modo codex', async () => {
 
   const llamada = mocked.mock.calls.find(([ruta]) => ruta === '/api/labcron/iniciar-orquestador')
   expect(JSON.parse(String(llamada?.[1]?.body))).toEqual({
-    modo: 'codex', cwd: 'C:\\Users\\cliente\\proyectos\\tienda', continuar: false, consulta: true,
+    modo: 'codex', cwd: 'C:\\Users\\cliente\\proyectos\\tienda', continuar: false,
   })
 })
 
@@ -116,7 +116,7 @@ it('abre una consulta nueva sin proyecto con consulta: true', async () => {
 
   const llamada = mocked.mock.calls.find(([ruta]) => ruta === '/api/labcron/iniciar-orquestador')
   expect(JSON.parse(String(llamada?.[1]?.body))).toEqual({
-    modo: 'claude', cwd: '', continuar: false, consulta: true,
+    modo: 'claude', consulta: true,
   })
 })
 

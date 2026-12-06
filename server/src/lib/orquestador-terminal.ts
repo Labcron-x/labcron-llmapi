@@ -1,11 +1,11 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { parseEnv } from 'node:util';
 
 const comandos = { claude: 'claude', labcron: 'claude-labcron', codex: 'codex', 'codex-api': 'codex' } as const;
 const instruccion = 'orquestar-agentes Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
+const instruccionCodex = 'orquestar-codex Lee docs/agentes/ESTADO.md y continúa con el siguiente paso.';
 const variableKey = 'ORQ_OPENAI_API_KEY';
 const rutaConfig = (home: string) => path.join(home, '.config', 'orquestar-agentes', 'config');
 const opcionesProveedorCodex = (id: string, nombre: string, url: string, clave: string) => [
@@ -39,6 +39,7 @@ export function carpetaConsultas(home: string): string {
 
 export function carpetasOrquestador(home: string, sesiones: { cwd: string }[]): string[] {
   const raiz = path.join(home, 'proyectos');
+  const consultas = path.resolve(carpetaConsultas(home));
   let proyectos: string[] = [];
   try { proyectos = fs.readdirSync(raiz).map(nombre => path.join(raiz, nombre)); } catch { /* Carpeta opcional. */ }
   const carpetas = new Map<string, string>();
@@ -47,7 +48,7 @@ export function carpetasOrquestador(home: string, sesiones: { cwd: string }[]): 
     if (!path.isAbsolute(cwd)) continue;
     try {
       const real = fs.realpathSync(cwd);
-      if (fs.statSync(real).isDirectory() && !carpetas.has(real)) carpetas.set(real, cwd);
+      if (fs.statSync(real).isDirectory() && !carpetas.has(real) && real !== consultas) carpetas.set(real, cwd);
     } catch { /* Carpeta eliminada o inaccesible. */ }
   }
   return [...carpetas.values()];
@@ -72,9 +73,9 @@ export function comandoTerminal(
     : modo === 'codex-api' ? opcionesApi : [];
   const args = codex
     ? [...opcionesCodex, ...(ruta?.seguir ? ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'] : []),
-      ...(esConsulta ? ['$' + instruccion] : (continuar ? ['resume', sesion ?? '--last'] : ['$' + instruccion]))]
+      ...(esConsulta ? ['$' + 'orquestar-codex'] : (continuar ? ['resume', sesion ?? '--last'] : ['$' + instruccionCodex]))]
     : [...(ruta ? ['--model', ruta.modelo] : []),
-      ...(esConsulta ? ['/' + instruccion] : (sesion ? ['--resume', sesion] : [...(continuar ? ['--continue'] : []), '/' + instruccion]))];
+      ...(esConsulta ? ['/' + 'orquestar-agentes'] : (sesion ? ['--resume', sesion] : [...(continuar ? ['--continue'] : []), '/' + instruccion]))];
   const cmd = ruta && modo === 'labcron' ? 'claude' : comandos[modo];
   if (plataforma === 'win32') {
     const linea = [cmd, ...args.map(arg => arg.includes(' ') ? '"' + arg + '"' : arg)].join(' ');
