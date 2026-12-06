@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { getDb } from '../db/index.js';
 import { monthlyBudgetScore } from '../lib/budget.js';
 import { ordenarDefaultPorCapacidad, rankingCapacidadDefault } from '../services/capacidad-modelos.js';
+import { iniciarEvaluacion, obtenerEstadoEvaluacion } from '../services/evaluacion-modelos.js';
 
 export const profilesRouter = Router();
 
@@ -111,6 +112,36 @@ profilesRouter.post('/active', (req: Request, res: Response) => {
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `).run(String(profileId));
   res.json({ activeProfileId: Number(profileId) });
+});
+
+// T66: run the own-test capacity evaluation of the Default profile's models.
+// The two `default` segments are literal, so they never collide with the
+// `/:id/...` routes above.
+// POST /api/profiles/default/evaluar { forzar?: boolean } → 202, or 409 when a
+// pass is already running.
+profilesRouter.post('/default/evaluar', (req: Request, res: Response) => {
+  const forzar = (req.body as { forzar?: unknown } | undefined)?.forzar === true;
+  const started = iniciarEvaluacion(forzar);
+  if (!started) {
+    res.status(409).json({ error: { message: 'Ya hay una evaluación de modelos en curso' } });
+    return;
+  }
+  res.status(202).json({ aceptado: true });
+});
+
+// GET /api/profiles/default/evaluacion → { corriendo, total, hechos, actual?,
+// errores: string[], ultima? }
+profilesRouter.get('/default/evaluacion', (_req: Request, res: Response) => {
+  const estado = obtenerEstadoEvaluacion();
+  const respuesta: Record<string, unknown> = {
+    corriendo: estado.corriendo,
+    total: estado.total,
+    hechos: estado.hechos,
+    errores: estado.errores,
+  };
+  if (estado.actual !== null) respuesta.actual = estado.actual;
+  if (estado.ultima !== null) respuesta.ultima = estado.ultima;
+  res.json(respuesta);
 });
 
 // GET /api/profiles/:id/models — get profile model order
