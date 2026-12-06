@@ -83,10 +83,10 @@ const navItems = [
   // Labcron: lanzador que abre el ícono del instalador de Windows.
   { to: '/inicio', labelKey: 'nav.inicio', label: 'Arranque' },
   { to: '/models', labelKey: 'nav.models' },
-  { to: '/playground', labelKey: 'nav.playground' },
   { to: '/keys', labelKey: 'nav.keys' },
   { to: '/locales', labelKey: 'nav.localModels' },
   { to: '/perfiles-modelos', labelKey: 'nav.modelConfig' },
+  { to: '/playground', labelKey: 'nav.playground' },
   { to: '/agents', labelKey: 'nav.agents' },
   // Labcron: sección propia (texto en español, sin clave de i18n).
   { to: '/orquestador', labelKey: 'nav.orquestador', label: 'Orquestador' },
