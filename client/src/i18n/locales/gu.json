@@ -1652,7 +1652,7 @@
     "exampleTitle": "ઉદાહરણ વિનંતી"
   },
   "inicio": {
-    "title": "Home",
+    "title": "Startup",
     "description": "Open Claude or Codex in your project and check what is missing for everything to work.",
     "router": {
       "title": "Labcron LLM router",

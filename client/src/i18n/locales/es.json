@@ -1652,7 +1652,7 @@
     "exampleTitle": "Solicitud de ejemplo"
   },
   "inicio": {
-    "title": "Inicio",
+    "title": "Arranque",
     "description": "Abre Claude o Codex en tu proyecto y revisa lo que falta para que todo funcione.",
     "router": {
       "title": "Router Labcron LLM",
