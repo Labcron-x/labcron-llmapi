@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { keysRouter } from './routes/keys.js';
+import { programarOrdenDefault } from './services/capacidad-modelos.js';
 import { modelConfigRouter } from './routes/model-config.js';
 import { clientProfilesRouter } from './routes/client-profiles.js';
 import { conversationsRouter } from './routes/conversations.js';
@@ -308,7 +309,12 @@ export function createApp(config?: Config) {
     next();
   });
 
-  app.use('/api/keys', requireAuth, keysRouter);
+  // Any successful key change (add, delete, enable, import…) can change which
+  // models this install can route, so the Default chain re-sorts by capacity.
+  app.use('/api/keys', requireAuth, (req, res, next) => {
+    if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode < 400) programarOrdenDefault(); });
+    next();
+  }, keysRouter);
   app.use('/api/model-config', requireAuth, modelConfigRouter);
   // Per-client key management (#411). Dashboard-session gated like the rest of
   // /api — the profile keys it mints authenticate only the /v1 inference
