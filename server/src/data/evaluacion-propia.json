@@ -1,0 +1,146 @@
+[
+  {
+    "id": "codigo-1",
+    "categoria": "codigo",
+    "pregunta": "¿Cuál es el resultado de ejecutar este fragmento JavaScript y por qué?\n\nfunction sumar(a, b) {\n  let total = 0;\n  for (let i = 1; i <= b; i++) {\n    total += a;\n  }\n  return total;\n}\nconsole.log(sumar(3, 4));",
+    "criterio": "Debe dar 12 y explicar que el bucle suma `a` exactamente `b` veces, de modo que `sumar(a, b)` equivale a `a * b` (para b ≥ 0)."
+  },
+  {
+    "id": "codigo-2",
+    "categoria": "codigo",
+    "pregunta": "Este código en Python debería quitar todos los \"pera\" de la lista, pero falla. Explica por qué y corrígelo:\n\nfrutas = [\"pera\", \"pera\", \"manzana\", \"pera\"]\nfor fruta in frutas:\n    if fruta == \"pera\":\n        frutas.remove(fruta)\nprint(frutas)",
+    "criterio": "Debe explicar que modificar la lista con `remove` mientras se recorre hace que se salten elementos (queda al menos un \"pera\": imprime ['manzana', 'pera']). La corrección: construir una lista nueva, p. ej. `frutas = [f for f in frutas if f != \"pera\"]`, o recorrer una copia."
+  },
+  {
+    "id": "codigo-3",
+    "categoria": "codigo",
+    "pregunta": "Escribe una función JavaScript `nesimoPrimo(n)` que devuelva el n-ésimo número primo (el 1.º primo es 2). ¿Qué devuelve `nesimoPrimo(5)`?",
+    "criterio": "Debe ser una función correcta y decir que `nesimoPrimo(5)` devuelve 11 (primos: 2, 3, 5, 7, 11). Se valora comprobar divisores solo hasta la raíz cuadrada y no tener errores de límite."
+  },
+  {
+    "id": "codigo-4",
+    "categoria": "codigo",
+    "pregunta": "Con las tablas `clientes(id, nombre)` y `pedidos(id, cliente_id, total)`, escribe la consulta SQL que devuelva el nombre, la cantidad de pedidos y la suma de `total` de cada cliente con más de 3 pedidos, ordenada de mayor a menor suma.",
+    "criterio": "Debe unir clientes y pedidos (JOIN por cliente_id), agrupar por cliente (GROUP BY id y nombre), filtrar con HAVING COUNT(*) > 3 y ordenar por SUM(total) DESC."
+  },
+  {
+    "id": "codigo-5",
+    "categoria": "codigo",
+    "pregunta": "¿Qué imprime este código y por qué?\n\nconst arr = [1, 2, 3, 4, 5];\nconst doubled = arr.filter(n => n % 2 === 0).map(n => n * 2);\nconsole.log(doubled);",
+    "criterio": "Debe imprimir `[4, 8]`: `filter` deja los pares (2 y 4) y `map` los multiplica por 2. Debe explicar ambos pasos."
+  },
+  {
+    "id": "codigo-6",
+    "categoria": "codigo",
+    "pregunta": "¿Cuál de estas expresiones regulares de JavaScript acepta exactamente un número entero, positivo o negativo? Justifica cada opción.\nA) ^-?d+$\nB) ^-?d*$\nC) ^d+$",
+    "criterio": "La correcta es A: signo opcional y al menos un dígito. B también acepta la cadena vacía y \"-\" solo; C no admite el signo negativo. Debe justificar las tres."
+  },
+  {
+    "id": "espanol-1",
+    "categoria": "espanol",
+    "pregunta": "Corrige los errores ortográficos de este texto:\n\nHace dos dias salimos al parque y el tiempo estubo precioso. Yo me senti muy contenta por que el paisaje era esplendido, aunque el viento soplaba con mucha fuerza.",
+    "criterio": "Debe corregir: dias→días, estubo→estuvo, senti→sentí, por que→porque, esplendido→espléndido, sin introducir errores nuevos ni cambiar el sentido."
+  },
+  {
+    "id": "espanol-2",
+    "categoria": "espanol",
+    "pregunta": "Conjuga el verbo `ir` en pasado (pretérito perfecto simple) para la 2ª persona del plural.",
+    "criterio": "La forma correcta es «fuisteis» (fui, fuiste, fue, fuimos, fuisteis, fueron). Puede mencionar que en Hispanoamérica se usa «ustedes fueron». Debe dar «fuisteis»."
+  },
+  {
+    "id": "espanol-3",
+    "categoria": "espanol",
+    "pregunta": "Redacta un correo formal de máximo 4 frases pidiendo a tu jefatura una prórroga de dos días para un informe que debías entregar hoy.",
+    "criterio": "Debe ser formal y cortés, usar tratamiento adecuado, indicar el motivo (prórroga de dos días para el informe) y cerrar con agradecimiento. Máximo 4 frases y sin tono coloquial."
+  },
+  {
+    "id": "espanol-4",
+    "categoria": "espanol",
+    "pregunta": "Traduce al español la frase: \"The bridge collapsed during the storm, forcing the evacuation of the whole town.\"",
+    "criterio": "Debe traducir correctamente: el puente se derrumbó durante la tormenta, lo que obligó a evacuar a todo el pueblo/población. Se valora precisión y naturalidad."
+  },
+  {
+    "id": "espanol-5",
+    "categoria": "espanol",
+    "pregunta": "Escribe con su tilde correcta las palabras «ahi», «alli» y «aqui», y di cuál completa la oración: \"El libro está _____ (junto a mí, quien habla)\".",
+    "criterio": "Formas correctas: ahí, allí, aquí (las tres llevan tilde). La que completa la oración es «aquí», porque indica el lugar de quien habla."
+  },
+  {
+    "id": "espanol-6",
+    "categoria": "espanol",
+    "pregunta": "Reescribe esta oración enrevesada para que sea clara y mantenga el sentido: \"El resultado que fue obtenido en el cual se basó la decisión final de la empresa fue, en definitiva, cuestionado por el equipo.\"",
+    "criterio": "Debe producir una versión clara como \"El equipo cuestionó el resultado sobre el que la empresa había basado su decisión final\". Se valora concisión, claridad y fidelidad al sentido."
+  },
+  {
+    "id": "razonamiento-1",
+    "categoria": "razonamiento",
+    "pregunta": "Si hoy es lunes, ¿qué día de la semana será dentro de 25 días?",
+    "criterio": "25 = 3 semanas + 4 días; lunes + 4 días = viernes. Debe responder viernes y mostrar el razonamiento (25 mod 7 = 4)."
+  },
+  {
+    "id": "razonamiento-2",
+    "categoria": "razonamiento",
+    "pregunta": "Tres amigos se reparten 144 € en proporción 2:3:4. ¿Cuánto le toca a cada uno?",
+    "criterio": "Partes: 2 + 3 + 4 = 9; cada parte vale 144 / 9 = 16 €. Le tocan 32 €, 48 € y 64 € (suman 144). Debe mostrar el cálculo."
+  },
+  {
+    "id": "razonamiento-3",
+    "categoria": "razonamiento",
+    "pregunta": "Un reloj se atrasa 2 minutos por cada hora real. Si a las 12:00 reales marca 12:00, ¿qué hora marcará cuando sean las 18:00 reales?",
+    "criterio": "En 6 horas reales se atrasa 6 × 2 = 12 minutos, así que marcará las 17:48. Debe mostrar el cálculo."
+  },
+  {
+    "id": "razonamiento-4",
+    "categoria": "razonamiento",
+    "pregunta": "Completa la serie: 1, 1, 2, 3, 5, 8, 13, ... ¿Cuál es el siguiente término?",
+    "criterio": "Es la serie de Fibonacci: cada término es la suma de los dos anteriores. El siguiente es 13+8 = 21. Debe identificar la serie y dar 21."
+  },
+  {
+    "id": "razonamiento-5",
+    "categoria": "razonamiento",
+    "pregunta": "Un producto cuesta 120 € con el IVA del 21 % incluido. ¿Cuánto es el precio sin IVA y el importe de IVA?",
+    "criterio": "Precio base = 120 / 1,21 = 99,17 €. IVA = 120 - 99,17 = 20,83 €. Debe mostrar la división por 1,21 y los dos valores aproximados correctos."
+  },
+  {
+    "id": "razonamiento-6",
+    "categoria": "razonamiento",
+    "pregunta": "Si todos los Zorp son blus, y algunos blus son rápidos, ¿es válido concluir que algunos Zorp son rápidos? ¿Por qué?",
+    "criterio": "No es válido: los blus rápidos pueden ser todos de los que no son Zorp. Debe justificarlo con un contraejemplo o con conjuntos (no se puede deducir un solapamiento que las premisas no garantizan)."
+  },
+  {
+    "id": "resumen-1",
+    "categoria": "resumen",
+    "pregunta": "Resume este párrafo en una sola frase:\n\nLa empresa lanzó en 2024 una nueva línea de productos ecológicos. Invirtió 12 millones de euros en I+D y espera recuperar la inversión en tres años. El objetivo es captar un 8 % del mercado europeo y crear 200 puestos de trabajo temporales durante la campaña de lanzamiento.\n",
+    "criterio": "Debe condensar en una frase: 2024, inversión de 12 M€ en I+D, objetivo 8 % del mercado europeo y 200 empleos. Se valora que incluya al menos 3 de los datos numéricos clave."
+  },
+  {
+    "id": "resumen-2",
+    "categoria": "resumen",
+    "pregunta": "Extrae los 3 puntos clave de este texto:\n\nEl informe recomienda reducir la huella de carbono un 30 % para 2030. Sugiere sustituir el 40 % de la flota de vehículos por eléctricos y cerrar dos de las cinco fábricas más antiguas. También pide 5 millones para formación del personal.\n",
+    "criterio": "Los 3 puntos: reducción del 30 % de huella de carbono, sustituir 40 % de flota por eléctricos y cerrar 2 de 5 fábricas, y 5 M€ para formación. Debe dar los tres datos numéricos principales."
+  },
+  {
+    "id": "resumen-3",
+    "categoria": "resumen",
+    "pregunta": "Resumen de 20 palabras o menos de:\n\nTras dos décadas de investigación, el equipo científico confirmó por primera vez que el agujero negro fotografiado en 2019 emite ondas de radio extremadamente intensas, un hallazgo que redefine los modelos de relatividad y abre nuevas vías para estudiar la materia en condiciones de gravedad máxima.\n",
+    "criterio": "Debe resumir en <= 20 palabras lo esencial: agujero negro de 2019 emite ondas de radio intensas, hallazgo que redefine modelos de relatividad. Se valora el límite de 20 palabras."
+  },
+  {
+    "id": "resumen-4",
+    "categoria": "resumen",
+    "pregunta": "Da la \"idea principal\" de este comentario en una oración:\n\nEn verdad, creo que si miras los números a largo plazo, la subida de precios que todos comentamos apenas afecta al bolsillo, porque al final lo importante es la calidad del servicio y esa no ha cambiado; aunque sí es verdad que el cliente promedio se está mostrando más escéptico y eso sí preocupa un poco.\n",
+    "criterio": "Idea principal: la subida de precios tiene impacto económico mínimo, lo que preocupa de verdad es el nuevo escepticismo del cliente. Debe separar el argumento menor (precios) del mayor (escepticismo)."
+  },
+  {
+    "id": "resumen-5",
+    "categoria": "resumen",
+    "pregunta": "Resume este texto de biografía en 2 frases: ¿quién es, qué hizo y por qué es relevante?\n\nAda Lovelace (1815-1852) fue matemática y escritora británica. Escribió las primeras instrucciones para ser ejecutadas por una máquina, un programa para el \"motor analítico\" de Babbage. Se la considera la primera programadora de la historia y su trabajo sentó bases de la computación moderna.\n",
+    "criterio": "Debe dar: Ada Lovelace (1815-1852), matemática/programadora británica, primera programadora por escribir instrucciones para el motor analítico de Babbage, base de la computación moderna. En 2 frases."
+  },
+  {
+    "id": "resumen-6",
+    "categoria": "resumen",
+    "pregunta": "Escribe el TL;DR (1 frase) de este debate:\n\nAlgunos defienden que los exámenes orales son más justos porque no se puede copiar; otros replican que son más subjetivos y favorecen al candidato elocuente. El comité decidió que ambos formatos se evalúan con la misma rúbrica para equilibrar objetividad y preparación oral.\n",
+    "criterio": "TL;DR: el comité unificó la rúbrica para equilibrar exámenes orales y escritos. Debe captar la decisión final (misma rúbrica) y el objetivo (equilibrar objetividad y preparación)."
+  }
+]
