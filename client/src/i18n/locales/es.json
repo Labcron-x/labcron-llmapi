@@ -68,7 +68,16 @@
       "error": "Error"
     },
     "localOnly": "Solo se puede gestionar desde la PC donde corre Labcron",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "recommendedAgents": "Recomendados para agentes",
+    "recommended": "Recomendados",
+    "updateNow": "Actualizar ahora",
+    "lastUpdate": "Última actualización",
+    "noRecommendations": "Aún no hay recomendaciones; prueba Actualizar ahora o usa el buscador",
+    "updateTitle": "Recomendados para agentes",
+    "updateHint": "Se actualiza solo cada día desde Hugging Face · última actualización {date}",
+    "noData": "Aún sin datos",
+    "newBadge": "Nuevo"
   },
   "rea": {
     "title": "REA · Reverse Engineer Anything",

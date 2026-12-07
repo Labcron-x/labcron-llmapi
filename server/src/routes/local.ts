@@ -16,6 +16,9 @@ import {
   instalarMotorLocal,
   MotorSinInstalarError,
 } from '../services/motor-local.js';
+import { getRecomendadosLocal } from '../services/recomendados-locales.js';
+
+const forzarSchema = z.object({ forzar: z.string().optional() });
 
 export const localRouter = Router();
 
@@ -129,6 +132,17 @@ localRouter.get('/buscar/archivos', async (req, res) => {
   if (!entrada.success) return responderError(res, 400, 'Repositorio inválido.');
   try {
     res.json({ opciones: await buscarArchivosLocal(entrada.data) });
+  } catch (error) {
+    errorExterno(res, error);
+  }
+});
+
+localRouter.get('/recomendados', async (req, res) => {
+  const entrada = forzarSchema.safeParse(req.query);
+  try {
+    const forzar = entrada.success && entrada.data.forzar === '1';
+    const lista = await getRecomendadosLocal({ forzar });
+    res.json(lista);
   } catch (error) {
     errorExterno(res, error);
   }

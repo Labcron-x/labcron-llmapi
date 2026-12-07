@@ -68,7 +68,16 @@
       "error": "Error"
     },
     "localOnly": "You can only manage local models from the PC running Labcron",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "recommendedAgents": "Recommended for agents",
+    "recommended": "Recommended",
+    "updateNow": "Update now",
+    "lastUpdate": "Last update",
+    "noRecommendations": "No recommendations yet; try Update now or use the search",
+    "updateTitle": "Recommended for agents",
+    "updateHint": "Updated once a day from Hugging Face · last update {date}",
+    "noData": "No data yet",
+    "newBadge": "New"
   },
   "rea": {
     "title": "REA · Reverse Engineer Anything",
