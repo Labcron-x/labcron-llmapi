@@ -8,9 +8,9 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
-import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
+import { getDb, getSetting, getUnifiedApiKey, initDb, setSetting } from '../../db/index.js';
 import { decrypt } from '../../lib/crypto.js';
-import { endpointScopeForBaseUrl } from '../../lib/endpoint-scope.js';
+import { endpointScopeForBaseUrl, qualifiedModelMemberId } from '../../lib/endpoint-scope.js';
 import {
   apagarMotorLocal, backendSugerido, cerrarMotorLocal, detectarHardware, encenderMotorLocal, getCatalogoLocal, nombresAssets,
 } from '../../services/motor-local.js';
@@ -715,6 +715,54 @@ describe('/api/local', () => {
     expect(cambio.body.almacenamiento).toMatchObject({ carpeta: 'D:\\Strata-data', automatica: false, alcanza: true });
     const automatica = await peticion('/strata/ajustes', 'PUT', { carpeta: null });
     expect(automatica.body.almacenamiento.automatica).toBe(true);
+  });
+
+  it('devuelve razonamiento bajo por defecto y guarda los niveles válidos de Strata', async () => {
+    expect(await peticion('/strata')).toMatchObject({ status: 200, body: { ajustes: { razonamiento: 'low' } } });
+    for (const razonamiento of ['high', 'off', 'low']) {
+      expect(await peticion('/strata/ajustes', 'PUT', { razonamiento }))
+        .toMatchObject({ status: 200, body: { ajustes: { razonamiento } } });
+      expect((await peticion('/strata')).body.ajustes.razonamiento).toBe(razonamiento);
+    }
+    expect((await peticion('/strata/ajustes', 'PUT', { razonamiento: 'xhigh' })).status).toBe(400);
+    expect((await peticion('/strata')).body.ajustes.razonamiento).toBe('low');
+  });
+
+  it('aplica el razonamiento por defecto solo al endpoint de Strata en Chat Completions y Responses', async () => {
+    const strata = 'http://127.0.0.1:3012/v1';
+    const otro = 'http://127.0.0.1:3013/v1';
+    const modelId = 'strata/Qwen4-35B-A3B:compact';
+    for (const base of [strata, otro]) {
+      registerCustomModels(getDb(), base, 'test-key', 'Strata (local)', undefined, [{ modelId, displayName: null }]);
+    }
+    internet.mockImplementation(async () => Response.json({
+      id: 'chatcmpl-strata', object: 'chat.completion', created: 123, model: modelId,
+      choices: [{ index: 0, message: { role: 'assistant', content: 'Hola' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+    }));
+    const headers = { Authorization: `Bearer ${getUnifiedApiKey()}`, 'Content-Type': 'application/json' };
+
+    async function enviar(ruta: string, base: string, opciones: Record<string, unknown> = {}) {
+      internet.mockClear();
+      const model = qualifiedModelMemberId('custom', modelId, base);
+      const input = ruta === 'responses' ? { input: 'Hola' } : { messages: [{ role: 'user', content: 'Hola' }] };
+      const respuesta = await fetchHttp(`${origen}/v1/${ruta}`, { method: 'POST', headers, body: JSON.stringify({ model, ...input, ...opciones }) });
+      expect(respuesta.status, await respuesta.text()).toBe(200);
+      expect(internet).toHaveBeenCalledTimes(1);
+      expect(String(internet.mock.lastCall?.[0])).toBe(`${base}/chat/completions`);
+      return JSON.parse(String(internet.mock.lastCall?.[1]?.body));
+    }
+
+    expect(await enviar('chat/completions', strata)).toHaveProperty('reasoning_effort', 'low');
+    expect(await enviar('responses', strata)).toHaveProperty('reasoning_effort', 'low');
+    expect((await peticion('/strata/ajustes', 'PUT', { razonamiento: 'high' })).status).toBe(200);
+    expect(await enviar('responses', strata)).toHaveProperty('reasoning_effort', 'high');
+    expect(await enviar('chat/completions', strata, { reasoning_effort: 'none' })).toHaveProperty('reasoning_effort', 'none');
+    expect(await enviar('responses', strata, { reasoning: { effort: 'xhigh' } })).toHaveProperty('reasoning_effort', 'xhigh');
+    expect((await peticion('/strata/ajustes', 'PUT', { razonamiento: 'off' })).status).toBe(200);
+    expect(await enviar('chat/completions', strata)).toHaveProperty('reasoning_effort', 'none');
+    expect(await enviar('chat/completions', otro)).not.toHaveProperty('reasoning_effort');
+    expect(await enviar('responses', otro, { reasoning: { effort: 'xhigh' } })).toHaveProperty('reasoning_effort', 'high');
   });
 
   it('responde 409 sin arrancar nada si no hay espacio para el modelo', async () => {

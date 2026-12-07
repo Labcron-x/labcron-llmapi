@@ -7,6 +7,7 @@ import type {
 } from '@freellmapi/shared/types.js';
 import { BaseProvider, providerHttpError, type CompletionOptions, type KeyValidationResult } from './base.js';
 import { extendedBodyParams, resolveMaxTokens } from '../lib/sampling-params.js';
+import { esEndpointStrata, getRazonamientoStrata } from '../services/motor-strata.js';
 import { rescueInlineToolCalls } from '../lib/tool-call-rescue.js';
 import { extractThinkFromMessage } from '../lib/think-tags.js';
 import { repairToolArguments, toolSchemaMap } from '../lib/tool-args.js';
@@ -250,6 +251,17 @@ export class OpenAICompatProvider extends BaseProvider {
     return options?.parallel_tool_calls;
   }
 
+  private extendedChatBodyParams(options?: CompletionOptions): Record<string, unknown> {
+    const params = extendedBodyParams(this.platform, options);
+    if (this.platform === 'custom'
+        && (options?.reasoningEffortXhigh || params.reasoning_effort === undefined)
+        && esEndpointStrata(this.baseUrl)) {
+      const effort = options?.reasoningEffortXhigh ? 'xhigh' : getRazonamientoStrata();
+      params.reasoning_effort = effort === 'off' ? 'none' : effort;
+    }
+    return params;
+  }
+
   /** Headers the endpoint requires beyond auth. OpenCode's gateway rejects chat
    * requests without `x-opencode-session` (#1639) — a stable UUID per
    * credential, since the adapter has no conversation boundary to key one on.
@@ -481,7 +493,7 @@ export class OpenAICompatProvider extends BaseProvider {
         tools: options?.tools,
         tool_choice: options?.tool_choice,
         parallel_tool_calls: this.resolveParallelToolCalls(options),
-        ...extendedBodyParams(this.platform, options),
+        ...this.extendedChatBodyParams(options),
         stream: false,
       }),
       // 'request' bounds: the deadline covers the body read too, so a 200
@@ -643,7 +655,7 @@ export class OpenAICompatProvider extends BaseProvider {
         tools: options?.tools,
         tool_choice: options?.tool_choice,
         parallel_tool_calls: this.resolveParallelToolCalls(options),
-        ...extendedBodyParams(this.platform, options),
+        ...this.extendedChatBodyParams(options),
         stream: true,
         stream_options: options?.stream_options,
       }),

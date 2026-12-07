@@ -140,6 +140,8 @@ export interface ExtendedSamplingOptions {
   top_logprobs?: number;
   response_format?: ResponseFormat;
   reasoning_effort?: ReasoningEffort;
+  // Internal flag for endpoints that support xhigh as a distinct level.
+  reasoningEffortXhigh?: true;
 }
 
 export const EXTENDED_SAMPLING_KEYS = [
@@ -166,23 +168,21 @@ type ParsedSamplingBody = {
 export function pickSamplingParams(body: ParsedSamplingBody): ExtendedSamplingOptions {
   const out: Record<string, unknown> = {};
   for (const key of EXTENDED_SAMPLING_KEYS) {
+    if (key === 'reasoning_effort') continue;
     const value = body[key];
     if (value === undefined || value === null) continue;
     if (key === 'response_format' && (value as { type?: string }).type === 'text') continue;
-    if (key === 'reasoning_effort') {
-      const effort = normalizeReasoningEffort(value);
-      if (effort === undefined) continue;
-      out[key] = effort;
-      continue;
-    }
     out[key] = value;
   }
-  // Object-form fallback: `reasoning: { effort }` fills reasoning_effort only
-  // when the flat field wasn't sent (the explicit flat form wins on conflict).
-  if (out.reasoning_effort === undefined) {
-    const effort = normalizeReasoningEffort(body.reasoning?.effort);
-    if (effort !== undefined) out.reasoning_effort = effort;
+  // A usable flat effort wins over the object form.
+  let rawEffort = body.reasoning_effort;
+  let effort = normalizeReasoningEffort(rawEffort);
+  if (effort === undefined) {
+    rawEffort = body.reasoning?.effort;
+    effort = normalizeReasoningEffort(rawEffort);
   }
+  if (effort !== undefined) out.reasoning_effort = effort;
+  if (typeof rawEffort === 'string' && rawEffort.trim().toLowerCase() === 'xhigh') out.reasoningEffortXhigh = true;
   return out as ExtendedSamplingOptions;
 }
 

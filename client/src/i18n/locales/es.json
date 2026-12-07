@@ -145,7 +145,12 @@
       "storageFull": "No hay espacio suficiente en {carpeta}. Elige otro disco o libera {falta} GB.",
       "storageLocked": "Apaga Strata para cambiar de carpeta",
       "downloading": "Descargando {descargados} de {total} GB",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "reasoningTitle": "Razonamiento por defecto",
+      "reasoningOff": "Apagado",
+      "reasoningLow": "Bajo (recomendado)",
+      "reasoningHigh": "Alto",
+      "reasoningHint": "Se usa cuando la app no pide un nivel. Más razonamiento = respuestas más pensadas pero mucho más lentas."
     }
   },
   "rea": {

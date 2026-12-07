@@ -30,7 +30,7 @@ function strata(overrides: Partial<EstadoStrata> = {}): EstadoStrata {
     servidor: { estado: 'apagado', puerto: 3011, error: null },
     modelo: { id: null, paquete: 'balanced', descargado: true },
     paquetes,
-    ajustes: { autoArranque: false, puerto: 3011, paquete: 'balanced' },
+    ajustes: { autoArranque: false, puerto: 3011, paquete: 'balanced', razonamiento: 'low' },
     hardware: { ramGb: 16, vramGb: 8, recomendado: 'balanced' },
     conflictoMotorLocal: false,
     almacenamiento: {
@@ -221,7 +221,7 @@ it('sends PUT with the package when a package is chosen', async () => {
 })
 
 it('shows the no-fit warning when the selected package does not fit', async () => {
-  await mount(strata({ ajustes: { autoArranque: false, puerto: 3011, paquete: 'ultra' } }))
+  await mount(strata({ ajustes: { ...strata().ajustes, paquete: 'ultra' } }))
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     'Your PC doesn’t have enough memory; it will work reading from disk and be very slow',
   )
@@ -249,6 +249,7 @@ it('disables the actions when the dashboard cannot manage the PC', async () => {
   expect(button('Start').disabled).toBe(true)
   for (const name of ['Compact', 'Balanced', 'Ultra']) expect(radio(name).disabled).toBe(true)
   expect((container.querySelector('[role="switch"]') as HTMLElement).matches(':disabled, [aria-disabled="true"]')).toBe(true)
+  expect(container.querySelector<HTMLSelectElement>('select[aria-describedby="strata-reasoning-hint"]')!.disabled).toBe(true)
 })
 
 it('collapses the task log under “View details”', async () => {
@@ -266,6 +267,29 @@ function choose(select: HTMLSelectElement, value: string) {
     select.dispatchEvent(new Event('change', { bubbles: true }))
   })
 }
+
+it('shows the labeled default reasoning selector and saves changes while Strata is on', async () => {
+  const data = strata({ servidor: { estado: 'encendido', puerto: 3011, error: null } })
+  await mount(data)
+  const select = container.querySelector<HTMLSelectElement>('select[aria-describedby="strata-reasoning-hint"]')!
+  expect(select.labels?.[0]?.querySelector('span')?.textContent).toBe('Default reasoning')
+  expect(container.querySelector('#strata-reasoning-hint')?.textContent).toBe(
+    'Used when the app does not specify a level. More reasoning means more considered responses, but they take much longer.',
+  )
+  expect(select.value).toBe('low')
+  expect([...select.options].map(option => [option.value, option.textContent])).toEqual([
+    ['off', 'Off'], ['low', 'Low (recommended)'], ['high', 'High'],
+  ])
+
+  const updated = strata({ ...data, ajustes: { ...data.ajustes, razonamiento: 'high' } })
+  mocked.mockResolvedValueOnce(updated).mockResolvedValueOnce(updated)
+  choose(select, 'high')
+  await flush()
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/ajustes', {
+    method: 'PUT', body: JSON.stringify({ razonamiento: 'high' }),
+  })
+  expect(select.value).toBe('high')
+})
 
 it('lets the user pick the drive for the model and go back to automatic', async () => {
   mocked.mockClear()

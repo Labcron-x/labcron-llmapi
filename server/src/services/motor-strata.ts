@@ -11,6 +11,8 @@ import { recordCustomModelTombstone } from './custom-model-tombstone.js';
 import { alcanceMotorLocalEncendido, apagarMotorLocal, detectarHardware, puntajesModeloLocal } from './motor-local.js';
 
 export type Paquete = 'compact' | 'balanced' | 'ultra';
+export const nivelesRazonamientoStrata = ['off', 'low', 'high'] as const;
+type RazonamientoStrata = typeof nivelesRazonamientoStrata[number];
 export type InfoPaquete = { id: Paquete; nombre: 'Compact' | 'Balanced' | 'Ultra'; tamanoMb: number; descargaMb: number; vramIdealGb: number; recomendado: boolean; encaja: 'si' | 'justo' | 'no' };
 export type EstadoStrata = {
   soportado: boolean; instalado: boolean; version: string | null;
@@ -18,7 +20,7 @@ export type EstadoStrata = {
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; puerto: number; error: string | null };
   modelo: { id: string | null; paquete: Paquete; descargado: boolean };
   paquetes: InfoPaquete[];
-  ajustes: { autoArranque: boolean; puerto: number; paquete: Paquete };
+  ajustes: { autoArranque: boolean; puerto: number; paquete: Paquete; razonamiento: RazonamientoStrata };
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete };
   conflictoMotorLocal: boolean;
   almacenamiento: { carpeta: string; automatica: boolean; libresGb: number; necesariosGb: number; alcanza: boolean; opciones: OpcionCarpeta[] };
@@ -76,6 +78,7 @@ const SIN_AVANCE_MS = 20 * 60_000;
 const TOPE_MS = 24 * 60 * 60_000;
 const PORT = 'strata_puerto';
 const PACKAGE = 'strata_paquete';
+const RAZONAMIENTO = 'strata_razonamiento';
 const KEY = 'strata_api_key';
 const PAUSED = 'strata_modelos_pausados';
 const LABEL = 'Strata (local)';
@@ -168,6 +171,20 @@ function waitForExit(proc: ChildProcess): Promise<number | null> {
   return new Promise(resolve => { proc.once('close', code => resolve(code)); proc.once('error', () => resolve(null)); });
 }
 const port = () => { const n = Number(getSetting(PORT)); return Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : 3012; };
+const baseUrlStrata = (puerto = port()) => `http://127.0.0.1:${puerto}/v1`;
+
+export function esEndpointStrata(baseUrl: string): boolean {
+  const scope = endpointScopeForBaseUrl(baseUrl);
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(scope)) return false;
+  try { return scope === endpointScopeForBaseUrl(baseUrlStrata()); }
+  catch { return false; } // El proveedor también se puede usar sin abrir la base de Labcron.
+}
+
+export function getRazonamientoStrata(): RazonamientoStrata {
+  const nivel = getSetting(RAZONAMIENTO);
+  return nivel === 'off' || nivel === 'high' ? nivel : 'low';
+}
+
 const validPackages: Paquete[] = ['compact', 'balanced', 'ultra'];
 const packageOf = (value: string | undefined): Paquete => validPackages.includes(value as Paquete) ? value as Paquete : 'compact';
 const paqueteInfo = [
@@ -209,7 +226,7 @@ const log = (line: string) => {
   task.registro.push(line.slice(0, 1000)); task.registro = task.registro.slice(-20);
 };
 function pauseModels() {
-  const db = getDb(); const scope = endpointScopeForBaseUrl(`http://127.0.0.1:${port()}/v1`);
+  const db = getDb(); const scope = endpointScopeForBaseUrl(baseUrlStrata());
   db.transaction(() => {
     const rows = db.prepare("SELECT id FROM models WHERE platform = 'custom' AND endpoint_scope = ? AND enabled = 1").all(scope) as { id: number }[];
     let paused: number[] = [];
@@ -227,7 +244,7 @@ function resumeModels() {
   const db = getDb();
   db.transaction(() => {
     const update = db.prepare("UPDATE models SET enabled = 1 WHERE id = ? AND platform = 'custom' AND endpoint_scope = ?");
-    const scope = endpointScopeForBaseUrl(`http://127.0.0.1:${port()}/v1`);
+    const scope = endpointScopeForBaseUrl(baseUrlStrata());
     for (const id of ids) update.run(id, scope);
     setSetting(PAUSED, '[]');
   })();
@@ -253,7 +270,7 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
   const descargado = existsSync(path.join(espacio.carpeta, 'models', 'qwen4-35b-a3b', `Qwen4-35B-A3B-${paqueteModelo.nombre}.strata.done`));
   const descarga = task?.tipo === 'encender' && enCurso
     ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
-  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: paqueteModelo.id, descargado }, paquetes, ajustes: { autoArranque: getSetting(AUTO) === '1', puerto: port(), paquete: elegido }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
+  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: paqueteModelo.id, descargado }, paquetes, ajustes: { autoArranque: getSetting(AUTO) === '1', puerto: port(), paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
 }
 
 export class ClaveStrataRechazadaError extends Error {}
@@ -406,9 +423,10 @@ export async function encenderStrata(): Promise<void> {
     }
     if (closing) return;
     if (!healthy) throw new Error('Strata no cargó el modelo en 24 horas.');
-    const response = await fetch(`http://127.0.0.1:${p}/v1/models`, { headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(5000) }); if (!response.ok) throw new Error('Strata no devolvió los modelos.');
+    const base = baseUrlStrata(p);
+    const response = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(5000) }); if (!response.ok) throw new Error('Strata no devolvió los modelos.');
     const data = await response.json() as { data?: { id: string }[] }; modelId = data.data?.[0]?.id ?? null; if (!modelId) throw new Error('Strata no publicó un modelo.');
-    const db = getDb(); const base = `http://127.0.0.1:${p}/v1`; const scope = endpointScopeForBaseUrl(base);
+    const db = getDb(); const scope = endpointScopeForBaseUrl(base);
     const anteriores = db.prepare("SELECT id, model_id FROM models WHERE platform = 'custom' AND endpoint_scope = ?").all(scope) as { id: number; model_id: string }[];
     const registered = registerCustomModels(db, base, secret, LABEL, undefined, [{ modelId, displayName: modelId }]).registered;
     const puntajes = puntajesModeloLocal(modelId);
@@ -433,7 +451,7 @@ export async function apagarStrata(): Promise<void> {
     pauseModels(); state = 'apagado'; modelId = null; currentPackage = null; error = null;
   } finally { child = undefined; closing = false; }
 }
-export async function actualizarAjustesStrata(c: { autoArranque?: boolean; puerto?: number; paquete?: Paquete; carpeta?: string | null }): Promise<EstadoStrata> {
+export async function actualizarAjustesStrata(c: { autoArranque?: boolean; puerto?: number; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }): Promise<EstadoStrata> {
   const running = state === 'arrancando' || state === 'encendido';
   const selected = packageOf(getSetting(PACKAGE) ?? (await getEstadoStrata()).hardware.recomendado);
   if (running && ((c.puerto !== undefined && c.puerto !== port()) || (c.paquete !== undefined && c.paquete !== selected))) throw new Error('Apaga Strata para cambiar de paquete o de puerto.');
@@ -443,6 +461,7 @@ export async function actualizarAjustesStrata(c: { autoArranque?: boolean; puert
   if (c.puerto !== undefined) setSetting(PORT, String(c.puerto));
   if (c.paquete !== undefined) setSetting(PACKAGE, c.paquete);
   if (c.carpeta !== undefined) { if (c.carpeta === null) setSetting(CARPETA, ''); else setSetting(CARPETA, path.win32.normalize(c.carpeta)); }
+  if (c.razonamiento !== undefined) setSetting(RAZONAMIENTO, c.razonamiento);
   return getEstadoStrata();
 }
 export async function arrancarStrata(): Promise<void> {
