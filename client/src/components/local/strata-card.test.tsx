@@ -6,8 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
-import StrataCard from './strata-card'
-import type { EstadoStrata, InfoPaquete } from '@/pages/LocalModelsPage'
+import StrataCard, { type EstadoStrata } from './strata-card'
+import type { InfoPaquete } from '@/pages/LocalModelsPage'
 
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn() } }))
@@ -28,7 +28,7 @@ function strata(overrides: Partial<EstadoStrata> = {}): EstadoStrata {
     version: 'b1',
     tarea: null,
     servidor: { estado: 'apagado', puerto: 3011, error: null },
-    modelo: { id: 'qwen/qwen4-35b-a3b:balanced.gguf', paquete: 'balanced' },
+    modelo: { id: null, paquete: 'balanced', descargado: true },
     paquetes,
     ajustes: { autoArranque: false, puerto: 3011, paquete: 'balanced' },
     hardware: { ramGb: 16, vramGb: 8, recomendado: 'balanced' },
@@ -138,7 +138,7 @@ it('shows the 35B, MoE description and size in GB', async () => {
 
 it('shows the install button when not installed and calls the POST', async () => {
   mocked.mockClear()
-  await mount(strata({ instalado: false, version: null, modelo: { id: null, paquete: 'balanced' } }))
+  await mount(strata({ instalado: false, version: null, modelo: { id: null, paquete: 'balanced', descargado: false } }))
   await click(button('Install Strata'))
   expect(mocked).toHaveBeenCalledWith('/api/local/strata/instalar', { method: 'POST' })
 })
@@ -149,14 +149,17 @@ it('shows the installing state while an install task is running', async () => {
 })
 
 it('offers download-and-start when the model was never downloaded', async () => {
-  await mount(strata({ modelo: { id: null, paquete: 'balanced' } }))
+  await mount(strata({ modelo: { id: null, paquete: 'balanced', descargado: false } }))
   expect(button('Download and start')).toBeDefined()
+  expect([...container.querySelectorAll('button')].some(el => el.textContent?.trim() === 'Start')).toBe(false)
   expect(container.textContent).toContain('The first time it downloads about 24.6 GB and can take a while; after that it just starts.')
 })
 
 it('shows the start button when the model is already downloaded', async () => {
   await mount(strata())
   expect(button('Start')).toBeDefined()
+  expect(container.textContent).not.toContain('Download and start')
+  expect(container.textContent).not.toContain('The first time it downloads')
 })
 
 it('shows the preparing indicator while starting', async () => {
@@ -168,7 +171,10 @@ it('shows the preparing indicator while starting', async () => {
 })
 
 it('shows the running badge, copy button and stop when on', async () => {
-  await mount(strata({ servidor: { estado: 'encendido', puerto: 3011, error: null } }))
+  await mount(strata({
+    servidor: { estado: 'encendido', puerto: 3011, error: null },
+    modelo: { id: 'qwen/qwen4-35b-a3b:balanced.gguf', paquete: 'balanced', descargado: true },
+  }))
   const badges = [...container.querySelectorAll('[data-slot="badge"]')]
   expect(badges.some(badge => badge.textContent?.trim() === 'On')).toBe(true)
   expect(container.textContent).toContain('qwen/qwen4-35b-a3b:balanced.gguf')
@@ -255,7 +261,7 @@ function choose(select: HTMLSelectElement, value: string) {
 
 it('lets the user pick the drive for the model and go back to automatic', async () => {
   mocked.mockClear()
-  await mount(strata({ modelo: { id: null, paquete: 'balanced' } }))
+  await mount(strata({ modelo: { id: null, paquete: 'balanced', descargado: false } }))
   const select = container.querySelector<HTMLSelectElement>('select[aria-label="Where the model is saved"]')!
   expect(select.value).toBe('')
   expect([...select.options].map(o => o.textContent)).toEqual([
@@ -275,7 +281,7 @@ it('lets the user pick the drive for the model and go back to automatic', async 
 
 it('warns and blocks the download when no drive has room', async () => {
   await mount(strata({
-    modelo: { id: null, paquete: 'balanced' },
+    modelo: { id: null, paquete: 'balanced', descargado: false },
     almacenamiento: { carpeta: 'D:Strata-data', automatica: true, libresGb: 20, necesariosGb: 31.4, alcanza: false, opciones: [{ carpeta: 'D:Strata-data', libresGb: 20, alcanza: false }] },
   }))
   expect(container.textContent).toContain('Not enough space on D:Strata-data. Pick another drive or free up 11.4 GB.')

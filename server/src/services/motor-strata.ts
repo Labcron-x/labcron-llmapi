@@ -16,7 +16,7 @@ export type EstadoStrata = {
   soportado: boolean; instalado: boolean; version: string | null;
   tarea: { tipo: 'instalar' | 'encender'; registro: string[] } | null;
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; puerto: number; error: string | null };
-  modelo: { id: string | null; paquete: Paquete };
+  modelo: { id: string | null; paquete: Paquete; descargado: boolean };
   paquetes: InfoPaquete[];
   ajustes: { autoArranque: boolean; puerto: number; paquete: Paquete };
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete };
@@ -248,9 +248,12 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
   const { recomendado, paquetes } = evaluarPaquetes(ramGb, vramGb);
   const elegido = packageOf(getSetting(PACKAGE) ?? recomendado);
   const info = paquetes.find(p => p.id === elegido) ?? paquetes[0];
+  const paqueteModelo = state === 'encendido' && currentPackage ? paquetes.find(p => p.id === currentPackage) ?? info : info;
+  const espacio = almacenamiento(descargaGbDe(info));
+  const descargado = existsSync(path.join(espacio.carpeta, 'models', 'qwen4-35b-a3b', `Qwen4-35B-A3B-${paqueteModelo.nombre}.strata.done`));
   const descarga = task?.tipo === 'encender' && enCurso
     ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
-  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: state === 'encendido' && currentPackage ? currentPackage : elegido }, paquetes, ajustes: { autoArranque: getSetting(AUTO) === '1', puerto: port(), paquete: elegido }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: almacenamiento(descargaGbDe(info)), descarga };
+  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: paqueteModelo.id, descargado }, paquetes, ajustes: { autoArranque: getSetting(AUTO) === '1', puerto: port(), paquete: elegido }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
 }
 
 export class ClaveStrataRechazadaError extends Error {}
