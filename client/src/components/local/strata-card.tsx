@@ -1,0 +1,270 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Switch } from '@/components/ui/switch'
+import { useI18n } from '@/i18n'
+import { apiFetch } from '@/lib/api'
+import { toast } from '@/lib/toast'
+import type { EstadoStrata, InfoPaquete, Paquete } from '@/pages/LocalModelsPage'
+
+const strataKey = ['local-models', 'strata'] as const
+
+const fitColors = {
+  si: 'bg-green-500/15 text-green-700 dark:text-green-300',
+  justo: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  no: 'bg-red-500/15 text-red-700 dark:text-red-300',
+}
+
+export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean }) {
+  const { locale, t } = useI18n()
+  const queryClient = useQueryClient()
+
+  const strata = useQuery({
+    queryKey: strataKey,
+    queryFn: () => apiFetch<EstadoStrata>('/api/local/strata'),
+    refetchInterval: (query) => {
+      const data = query.state.data
+      const active = Boolean(data?.tarea) || data?.servidor?.estado === 'arrancando'
+      return active ? 2000 : 15000
+    },
+  })
+
+  const mutationOptions = {
+    meta: { silenceToast: true },
+    onError: (error: Error) => toast.error(error.message),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: strataKey }),
+  }
+  const install = useMutation({
+    ...mutationOptions,
+    mutationFn: () => apiFetch('/api/local/strata/instalar', { method: 'POST' }),
+  })
+  const encender = useMutation({
+    ...mutationOptions,
+    mutationFn: () => apiFetch('/api/local/strata/encender', { method: 'POST' }),
+  })
+  const apagar = useMutation({
+    ...mutationOptions,
+    mutationFn: () => apiFetch('/api/local/strata/apagar', { method: 'POST' }),
+  })
+  const setSettings = useMutation({
+    ...mutationOptions,
+    mutationFn: (payload: { autoArranque?: boolean; paquete?: Paquete }) =>
+      apiFetch('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify(payload) }),
+  })
+
+  const data = strata.data
+  const canManage = puedeGestionar
+  const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const mbToGb = (mb: number) => decimal.format(mb / 1024)
+
+  const selectedPackage = data?.ajustes?.paquete
+  const selected = data?.paquetes?.find(p => p.id === selectedPackage) ?? data?.paquetes?.[0]
+
+  function handleStart() {
+    if (data?.conflictoMotorLocal) {
+      if (!window.confirm(t('localModels.strata.conflictWarning'))) return
+    }
+    encender.mutate()
+  }
+
+  function pickPackage(id: Paquete) {
+    setSettings.mutate({ paquete: id })
+  }
+
+  function retry() {
+    if (!data?.instalado || data.tarea?.tipo === 'instalar') install.mutate()
+    else encender.mutate()
+  }
+
+  function packageSelector() {
+    const locked = data!.servidor.estado === 'arrancando' || data!.servidor.estado === 'encendido'
+    return (
+      <div className="space-y-2">
+        <div role="radiogroup" aria-label={t('localModels.strata.choosePackage')} className="grid gap-2">
+          {data!.paquetes.map((paquete: InfoPaquete) => {
+            const selectedOption = paquete.id === data!.ajustes.paquete
+            return (
+              <button
+                key={paquete.id}
+                type="button"
+                role="radio"
+                aria-checked={selectedOption}
+                disabled={!canManage || locked}
+                onClick={() => pickPackage(paquete.id)}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-left text-sm transition-colors ${selectedOption ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
+              >
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{paquete.nombre}</span>
+                  <span className="text-muted-foreground">{mbToGb(paquete.tamanoMb)} GB</span>
+                  <Badge variant="outline" className={fitColors[paquete.encaja]}>
+                    {t(`localModels.fit.${paquete.encaja}`)}
+                  </Badge>
+                  {paquete.recomendado && (
+                    <Badge variant="secondary">{t('localModels.strata.recommendedBadge')}</Badge>
+                  )}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {t('localModels.strata.packageBetter', { gb: paquete.vramIdealGb })}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">{t('localModels.strata.packageHint')}</p>
+        {locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.packageLocked')}</p>}
+        {selected?.encaja === 'no' && (
+          <p role="alert" className="text-sm text-destructive">{t('localModels.strata.packageNoFit')}</p>
+        )}
+      </div>
+    )
+  }
+
+  function mainButton() {
+    if (!data!.instalado) {
+      if (data!.tarea?.tipo === 'instalar') {
+        return <Button disabled>{t('localModels.strata.installing')}</Button>
+      }
+      return (
+        <Button disabled={!canManage || install.isPending} onClick={() => install.mutate()}>
+          {t('localModels.strata.install')}
+        </Button>
+      )
+    }
+
+    if (data!.servidor.estado === 'encendido') {
+      return (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{t('localModels.strata.on')}</Badge>
+            {data!.modelo.id && (
+              <span className="flex items-center gap-2">
+                <span className="font-mono text-xs">{data!.modelo.id}</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => { if (navigator.clipboard && data!.modelo.id) void navigator.clipboard.writeText(data!.modelo.id).catch(() => {}) }}
+                >
+                  {t('localModels.strata.copyModelId')}
+                </Button>
+              </span>
+            )}
+            <Button disabled={!canManage || apagar.isPending} onClick={() => apagar.mutate()}>
+              {t('localModels.strata.stop')}
+            </Button>
+          </div>
+        </div>
+      )
+    }
+
+    if (data!.servidor.estado === 'arrancando' || data!.tarea?.tipo === 'encender') {
+      return (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <progress
+              role="progressbar"
+              aria-label={t('localModels.strata.preparing')}
+              aria-valuetext={t('localModels.strata.preparing')}
+              className="h-2 w-full max-w-64 accent-primary"
+            />
+            <span className="text-sm text-muted-foreground">{t('localModels.strata.preparing')}</span>
+          </div>
+        </div>
+      )
+    }
+
+    if (data!.servidor.estado === 'error') {
+      return (
+        <div className="flex flex-col gap-2">
+          <p role="alert" className="text-sm text-destructive">{data!.servidor.error ?? t('localModels.strata.retry')}</p>
+          <Button disabled={!canManage || install.isPending || encender.isPending} onClick={retry}>
+            {t('localModels.strata.retry')}
+          </Button>
+        </div>
+      )
+    }
+
+    const firstDownload = data!.modelo.id === null
+    if (firstDownload) {
+      return (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">
+            {selected ? t('localModels.strata.downloadHint', { gb: mbToGb(selected.descargaMb) }) : t('localModels.strata.downloadHint', { gb: mbToGb(0) })}
+          </p>
+          <Button disabled={!canManage || encender.isPending} onClick={handleStart}>
+            {t('localModels.strata.downloadAndStart')}
+          </Button>
+        </div>
+      )
+    }
+
+    return (
+      <Button disabled={!canManage || encender.isPending} onClick={handleStart}>
+        {t('localModels.strata.start')}
+      </Button>
+    )
+  }
+
+  function renderDetails() {
+    if (data?.tarea?.registro && data.tarea.registro.length > 0) {
+      return (
+        <details className="space-y-1">
+          <summary className="cursor-pointer text-xs text-muted-foreground">{t('localModels.strata.viewDetails')}</summary>
+          <pre className="whitespace-pre-wrap break-words text-xs">{data.tarea.registro.join('\n')}</pre>
+        </details>
+      )
+    }
+    return null
+  }
+
+  if (strata.isLoading) {
+    return (
+      <Card>
+        <CardHeader><CardTitle role="heading" aria-level={2}>Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">{t('localModels.loading')}</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!data || !data.soportado) {
+    return (
+      <Card>
+        <CardHeader><CardTitle role="heading" aria-level={2}>Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">{t('localModels.strata.unsupported')}</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <Card>
+      <CardHeader><CardTitle role="heading" aria-level={2}>Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">{t('localModels.strata.description')}</p>
+
+        {packageSelector()}
+
+        {data.conflictoMotorLocal && data.instalado && data.servidor.estado !== 'encendido' && (
+          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{t('localModels.strata.conflictWarning')}</p>
+        )}
+
+        {mainButton()}
+
+        <div className="flex items-center gap-3">
+          <Switch
+            checked={data.ajustes.autoArranque}
+            disabled={!canManage || setSettings.isPending}
+            onCheckedChange={(autoArranque) => setSettings.mutate({ autoArranque })}
+            aria-label={t('localModels.strata.autoStart')}
+          />
+          <span className="text-sm">{t('localModels.strata.autoStart')}</span>
+        </div>
+
+        {renderDetails()}
+      </CardContent>
+    </Card>
+  )
+}

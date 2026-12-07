@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
+import StrataCard from '@/components/local/strata-card'
 
 type Settings = { autoArranque: boolean; contexto: number }
 
@@ -73,6 +74,31 @@ type ModeloRecomendado = {
 type ListaRecomendados = {
   fecha: string | null
   modelos: ModeloRecomendado[]
+}
+
+export type Paquete = 'compact' | 'balanced' | 'ultra'
+
+export type InfoPaquete = {
+  id: Paquete
+  nombre: 'Compact' | 'Balanced' | 'Ultra'
+  tamanoMb: number
+  descargaMb: number
+  vramIdealGb: number
+  recomendado: boolean
+  encaja: 'si' | 'justo' | 'no'
+}
+
+export type EstadoStrata = {
+  soportado: boolean
+  instalado: boolean
+  version: string | null
+  tarea: { tipo: 'instalar' | 'encender'; registro: string[] } | null
+  servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; puerto: number; error: string | null }
+  modelo: { id: string | null; paquete: Paquete }
+  paquetes: InfoPaquete[]
+  ajustes: { autoArranque: boolean; puerto: number; paquete: Paquete }
+  hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete }
+  conflictoMotorLocal: boolean
 }
 
 type SearchResult = { repo: string; descargas: number }
@@ -391,6 +417,8 @@ export default function LocalModelsPage() {
               </ul>
             </CardContent>
           </Card>
+
+          <StrataCard puedeGestionar={canManage} />
 
           <Card>
             <CardHeader>
