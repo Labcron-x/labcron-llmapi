@@ -604,4 +604,44 @@ describe('/api/local', () => {
     cerrarMotorLocal();
     expect(procesos.execFileSync).toHaveBeenCalledWith('taskkill', ['/PID', '8012', '/T', '/F'], expect.any(Object));
   });
+
+  it('devuelve recomendados vacíos si Hugging Face falla', async () => {
+    internet.mockRejectedValue(new Error('Network error'));
+    const respuesta = await peticion('/recomendados?forzar=1');
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body).toEqual({ fecha: null, modelos: [] });
+  });
+
+  it('incluye encaje y estado en los modelos recomendados', async () => {
+    const repo = 'ggml-org/Recomendado-GGUF';
+    internet.mockImplementation(async input => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/models' && url.searchParams.get('author') === 'ggml-org') {
+        return Response.json([{
+          id: repo,
+          createdAt: new Date().toISOString(),
+          downloads: 10,
+          likes: 2,
+          trendingScore: 5,
+          pipeline_tag: 'text-generation',
+          gguf: { chat_template: 'tools', context_length: 8192 },
+        }]);
+      }
+      if (url.pathname === `/api/models/${repo}`) {
+        return Response.json({ siblings: [{ rfilename: 'Recomendado-Q4_K_M.gguf', size: 2 * 1024 ** 3 }] });
+      }
+      if (url.pathname === '/api/models') return Response.json([]);
+      throw new Error(`Fetch no simulado: ${url}`);
+    });
+
+    const respuesta = await peticion('/recomendados?forzar=1');
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.modelos).toContainEqual(expect.objectContaining({
+      repo,
+      encaja: expect.any(String),
+      estado: 'no',
+      progreso: null,
+      error: null,
+    }));
+  });
 });

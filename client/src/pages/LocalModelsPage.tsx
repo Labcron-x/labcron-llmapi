@@ -50,12 +50,38 @@ type CatalogModel = LocalModel & {
   encaja: 'si' | 'justo' | 'no'
 }
 
+type ModeloRecomendado = {
+  id: string
+  nombre: string
+  repo: string
+  quant: string
+  tamanoMb: number
+  ramMinMb: number
+  contexto: number | null
+  vision: boolean
+  herramientas: true
+  descargas: number
+  likes: number
+  publicado: string
+  nuevo: boolean
+  encaja: 'si' | 'justo' | 'no'
+  estado: 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado' | 'error'
+  progreso: number | null
+  error: string | null
+}
+
+type ListaRecomendados = {
+  fecha: string | null
+  modelos: ModeloRecomendado[]
+}
+
 type SearchResult = { repo: string; descargas: number }
 type FileOption = { id: string; quant: string; tamanoMb: number }
 
 const statusKey = ['local-models', 'estado'] as const
 const catalogKey = ['local-models', 'catalogo'] as const
 const modelsKey = ['local-models', 'modelos'] as const
+const recomendadosKey = ['local-models', 'recomendados'] as const
 const contextSizes = [4096, 8192, 16384, 32768]
 const fitColors = {
   si: 'bg-green-500/15 text-green-700 dark:text-green-300',
@@ -90,9 +116,11 @@ export default function LocalModelsPage() {
     const status = queryClient.getQueryData<LocalStatus>(statusKey)
     const catalog = queryClient.getQueryData<{ modelos: CatalogModel[] }>(catalogKey)
     const models = queryClient.getQueryData<{ modelos: LocalModel[] }>(modelsKey)
+    const recomendados = queryClient.getQueryData<ListaRecomendados>(recomendadosKey)
     return status?.tarea || status?.servidor.estado === 'arrancando' ||
       catalog?.modelos.some(model => model.estado === 'descargando') ||
-      models?.modelos.some(model => model.estado === 'descargando') ? 1500 : 15000
+      models?.modelos.some(model => model.estado === 'descargando') ||
+      (recomendados?.modelos ?? []).some(model => model.estado === 'descargando') ? 1500 : 15000
   }
 
   const status = useQuery({
@@ -108,6 +136,11 @@ export default function LocalModelsPage() {
   const models = useQuery({
     queryKey: modelsKey,
     queryFn: () => apiFetch<{ modelos: LocalModel[] }>('/api/local/modelos'),
+    refetchInterval,
+  })
+  const recomendados = useQuery({
+    queryKey: recomendadosKey,
+    queryFn: () => apiFetch<ListaRecomendados>('/api/local/recomendados'),
     refetchInterval,
   })
   const search = useQuery({
@@ -152,6 +185,11 @@ export default function LocalModelsPage() {
     ...mutationOptions,
     mutationFn: (id: string) => apiFetch(`/api/local/modelos?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
   })
+  const refreshRecomendados = useMutation({
+    ...mutationOptions,
+    mutationFn: () => apiFetch('/api/local/recomendados?forzar=1'),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: recomendadosKey }),
+  })
 
   const data = status.data
   const canManage = data?.puedeGestionar === true
@@ -166,6 +204,7 @@ export default function LocalModelsPage() {
     label: value === data.motor.backendSugerido ? t('localModels.recommendedBackend', { backend: value }) : value,
   }))
   const recommended = [...(catalog.data?.modelos ?? [])].sort((a, b) => a.ramMinMb - b.ramMinMb)
+  const modelosRecomendados = recomendados.data?.modelos ?? []
   const localModels = models.data?.modelos
   const downloadDisabled = !canManage || !engineReady || download.isPending
   const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -192,6 +231,23 @@ export default function LocalModelsPage() {
         }}
       >
         {t('localModels.delete')}
+      </Button>
+    )
+  }
+
+  function downloadButton(model: Pick<CatalogModel, 'id' | 'nombre' | 'encaja' | 'estado'>) {
+    if (model.estado !== 'no' && model.estado !== 'incompleto' && model.estado !== 'error') return null
+    return (
+      <Button
+        size="sm"
+        disabled={downloadDisabled}
+        aria-describedby={engineReady ? undefined : 'local-model-engine-required'}
+        onClick={() => {
+          if (model.encaja !== 'no' || window.confirm(t('localModels.confirmFit'))) download.mutate(model.id)
+        }}
+      >
+        {t(model.estado === 'error' ? 'localModels.retry'
+          : model.estado === 'incompleto' ? 'localModels.resume' : 'localModels.download')}
       </Button>
     )
   }
@@ -320,19 +376,7 @@ export default function LocalModelsPage() {
                         {model.herramientas && <Badge variant="outline">{t('localModels.tools')}</Badge>}
                       </div>
                     </div>
-                    {(model.estado === 'no' || model.estado === 'incompleto' || model.estado === 'error') && (
-                      <Button
-                        size="sm"
-                        disabled={downloadDisabled}
-                        aria-describedby={engineReady ? undefined : 'local-model-engine-required'}
-                        onClick={() => {
-                          if (model.encaja !== 'no' || window.confirm(t('localModels.confirmFit'))) download.mutate(model.id)
-                        }}
-                      >
-                        {t(model.estado === 'error' ? 'localModels.retry'
-                          : model.estado === 'incompleto' ? 'localModels.resume' : 'localModels.download')}
-                      </Button>
-                    )}
+                    {downloadButton(model)}
                     {model.estado === 'descargando' && (
                       <Progress value={model.progreso} label={t('localModels.downloadProgress', { name: model.nombre })} />
                     )}
@@ -345,6 +389,66 @@ export default function LocalModelsPage() {
                   </li>
                 ))}
               </ul>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>{t('localModels.recommendedAgents')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {!engineReady && <p className="text-muted-foreground">{t('localModels.installFirst')}</p>}
+              {recomendados.isLoading && <p className="text-muted-foreground">{t('localModels.loading')}</p>}
+              {recomendados.error && <p role="alert" className="text-destructive">{recomendados.error.message}</p>}
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="text-muted-foreground">
+                  {recomendados.data?.fecha
+                    ? t('localModels.updateHint', { date: new Date(recomendados.data.fecha).toLocaleString() })
+                    : t('localModels.noData')}
+                </span>
+                <Button
+                  size="sm"
+                  disabled={!canManage || refreshRecomendados.isPending}
+                  onClick={() => refreshRecomendados.mutate()}
+                >
+                  {t('localModels.updateNow')}
+                </Button>
+              </div>
+              {modelosRecomendados.length === 0 && (
+                <p className="text-muted-foreground">{t('localModels.noRecommendations')}</p>
+              )}
+              {modelosRecomendados.length > 0 && (
+                <ul className="divide-y">
+                  {modelosRecomendados.map(model => (
+                    <li key={model.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div className="w-full min-w-0 space-y-1 sm:flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-medium">{model.nombre}</h3>
+                          {model.nuevo && <Badge variant="outline">{t('localModels.newBadge')}</Badge>}
+                          <Badge variant="outline" className={fitColors[model.encaja]}>{t(`localModels.fit.${model.encaja}`)}</Badge>
+                          <Badge variant="outline">{t('localModels.downloadCount', { count: integer.format(model.descargas) })}</Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                          <span>{gb(model.tamanoMb)}</span>
+                          {model.vision && <Badge variant="outline">{t('localModels.vision')}</Badge>}
+                          {model.herramientas && <Badge variant="outline">{t('localModels.tools')}</Badge>}
+                        </div>
+                        {model.estado === 'error' && <p role="alert" className="text-destructive wrap-anywhere">{model.error}</p>}
+                      </div>
+                      {downloadButton(model)}
+                      {model.estado === 'descargando' && (
+                        <Progress value={model.progreso} label={t('localModels.downloadProgress', { name: model.nombre })} />
+                      )}
+                      {(model.estado === 'descargado' || model.estado === 'cargado') && (
+                        <div className="flex items-center gap-2">
+                          <Badge variant="secondary">{t('localModels.installed')}</Badge>
+                          {deleteButton(model.id, model.nombre)}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CardContent>
           </Card>
 

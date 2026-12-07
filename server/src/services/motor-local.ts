@@ -72,7 +72,7 @@ type Asset = { name: string; browser_download_url: string; digest: string; size:
 type EntradaCatalogo = { id: string; ramMinMb: number };
 
 const raiz = () => path.join(os.homedir(), '.labcron', 'motor-local');
-const plataforma = () => `${os.platform()}-${os.arch()}`;
+export const plataforma = () => `${os.platform()}-${os.arch()}`;
 const esWindows = () => os.platform() === 'win32';
 const mensaje = (error: unknown) => error instanceof Error ? error.message : String(error);
 const baseMotor = (puerto: number) => `http://127.0.0.1:${puerto}`;
@@ -901,6 +901,23 @@ export function borrarModeloLocal(id: string) {
 
 const rutaCatalogo = (directorio: string) => fileURLToPath(new URL(`../${directorio}modelos-locales.json`, import.meta.url));
 
+export type FitLevel = 'si' | 'justo' | 'no';
+
+export function calcularEncaje(ramMinMb: number, memoriaUtilizableMb: number): FitLevel {
+  return ramMinMb <= memoriaUtilizableMb * 0.8 ? 'si' : ramMinMb <= memoriaUtilizableMb ? 'justo' : 'no';
+}
+
+export function memoriaUtilizableLocal(hardware: Pick<Hardware, 'ramTotalMb' | 'gpus'>): number {
+  const sistema = plataforma();
+  const backend = motorInstalado()?.backend ?? backendSugerido(sistema, hardware.gpus);
+  const vram = Math.max(0, ...hardware.gpus.filter(gpu => !backend.startsWith('cuda') || gpu.tipo === 'nvidia')
+    .map(gpu => gpu.vramMb ?? 0));
+  let util = hardware.ramTotalMb * 0.6;
+  if (sistema === 'darwin-arm64') util = hardware.ramTotalMb * 0.75;
+  else if (vram > 0 && (backend.startsWith('cuda') || backend === 'vulkan')) util = vram + hardware.ramTotalMb * 0.25;
+  return util;
+}
+
 export async function getCatalogoLocal(archivos = [
   rutaCatalogo('data/'), rutaCatalogo('../src/data/'),
 ]) {
@@ -917,20 +934,13 @@ export async function getCatalogoLocal(archivos = [
   }
   if (!entradas.length) return [];
   const [hardware, modelos] = await Promise.all([detectarHardware(), getModelosLocales()]);
-  const sistema = plataforma();
-  const backend = motorInstalado()?.backend ?? backendSugerido(sistema, hardware.gpus);
-  const { ramTotalMb } = hardware;
-  const vram = Math.max(0, ...hardware.gpus.filter(gpu => !backend.startsWith('cuda') || gpu.tipo === 'nvidia')
-    .map(gpu => gpu.vramMb ?? 0));
-  let util = ramTotalMb * 0.6;
-  if (sistema === 'darwin-arm64') util = ramTotalMb * 0.75;
-  else if (vram > 0 && (backend.startsWith('cuda') || backend === 'vulkan')) util = vram + ramTotalMb * 0.25;
+  const util = memoriaUtilizableLocal(hardware);
   const locales = new Map(modelos.map(modelo => [modelo.id.toLowerCase(), modelo]));
   return entradas.map(entrada => {
     const modelo = locales.get(entrada.id.toLowerCase());
     return {
       ...entrada,
-      encaja: entrada.ramMinMb <= util * 0.8 ? 'si' : entrada.ramMinMb <= util ? 'justo' : 'no',
+      encaja: calcularEncaje(entrada.ramMinMb, util),
       estado: modelo?.estado ?? 'no',
       progreso: modelo?.progreso ?? null,
       error: modelo?.error ?? null,

@@ -307,3 +307,77 @@ it('includes the local model keys in all 60 locales', () => {
     expect(dictionary.localModels.retry, file).toBe(file === 'es.json' ? 'Reintentar' : 'Retry')
   }
 })
+
+it('shows the recommended for agents section with update now button', async () => {
+  const recomendados = {
+    fecha: new Date().toISOString(),
+    modelos: [
+      {
+        id: 'ggml-org/test-model-GGUF:Q4_K_M',
+        nombre: 'Test Model',
+        repo: 'ggml-org/test-model-GGUF',
+        quant: 'Q4_K_M',
+        tamanoMb: 1024,
+        ramMinMb: 2224,
+        contexto: 16384,
+        vision: false,
+        herramientas: true,
+        descargas: 100,
+        likes: 10,
+        publicado: new Date().toISOString(),
+        nuevo: true,
+        encaja: 'si',
+        estado: 'no',
+        progreso: null,
+        error: null,
+      },
+    ],
+  }
+  function mockApiWithRecomendados(statusChanges: Record<string, unknown> = {}) {
+    mocked.mockImplementation(async (url, options) => {
+      if (options?.method) return {}
+      if (url === '/api/local/estado') return { ...status, ...statusChanges }
+      if (url === '/api/local/catalogo') return { modelos: catalog }
+      if (url === '/api/local/modelos') return { modelos: installed }
+      if (url === '/api/local/recomendados') return recomendados
+      if (url === '/api/local/buscar?q=example%20gguf') return { resultados: [{ repo, descargas: 123, likes: 8 }] }
+      if (url === '/api/local/buscar/archivos?repo=org%2Fexample-gguf') {
+        return { opciones: [{ id: remoteId, quant: 'Q4_K_M', tamanoMb: 3072 }] }
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+  }
+  mockApiWithRecomendados()
+  await mount()
+
+  expect(container.textContent).toContain('Recommended for agents')
+  expect(container.textContent).toContain('Updated once a day from Hugging Face · last update')
+  expect(container.textContent).toContain(new Date(recomendados.fecha).toLocaleString())
+  expect(container.textContent).toContain('Update now')
+  expect(container.textContent).toContain('Test Model')
+  expect(container.textContent).toContain('New')
+  expect(button('Update now')).toBeDefined()
+})
+
+it('shows no recommendations when list is empty', async () => {
+  function mockApiEmptyRecomendados(statusChanges: Record<string, unknown> = {}) {
+    mocked.mockImplementation(async (url, options) => {
+      if (options?.method) return {}
+      if (url === '/api/local/estado') return { ...status, ...statusChanges }
+      if (url === '/api/local/catalogo') return { modelos: catalog }
+      if (url === '/api/local/modelos') return { modelos: installed }
+      if (url === '/api/local/recomendados') return { fecha: null, modelos: [] }
+      if (url === '/api/local/buscar?q=example%20gguf') return { resultados: [{ repo, descargas: 123, likes: 8 }] }
+      if (url === '/api/local/buscar/archivos?repo=org%2Fexample-gguf') {
+        return { opciones: [{ id: remoteId, quant: 'Q4_K_M', tamanoMb: 3072 }] }
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+  }
+  mockApiEmptyRecomendados()
+  await mount()
+
+  expect(container.textContent).toContain('Recommended for agents')
+  expect(container.textContent).toContain('No recommendations yet')
+  expect(container.textContent).toContain('No data yet')
+})
