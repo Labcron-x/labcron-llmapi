@@ -4,18 +4,19 @@ import { randomUUID } from 'node:crypto';
 import { parseEnv } from 'node:util';
 import { restrictToOwner } from './file-permissions.js';
 
-export const IDS = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'] as const;
+export const IDS = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local'] as const;
 export type IdAgente = (typeof IDS)[number];
 export type Agente = { id: IdAgente; activo: boolean; modelo?: string | null };
 type Variable =
   | 'ORQ_PRIORIDAD' | 'ORQ_DESACTIVADOS'
-  | 'CODEX_MODELO' | 'AGY_MODELO' | 'OPENCODE_MODELO' | 'GEMINI_CLI_MODELO' | 'LABCRON_MODELO';
+  | 'CODEX_MODELO' | 'AGY_MODELO' | 'OPENCODE_MODELO' | 'GEMINI_CLI_MODELO' | 'LABCRON_MODELO' | 'LOCAL_MODELO';
 const VARIABLE_MODELO: Record<IdAgente, Variable> = {
   codex: 'CODEX_MODELO',
   agy: 'AGY_MODELO',
   opencode: 'OPENCODE_MODELO',
   'gemini-cli': 'GEMINI_CLI_MODELO',
   labcron: 'LABCRON_MODELO',
+  local: 'LOCAL_MODELO',
 };
 const VARIABLES: readonly Variable[] = ['ORQ_PRIORIDAD', 'ORQ_DESACTIVADOS', ...Object.values(VARIABLE_MODELO)];
 const ASIGNACION = new RegExp(
@@ -98,12 +99,16 @@ export function leerPrioridad(home: string): Agente[] {
   const env = parseEnv([...guardadas.values()].map(({ partes }) => partes[0]).join('\n'));
   const activos = separar(env.ORQ_PRIORIDAD);
   const inactivos = separar(env.ORQ_DESACTIVADOS);
+  const localFaltante = !activos.includes('local') && !inactivos.includes('local');
+  if (localFaltante) inactivos.push('local');
   const lista = [...activos, ...inactivos];
   if (!lista.every(esId) || new Set(lista).size !== lista.length) {
-    return IDS.map(id => ({ id, activo: true }));
+    return IDS.map(id => ({ id, activo: id !== 'local' }));
   }
 
   const orden = separar(guardadas.get('ORQ_PRIORIDAD')?.partes[5].match(ORDEN)?.[1]);
+  // Conserva el orden intercalado de las configuraciones anteriores a local.
+  if (localFaltante) orden.push('local');
   if (orden.length === IDS.length && new Set(orden).size === IDS.length && orden.every(esId)
     && orden.filter(id => activos.includes(id)).join(' ') === activos.join(' ')
     && orden.filter(id => inactivos.includes(id)).join(' ') === inactivos.join(' ')

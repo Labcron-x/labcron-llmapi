@@ -135,10 +135,11 @@ describe('rutas del orquestador', () => {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agentes }),
     });
     const { agentes: iniciales } = await (await fetch(url)).json();
-    expect(iniciales).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'].map(id =>
-      ({ id, activo: true, modelo: null, predeterminado: null })));
-    const [codex, agy, opencode, gemini, labcron] = iniciales;
-    const agentes = [gemini, { ...agy, activo: false }, codex, labcron, { ...opencode, activo: false }];
+    // «local» (Strata sin router) aparece apagado mientras el config no lo nombre.
+    expect(iniciales).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local'].map(id =>
+      ({ id, activo: id !== 'local', modelo: null, predeterminado: null })));
+    const [codex, agy, opencode, gemini, labcron, local] = iniciales;
+    const agentes = [gemini, { ...agy, activo: false }, codex, labcron, { ...opencode, activo: false }, local];
     const guardada = await put(agentes);
     expect(guardada.status).toBe(200);
     expect(await guardada.json()).toEqual({ agentes });
@@ -146,8 +147,8 @@ describe('rutas del orquestador', () => {
 
     const config = fs.readFileSync(archivo);
     expect(config.toString()).toBe('# Conservar\r\nLABCRON_KEY="fixture"\r\n'
-      + 'ORQ_PRIORIDAD="gemini-cli codex labcron" # orq-orden=gemini-cli agy codex labcron opencode\r\n'
-      + 'ORQ_DESACTIVADOS="agy opencode"\r\n');
+      + 'ORQ_PRIORIDAD="gemini-cli codex labcron" # orq-orden=gemini-cli agy codex labcron opencode local\r\n'
+      + 'ORQ_DESACTIVADOS="agy opencode local"\r\n');
     for (const lista of [null, [], [codex, agy, opencode, gemini, codex],
       [codex, agy, opencode, gemini, { id: 'otro', activo: true }],
       [codex, agy, opencode, gemini, { id: '$(comando)', activo: true }],
