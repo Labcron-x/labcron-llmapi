@@ -89,6 +89,8 @@
 | T68 | Asistente: Por perfil (Ranking) 1.º y Labcron IA Adaptativo 2.º, ambos Recomendado; sin «Más estrategias»; «Labcron Auto» → «Labcron IA Adaptativo» | labcron (auto) + Claude | auto | Integrada y subida (c47e7fb5). 12 min |
 | T69 | Modelos locales: «Recomendados para agentes» desde Hugging Face (1/día, caché ~/.labcron/motor-local/recomendados.json, botón Actualizar ahora) | labcron (se trabó) → codex → Claude | auto / @high | Integrada (85fcbec0), sin subir |
 | T70 | Presupuesto mensual: «1.4B Tokens restante», línea a 16px | labcron (auto) | auto | Integrada (e3e4e1d5), sin subir. 5 min |
+| T71 | Strata (Qwen4-35B-A3B) gestionado por Labcron: instalar, elegir paquete, encender/apagar, autoarranque, registro del modelo | codex + Claude | @high | Integrada (b795c1e4), sin subir |
+| T72 | Tarjeta «Strata · Qwen4-35B-A3B» en /locales con «Elige tu paquete» | labcron + Claude | auto | Integrada (0fa25e84), sin subir |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -97,6 +99,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
+00000000000000000. 2026-12-07: T71-T72 (Strata) integradas en main local, SIN subir. Falta la prueba real en la PC del usuario (instalar Strata, Compact, encender, usar desde agentes). Solo win32-x64.
 0000000000000000. 2026-12-06 (noche 2): T69-T70 integradas en main local, SIN subir (pedir «súbelo»). Tras subir: esperar CI, reconstruir y reiniciar el router. labcron se trabó >1 h en T69 sin que el vigilante lo cortara (el registro seguía creciendo).
 000000000000000. 2026-12-06 (noche): T67-T68 subidas, CI verde. Reparto: todo a labcron con LABCRON_MODELO=labcron/auto (sigue el perfil activo); codex para lo complejo. Copia de la config anterior: ~/.config/orquestar-agentes/config.antes-labcron.
 00000000000000. 2026-12-06 (tarde): T63-T66 (Default por capacidad, activar perfil, prueba propia) integradas y subidas (CI verde), más 9e8ffbdb: agotar la cuota (429/cuota/cancelada) ya no resta fiabilidad. Router de esta PC al día. Falta que el usuario lo revise en Perfiles de modelos. En la skill (orquestador-labcron) esperan aprobación: PR de `fix/no-abrir-panel` (e5b8394) y `fix/instalador-redirection-guard` (9d9bc0f, falta versión). Carpetas vacías a borrar a mano: ~/wt-labcron-llmapi-T63, T64, T66. opencode (gratis) colgado: usar labcron.
