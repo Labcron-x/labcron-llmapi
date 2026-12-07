@@ -668,6 +668,43 @@ describe('/api/local', () => {
     writeFileSync(path.join(strata, 'strata.py'), '# simulada');
   }
 
+  it('exige sesión y devuelve el monitor apagado sin consultar a Strata', async () => {
+    const ruta = '/strata/monitor';
+    expect((await peticion(ruta, 'GET', undefined, false, false)).status).toBe(401);
+    expect(await peticion(ruta)).toEqual({ status: 200, body: { encendido: false } });
+    strataInstalado(200);
+    expect(await peticion(ruta)).toEqual({ status: 200, body: { encendido: false } });
+    expect(internet).not.toHaveBeenCalled();
+  });
+
+  it('devuelve el monitor sin la clave y responde 502 si falla la consulta', async () => {
+    const ruta = '/strata/monitor';
+    strataInstalado(200);
+    internet.mockResolvedValueOnce(Response.json({ status: 'ok' }))
+      .mockResolvedValueOnce(Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
+    try {
+      expect((await peticion('/strata/encender', 'POST')).status).toBe(202);
+      await vi.waitFor(async () => expect((await peticion('/strata')).body.servidor.estado).toBe('encendido'));
+      const clave = procesos.spawn.mock.lastCall?.[2].env.LABCRON_STRATA_KEY;
+      internet.mockResolvedValueOnce(Response.json({ engine: { model: 'Qwen', backend: clave }, api_key: clave }));
+      const monitor = await peticion(ruta);
+      expect(monitor).toMatchObject({ status: 200, body: { encendido: true, modelo: { nombre: 'Qwen', backend: '[redactado]' } } });
+      expect(monitor.body).not.toHaveProperty('api_key');
+      expect(JSON.stringify(monitor.body)).not.toContain(clave);
+
+      internet.mockRejectedValueOnce(new Error('Red caída. ' + clave));
+      expect(await peticion(ruta)).toEqual({ status: 502, body: { error: { message: 'Strata no responde.' } } });
+      internet.mockRejectedValueOnce(new DOMException('Se agotó el plazo.', 'TimeoutError'));
+      expect(await peticion(ruta)).toEqual({ status: 502, body: { error: { message: 'Strata no responde.' } } });
+      internet.mockResolvedValueOnce(new Response('JSON inválido ' + clave));
+      expect(await peticion(ruta)).toEqual({ status: 502, body: { error: { message: 'Strata no responde.' } } });
+      internet.mockResolvedValueOnce(Response.json({ error: clave }, { status: 401 }));
+      expect(await peticion(ruta)).toEqual({ status: 502, body: { error: { message: 'Strata rechazó la clave de Labcron.' } } });
+    } finally {
+      await peticion('/strata/apagar', 'POST');
+    }
+  });
+
   it('acepta la carpeta del modelo por PUT y rechaza rutas inválidas', async () => {
     strataInstalado(200);
     for (const carpeta of ['relativa\\Strata-data', 'D:\\Strata\\..\\Windows', '/tmp/strata', 5]) {

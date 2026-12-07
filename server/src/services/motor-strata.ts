@@ -24,6 +24,49 @@ export type EstadoStrata = {
   almacenamiento: { carpeta: string; automatica: boolean; libresGb: number; necesariosGb: number; alcanza: boolean; opciones: OpcionCarpeta[] };
   descarga: { descargadosGb: number; totalGb: number } | null;
 };
+export type MonitorStrata =
+  | { encendido: false }
+  | {
+    encendido: true;
+    actualizado: number;
+    modelo: { nombre: string; contextoMax: number; backend: string | null };
+    vivo: {
+      estado: 'idle' | 'reading' | 'generating' | 'queued' | 'unloaded' | 'error';
+      enCola: number;
+      promptLeido: number | null;
+      promptTotal: number | null;
+      generados: number | null;
+      maxTokens: number | null;
+      reusados: number | null;
+      segundos: number | null;
+      tokS: number | null;
+    };
+    hardware: {
+      gpu: string | null;
+      gpuUso: number | null;
+      vramUsadaMb: number | null;
+      vramTotalMb: number | null;
+      gpuTempC: number | null;
+      gpuW: number | null;
+      gpuWMax: number | null;
+      cpuUso: number | null;
+      ramUsadaMb: number | null;
+      ramTotalMb: number | null;
+    };
+    historial: { tokS: number[]; gpuUso: number[] };
+    peticiones: {
+      id: string;
+      hora: number;
+      fin: string | null;
+      promptTokens: number;
+      reusados: number;
+      salida: number;
+      prefillTokS: number | null;
+      decodeTokS: number | null;
+      segundos: number;
+    }[];
+    totales: { peticiones: number; promptTokens: number; salidaTokens: number };
+  };
 export type OpcionCarpeta = { carpeta: string; libresGb: number; alcanza: boolean };
 const AUTO = 'strata_auto_arranque';
 const CARPETA = 'strata_carpeta';
@@ -209,6 +252,96 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
     ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
   return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: state === 'encendido' && currentPackage ? currentPackage : elegido }, paquetes, ajustes: { autoArranque: getSetting(AUTO) === '1', puerto: port(), paquete: elegido }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: almacenamiento(descargaGbDe(info)), descarga };
 }
+
+export class ClaveStrataRechazadaError extends Error {}
+
+export async function leerMonitorStrata(): Promise<MonitorStrata> {
+  if (state !== 'encendido' || !installReady()) return { encendido: false };
+
+  const clave = key();
+  const respuesta = await fetch(`http://127.0.0.1:${port()}/metrics`, {
+    headers: { Authorization: `Bearer ${clave}` },
+    signal: AbortSignal.timeout(2500),
+  });
+  if (respuesta.status === 401) throw new ClaveStrataRechazadaError();
+  if (!respuesta.ok) throw new Error('Strata no responde.');
+
+  const esObjeto = (valor: unknown): valor is Record<string, unknown> =>
+    valor !== null && typeof valor === 'object' && !Array.isArray(valor);
+  const objeto = (valor: unknown) => esObjeto(valor) ? valor : {};
+  const numero = (valor: unknown) => typeof valor === 'number' && Number.isFinite(valor) ? valor : null;
+  const cadena = (valor: unknown) => typeof valor === 'string' ? valor.replaceAll(clave, '[redactado]') : null;
+  const enMb = (valor: unknown) => {
+    const bytes = numero(valor);
+    return bytes === null ? null : Math.round(bytes / 1048576);
+  };
+  const serie = (valor: unknown): number[] => Array.isArray(valor) ? valor.filter(Number.isFinite).slice(-60) : [];
+  const datos = objeto(await respuesta.json());
+  const engine = objeto(datos.engine);
+  const live = objeto(datos.live);
+  const hardware = objeto(datos.hardware);
+  const history = objeto(datos.history);
+  const totals = objeto(datos.totals);
+  const estados = ['idle', 'reading', 'generating', 'queued', 'unloaded', 'error'] as const;
+  const vatios = numero(hardware.gpu_power);
+  const peticiones = Array.isArray(datos.requests) ? datos.requests.filter(esObjeto).slice(0, 10) : [];
+
+  return {
+    encendido: true,
+    actualizado: Date.now(),
+    modelo: {
+      nombre: cadena(engine.model) ?? '',
+      contextoMax: numero(engine.max_context) ?? 0,
+      backend: cadena(engine.backend),
+    },
+    vivo: {
+      estado: estados.find(estado => estado === live.state) ?? 'idle',
+      enCola: numero(live.queued) ?? 0,
+      promptLeido: numero(live.prompt_read),
+      promptTotal: numero(live.prompt_total),
+      generados: numero(live.generated),
+      maxTokens: numero(live.max_tokens),
+      reusados: numero(live.reused),
+      segundos: numero(live.elapsed_s),
+      tokS: numero(live.tok_s),
+    },
+    hardware: {
+      gpu: cadena(objeto(datos.hardware_static).gpu_name),
+      gpuUso: numero(hardware.gpu_util),
+      vramUsadaMb: enMb(hardware.gpu_mem_used),
+      vramTotalMb: enMb(hardware.gpu_mem_total),
+      gpuTempC: numero(hardware.gpu_temp),
+      gpuW: vatios === null ? null : numero(redondear(vatios)),
+      gpuWMax: numero(hardware.gpu_power_limit),
+      cpuUso: numero(hardware.cpu),
+      ramUsadaMb: enMb(hardware.ram_used),
+      ramTotalMb: enMb(hardware.ram_total),
+    },
+    historial: { tokS: serie(history.tok_s), gpuUso: serie(history.gpu_util) },
+    peticiones: peticiones.map(peticion => {
+      const promptTokens = numero(peticion.prompt_tokens) ?? 0;
+      const reusados = numero(peticion.reused) ?? 0;
+      const promptMs = numero(peticion.prompt_ms);
+      return {
+        id: cadena(peticion.id) ?? '',
+        hora: numero((numero(peticion.time) ?? 0) * 1000) ?? 0,
+        fin: cadena(peticion.finish),
+        promptTokens,
+        reusados,
+        salida: numero(peticion.output_tokens) ?? 0,
+        prefillTokS: promptMs !== null && promptMs > 0 ? numero(redondear((promptTokens - reusados) / (promptMs / 1000))) : null,
+        decodeTokS: numero(peticion.decode_tok_s),
+        segundos: numero(peticion.duration_s) ?? 0,
+      };
+    }),
+    totales: {
+      peticiones: numero(totals.requests) ?? 0,
+      promptTokens: numero(totals.prompt_tokens) ?? 0,
+      salidaTokens: numero(totals.output_tokens) ?? 0,
+    },
+  };
+}
+
 const descargaGbDe = (info: InfoPaquete) => redondear(info.descargaMb / 1000);
 export function instalarStrata(): void {
   if (task) throw new Error('Ya hay una tarea en curso.');

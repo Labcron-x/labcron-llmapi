@@ -9,7 +9,7 @@ import { decrypt } from '../../lib/crypto.js';
 import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
 import {
   apagarStrata, arrancarStrata, actualizarAjustesStrata, encenderStrata,
-  evaluarPaquetes, getEstadoStrata, instalarStrata, reiniciarCachesStrata,
+  evaluarPaquetes, getEstadoStrata, instalarStrata, leerMonitorStrata, reiniciarCachesStrata,
 } from '../../services/motor-strata.js';
 
 const fakes = vi.hoisted(() => ({
@@ -177,6 +177,89 @@ describe('motor Strata', () => {
     expect(state.tarea?.registro.join('\n') ?? '').not.toContain(decrypt(saved.encrypted, saved.iv, saved.authTag));
     expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:3012/health', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:3012/v1/models', expect.objectContaining({ signal: expect.any(AbortSignal), headers: { Authorization: `Bearer ${secret}` } }));
+  });
+
+  it('traduce las métricas de Strata al contrato del monitor', async () => {
+    installTree(home);
+    setSetting('strata_puerto', '3013');
+    fetchMock.mockResolvedValueOnce(Response.json({ status: 'ok' }));
+    await encenderStrata(); await settleTask();
+    const clave = fakes.spawn.mock.lastCall?.[2].env.LABCRON_STRATA_KEY;
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const ahora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(ahora);
+    fetchMock.mockResolvedValueOnce(Response.json({
+      engine: { model: 'Qwen4-35B-A3B-Balanced.strata', max_context: 131072, backend: 'cuda' },
+      live: { state: 'idle', queued: 0, prompt_read: null, prompt_total: null, generated: null, max_tokens: null, elapsed_s: null, tok_s: null, reused: null },
+      requests: [{
+        id: '9954e99b1b63', time: 1796650671.341503, duration_s: 5.4, finish: 'stop',
+        prompt_tokens: 24, reused: 0, output_tokens: 47, prompt_ms: 1036.9, decode_tok_s: 10.8,
+      }],
+      totals: { requests: 2, prompt_tokens: 47, output_tokens: 48 },
+      hardware: {
+        gpu_util: 4, gpu_mem_used: 7912931328, gpu_mem_total: 8546942976, gpu_temp: 33,
+        gpu_power: 10.072, gpu_power_limit: 155, cpu: 5.8, ram_used: 55934660608, ram_total: 68523798528,
+      },
+      hardware_static: { gpu_name: 'NVIDIA GeForce RTX 5060' },
+      history: { gpu_util: [0, 3, 14], tok_s: [0, 0, 10.8] },
+    }));
+
+    expect(await leerMonitorStrata()).toEqual({
+      encendido: true,
+      actualizado: ahora,
+      modelo: { nombre: 'Qwen4-35B-A3B-Balanced.strata', contextoMax: 131072, backend: 'cuda' },
+      vivo: { estado: 'idle', enCola: 0, promptLeido: null, promptTotal: null, generados: null, maxTokens: null, reusados: null, segundos: null, tokS: null },
+      hardware: {
+        gpu: 'NVIDIA GeForce RTX 5060', gpuUso: 4, vramUsadaMb: 7546, vramTotalMb: 8151,
+        gpuTempC: 33, gpuW: 10.1, gpuWMax: 155, cpuUso: 5.8, ramUsadaMb: 53343, ramTotalMb: 65349,
+      },
+      historial: { tokS: [0, 0, 10.8], gpuUso: [0, 3, 14] },
+      peticiones: [{
+        id: '9954e99b1b63', hora: 1796650671341.503, fin: 'stop', promptTokens: 24, reusados: 0,
+        salida: 47, prefillTokS: 23.1, decodeTokS: 10.8, segundos: 5.4,
+      }],
+      totales: { peticiones: 2, promptTokens: 47, salidaTokens: 48 },
+    });
+    expect(timeout).toHaveBeenCalledWith(2500);
+    expect(fetchMock).toHaveBeenLastCalledWith('http://127.0.0.1:3013/metrics', {
+      headers: { Authorization: `Bearer ${clave}` }, signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('sanea tipos y números no finitos y conserva los datos más recientes del monitor', async () => {
+    installTree(home);
+    fetchMock.mockResolvedValueOnce(Response.json({ status: 'ok' }));
+    await encenderStrata(); await settleTask();
+    const serie = Array.from({ length: 65 }, (_, i) => i);
+    const peticiones = Array.from({ length: 10 }, (_, i) => ({ id: String(i), time: 200 - i, prompt_ms: 0 }));
+    fetchMock.mockResolvedValueOnce(new Response(`{
+      "engine":{"model":false,"max_context":1e400,"backend":123},
+      "live":{"state":"busy","queued":"3","prompt_read":1e400,"generated":"12","prompt_total":0},
+      "hardware":{"gpu_util":-1e400,"gpu_mem_used":"1048576","gpu_power":0},
+      "hardware_static":{"gpu_name":["GPU"]},
+      "history":{"tok_s":[${serie.join(',')},"99",null,1e400],"gpu_util":null},
+      "requests":[
+        {"id":1,"time":1e308,"finish":false,"prompt_tokens":40,"reused":10,"output_tokens":"47","prompt_ms":1200,"decode_tok_s":1e400,"duration_s":null},
+        ${peticiones.map(peticion => JSON.stringify(peticion)).join(',')}
+      ],
+      "totals":{"requests":"2","prompt_tokens":1e400}
+    }`));
+
+    const monitor = await leerMonitorStrata();
+    expect(monitor).toMatchObject({
+      encendido: true,
+      modelo: { nombre: '', contextoMax: 0, backend: null },
+      vivo: { estado: 'idle', enCola: 0, promptLeido: null, generados: null, promptTotal: 0 },
+      hardware: { gpu: null, gpuUso: null, vramUsadaMb: null, gpuW: 0 },
+      historial: { tokS: serie.slice(-60), gpuUso: [] },
+      totales: { peticiones: 0, promptTokens: 0, salidaTokens: 0 },
+    });
+    if (!monitor.encendido) throw new Error('El monitor debe estar encendido.');
+    expect(monitor.peticiones.map(peticion => peticion.id)).toEqual(['', ...peticiones.slice(0, 9).map(peticion => peticion.id)]);
+    expect(monitor.peticiones[0]).toEqual({
+      id: '', hora: 0, fin: null, promptTokens: 40, reusados: 10, salida: 0, prefillTokS: 25, decodeTokS: null, segundos: 0,
+    });
+    expect(monitor.peticiones[1].prefillTokS).toBeNull();
   });
 
   it('apaga llama.cpp antes de lanzar, y corta enseguida si launch falla', async () => {
