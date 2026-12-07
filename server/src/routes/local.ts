@@ -17,7 +17,9 @@ import {
   MotorSinInstalarError,
 } from '../services/motor-local.js';
 import { getRecomendadosLocal } from '../services/recomendados-locales.js';
-import { actualizarAjustesStrata, apagarStrata, encenderStrata, getEstadoStrata, instalarStrata } from '../services/motor-strata.js';
+import {
+  actualizarAjustesStrata, apagarStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata,
+} from '../services/motor-strata.js';
 
 const forzarSchema = z.object({ forzar: z.string().optional() });
 
@@ -57,6 +59,13 @@ localRouter.get('/estado', async (req, res) => {
 });
 
 localRouter.get('/strata', async (_req, res) => res.json(await getEstadoStrata()));
+localRouter.get('/strata/monitor', async (_req, res) => {
+  try { res.json(await leerMonitorStrata()); }
+  catch (error) {
+    responderError(res, 502, error instanceof ClaveStrataRechazadaError
+      ? 'Strata rechazó la clave de Labcron.' : 'Strata no responde.');
+  }
+});
 localRouter.post('/strata/instalar', async (_req, res) => {
   try { instalarStrata(); res.status(202).json(await getEstadoStrata()); }
   catch (error) { responderError(res, 409, error instanceof Error ? error.message : String(error)); }
