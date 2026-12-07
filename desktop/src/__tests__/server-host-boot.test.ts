@@ -84,6 +84,14 @@ vi.mock('../../../server/src/services/custom-model-sync.js', () => ({
   }),
 }));
 
+vi.mock('../../../server/src/services/capacidad-modelos.js', () => ({
+  ordenarDefaultPorCapacidad: vi.fn(async () => undefined),
+  startCapacityScheduler: vi.fn(() => {
+    calls.push('startCapacityScheduler');
+    return () => undefined;
+  }),
+}));
+
 vi.mock('../../../server/src/services/builtin-model-discovery.js', () => ({
   startBuiltinModelDiscovery: vi.fn(() => {
     calls.push('startBuiltinModelDiscovery');
@@ -184,6 +192,7 @@ describe('desktop server boot sequence (#949)', () => {
       'startBackupScheduler',
       'startCustomModelSync',
       'startBuiltinModelDiscovery',
+      'startCapacityScheduler',
       'startWakeDetect',
     ]);
   });

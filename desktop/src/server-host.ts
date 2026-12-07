@@ -19,6 +19,7 @@ import { startCooldownProbe } from '../../server/src/services/cooldown-probe.js'
 import { startModelProbe } from '../../server/src/services/model-probe.js';
 import { startCustomModelSync } from '../../server/src/services/custom-model-sync.js';
 import { startBuiltinModelDiscovery } from '../../server/src/services/builtin-model-discovery.js';
+import { ordenarDefaultPorCapacidad, startCapacityScheduler } from '../../server/src/services/capacidad-modelos.js';
 import { startBackupScheduler, createBackup } from '../../server/src/services/backups.js';
 import { isAutoUpdateCheckEnabled } from '../../server/src/routes/update.js';
 import { cleanupExpiredCooldowns } from '../../server/src/services/ratelimit.js';
@@ -177,6 +178,11 @@ export async function startServer(opts: StartOptions): Promise<ServerHandle> {
   // the URL saved in the settings table is ignored on every restart and the
   // outbound proxy fields appear empty until re-saved.
   restoreProxySettings();
+  // Same as server/src/index.ts: order the Default profile by capacity after the
+  // migrations seeded it. Best-effort, a failure must not stop boot.
+  await ordenarDefaultPorCapacidad().catch((err) => {
+    console.warn(`[capacity] startup re-sort failed: ${(err as Error)?.message ?? err}`);
+  });
   trustSystemCertificates();
   // Rehydrate the persisted response cache, same as server/src/index.ts. The
   // desktop app is restarted far more often than a server (every quit, every
@@ -195,6 +201,7 @@ export async function startServer(opts: StartOptions): Promise<ServerHandle> {
   startBackupScheduler(scheduler);
   startCustomModelSync(getDb(), scheduler);
   startBuiltinModelDiscovery(getDb(), scheduler);
+  startCapacityScheduler(scheduler);
   // Post-sleep recovery — the menu-bar app on a laptop is the canonical
   // lid-close case: flush pooled sockets and force-re-probe every key so the
   // first request after wake doesn't ride a dead connection or a pre-sleep
