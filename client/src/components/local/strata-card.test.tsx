@@ -33,6 +33,19 @@ function strata(overrides: Partial<EstadoStrata> = {}): EstadoStrata {
     ajustes: { autoArranque: false, puerto: 3011, paquete: 'balanced' },
     hardware: { ramGb: 16, vramGb: 8, recomendado: 'balanced' },
     conflictoMotorLocal: false,
+    almacenamiento: {
+      carpeta: 'C:UsersmeAppDataLocalStrataStrata-data',
+      automatica: true,
+      libresGb: 100,
+      necesariosGb: 31.4,
+      alcanza: true,
+      opciones: [
+        { carpeta: 'C:UsersmeAppDataLocalStrataStrata-data', libresGb: 100, alcanza: true },
+        { carpeta: 'D:Strata-data', libresGb: 117, alcanza: true },
+        { carpeta: 'E:Strata-data', libresGb: 12, alcanza: false },
+      ],
+    },
+    descarga: null,
     ...overrides,
   }
 }
@@ -138,7 +151,7 @@ it('shows the installing state while an install task is running', async () => {
 it('offers download-and-start when the model was never downloaded', async () => {
   await mount(strata({ modelo: { id: null, paquete: 'balanced' } }))
   expect(button('Download and start')).toBeDefined()
-  expect(container.textContent).toContain('The first time it downloads about 24.0 GB and can take a while; after that it just starts.')
+  expect(container.textContent).toContain('The first time it downloads about 24.6 GB and can take a while; after that it just starts.')
 })
 
 it('shows the start button when the model is already downloaded', async () => {
@@ -231,4 +244,56 @@ it('collapses the task log under “View details”', async () => {
   }))
   expect(container.querySelector('summary')?.textContent).toBe('View details')
   expect(container.querySelector('pre')?.textContent).toContain('line one')
+})
+
+function choose(select: HTMLSelectElement, value: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
+it('lets the user pick the drive for the model and go back to automatic', async () => {
+  mocked.mockClear()
+  await mount(strata({ modelo: { id: null, paquete: 'balanced' } }))
+  const select = container.querySelector<HTMLSelectElement>('select[aria-label="Where the model is saved"]')!
+  expect(select.value).toBe('')
+  expect([...select.options].map(o => o.textContent)).toEqual([
+    'Automatic (recommended)',
+    'C:UsersmeAppDataLocalStrataStrata-data · 100.0 GB free',
+    'D:Strata-data · 117.0 GB free',
+    'E:Strata-data · 12.0 GB free · not enough space',
+  ])
+  expect(container.textContent).toContain('Needs 31.4 GB; 100.0 GB free on C:UsersmeAppDataLocalStrataStrata-data.')
+  choose(select, 'D:Strata-data')
+  await flush()
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify({ carpeta: 'D:Strata-data' }) })
+  choose(select, '')
+  await flush()
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify({ carpeta: null }) })
+})
+
+it('warns and blocks the download when no drive has room', async () => {
+  await mount(strata({
+    modelo: { id: null, paquete: 'balanced' },
+    almacenamiento: { carpeta: 'D:Strata-data', automatica: true, libresGb: 20, necesariosGb: 31.4, alcanza: false, opciones: [{ carpeta: 'D:Strata-data', libresGb: 20, alcanza: false }] },
+  }))
+  expect(container.textContent).toContain('Not enough space on D:Strata-data. Pick another drive or free up 11.4 GB.')
+  expect(button('Download and start').disabled).toBe(true)
+})
+
+it('shows download progress with a cancel button while starting', async () => {
+  mocked.mockClear()
+  await mount(strata({
+    servidor: { estado: 'arrancando', puerto: 3011, error: null },
+    tarea: { tipo: 'encender', registro: [] },
+    descarga: { descargadosGb: 3.1, totalGb: 23.4 },
+  }))
+  expect(container.textContent).toContain('Downloading 3.1 of 23.4 GB')
+  const bar = container.querySelector<HTMLProgressElement>('progress[aria-label="Downloading 3.1 of 23.4 GB"]')!
+  expect(bar.value).toBe(3.1)
+  expect(bar.max).toBe(23.4)
+  expect(container.querySelector<HTMLSelectElement>('select[aria-label="Where the model is saved"]')!.disabled).toBe(true)
+  await click(button('Cancel'))
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/apagar', { method: 'POST' })
 })

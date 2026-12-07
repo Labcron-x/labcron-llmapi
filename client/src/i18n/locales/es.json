@@ -96,7 +96,16 @@
       "autoStart": "Arrancar con Labcron",
       "viewDetails": "Ver detalles",
       "retry": "Reintentar",
-      "conflictWarning": "Se apagará el motor local (llama.cpp) porque la tarjeta no alcanza para los dos"
+      "conflictWarning": "Se apagará el motor local (llama.cpp) porque la tarjeta no alcanza para los dos",
+      "storageTitle": "Dónde se guarda el modelo",
+      "storageAuto": "Automático (recomendado)",
+      "storageOption": "{carpeta} · {gb} GB libres",
+      "storageNoRoom": "sin espacio",
+      "storageNeeds": "Necesita {necesarios} GB; hay {libres} GB libres en {carpeta}.",
+      "storageFull": "No hay espacio suficiente en {carpeta}. Elige otro disco o libera {falta} GB.",
+      "storageLocked": "Apaga Strata para cambiar de carpeta",
+      "downloading": "Descargando {descargados} de {total} GB",
+      "cancel": "Cancelar"
     }
   },
   "rea": {

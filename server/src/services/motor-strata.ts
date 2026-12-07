@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import os, { platform, arch } from 'node:os';
 import path from 'node:path';
 import { getDb, getSetting, setSetting } from '../db/index.js';
@@ -21,15 +21,97 @@ export type EstadoStrata = {
   ajustes: { autoArranque: boolean; puerto: number; paquete: Paquete };
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete };
   conflictoMotorLocal: boolean;
+  almacenamiento: { carpeta: string; automatica: boolean; libresGb: number; necesariosGb: number; alcanza: boolean; opciones: OpcionCarpeta[] };
+  descarga: { descargadosGb: number; totalGb: number } | null;
 };
+export type OpcionCarpeta = { carpeta: string; libresGb: number; alcanza: boolean };
 const AUTO = 'strata_auto_arranque';
+const CARPETA = 'strata_carpeta';
+// Strata pide la descarga más 8 GB de margen (DISK_ROOM_GB en strata_cli/launch/catalog.py).
+const MARGEN_GB = 8;
+const SIN_AVANCE_MS = 20 * 60_000;
+const TOPE_MS = 24 * 60 * 60_000;
 const PORT = 'strata_puerto';
 const PACKAGE = 'strata_paquete';
 const KEY = 'strata_api_key';
 const PAUSED = 'strata_modelos_pausados';
 const LABEL = 'Strata (local)';
 const supported = () => platform() === 'win32' && arch() === 'x64';
-const strataRoot = () => path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Strata', 'terminal', 'current');
+const strataBase = () => path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Strata');
+const strataRoot = () => path.join(strataBase(), 'terminal', 'current');
+const carpetaPorDefecto = () => path.join(strataBase(), 'Strata-data');
+const carpetaParcial = () => path.join(strataBase(), 'components', '.updates', 'partial');
+// Rutas de Windows: comparar y partir con path.win32 para que valga igual en cualquier sistema.
+const misma = (a: string, b: string) => path.win32.normalize(a).toLowerCase() === path.win32.normalize(b).toLowerCase();
+const redondear = (n: number) => Math.round(n * 10) / 10;
+const ultimasPiezas = new Map<string, number>();
+// Strata baja con varias conexiones y cada una escribe en su posición del .part: el tamaño del .part salta casi al
+// final en los primeros minutos. Lo bajado de verdad está en <archivo>.part.chunks ({ v: 1, total, chunk, done: [[desde, hasta]] }).
+function bytesDePiezas(archivo: string): number {
+  try {
+    const datos = JSON.parse(readFileSync(archivo, 'utf8')) as { v?: unknown; total?: unknown; chunk?: unknown; done?: unknown };
+    const { total, chunk, done } = datos;
+    if (datos.v !== 1 || typeof total !== 'number' || typeof chunk !== 'number' || !Array.isArray(done)) throw new Error('formato');
+    let bytes = 0;
+    for (const tramo of done) if (Array.isArray(tramo)) bytes += Math.max(0, Math.min(Number(tramo[1]) * chunk, total) - Number(tramo[0]) * chunk);
+    const valor = Math.min(Number.isFinite(bytes) ? bytes : 0, total);
+    ultimasPiezas.set(archivo, valor);
+    return valor;
+  } catch { return ultimasPiezas.get(archivo) ?? 0; } // leído a medio escribir: quedarse con lo último que se leyó bien
+}
+function contarBytes(dir: string): number {
+  let total = 0;
+  let entradas;
+  try { entradas = readdirSync(dir, { withFileTypes: true }); } catch { return 0; }
+  const nombres = new Set(entradas.map(entrada => entrada.name));
+  for (const entrada of entradas) {
+    const ruta = path.join(dir, entrada.name);
+    if (entrada.isDirectory()) { total += contarBytes(ruta); continue; }
+    if (!entrada.isFile() || entrada.name.endsWith('.part.chunks')) continue;
+    if (entrada.name.endsWith('.part') && nombres.has(`${entrada.name}.chunks`)) { total += bytesDePiezas(`${ruta}.chunks`); continue; }
+    try { total += statSync(ruta).size; } catch { /* archivo que desapareció mientras se contaba */ }
+  }
+  return total;
+}
+const cacheBytes = new Map<string, { en: number; bytes: number }>();
+// El panel sondea cada 2 s: no recorrer la carpeta del modelo en cada consulta.
+function bytesDe(dir: string, fresco = false): number {
+  const guardado = cacheBytes.get(dir.toLowerCase());
+  if (!fresco && guardado && Date.now() - guardado.en < 3000) return guardado.bytes;
+  const bytes = contarBytes(dir); cacheBytes.set(dir.toLowerCase(), { en: Date.now(), bytes }); return bytes;
+}
+function libresGbEn(dir: string): number {
+  try { const s = fs.statfsSync(path.win32.parse(dir).root || dir); return redondear((s.bavail * s.bsize) / 1e9); } catch { return 0; }
+}
+let cacheUnidades: { en: number; raices: string[] } | null = null;
+function unidades(): string[] {
+  if (cacheUnidades && Date.now() - cacheUnidades.en < 30_000) return cacheUnidades.raices;
+  const raices: string[] = [];
+  for (let letra = 67; letra <= 90; letra++) {
+    const raiz = `${String.fromCharCode(letra)}:\\`;
+    if (!existsSync(raiz)) continue;
+    try { const s = fs.statfsSync(raiz); if (s.blocks * s.bsize >= 1e9) raices.push(raiz); } catch { /* unidad sin disco o sin permiso */ }
+  }
+  cacheUnidades = { en: Date.now(), raices };
+  return raices;
+}
+/** Solo para pruebas: olvidar discos y tamaños medidos. */
+export function reiniciarCachesStrata(): void { cacheBytes.clear(); cacheUnidades = null; ultimasPiezas.clear(); }
+const carpetaDeUnidad = (raiz: string) => misma(path.win32.parse(carpetaPorDefecto()).root, raiz) ? carpetaPorDefecto() : path.win32.join(raiz, 'Strata-data');
+function almacenamiento(descargaGb: number): EstadoStrata['almacenamiento'] {
+  const necesarios = (carpeta: string) => redondear(Math.max(descargaGb - bytesDe(carpeta) / 1e9, 0) + MARGEN_GB);
+  const opcion = (carpeta: string): OpcionCarpeta => { const libresGb = libresGbEn(carpeta); return { carpeta, libresGb, alcanza: libresGb >= necesarios(carpeta) }; };
+  const opciones = unidades().map(raiz => opcion(carpetaDeUnidad(raiz)));
+  const guardada = getSetting(CARPETA);
+  let elegida: OpcionCarpeta;
+  if (guardada) elegida = opciones.find(o => misma(o.carpeta, guardada)) ?? opcion(guardada);
+  else {
+    const porDefecto = opciones.find(o => misma(o.carpeta, carpetaPorDefecto())) ?? opcion(carpetaPorDefecto());
+    const porEspacio = [...opciones].sort((a, b) => b.libresGb - a.libresGb);
+    elegida = porDefecto.alcanza ? porDefecto : porEspacio.find(o => o.alcanza) ?? porEspacio[0] ?? porDefecto;
+  }
+  return { carpeta: elegida.carpeta, automatica: !guardada, libresGb: elegida.libresGb, necesariosGb: necesarios(elegida.carpeta), alcanza: elegida.alcanza, opciones };
+}
 const pythonExe = () => path.join(strataRoot(), 'python', 'python.exe');
 const strataScript = () => path.join(strataRoot(), 'strata.py');
 const installReady = () => existsSync(pythonExe()) && existsSync(strataScript());
@@ -67,6 +149,7 @@ let currentPackage: Paquete | null = null;
 let child: ChildProcess | undefined;
 let startedByLabcron = false;
 let closing = false;
+let enCurso: { carpeta: string; totalGb: number } | null = null;
 const key = () => { const saved = getSetting(KEY); if (saved) { const sealed = JSON.parse(saved) as { encrypted: string; iv: string; authTag: string }; return decrypt(sealed.encrypted, sealed.iv, sealed.authTag); } const value = randomBytes(32).toString('hex'); setSetting(KEY, JSON.stringify(encrypt(value))); return value; };
 const safeError = (value: unknown) => {
   let message = value instanceof Error ? value.message : String(value);
@@ -121,8 +204,12 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
   const vramGb = nvidia.length ? Number((Math.max(...nvidia.map(gpu => gpu.vramMb!)) / 1024).toFixed(1)) : null;
   const { recomendado, paquetes } = evaluarPaquetes(ramGb, vramGb);
   const elegido = packageOf(getSetting(PACKAGE) ?? recomendado);
-  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: state === 'encendido' && currentPackage ? currentPackage : elegido }, paquetes, ajustes: { autoArranque: getSetting(AUTO) === '1', puerto: port(), paquete: elegido }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()) };
+  const info = paquetes.find(p => p.id === elegido) ?? paquetes[0];
+  const descarga = task?.tipo === 'encender' && enCurso
+    ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
+  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: state === 'encendido' && currentPackage ? currentPackage : elegido }, paquetes, ajustes: { autoArranque: getSetting(AUTO) === '1', puerto: port(), paquete: elegido }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: almacenamiento(descargaGbDe(info)), descarga };
 }
+const descargaGbDe = (info: InfoPaquete) => redondear(info.descargaMb / 1000);
 export function instalarStrata(): void {
   if (task) throw new Error('Ya hay una tarea en curso.');
   if (!supported()) throw new Error('Strata solo está disponible en Windows x64.');
@@ -135,26 +222,38 @@ export function instalarStrata(): void {
     await new Promise<void>((resolve, reject) => { const proc = spawn('powershell.exe', ['-NoProfile','-ExecutionPolicy','Bypass','-File',script], { windowsHide:true, env:{...process.env, STRATA_NO_PATH:'1'} }); proc.stdout?.on('data', d => log(String(d).trim())); proc.stderr?.on('data', d => log(String(d).trim())); proc.once('error', reject); proc.once('close', code => code === 0 ? resolve() : reject(new Error(`El instalador terminó con código ${code}.`))); });
   } catch (e) { error = safeError([e instanceof Error ? e.message : String(e), task?.registro.slice(-20).join('\n')].filter(Boolean).join('\n')); state = 'error'; log(error); } finally { task = null; } })();
 }
-export function encenderStrata(): void {
+export async function encenderStrata(): Promise<void> {
   if (task) throw new Error('Ya hay una tarea en curso.');
   if (!supported() || !installReady()) throw new Error('Strata no está instalado o no es compatible.');
+  const estado = await getEstadoStrata();
+  if (task) throw new Error('Ya hay una tarea en curso.');
+  const { carpeta, alcanza, necesariosGb, libresGb } = estado.almacenamiento;
+  if (!alcanza) throw new Error(`No hay espacio: hacen falta ${necesariosGb} GB y hay ${libresGb} GB libres en ${carpeta}. Elige otro disco.`);
+  const selected = estado.ajustes.paquete;
+  const info = estado.paquetes.find(p => p.id === selected) ?? estado.paquetes[0];
+  // Fijar la carpeta desde la primera descarga: si después cambia el espacio libre, no se vuelve a bajar en otro disco.
+  if (estado.almacenamiento.automatica) setSetting(CARPETA, carpeta);
   task = { tipo: 'encender', registro: [] }; state = 'arrancando'; error = null; startedByLabcron = true;
+  enCurso = { carpeta, totalGb: descargaGbDe(info) };
   void (async () => { try {
     if (alcanceMotorLocalEncendido()) await apagarMotorLocal();
     if (closing) return;
-    const secret = key(); const p = port(); const selected = packageOf(getSetting(PACKAGE) ?? (await getEstadoStrata()).hardware.recomendado);
-    if (closing) return;
-    const launch = runStrata(['launch','--family','qwen4-35b-a3b','--model',selected,'--yes','--restart','--no-tui','--access','local','--port',String(p),'--api-key-env','LABCRON_STRATA_KEY','--output','json'], secret);
+    const secret = key(); const p = port();
+    const launch = runStrata(['launch','--family','qwen4-35b-a3b','--model',selected,'--data-dir',carpeta,'--yes','--restart','--no-tui','--access','local','--port',String(p),'--api-key-env','LABCRON_STRATA_KEY','--output','json'], secret);
     child = launch;
-    child.stdout?.on('data', d => log(String(d).trim())); child.stderr?.on('data', d => log(String(d).trim()));
+    let ultimoAvance = Date.now();
+    const salida = (d: unknown) => { ultimoAvance = Date.now(); log(String(d).trim()); };
+    child.stdout?.on('data', salida); child.stderr?.on('data', salida);
     let launchClosed = launch.exitCode !== null || launch.signalCode !== null;
     let launchCode = launch.exitCode;
-    launch.once('close', code => { launchClosed = true; launchCode = code; });
+    launch.once('close', code => { launchClosed = true; launchCode = code; ultimoAvance = Date.now(); });
     launch.once('error', () => { launchClosed = true; launchCode = null; });
     const launchExit = waitForExit(launch);
-    const end = Date.now() + 60 * 60_000;
+    const inicio = Date.now();
+    let bytesPrevios = -1;
     let healthy = false;
-    while (!closing && Date.now() < end) {
+    // Sin plazo fijo: la primera descarga puede tardar horas. Solo se corta si nada avanza en 20 min (o a las 24 h).
+    while (!closing && Date.now() - inicio < TOPE_MS) {
       const inicioConsulta = Date.now();
       if (launch.exitCode !== null || launch.signalCode !== null) { launchClosed = true; launchCode = launch.exitCode; }
       if (launchClosed && launchCode !== 0) throw new Error(`Strata launch terminó con código ${launchCode ?? 'desconocido'}.`);
@@ -162,12 +261,15 @@ export function encenderStrata(): void {
       if (launch.exitCode !== null || launch.signalCode !== null) { launchClosed = true; launchCode = launch.exitCode; }
       if (launchClosed && launchCode !== 0) throw new Error(`Strata launch terminó con código ${launchCode ?? 'desconocido'}.`);
       if (health?.status === 200) { healthy = true; break; }
+      const bytes = bytesDe(carpeta, true) + bytesDe(carpetaParcial(), true);
+      if (bytes !== bytesPrevios) { bytesPrevios = bytes; ultimoAvance = Date.now(); }
+      if (Date.now() - ultimoAvance >= SIN_AVANCE_MS) throw new Error('La descarga no avanza desde hace 20 minutos.');
       const pause = new Promise<void>(resolve => setTimeout(resolve, Math.max(0, 5000 - (Date.now() - inicioConsulta))));
       if (launchClosed) await pause;
       else await Promise.race([pause, launchExit.then(() => {})]);
     }
     if (closing) return;
-    if (!healthy) throw new Error('Strata no cargó el modelo dentro del plazo de 60 minutos.');
+    if (!healthy) throw new Error('Strata no cargó el modelo en 24 horas.');
     const response = await fetch(`http://127.0.0.1:${p}/v1/models`, { headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(5000) }); if (!response.ok) throw new Error('Strata no devolvió los modelos.');
     const data = await response.json() as { data?: { id: string }[] }; modelId = data.data?.[0]?.id ?? null; if (!modelId) throw new Error('Strata no publicó un modelo.');
     const db = getDb(); const base = `http://127.0.0.1:${p}/v1`; const scope = endpointScopeForBaseUrl(base);
@@ -178,7 +280,11 @@ export function encenderStrata(): void {
     const borrarFallback = db.prepare('DELETE FROM fallback_config WHERE model_db_id = ?'); const borrarPerfil = db.prepare('DELETE FROM profile_models WHERE model_db_id = ?'); const borrar = db.prepare('DELETE FROM models WHERE id = ?');
     for (const prev of anteriores) if (prev.model_id !== modelId) { recordCustomModelTombstone(db, scope, prev.model_id); borrarFallback.run(prev.id); borrarPerfil.run(prev.id); borrar.run(prev.id); }
     resumeModels(); currentPackage = selected; state = 'encendido';
-  } catch (e) { error = safeError([e instanceof Error ? e.message : String(e), task?.registro.slice(-20).join('\n')].filter(Boolean).join('\n')); state = 'error'; log(error); } finally { task = null; } })();
+  } catch (e) {
+    // No dejar una descarga huérfana llenando el disco después de marcar el error.
+    if (child && child.exitCode === null && child.signalCode === null) child.kill();
+    error = safeError([e instanceof Error ? e.message : String(e), task?.registro.slice(-20).join('\n')].filter(Boolean).join('\n')); state = 'error'; log(error);
+  } finally { task = null; enCurso = null; } })();
 }
 export async function apagarStrata(): Promise<void> {
   if (state === 'apagado') return;
@@ -191,14 +297,20 @@ export async function apagarStrata(): Promise<void> {
     pauseModels(); state = 'apagado'; modelId = null; currentPackage = null; error = null;
   } finally { child = undefined; closing = false; }
 }
-export async function actualizarAjustesStrata(c: { autoArranque?: boolean; puerto?: number; paquete?: Paquete }): Promise<EstadoStrata> {
+export async function actualizarAjustesStrata(c: { autoArranque?: boolean; puerto?: number; paquete?: Paquete; carpeta?: string | null }): Promise<EstadoStrata> {
   const running = state === 'arrancando' || state === 'encendido';
   const selected = packageOf(getSetting(PACKAGE) ?? (await getEstadoStrata()).hardware.recomendado);
   if (running && ((c.puerto !== undefined && c.puerto !== port()) || (c.paquete !== undefined && c.paquete !== selected))) throw new Error('Apaga Strata para cambiar de paquete o de puerto.');
+  const carpetaActual = getSetting(CARPETA) || null;
+  if (running && c.carpeta !== undefined && (c.carpeta === null ? carpetaActual !== null : carpetaActual === null || !misma(c.carpeta, carpetaActual))) throw new Error('Apaga Strata para cambiar de carpeta.');
   if (c.autoArranque !== undefined) setSetting(AUTO, c.autoArranque ? '1' : '0');
   if (c.puerto !== undefined) setSetting(PORT, String(c.puerto));
   if (c.paquete !== undefined) setSetting(PACKAGE, c.paquete);
+  if (c.carpeta !== undefined) { if (c.carpeta === null) setSetting(CARPETA, ''); else setSetting(CARPETA, path.win32.normalize(c.carpeta)); }
   return getEstadoStrata();
 }
-export async function arrancarStrata(): Promise<void> { if (getSetting(AUTO) === '1' && installReady()) encenderStrata(); }
+export async function arrancarStrata(): Promise<void> {
+  if (getSetting(AUTO) !== '1' || !installReady()) return;
+  try { await encenderStrata(); } catch (e) { error = safeError(e); state = 'error'; console.warn(`[strata] No se pudo arrancar: ${error}`); }
+}
 export function cerrarStrata(): void { closing = true; if (!startedByLabcron) return; const proc = runStrata(['launch', '--stop'], key()); proc.unref(); }

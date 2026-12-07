@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -15,6 +15,7 @@ import {
   apagarMotorLocal, backendSugerido, cerrarMotorLocal, detectarHardware, encenderMotorLocal, getCatalogoLocal, nombresAssets,
 } from '../../services/motor-local.js';
 import { registerCustomModels } from '../../services/custom-model-register.js';
+import { reiniciarCachesStrata } from '../../services/motor-strata.js';
 import { customModelSeed } from '../../services/custom-model-seed.js';
 import { mintDashboardToken } from '../helpers/auth.js';
 
@@ -657,8 +658,38 @@ describe('/api/local', () => {
     expect(respuesta.status).toBe(403);
   });
 
-  it('responde 409 al cambiar el paquete por PUT mientras Strata está encendido', async () => {
+  function strataInstalado(libresGb: number) {
+    reiniciarCachesStrata();
+    vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 1000, bavail: libresGb * 1e6, bfree: libresGb * 1e6, blocks: 2e9, files: 0, ffree: 0, type: 0 } as unknown as fs.StatsFs);
     vi.stubEnv('LOCALAPPDATA', path.join(home, 'localappdata'));
+    const strata = path.join(home, 'localappdata', 'Strata', 'terminal', 'current');
+    mkdirSync(path.join(strata, 'python'), { recursive: true });
+    writeFileSync(path.join(strata, 'python', 'python.exe'), 'python simulado');
+    writeFileSync(path.join(strata, 'strata.py'), '# simulada');
+  }
+
+  it('acepta la carpeta del modelo por PUT y rechaza rutas inválidas', async () => {
+    strataInstalado(200);
+    for (const carpeta of ['relativa\\Strata-data', 'D:\\Strata\\..\\Windows', '/tmp/strata', 5]) {
+      expect((await peticion('/strata/ajustes', 'PUT', { carpeta })).status).toBe(400);
+    }
+    const cambio = await peticion('/strata/ajustes', 'PUT', { carpeta: 'D:\\Strata-data' });
+    expect(cambio.status).toBe(200);
+    expect(cambio.body.almacenamiento).toMatchObject({ carpeta: 'D:\\Strata-data', automatica: false, alcanza: true });
+    const automatica = await peticion('/strata/ajustes', 'PUT', { carpeta: null });
+    expect(automatica.body.almacenamiento.automatica).toBe(true);
+  });
+
+  it('responde 409 sin arrancar nada si no hay espacio para el modelo', async () => {
+    strataInstalado(12);
+    const respuesta = await peticion('/strata/encender', 'POST');
+    expect(respuesta.status).toBe(409);
+    expect(respuesta.body.error.message).toContain('No hay espacio');
+    expect((await peticion('/strata')).body.servidor.estado).toBe('apagado');
+  });
+
+  it('responde 409 al cambiar el paquete por PUT mientras Strata está encendido', async () => {
+    strataInstalado(200);
     const strata = path.join(home, 'localappdata', 'Strata', 'terminal', 'current');
     mkdirSync(path.join(strata, 'python'), { recursive: true });
     writeFileSync(path.join(strata, 'python', 'python.exe'), 'python simulado');
