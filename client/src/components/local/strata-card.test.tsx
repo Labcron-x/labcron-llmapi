@@ -138,7 +138,7 @@ it('shows the installing state while an install task is running', async () => {
 it('offers download-and-start when the model was never downloaded', async () => {
   await mount(strata({ modelo: { id: null, paquete: 'balanced' } }))
   expect(button('Download and start')).toBeDefined()
-  expect(container.textContent).toContain('Downloads about 24.0 GB; it may take a while')
+  expect(container.textContent).toContain('The first time it downloads about 24.0 GB and can take a while; after that it just starts.')
 })
 
 it('shows the start button when the model is already downloaded', async () => {
