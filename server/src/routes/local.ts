@@ -18,7 +18,7 @@ import {
 } from '../services/motor-local.js';
 import { getRecomendadosLocal } from '../services/recomendados-locales.js';
 import {
-  actualizarAjustesStrata, apagarStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata,
+  actualizarAjustesStrata, apagarStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata,
 } from '../services/motor-strata.js';
 
 const forzarSchema = z.object({ forzar: z.string().optional() });
@@ -76,7 +76,13 @@ localRouter.post('/strata/encender', async (_req, res) => {
 });
 localRouter.post('/strata/apagar', async (_req, res) => { await apagarStrata(); res.json(await getEstadoStrata()); });
 localRouter.put('/strata/ajustes', async (req, res) => {
-  const entrada = z.object({ autoArranque: z.boolean().optional(), puerto: z.number().int().min(1024).max(65535).optional(), paquete: z.enum(['compact', 'balanced', 'ultra']).optional(), carpeta: z.string().max(240).regex(/^[A-Za-z]:\\/).refine(ruta => !ruta.split(/[\\/]/).includes('..')).nullable().optional() }).strict().safeParse(req.body);
+  const entrada = z.object({
+    autoArranque: z.boolean().optional(),
+    puerto: z.number().int().min(1024).max(65535).optional(),
+    paquete: z.enum(['compact', 'balanced', 'ultra']).optional(),
+    carpeta: z.string().max(240).regex(/^[A-Za-z]:\\/).refine(ruta => !ruta.split(/[\\/]/).includes('..')).nullable().optional(),
+    razonamiento: z.enum(nivelesRazonamientoStrata).optional(),
+  }).strict().safeParse(req.body);
   if (!entrada.success) return responderError(res, 400, 'Ajustes inválidos.');
   try { res.json(await actualizarAjustesStrata(entrada.data)); }
   catch (error) { responderError(res, 409, error instanceof Error ? error.message : String(error)); }

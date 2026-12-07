@@ -8,7 +8,12 @@ import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import type { EstadoStrata as EstadoStrataBase, InfoPaquete, Paquete } from '@/pages/LocalModelsPage'
 
-export type EstadoStrata = EstadoStrataBase & { modelo: { descargado: boolean } }
+type RazonamientoStrata = 'off' | 'low' | 'high'
+
+export type EstadoStrata = EstadoStrataBase & {
+  modelo: { descargado: boolean }
+  ajustes: { razonamiento: RazonamientoStrata }
+}
 
 const strataKey = ['local-models', 'strata'] as const
 
@@ -51,7 +56,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
   })
   const setSettings = useMutation({
     ...mutationOptions,
-    mutationFn: (payload: { autoArranque?: boolean; paquete?: Paquete; carpeta?: string | null }) =>
+    mutationFn: (payload: { autoArranque?: boolean; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }) =>
       apiFetch('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify(payload) }),
   })
 
@@ -315,6 +320,26 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
         {packageSelector()}
 
         {storageSelector()}
+
+        <div className="space-y-1">
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-medium">{t('localModels.strata.reasoningTitle')}</span>
+            <select
+              aria-describedby="strata-reasoning-hint"
+              value={data.ajustes.razonamiento ?? 'low'}
+              disabled={!canManage || setSettings.isPending}
+              onChange={(event) => setSettings.mutate({ razonamiento: event.target.value as RazonamientoStrata })}
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+            >
+              <option value="off">{t('localModels.strata.reasoningOff')}</option>
+              <option value="low">{t('localModels.strata.reasoningLow')}</option>
+              <option value="high">{t('localModels.strata.reasoningHigh')}</option>
+            </select>
+          </label>
+          <p id="strata-reasoning-hint" className="text-xs text-muted-foreground">
+            {t('localModels.strata.reasoningHint')}
+          </p>
+        </div>
 
         {data.conflictoMotorLocal && data.instalado && data.servidor.estado !== 'encendido' && (
           <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{t('localModels.strata.conflictWarning')}</p>

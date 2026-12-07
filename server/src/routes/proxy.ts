@@ -2348,7 +2348,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         top_logprobs: req.body?.top_logprobs ?? undefined,
         // Normalized reasoning knob (flat field or object form) — a different
         // effort asks for a different answer, so it must never collide.
-        reasoning_effort: samplingParams.reasoning_effort ?? undefined,
+        reasoning_effort: samplingParams.reasoningEffortXhigh ? 'xhigh' : samplingParams.reasoning_effort,
         compression: compressionResult.cacheKey,
       })
     : null;

@@ -145,7 +145,12 @@
       "storageFull": "Not enough space on {carpeta}. Pick another drive or free up {falta} GB.",
       "storageLocked": "Stop Strata to change the folder",
       "downloading": "Downloading {descargados} of {total} GB",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "reasoningTitle": "Default reasoning",
+      "reasoningOff": "Off",
+      "reasoningLow": "Low (recommended)",
+      "reasoningHigh": "High",
+      "reasoningHint": "Used when the app does not specify a level. More reasoning means more considered responses, but they take much longer."
     }
   },
   "rea": {
