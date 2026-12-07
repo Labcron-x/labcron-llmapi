@@ -442,6 +442,7 @@
     "newBadge": "新",
     "monthlyTokenBudget": "每月 Token 額度",
     "remaining": "剩餘",
+    "tokensWord": "Token",
     "used": "已用",
     "usedScopeHint": "僅統計本月內的聊天請求，涵蓋目前鏈路中的所有模型（包含自訂端點）。繞過 Labcron 直接送往服務商的流量不計入。",
     "legendRemainingTitle": "{name}（{platform}）的剩餘量 / 每月額度",

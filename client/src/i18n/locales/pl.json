@@ -442,6 +442,7 @@
     "newBadge": "Nowy",
     "monthlyTokenBudget": "Miesięczny budżet tokenów",
     "remaining": "pozostałe",
+    "tokensWord": "tokenów",
     "used": "używany",
     "usedScopeHint": "Tylko żądania czatu od początku bieżącego miesiąca kalendarzowego, zsumowane dla wszystkich modeli w aktywnym łańcuchu — łącznie z własnymi endpointami. Ruch wysyłany do dostawcy z pominięciem Labcron nie jest liczony.",
     "legendRemainingTitle": "Pozostało / budżet miesięczny dla {name} ({platform})",

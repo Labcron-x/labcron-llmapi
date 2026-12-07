@@ -442,6 +442,7 @@
     "newBadge": "नवीन",
     "monthlyTokenBudget": "मासिक टोकन बजेट",
     "remaining": "बाकी",
+    "tokensWord": "टोकन",
     "used": "वापरले",
     "usedScopeHint": "Chat requests only, since the start of this calendar month, summed over every model in the active chain — custom endpoints included. Traffic you send to a provider outside Labcron is not counted.",
     "legendRemainingTitle": "Remaining / monthly budget for {name} ({platform})",
