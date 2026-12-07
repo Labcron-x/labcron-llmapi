@@ -74,7 +74,30 @@
     "noRecommendations": "Aún no hay recomendaciones; prueba Actualizar ahora o usa el buscador",
     "updateHint": "Se actualiza solo cada día desde Hugging Face · última actualización {date}",
     "noData": "Aún sin datos",
-    "newBadge": "Nuevo"
+    "newBadge": "Nuevo",
+    "strata": {
+      "description": "Motor optimizado para correr Qwen4-35B-A3B (35B, MoE) en tarjetas pequeñas. Al encenderlo, el modelo aparece en Labcron y lo pueden usar tus agentes y tus perfiles.",
+      "unsupported": "Por ahora solo en Windows",
+      "choosePackage": "Elige tu paquete",
+      "packageBetter": "Rinde mejor con una tarjeta de {gb} GB",
+      "recommendedBadge": "Recomendado para tu PC",
+      "packageHint": "Todos funcionan desde una tarjeta de 6 GB; con más memoria van más rápido.",
+      "packageNoFit": "Tu PC no tiene memoria suficiente; funcionará leyendo del disco y será muy lento",
+      "packageLocked": "Apaga Strata para cambiar de paquete",
+      "install": "Instalar Strata",
+      "installing": "Instalando…",
+      "downloadAndStart": "Descargar y encender",
+      "start": "Encender",
+      "stop": "Apagar",
+      "on": "Encendido",
+      "preparing": "Preparando el modelo… (la primera vez descarga y puede tardar varios minutos)",
+      "downloadHint": "La primera vez descarga unos {gb} GB y puede tardar; después solo enciende.",
+      "copyModelId": "Copiar id del modelo",
+      "autoStart": "Arrancar con Labcron",
+      "viewDetails": "Ver detalles",
+      "retry": "Reintentar",
+      "conflictWarning": "Se apagará el motor local (llama.cpp) porque la tarjeta no alcanza para los dos"
+    }
   },
   "rea": {
     "title": "REA · Reverse Engineer Anything",

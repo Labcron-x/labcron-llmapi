@@ -83,6 +83,7 @@ function mockApi(statusChanges: Record<string, unknown> = {}) {
   mocked.mockImplementation(async (url, options) => {
     if (options?.method) return {}
     if (url === '/api/local/estado') return { ...status, ...statusChanges }
+    if (url === '/api/local/strata') return { soportado: false }
     if (url === '/api/local/catalogo') return { modelos: catalog }
     if (url === '/api/local/modelos') return { modelos: installed }
     if (url === '/api/local/buscar?q=example%20gguf') return { resultados: [{ repo, descargas: 123, likes: 8 }] }
@@ -337,6 +338,7 @@ it('shows the recommended for agents section with update now button', async () =
     mocked.mockImplementation(async (url, options) => {
       if (options?.method) return {}
       if (url === '/api/local/estado') return { ...status, ...statusChanges }
+      if (url === '/api/local/strata') return { soportado: false }
       if (url === '/api/local/catalogo') return { modelos: catalog }
       if (url === '/api/local/modelos') return { modelos: installed }
       if (url === '/api/local/recomendados') return recomendados
@@ -364,6 +366,7 @@ it('shows no recommendations when list is empty', async () => {
     mocked.mockImplementation(async (url, options) => {
       if (options?.method) return {}
       if (url === '/api/local/estado') return { ...status, ...statusChanges }
+      if (url === '/api/local/strata') return { soportado: false }
       if (url === '/api/local/catalogo') return { modelos: catalog }
       if (url === '/api/local/modelos') return { modelos: installed }
       if (url === '/api/local/recomendados') return { fecha: null, modelos: [] }
