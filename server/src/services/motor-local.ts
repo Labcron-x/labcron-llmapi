@@ -526,7 +526,7 @@ async function leerModelos(actual: Sesion, ruta = '/models'): Promise<ModeloMoto
 
 const tieneVision = (modelo: ModeloMotor) => (modelo.architecture?.input_modalities ?? modelo.input_modalities)?.includes('image') === true;
 
-function puntajesModeloLocal(id: string) {
+export function puntajesModeloLocal(id: string) {
   const nombre = id.slice(id.lastIndexOf('/') + 1).split(':', 1)[0];
   const parametros = [...nombre.matchAll(/(\d+(?:\.\d+)?)B/gi)].map(coincidencia => Number(coincidencia[1]));
   if (!parametros.length) return;
@@ -693,6 +693,7 @@ export function arrancarMotorLocal() {
   if (!process.listeners('exit').includes(cerrarMotorLocal)) process.once('exit', cerrarMotorLocal);
   setImmediate(() => {
     void enCiclo(async () => {
+      if (getSetting('strata_auto_arranque') === '1') return;
       if (getAjustesLocal().autoArranque && motorInstalado()?.binario) await encender();
     }).catch(error => registrarError(error));
   });
