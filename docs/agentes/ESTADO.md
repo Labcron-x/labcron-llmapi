@@ -100,7 +100,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
-000000000000000000. 2026-12-07: T73 integrada en main local, SIN subir; router reconstruido y reiniciado. Prueba real en curso: Strata 0.1.75.2 instalado, Compact bajando a D:Strata-data (C: sin espacio). Al terminar: verificar el modelo en /v1/models y en «Prioridad de agentes». Subir solo con «súbelo».
+000000000000000000. 2026-12-07: T73 integrada en main local, SIN subir; router reconstruido y reiniciado. Prueba real en curso: Strata 0.1.75.2 instalado, Compact bajando a D:\Strata-data (C: sin espacio). Al terminar: verificar el modelo en /v1/models y en «Prioridad de agentes». Subir solo con «súbelo».
 00000000000000000. 2026-12-07: T71-T72 (Strata) integradas en main local, SIN subir. Falta la prueba real en la PC del usuario (instalar Strata, Compact, encender, usar desde agentes). Solo win32-x64.
 0000000000000000. 2026-12-06 (noche 2): T69-T70 integradas en main local, SIN subir (pedir «súbelo»). Tras subir: esperar CI, reconstruir y reiniciar el router. labcron se trabó >1 h en T69 sin que el vigilante lo cortara (el registro seguía creciendo).
 000000000000000. 2026-12-06 (noche): T67-T68 subidas, CI verde. Reparto: todo a labcron con LABCRON_MODELO=labcron/auto (sigue el perfil activo); codex para lo complejo. Copia de la config anterior: ~/.config/orquestar-agentes/config.antes-labcron.
