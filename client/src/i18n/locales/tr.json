@@ -1261,6 +1261,13 @@
     "allEvents": "Tüm olaylar"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Oyun Alanı",
     "description": "Yönlendirici üzerinden bir sohbet isteği gönderin ve hangi sağlayıcının yanıtladığını görün.",
     "autoModel": "Otomatik (yedek zinciri)",

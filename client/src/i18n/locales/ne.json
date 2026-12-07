@@ -1261,6 +1261,13 @@
     "allEvents": "सबै इभेन्ट"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "खेल मैदान[सम्पादन गर्ने]",
     "description": "राउटर मार्फत एक च्याट पूरा पठाउनुहोस् र जो प्रदायक यो सेवा हेर्नुहोस्.",
     "autoModel": "स्वत: (फलब्याक श्रृङ्खला)",

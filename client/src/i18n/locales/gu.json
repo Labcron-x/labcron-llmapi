@@ -1261,6 +1261,13 @@
     "allEvents": "બધા ઇવેન્ટ"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "રમતનું મેદાન",
     "description": "રાઉટર દ્વારા ચેટ પૂર્ણતા મોકલો અને જુઓ કે કયા પ્રદાતા તેને સેવા આપે છે.",
     "autoModel": "ઓટો (ફોલબેક સાંકળ)",

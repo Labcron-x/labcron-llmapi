@@ -1261,6 +1261,13 @@
     "allEvents": "Всички събития"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Детска площадка",
     "description": "Изпратете завършване на чата през рутера и вижте кой доставчик го обслужва.",
     "autoModel": "Авто (резервна верига)",

@@ -1261,6 +1261,13 @@
     "allEvents": "모든 이벤트"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "놀이터",
     "description": "라우터를 통해 채팅 완료를 보내고 어떤 공급자가 이를 제공하는지 확인하세요.",
     "autoModel": "자동(대체 체인)",

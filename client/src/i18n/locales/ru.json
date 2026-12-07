@@ -1261,6 +1261,13 @@
     "allEvents": "Все события"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Детская площадка",
     "description": "Отправьте завершение чата через роутер и посмотрите, какой провайдер его обслуживает.",
     "autoModel": "Авто (резервная цепочка)",

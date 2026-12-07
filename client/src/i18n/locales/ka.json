@@ -1261,6 +1261,13 @@
     "allEvents": "ყველა მოვლენა"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "სათამაშო მოედანი",
     "description": "გაგზავნეთ ჩეთის დასრულება როუტერის საშუალებით და ნახეთ, რომელი პროვაიდერი ემსახურება მას.",
     "autoModel": "ავტომატური (დაბრუნების ჯაჭვი)",

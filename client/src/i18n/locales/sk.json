@@ -1261,6 +1261,13 @@
     "allEvents": "Všetky udalosti"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Ihrisko",
     "description": "Pošlite chat completion cez router a zistite, ktorý poskytovateľ ho obsluhuje.",
     "autoModel": "Auto (záložný reťazec)",

@@ -1261,6 +1261,13 @@
     "allEvents": "എല്ലാ ഇവന്റുകളും"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "കളിസ്ഥലം",
     "description": "റൂട്ടറിലൂടെ ഒരു ചാറ്റ് പൂർത്തീകരണം അയച്ച് ഏത് ദാതാവാണ് ഇത് നൽകുന്നതെന്ന് കാണുക.",
     "autoModel": "ഓട്ടോ (ഫാൾബാക്ക് ചെയിൻ)",

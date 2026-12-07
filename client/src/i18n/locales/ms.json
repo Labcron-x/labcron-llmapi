@@ -1261,6 +1261,13 @@
     "allEvents": "Semua acara"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Taman Permainan",
     "description": "Hantar penyempurnaan sembang melalui router dan lihat penyedia mana yang melayaninya.",
     "autoModel": "Auto (rantai sandaran)",

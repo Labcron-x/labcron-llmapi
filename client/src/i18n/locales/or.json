@@ -1261,6 +1261,13 @@
     "allEvents": "ସମସ୍ତ ଇଭେଣ୍ଟ"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "ଖେଳ ପଡିଆ",
     "description": "ରାଉଟର୍ ମାଧ୍ୟମରେ ଏକ ଚାଟ୍ ସମ୍ପୁର୍ଣ୍ଣତା ପ୍ରେରଣ କରନ୍ତୁ ଏବଂ ଦେଖନ୍ତୁ କେଉଁ ପ୍ରଦାନକାରୀ ଏହାକୁ ସେବା କରନ୍ତି।",
     "autoModel": "ସ୍ଵତଃ (ଫଲବ୍ୟାକ୍ ଚେନ୍)",

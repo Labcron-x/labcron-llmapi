@@ -1261,6 +1261,13 @@
     "allEvents": "Сви догађаји"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Игралиште",
     "description": "Пошаљите завршетак ћаскања преко рутера и погледајте који провајдер га опслужује.",
     "autoModel": "Ауто (резервни ланац)",

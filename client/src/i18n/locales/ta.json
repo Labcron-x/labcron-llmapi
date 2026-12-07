@@ -1261,6 +1261,13 @@
     "allEvents": "அனைத்து நிகழ்வுகள்"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "விளையாட்டு மைதானம்",
     "description": "ரூட்டர் மூலம் அரட்டையை நிறைவு செய்து, எந்த வழங்குநர் அதைச் செய்கிறார் என்பதைப் பார்க்கவும்.",
     "autoModel": "ஆட்டோ (ஃபால்பேக் செயின்)",

@@ -1261,6 +1261,13 @@
     "allEvents": "Duk lambobi"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "filin wasa",
     "description": "Aika kammala taɗi ta hanyar na'ura mai ba da hanya tsakanin hanyoyin sadarwa kuma duba mai bada sabis ɗin.",
     "autoModel": "Auto (sarkar baya)",

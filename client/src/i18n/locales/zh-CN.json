@@ -1261,6 +1261,13 @@
     "allEvents": "全部事件"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "试验场",
     "description": "通过路由器发送一次对话请求，看看哪个提供方提供服务。",
     "autoModel": "自动（回退链）",

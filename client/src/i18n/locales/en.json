@@ -1334,6 +1334,13 @@
     "allEvents": "All events"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Playground",
     "description": "Send a chat completion through the router and see which provider serves it.",
     "autoModel": "Auto (fallback chain)",

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -13,6 +14,7 @@ import {
   type SamplingSettings,
 } from '@/lib/playground-sampling'
 import { useI18n } from '@/i18n'
+import type { OrigenModelo } from '@/lib/model-origin'
 
 // The Playground's right-hand settings rail: everything that shapes the NEXT
 // request but is not the request itself — which model answers, the system
@@ -24,14 +26,20 @@ import { useI18n } from '@/i18n'
 // you dialled in last week cannot quietly steer today's answers from behind a
 // closed rail.
 //
-// Deliberately dumb, like the sidebar: it owns no state, every change goes up
-// to PlaygroundPage, which persists it.
+// PlaygroundPage persists the settings. The model origin filter lives here.
 
 const FIELD_LABEL_KEYS: Record<SamplingField, string> = {
   temperature: 'playground.temperature',
   topP: 'playground.topP',
   maxTokens: 'playground.maxTokens',
 }
+
+const ORIGIN_FILTERS = [
+  { origin: 'all', labelKey: 'playground.origin.all' },
+  { origin: 'nube', labelKey: 'playground.origin.cloud' },
+  { origin: 'local', labelKey: 'playground.origin.local' },
+  { origin: 'strata', labelKey: 'playground.origin.strata' },
+] as const
 
 // The open panel and the collapsed strip are stacked inside one container whose
 // WIDTH animates; each keeps its own fixed width so the contents never reflow
@@ -161,6 +169,16 @@ export function SettingsRail({
   webSearchChain,
 }: SettingsRailProps) {
   const { t } = useI18n()
+  const [originFilter, setOriginFilter] = useState<OrigenModelo | 'all'>('all')
+  const counts = { all: 0, nube: 0, local: 0, strata: 0 }
+  for (const option of modelOptions) {
+    if (option.origin) {
+      counts[option.origin]++
+      counts.all++
+    }
+  }
+  const activeOrigin = counts[originFilter] > 0 ? originFilter : 'all'
+
   // Anything the collapsed strip should own up to: a system prompt riding on
   // every request, or a knob overriding the provider's default.
   const tweaked = samplingActiveCount(sampling) > 0 || systemPrompt.trim().length > 0 || webSearch
@@ -212,12 +230,32 @@ export function SettingsRail({
             <ModelCombobox
               value={modelValue}
               options={modelOptions}
+              originFilter={activeOrigin === 'all' ? undefined : activeOrigin}
               onSelect={onSelectModel}
               ariaLabel={t('playground.selectModel')}
               placeholder={t('playground.searchModels')}
               emptyText={t('playground.noModelsFound')}
               align="end"
               triggerClassName="flex h-8 w-full items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-input bg-transparent px-3 text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              header={
+                <div role="group" aria-label={t('playground.origin.filter')} className="flex flex-wrap gap-1 border-b p-1.5">
+                  {ORIGIN_FILTERS.map(({ origin, labelKey }) => (
+                    <Button
+                      key={origin}
+                      type="button"
+                      variant={activeOrigin === origin ? 'secondary' : 'ghost'}
+                      size="sm"
+                      className="h-6 gap-1 px-1.5 text-xs"
+                      disabled={origin !== 'all' && counts[origin] === 0}
+                      aria-pressed={activeOrigin === origin}
+                      onKeyDown={e => { if (e.key === 'Enter') e.stopPropagation() }}
+                      onClick={() => setOriginFilter(origin)}
+                    >
+                      {t(labelKey)} <span className="tabular-nums opacity-70">{counts[origin]}</span>
+                    </Button>
+                  ))}
+                </div>
+              }
               footer={
                 noModels ? (
                   // Models only appear once a platform has an enabled key. Without

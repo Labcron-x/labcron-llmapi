@@ -1261,6 +1261,13 @@
     "allEvents": "Kaikki tapahtumat"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Leikkipaikka",
     "description": "Lähetä chatin täydennysviesti reitittimen kautta ja katso, mikä operaattori palvelee sitä.",
     "autoModel": "Auto (varaketju)",

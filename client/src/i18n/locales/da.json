@@ -1261,6 +1261,13 @@
     "allEvents": "Alle hændelser"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Legeplads",
     "description": "Send en chat-fuldførelse gennem routeren og se, hvilken udbyder der servicerer den.",
     "autoModel": "Auto (nødkæde)",

@@ -1261,6 +1261,13 @@
     "allEvents": "Alla händelser"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Lekplats",
     "description": "Skicka en chattfullbordan via routern och se vilken leverantör som hanterar den.",
     "autoModel": "Auto (reservkedja)",

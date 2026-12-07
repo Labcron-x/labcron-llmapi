@@ -1261,6 +1261,13 @@
     "allEvents": "အီးဗင့်အားလုံး"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "ကစားကွင်း",
     "description": "Router မှတစ်ဆင့် chat ပြီးဆုံးမှုကို ပို့ပြီး ဘယ်ဝန်ဆောင်မှုပေးသလဲဆိုတာ ကြည့်ပါ။",
     "autoModel": "အော်တို (fallback ချိန်း)",

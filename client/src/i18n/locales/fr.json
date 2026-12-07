@@ -1261,6 +1261,13 @@
     "allEvents": "Tous les événements"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Bac à sable",
     "description": "Envoyez une complétion de chat via le routeur et voyez quel fournisseur la traite.",
     "autoModel": "Auto (chaîne de repli)",

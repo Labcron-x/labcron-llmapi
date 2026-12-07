@@ -1261,6 +1261,13 @@
     "allEvents": "Усі події"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Дитячий майданчик",
     "description": "Надішліть завершення чату через маршрутизатор і подивіться, який провайдер його обслуговує.",
     "autoModel": "Авто (запасний ланцюг)",

@@ -1261,6 +1261,13 @@
     "allEvents": "सर्व इव्हेंट"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "खेळाचे मैदान",
     "description": "राउटरद्वारे चॅट पूर्णता पाठवा आणि कोणता प्रदाता तो सर्व्ह करतो ते पहा.",
     "autoModel": "ऑटो (फॉलबॅक चेन)",

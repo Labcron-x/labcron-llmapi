@@ -1261,6 +1261,13 @@
     "allEvents": "همه رویدادها"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "زمین بازی",
     "description": "تکمیل چت را از طریق روتر ارسال کنید و ببینید کدام ارائه دهنده آن را ارائه می دهد.",
     "autoModel": "خودکار (زنجیره برگشتی)",

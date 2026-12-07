@@ -1261,6 +1261,13 @@
     "allEvents": "ਸਾਰੇ ਈਵੈਂਟ"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "ਖੇਡ ਦਾ ਮੈਦਾਨ",
     "description": "ਰਾਊਟਰ ਰਾਹੀਂ ਇੱਕ ਚੈਟ ਸੰਪੂਰਨਤਾ ਭੇਜੋ ਅਤੇ ਦੇਖੋ ਕਿ ਕਿਹੜਾ ਪ੍ਰਦਾਤਾ ਇਸਦੀ ਸੇਵਾ ਕਰਦਾ ਹੈ।",
     "autoModel": "ਆਟੋ (ਫਾਲਬੈਕ ਚੇਨ)",

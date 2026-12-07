@@ -1261,6 +1261,13 @@
     "allEvents": "Tất cả sự kiện"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Sân chơi",
     "description": "Gửi thông báo hoàn thành trò chuyện qua bộ định tuyến và xem nhà cung cấp nào phục vụ nó.",
     "autoModel": "Tự động (chuỗi dự phòng)",

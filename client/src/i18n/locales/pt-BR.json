@@ -1261,6 +1261,13 @@
     "allEvents": "Todos os eventos"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Playground",
     "description": "Envie uma conclusão de chat pelo roteador e veja qual provedor a atende.",
     "autoModel": "Auto (cadeia de fallback)",
