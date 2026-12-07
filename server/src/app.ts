@@ -40,6 +40,7 @@ import { skillsRouter } from './routes/skills.js';
 import { reaRouter } from './routes/rea.js';
 import { localRouter } from './routes/local.js';
 import { arrancarMotorLocal } from './services/motor-local.js';
+import { arrancarStrata } from './services/motor-strata.js';
 import { updateRouter } from './routes/update.js';
 import { moderationRouter } from './routes/moderation.js';
 import { requireAuth } from './middleware/requireAuth.js';
@@ -476,6 +477,7 @@ export function createApp(config?: Config) {
     });
   }
 
+  arrancarStrata();
   arrancarMotorLocal();
   return app;
 }

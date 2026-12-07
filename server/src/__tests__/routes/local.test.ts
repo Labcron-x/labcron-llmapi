@@ -644,4 +644,9 @@ describe('/api/local', () => {
       error: null,
     }));
   });
+
+  it('bloquea cambios de Strata que llegan fuera de loopback', async () => {
+    const respuesta = await peticion('/strata/encender', 'POST', undefined, true);
+    expect(respuesta.status).toBe(403);
+  });
 });
