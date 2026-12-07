@@ -450,12 +450,14 @@ export default function PlaygroundPage() {
   // canonical id, which the proxy resolves to the whole group).
   const modelOptions = buildModelOptions(availableModels, unifyOn)
   const origins = new Map<string, OrigenModelo>()
+  // Keyed by both ids: the option value is the canonical id with unify ON and
+  // the provider's model_id with it OFF.
   for (const entry of availableModels) {
-    const value = entry.canonicalId ?? entry.modelId
-    if (origins.has(value)) continue
-
     const origin = origenModelo(entry)
-    if (origin !== 'nube') origins.set(value, origin)
+    if (origin === 'nube') continue
+    for (const value of [entry.canonicalId ?? entry.modelId, entry.modelId]) {
+      if (!origins.has(value)) origins.set(value, origin)
+    }
   }
 
   // Picker values that can accept images. A unified option counts as vision-
