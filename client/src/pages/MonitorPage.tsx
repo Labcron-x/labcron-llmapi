@@ -1,0 +1,13 @@
+import StrataMonitor from '@/components/local/strata-monitor'
+import { PageHeader } from '@/components/page-header'
+import { useI18n } from '@/i18n'
+
+export default function MonitorPage() {
+  const { t } = useI18n()
+  return (
+    <div>
+      <PageHeader title={t('nav.monitor')} />
+      <StrataMonitor />
+    </div>
+  )
+}

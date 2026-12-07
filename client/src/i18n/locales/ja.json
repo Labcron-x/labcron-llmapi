@@ -1,4 +1,43 @@
 {
+  "monitor": {
+    "status": "Status",
+    "loading": "Loading Strata monitor…",
+    "off": "Strata is off. Turn it on in",
+    "localModels": "Local models",
+    "view": "View monitor",
+    "state": {
+      "idle": "Idle",
+      "reading": "Reading the prompt",
+      "generating": "Generating",
+      "queued": "Queued ({count})",
+      "unloaded": "Out of memory",
+      "error": "Error"
+    },
+    "speed": "Speed",
+    "gpu": "GPU",
+    "vram": "VRAM",
+    "temperature": "Temperature",
+    "power": "Power",
+    "cpu": "CPU",
+    "ram": "RAM",
+    "context": "Context",
+    "history": {
+      "speed": "Speed history",
+      "gpu": "GPU usage history"
+    },
+    "recent": "Recent requests",
+    "empty": "No requests yet",
+    "columns": {
+      "time": "Time",
+      "finish": "Finish",
+      "prompt": "Prompt",
+      "reused": "Reused",
+      "output": "Output",
+      "prefill": "Prefill t/s",
+      "decode": "Decode t/s",
+      "duration": "Duration (s)"
+    }
+  },
   "localModels": {
     "autoStart": "Start with Labcron",
     "backend": "Backend",
@@ -270,6 +309,7 @@
     "playground": "遊び場",
     "keys": "キー",
     "localModels": "Local models",
+    "monitor": "Monitor",
     "analytics": "分析",
     "premium": "プレミアム",
     "upgrade": "アップグレード",
