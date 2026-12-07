@@ -16,7 +16,7 @@ type Modelos = { modelos: string[]; error?: string }
 const ruta = '/api/labcron/orquestador-prioridad'
 const rutaModelos = (id: string) => `/api/labcron/orquestador-modelos/${encodeURIComponent(id)}`
 const queryKey = ['labcron', 'orquestador-prioridad']
-const NOMBRES = new Map([['labcron', 'Labcron LLM Router']])
+const NOMBRES = new Map([['labcron', 'Labcron LLM Router'], ['local', 'Strata local (sin router)']])
 const PREDETERMINADO = '__predeterminado__'
 const OTRO = '__otro__'
 

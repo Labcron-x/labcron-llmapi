@@ -15,6 +15,7 @@ const cache = new Map<IdAgente, { en: number; valor: ListaModelos }>();
 const FIJOS: Partial<Record<IdAgente, string[]>> = {
   codex: ['@low', '@medium', '@high', '@xhigh'],
   labcron: ['labcron/auto', 'labcron/auto:fast', 'labcron/auto:balanced', 'labcron/auto:smart', 'labcron/auto:reliable'],
+  local: ['strata/auto', 'strata/qwen4-35b-a3b-compact', 'strata/qwen4-35b-a3b-balanced', 'strata/qwen4-35b-a3b-ultra'],
   'gemini-cli': [],
 };
 

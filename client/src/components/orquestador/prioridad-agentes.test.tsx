@@ -10,9 +10,10 @@ import { I18nProvider } from '@/i18n'
 import { PrioridadAgentes } from './prioridad-agentes'
 
 it('reordena por flechas, teclado y puntero, y recarga el orden y los estados guardados', async () => {
-  const inicial = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron']
+  const inicial = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local']
   const nombreRouter = 'Labcron LLM Router'
-  let persistida = { agentes: inicial.map(id => ({ id, activo: true })) }
+  const nombreLocal = 'Strata local (sin router)'
+  let persistida = { agentes: inicial.map(id => ({ id, activo: id !== 'local' })) }
   const guardar = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -47,15 +48,19 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
 
   try {
     montar()
-    await esperar(() => expect(orden()).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', nombreRouter]))
+    await esperar(() => expect(orden()).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', nombreRouter, nombreLocal]))
     const filaRouter = interruptor(nombreRouter).closest('li')
     expect(filaRouter?.textContent).toContain(nombreRouter)
     expect(filaRouter?.querySelector('code')?.textContent).toBe('labcron')
     expect(boton(`Move up ${nombreRouter}`)).toBeDefined()
     expect(boton(`Move down ${nombreRouter}`)).toBeDefined()
+    const filaLocal = interruptor(nombreLocal).closest('li')
+    expect(filaLocal?.textContent).toContain(nombreLocal)
+    expect(filaLocal?.querySelector('code')?.textContent).toBe('local')
+    expect(interruptor(nombreLocal).getAttribute('aria-checked')).toBe('false')
     expect(boton('Save').disabled).toBe(true)
     act(() => boton('Move up agy').click())
-    expect(orden()).toEqual(['agy', 'codex', 'opencode', 'gemini-cli', nombreRouter])
+    expect(orden()).toEqual(['agy', 'codex', 'opencode', 'gemini-cli', nombreRouter, nombreLocal])
 
     container.querySelectorAll('li').forEach(fila => {
       vi.spyOn(fila, 'getBoundingClientRect').mockImplementation(() =>
@@ -70,7 +75,7 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
     await esperar(() => expect(labcron.getAttribute('aria-pressed')).toBe('true'))
     tecla('ArrowUp')
     tecla('Space')
-    expect(orden()).toEqual(['agy', 'codex', 'opencode', nombreRouter, 'gemini-cli'])
+    expect(orden()).toEqual(['agy', 'codex', 'opencode', nombreRouter, 'gemini-cli', nombreLocal])
 
     const puntero = (target: EventTarget, type: string, clientY: number) => act(() => {
       target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, isPrimary: true, clientX: 30, clientY }))
@@ -78,8 +83,8 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
     puntero(boton('Drag to reorder gemini-cli'), 'pointerdown', 216)
     puntero(document, 'pointermove', 120)
     puntero(document, 'pointerup', 120)
-    const esperado = ['agy', 'codex', 'gemini-cli', 'opencode', 'labcron']
-    const nombresEsperados = esperado.map(id => id === 'labcron' ? nombreRouter : id)
+    const esperado = ['agy', 'codex', 'gemini-cli', 'opencode', 'labcron', 'local']
+    const nombresEsperados = ['agy', 'codex', 'gemini-cli', 'opencode', nombreRouter, nombreLocal]
     expect(orden()).toEqual(nombresEsperados)
     // dnd-kit suppresses the click immediately after a pointer drop.
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)) })
@@ -93,7 +98,7 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
     expect(interruptor('codex').getAttribute('aria-checked')).toBe('false')
     act(() => boton('Save').click())
     await esperar(() => expect(estado()).toBe('Agent priority saved.'))
-    expect(guardar).toHaveBeenLastCalledWith({ agentes: esperado.map(id => ({ id, activo: id !== 'codex' })) })
+    expect(guardar).toHaveBeenLastCalledWith({ agentes: esperado.map(id => ({ id, activo: id !== 'codex' && id !== 'local' })) })
 
     act(() => root.unmount())
     root = createRoot(container)
