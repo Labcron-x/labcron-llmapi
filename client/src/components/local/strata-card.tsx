@@ -49,7 +49,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
   })
   const setSettings = useMutation({
     ...mutationOptions,
-    mutationFn: (payload: { autoArranque?: boolean; paquete?: Paquete }) =>
+    mutationFn: (payload: { autoArranque?: boolean; paquete?: Paquete; carpeta?: string | null }) =>
       apiFetch('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify(payload) }),
   })
 
@@ -57,6 +57,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
   const canManage = puedeGestionar
   const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const mbToGb = (mb: number) => decimal.format(mb / 1024)
+  const gb = (value: number) => decimal.format(value)
 
   const selectedPackage = data?.ajustes?.paquete
   const selected = data?.paquetes?.find(p => p.id === selectedPackage) ?? data?.paquetes?.[0]
@@ -120,6 +121,46 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
     )
   }
 
+  function storageSelector() {
+    const storage = data!.almacenamiento
+    const locked = data!.servidor.estado === 'arrancando' || data!.servidor.estado === 'encendido'
+    const options = storage.opciones.some(o => o.carpeta === storage.carpeta)
+      ? storage.opciones
+      : [...storage.opciones, { carpeta: storage.carpeta, libresGb: storage.libresGb, alcanza: storage.alcanza }]
+    const label = t('localModels.strata.storageTitle')
+    return (
+      <div className="space-y-1">
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-medium">{label}</span>
+          <select
+            aria-label={label}
+            value={storage.automatica ? '' : storage.carpeta}
+            disabled={!canManage || locked || setSettings.isPending}
+            onChange={(event) => setSettings.mutate({ carpeta: event.target.value === '' ? null : event.target.value })}
+            className="h-9 rounded-md border bg-background px-2 text-sm"
+          >
+            <option value="">{t('localModels.strata.storageAuto')}</option>
+            {options.map(option => (
+              <option key={option.carpeta} value={option.carpeta}>
+                {t('localModels.strata.storageOption', { carpeta: option.carpeta, gb: gb(option.libresGb) })}
+                {option.alcanza ? '' : ` · ${t('localModels.strata.storageNoRoom')}`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-xs text-muted-foreground">
+          {t('localModels.strata.storageNeeds', { necesarios: gb(storage.necesariosGb), libres: gb(storage.libresGb), carpeta: storage.carpeta })}
+        </p>
+        {locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.storageLocked')}</p>}
+        {!storage.alcanza && (
+          <p role="alert" className="text-sm text-destructive">
+            {t('localModels.strata.storageFull', { carpeta: storage.carpeta, falta: gb(Math.max(storage.necesariosGb - storage.libresGb, 0)) })}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   function mainButton() {
     if (!data!.instalado) {
       if (data!.tarea?.tipo === 'instalar') {
@@ -158,16 +199,35 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
     }
 
     if (data!.servidor.estado === 'arrancando' || data!.tarea?.tipo === 'encender') {
+      const descarga = data!.descarga
+      const downloading = descarga !== null && descarga.descargadosGb < descarga.totalGb
+      const text = downloading
+        ? t('localModels.strata.downloading', { descargados: gb(descarga.descargadosGb), total: gb(descarga.totalGb) })
+        : t('localModels.strata.preparing')
       return (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <progress
-              role="progressbar"
-              aria-label={t('localModels.strata.preparing')}
-              aria-valuetext={t('localModels.strata.preparing')}
-              className="h-2 w-full max-w-64 accent-primary"
-            />
-            <span className="text-sm text-muted-foreground">{t('localModels.strata.preparing')}</span>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {downloading ? (
+              <progress
+                aria-label={text}
+                value={descarga.descargadosGb}
+                max={descarga.totalGb}
+                className="h-2 w-full max-w-64 accent-primary"
+              />
+            ) : (
+              <progress
+                role="progressbar"
+                aria-label={text}
+                aria-valuetext={text}
+                className="h-2 w-full max-w-64 accent-primary"
+              />
+            )}
+            <span className="text-sm text-muted-foreground">{text}</span>
+          </div>
+          <div>
+            <Button variant="outline" disabled={!canManage || apagar.isPending} onClick={() => apagar.mutate()}>
+              {t('localModels.strata.cancel')}
+            </Button>
           </div>
         </div>
       )
@@ -189,9 +249,9 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
       return (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
-            {selected ? t('localModels.strata.downloadHint', { gb: mbToGb(selected.descargaMb) }) : t('localModels.strata.downloadHint', { gb: mbToGb(0) })}
+            {t('localModels.strata.downloadHint', { gb: gb((selected?.descargaMb ?? 0) / 1000) })}
           </p>
-          <Button disabled={!canManage || encender.isPending} onClick={handleStart}>
+          <Button disabled={!canManage || encender.isPending || !data!.almacenamiento.alcanza} onClick={handleStart}>
             {t('localModels.strata.downloadAndStart')}
           </Button>
         </div>
@@ -199,7 +259,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
     }
 
     return (
-      <Button disabled={!canManage || encender.isPending} onClick={handleStart}>
+      <Button disabled={!canManage || encender.isPending || !data!.almacenamiento.alcanza} onClick={handleStart}>
         {t('localModels.strata.start')}
       </Button>
     )
@@ -246,6 +306,8 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
         <p className="text-sm text-muted-foreground">{t('localModels.strata.description')}</p>
 
         {packageSelector()}
+
+        {storageSelector()}
 
         {data.conflictoMotorLocal && data.instalado && data.servidor.estado !== 'encendido' && (
           <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{t('localModels.strata.conflictWarning')}</p>

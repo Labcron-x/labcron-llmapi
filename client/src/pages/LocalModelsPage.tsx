@@ -99,6 +99,15 @@ export type EstadoStrata = {
   ajustes: { autoArranque: boolean; puerto: number; paquete: Paquete }
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete }
   conflictoMotorLocal: boolean
+  almacenamiento: {
+    carpeta: string
+    automatica: boolean
+    libresGb: number
+    necesariosGb: number
+    alcanza: boolean
+    opciones: { carpeta: string; libresGb: number; alcanza: boolean }[]
+  }
+  descarga: { descargadosGb: number; totalGb: number } | null
 }
 
 type SearchResult = { repo: string; descargas: number }

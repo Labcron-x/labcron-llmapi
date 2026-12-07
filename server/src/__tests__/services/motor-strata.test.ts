@@ -9,7 +9,7 @@ import { decrypt } from '../../lib/crypto.js';
 import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
 import {
   apagarStrata, arrancarStrata, actualizarAjustesStrata, encenderStrata,
-  evaluarPaquetes, getEstadoStrata, instalarStrata,
+  evaluarPaquetes, getEstadoStrata, instalarStrata, reiniciarCachesStrata,
 } from '../../services/motor-strata.js';
 
 const fakes = vi.hoisted(() => ({
@@ -17,10 +17,31 @@ const fakes = vi.hoisted(() => ({
   platform: vi.fn(() => 'win32'), arch: vi.fn(() => 'x64'), homedir: vi.fn(() => ''),
   totalmem: vi.fn(() => 32 * 1024 ** 3), freemem: vi.fn(() => 24 * 1024 ** 3), cpus: vi.fn(() => []),
   files: new Map<string, string>(),
+  discos: new Map<string, number>(),           // raíz de unidad -> bytes libres
+  carpetas: new Map<string, number>(),         // carpeta -> bytes guardados (un solo archivo simulado)
+  listados: new Map<string, { name: string; size: number }[]>(),  // carpeta -> archivos con su tamaño
 }));
+const LOCALAPPDATA = 'C:\\fake\\localappdata';
+const CARPETA_C = path.join(LOCALAPPDATA, 'Strata', 'Strata-data');
 vi.mock('node:fs', async importar => {
   const actual = await importar<typeof import('node:fs')>();
-  const existsSync = vi.fn((file: string | Buffer | URL) => fakes.files.has(String(file)) || actual.existsSync(file));
+  const existsSync = vi.fn((file: string | Buffer | URL) => /^[A-Za-z]:\\$/.test(String(file)) ? fakes.discos.has(String(file)) : fakes.files.has(String(file)) || actual.existsSync(file));
+  const statfsSync = vi.fn((target: string) => {
+    const libres = fakes.discos.get(String(target));
+    if (libres === undefined) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    return { bsize: 1000, bavail: libres / 1000, bfree: libres / 1000, blocks: 2e12 / 1000, files: 0, ffree: 0, type: 0 };
+  });
+  const readdirSync = vi.fn((dir: string, options?: unknown) => {
+    const listado = fakes.listados.get(String(dir));
+    if (listado) return listado.map(({ name }) => ({ name, isDirectory: () => false, isFile: () => true }));
+    if (!fakes.carpetas.has(String(dir))) return actual.readdirSync(dir, options as { withFileTypes: true });
+    return [{ name: 'modelo.strata', isDirectory: () => false, isFile: () => true }];
+  });
+  const statSync = vi.fn((file: string, options?: unknown) => {
+    for (const [dir, listado] of fakes.listados) for (const entrada of listado) if (path.join(dir, entrada.name) === String(file)) return { size: entrada.size };
+    const carpeta = [...fakes.carpetas.keys()].find(dir => path.join(dir, 'modelo.strata') === String(file));
+    return carpeta !== undefined ? { size: fakes.carpetas.get(carpeta) } : actual.statSync(file, options as undefined);
+  });
   const writeFileSync = vi.fn((file: string | Buffer | URL, data: string | NodeJS.ArrayBufferView) => { fakes.files.set(String(file), String(data)); });
   const readFileSync = vi.fn((file: string | Buffer | URL, options?: BufferEncoding | { encoding?: BufferEncoding }) => {
     const value = fakes.files.get(String(file));
@@ -29,8 +50,8 @@ vi.mock('node:fs', async importar => {
   });
   const mkdirSync = vi.fn();
   const rmSync = vi.fn((target: string | Buffer | URL) => { const prefix = String(target); for (const file of fakes.files.keys()) if (file.startsWith(prefix)) fakes.files.delete(file); });
-  return { ...actual, existsSync, writeFileSync, readFileSync, mkdirSync, rmSync,
-    default: { ...actual.default, existsSync, writeFileSync, readFileSync, mkdirSync, rmSync } };
+  return { ...actual, existsSync, writeFileSync, readFileSync, mkdirSync, rmSync, statfsSync, readdirSync, statSync,
+    default: { ...actual.default, existsSync, writeFileSync, readFileSync, mkdirSync, rmSync, statfsSync, readdirSync, statSync } };
 });
 vi.mock('node:child_process', async importar => ({ ...(await importar<typeof import('node:child_process')>()), spawn: fakes.spawn, execFile: fakes.execFile }));
 vi.mock('node:os', async importar => {
@@ -54,8 +75,8 @@ function proceso(codigoAutomatico?: number) {
   if (codigoAutomatico !== undefined) queueMicrotask(() => { proc.exitCode = codigoAutomatico; proc.emit('close', codigoAutomatico); });
   return proc;
 }
-function installTree(home: string) {
-  const root = path.join(home, 'localappdata', 'Strata', 'terminal', 'current');
+function installTree(_home?: string) {
+  const root = path.join(LOCALAPPDATA, 'Strata', 'terminal', 'current');
   fakes.files.set(path.join(root, 'python', 'python.exe'), 'python mock');
   fakes.files.set(path.join(root, 'strata.py'), '# mock');
   fakes.files.set(path.join(root, 'VERSION'), 'test-version');
@@ -73,7 +94,8 @@ describe('motor Strata', () => {
 
   beforeEach(() => {
     home = path.join(os.tmpdir(), `strata-test-${randomUUID()}`);
-    fakes.files.clear();
+    fakes.files.clear(); fakes.carpetas.clear(); fakes.listados.clear(); reiniciarCachesStrata();
+    fakes.discos = new Map([['C:\\', 100e9]]);
     fakes.homedir.mockReturnValue(home);
     fakes.platform.mockReturnValue('win32'); fakes.arch.mockReturnValue('x64');
     fakes.localEncendido.mockReturnValue(null); fakes.apagarLocal.mockResolvedValue(undefined);
@@ -86,8 +108,8 @@ describe('motor Strata', () => {
       if (credential) queueMicrotask(() => launchProc?.stdout.write(`key=${credential}\n`));
       return launchProc;
     });
-    root = path.join(home, 'localappdata', 'Strata', 'terminal', 'current');
-    vi.stubEnv('LOCALAPPDATA', path.join(home, 'localappdata'));
+    root = path.join(LOCALAPPDATA, 'Strata', 'terminal', 'current');
+    vi.stubEnv('LOCALAPPDATA', LOCALAPPDATA);
     vi.stubEnv('ENCRYPTION_KEY', '0'.repeat(64)); vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('PYTHONHOME', 'must-be-removed'); vi.stubEnv('PYTHONPATH', 'must-be-removed');
     initDb(':memory:');
@@ -129,7 +151,7 @@ describe('motor Strata', () => {
     fetchMock.mockImplementation(async input => String(input).endsWith('/health')
       ? new Promise<Response>(resolve => { finishHealth = () => resolve(Response.json({ status: 'ok' })); })
       : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:balanced' }] }));
-    encenderStrata();
+    await encenderStrata();
     await vi.waitFor(() => expect(launchProc).toBeDefined());
     await vi.waitFor(() => expect(finishHealth).toBeTypeOf('function'));
     const duringLaunch = await getEstadoStrata();
@@ -141,7 +163,7 @@ describe('motor Strata', () => {
     const spawnCall = fakes.spawn.mock.calls.find(call => call[1]?.includes('--family'))!;
     const [executable, argv, options] = spawnCall;
     expect(executable).toBe(path.join(root, 'python', 'python.exe'));
-    expect(argv).toEqual([path.join(root, 'strata.py'), 'launch', '--family', 'qwen4-35b-a3b', '--model', 'balanced', '--yes', '--restart', '--no-tui', '--access', 'local', '--port', '3012', '--api-key-env', 'LABCRON_STRATA_KEY', '--output', 'json']);
+    expect(argv).toEqual([path.join(root, 'strata.py'), 'launch', '--family', 'qwen4-35b-a3b', '--model', 'balanced', '--data-dir', CARPETA_C, '--yes', '--restart', '--no-tui', '--access', 'local', '--port', '3012', '--api-key-env', 'LABCRON_STRATA_KEY', '--output', 'json']);
     const secret = options.env.LABCRON_STRATA_KEY as string;
     expect(argv).not.toContain(secret);
     expect(options).toMatchObject({ windowsHide: true, env: { PYTHONUTF8: '1', PYTHONNOUSERSITE: '1' } });
@@ -159,7 +181,7 @@ describe('motor Strata', () => {
     installTree(home);
     fakes.localEncendido.mockReturnValue('http://127.0.0.1:3011/v1');
     fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
-    encenderStrata(); await settleTask();
+    await encenderStrata(); await settleTask();
     expect(fakes.apagarLocal).toHaveBeenCalledOnce();
     await apagarStrata();
     fetchMock.mockClear();
@@ -169,7 +191,7 @@ describe('motor Strata', () => {
       return failed;
     });
     fetchMock.mockRejectedValue(new Error('health must not be polled after launch failure'));
-    encenderStrata(); await settleTask();
+    await encenderStrata(); await settleTask();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('http://127.0.0.1:3012/health');
     expect((await getEstadoStrata()).servidor).toMatchObject({ estado: 'error', error: expect.stringContaining('código 9') });
@@ -179,7 +201,7 @@ describe('motor Strata', () => {
   it('apaga sin esperar close si launch ya terminó y pausa los modelos registrados', async () => {
     installTree(home);
     fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
-    encenderStrata(); await settleTask();
+    await encenderStrata(); await settleTask();
     const scope = 'http://127.0.0.1:3012/v1';
     const models = getDb().prepare("SELECT id, enabled FROM models WHERE platform = 'custom' AND endpoint_scope = ?").all((await import('../../lib/endpoint-scope.js')).endpointScopeForBaseUrl(scope)) as { id: number; enabled: number }[];
     expect(models).toHaveLength(1); expect(models[0].enabled).toBe(1);
@@ -204,8 +226,108 @@ describe('motor Strata', () => {
     const sinGpu = evaluarPaquetes(32, null); expect(sinGpu.recomendado).toBe('compact'); expect(sinGpu.paquetes[0].encaja).toBe('justo');
   });
 
-  it('rechaza encendido cuando la plataforma no está soportada', () => {
+  it('rechaza encendido cuando la plataforma no está soportada', async () => {
     fakes.platform.mockReturnValue('linux');
-    expect(() => encenderStrata()).toThrow('no está instalado o no es compatible');
+    await expect(encenderStrata()).rejects.toThrow('no está instalado o no es compatible');
+  });
+
+  it('elige solo un disco con espacio y lo fija al encender', async () => {
+    installTree();
+    fakes.discos = new Map([['C:\\', 20e9], ['D:\\', 117e9], ['E:\\', 118e9]]); reiniciarCachesStrata();
+    const antes = (await getEstadoStrata()).almacenamiento;
+    expect(antes).toMatchObject({ carpeta: 'E:\\Strata-data', automatica: true, libresGb: 118, necesariosGb: 31.4, alcanza: true });
+    expect(antes.opciones).toEqual([
+      { carpeta: CARPETA_C, libresGb: 20, alcanza: false },
+      { carpeta: 'D:\\Strata-data', libresGb: 117, alcanza: true },
+      { carpeta: 'E:\\Strata-data', libresGb: 118, alcanza: true },
+    ]);
+    fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
+    await encenderStrata(); await settleTask();
+    const argv = fakes.spawn.mock.calls.find(call => call[1]?.includes('--family'))![1] as string[];
+    expect(argv[argv.indexOf('--data-dir') + 1]).toBe('E:\\Strata-data');
+    expect(getSetting('strata_carpeta')).toBe('E:\\Strata-data');
+    fakes.discos.set('D:\\', 500e9); reiniciarCachesStrata();
+    expect((await getEstadoStrata()).almacenamiento).toMatchObject({ carpeta: 'E:\\Strata-data', automatica: false });
+  });
+
+  it('no arranca nada si ningún disco alcanza, y descuenta lo ya descargado', async () => {
+    installTree();
+    fakes.discos = new Map([['C:\\', 10e9], ['D:\\', 20e9]]); reiniciarCachesStrata();
+    const estado = await getEstadoStrata();
+    expect(estado.almacenamiento).toMatchObject({ carpeta: 'D:\\Strata-data', alcanza: false, necesariosGb: 31.4 });
+    await expect(encenderStrata()).rejects.toThrow('No hay espacio: hacen falta 31.4 GB y hay 20 GB libres en D:\\Strata-data');
+    expect(fakes.spawn).not.toHaveBeenCalled();
+    expect((await getEstadoStrata()).tarea).toBeNull();
+    fakes.carpetas.set(CARPETA_C, 23.4e9);
+    reiniciarCachesStrata();
+    expect((await getEstadoStrata()).almacenamiento).toMatchObject({ carpeta: CARPETA_C, necesariosGb: 8, alcanza: true });
+  });
+
+  it('cuenta solo las piezas terminadas de un .part con varias conexiones', async () => {
+    installTree();
+    const pieza = 32 * 1024 * 1024;
+    fakes.listados.set(CARPETA_C, [
+      { name: 'listo.strata', size: 1e9 },
+      { name: 'modelo.gguf.part', size: 20e9 },             // inflado: una conexión ya escribió cerca del final
+      { name: 'modelo.gguf.part.chunks', size: 200 },
+    ]);
+    const chunks = path.join(CARPETA_C, 'modelo.gguf.part.chunks');
+    fakes.files.set(chunks, JSON.stringify({ v: 1, total: 22e9, chunk: pieza, done: [[0, 50], [600, 650]] }));
+    const esperado = 1e9 + 100 * pieza;                       // 1 GB terminado + 100 piezas = 4,36 GB
+    expect((await getEstadoStrata()).almacenamiento.necesariosGb).toBe(Math.round((23.4 - esperado / 1e9 + 8) * 10) / 10);
+    fakes.files.set(chunks, '{"v": 1, "total": 22e9, "chu');  // a medio escribir: se queda con la última lectura
+    reiniciarCachesStrata(); fakes.files.set(chunks, JSON.stringify({ v: 1, total: 22e9, chunk: pieza, done: [[0, 50], [600, 650]] }));
+    await getEstadoStrata();
+    fakes.files.set(chunks, '{"v": 1, "total": 22e9, "chu');
+    await new Promise(resolve => setTimeout(resolve, 3100));
+    expect((await getEstadoStrata()).almacenamiento.necesariosGb).toBe(Math.round((23.4 - esperado / 1e9 + 8) * 10) / 10);
+  });
+
+  it('cambia de carpeta con el PUT, vuelve a automática y lo rechaza con Strata encendido', async () => {
+    installTree();
+    fakes.discos = new Map([['C:\\', 100e9], ['D:\\', 117e9]]); reiniciarCachesStrata();
+    expect((await actualizarAjustesStrata({ carpeta: 'D:\\Strata-data' })).almacenamiento).toMatchObject({ carpeta: 'D:\\Strata-data', automatica: false });
+    expect((await actualizarAjustesStrata({ carpeta: null })).almacenamiento).toMatchObject({ carpeta: CARPETA_C, automatica: true });
+    fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
+    await encenderStrata(); await settleTask();
+    await expect(actualizarAjustesStrata({ carpeta: 'D:\\Strata-data' })).rejects.toThrow('Apaga Strata para cambiar de carpeta');
+    await expect(actualizarAjustesStrata({ carpeta: CARPETA_C })).resolves.toBeTruthy();
+  });
+
+  it('espera más de 60 min mientras la descarga avanza y muestra cuánto lleva', async () => {
+    installTree();
+    vi.useFakeTimers();
+    try {
+      let lista = false;
+      fetchMock.mockImplementation(async input => {
+        if (!String(input).endsWith('/health')) return Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] });
+        fakes.carpetas.set(CARPETA_C, Math.min((fakes.carpetas.get(CARPETA_C) ?? 0) + 20e6, 23.4e9));
+        return new Response(null, { status: lista ? 200 : 503 });
+      });
+      await encenderStrata();
+      await vi.advanceTimersByTimeAsync(90 * 60_000);
+      const estado = await getEstadoStrata();
+      expect(estado.servidor.estado).toBe('arrancando');
+      expect(estado.descarga?.totalGb).toBe(23.4);
+      expect(estado.descarga!.descargadosGb).toBeGreaterThan(15);
+      lista = true;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect((await getEstadoStrata()).servidor.estado).toBe('encendido');
+      expect((await getEstadoStrata()).descarga).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('marca error y corta launch si en 20 min nada avanza', async () => {
+    installTree();
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(async () => new Response(null, { status: 503 }));
+      await encenderStrata();
+      await vi.advanceTimersByTimeAsync(19 * 60_000);
+      expect((await getEstadoStrata()).servidor.estado).toBe('arrancando');
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect((await getEstadoStrata()).servidor).toMatchObject({ estado: 'error', error: expect.stringContaining('no avanza desde hace 20 minutos') });
+      expect(launchProc!.kill).toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
   });
 });
