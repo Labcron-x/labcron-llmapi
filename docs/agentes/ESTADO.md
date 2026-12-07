@@ -87,6 +87,8 @@
 | T66 | Prueba propia: 24 preguntas, juez ciego, tabla `evaluaciones_modelos`, botón «Evaluar modelos ahora» con progreso | labcron + Claude | auto:balanced | Integrada (f2ab9b95). Claude corrigió estado, lease, registro de consumo y 16 preguntas; escribió las pruebas. Sin subir |
 | T67 | Asistente: «Por perfil» 2.º; el Default se muestra como «Ranking» (solo en la UI, el nombre real sigue Default) | labcron (auto) + Claude | auto | Integrada y subida (752181ed). 13 min |
 | T68 | Asistente: Por perfil (Ranking) 1.º y Labcron IA Adaptativo 2.º, ambos Recomendado; sin «Más estrategias»; «Labcron Auto» → «Labcron IA Adaptativo» | labcron (auto) + Claude | auto | Integrada y subida (c47e7fb5). 12 min |
+| T69 | Modelos locales: «Recomendados para agentes» desde Hugging Face (1/día, caché ~/.labcron/motor-local/recomendados.json, botón Actualizar ahora) | labcron (se trabó) → codex → Claude | auto / @high | Integrada (85fcbec0), sin subir |
+| T70 | Presupuesto mensual: «1.4B Tokens restante», línea a 16px | labcron (auto) | auto | Integrada (e3e4e1d5), sin subir. 5 min |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -95,6 +97,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
+0000000000000000. 2026-12-06 (noche 2): T69-T70 integradas en main local, SIN subir (pedir «súbelo»). Tras subir: esperar CI, reconstruir y reiniciar el router. labcron se trabó >1 h en T69 sin que el vigilante lo cortara (el registro seguía creciendo).
 000000000000000. 2026-12-06 (noche): T67-T68 subidas, CI verde. Reparto: todo a labcron con LABCRON_MODELO=labcron/auto (sigue el perfil activo); codex para lo complejo. Copia de la config anterior: ~/.config/orquestar-agentes/config.antes-labcron.
 00000000000000. 2026-12-06 (tarde): T63-T66 (Default por capacidad, activar perfil, prueba propia) integradas y subidas (CI verde), más 9e8ffbdb: agotar la cuota (429/cuota/cancelada) ya no resta fiabilidad. Router de esta PC al día. Falta que el usuario lo revise en Perfiles de modelos. En la skill (orquestador-labcron) esperan aprobación: PR de `fix/no-abrir-panel` (e5b8394) y `fix/instalador-redirection-guard` (9d9bc0f, falta versión). Carpetas vacías a borrar a mano: ~/wt-labcron-llmapi-T63, T64, T66. opencode (gratis) colgado: usar labcron.
 0000000000000. 2026-12-06: T57 (binarios de better-sqlite3 en el repo) integrada y subida. Al subir de versión better-sqlite3, correr `node scripts/prebuilds-sqlite.mjs` (la prueba de vendor lo exige). Desinstalar y Reparar están en orquestador-labcron (instalador-v1.11).
