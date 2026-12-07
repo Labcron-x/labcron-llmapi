@@ -6,9 +6,11 @@ import { restrictToOwner } from './file-permissions.js';
 
 export const IDS = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local'] as const;
 export type IdAgente = (typeof IDS)[number];
-export type Agente = { id: IdAgente; activo: boolean; modelo?: string | null };
+const RAZONAMIENTOS = ['off', 'low', 'high', 'xhigh'] as const;
+type Razonamiento = (typeof RAZONAMIENTOS)[number];
+export type Agente = { id: IdAgente; activo: boolean; modelo?: string | null; razonamiento?: Razonamiento };
 type Variable =
-  | 'ORQ_PRIORIDAD' | 'ORQ_DESACTIVADOS'
+  | 'ORQ_PRIORIDAD' | 'ORQ_DESACTIVADOS' | 'LOCAL_RAZONAMIENTO'
   | 'CODEX_MODELO' | 'AGY_MODELO' | 'OPENCODE_MODELO' | 'GEMINI_CLI_MODELO' | 'LABCRON_MODELO' | 'LOCAL_MODELO';
 const VARIABLE_MODELO: Record<IdAgente, Variable> = {
   codex: 'CODEX_MODELO',
@@ -18,7 +20,7 @@ const VARIABLE_MODELO: Record<IdAgente, Variable> = {
   labcron: 'LABCRON_MODELO',
   local: 'LOCAL_MODELO',
 };
-const VARIABLES: readonly Variable[] = ['ORQ_PRIORIDAD', 'ORQ_DESACTIVADOS', ...Object.values(VARIABLE_MODELO)];
+const VARIABLES: readonly Variable[] = ['ORQ_PRIORIDAD', 'ORQ_DESACTIVADOS', ...Object.values(VARIABLE_MODELO), 'LOCAL_RAZONAMIENTO'];
 const ASIGNACION = new RegExp(
   `^([ \\t]*(?:export[ \\t]+)?)(${VARIABLES.join('|')})([ \\t]*=[ \\t]*)("(?:\\\\.|[^"\\\\])*"|'[^']*'|[\\w.:/@-]*)([ \\t]+#[^\\r\\n]*|[ \\t]*)$`,
 );
@@ -38,6 +40,10 @@ export function esIdAgente(id: unknown): id is IdAgente {
   return esId(id);
 }
 
+function esRazonamiento(valor: unknown): valor is Razonamiento {
+  return RAZONAMIENTOS.some(permitido => permitido === valor);
+}
+
 export function validarPrioridad(valor: unknown): Agente[] | null {
   if (!Array.isArray(valor) || valor.length !== IDS.length) return null;
   const agentes: Agente[] = [];
@@ -48,7 +54,13 @@ export function validarPrioridad(valor: unknown): Agente[] | null {
     else if (fila.modelo === null) modelo = null;
     else if (typeof fila.modelo === 'string' && (fila.modelo === '' || MODELO.test(fila.modelo))) modelo = fila.modelo;
     else return null;
-    agentes.push(modelo === undefined ? { id: fila.id, activo: fila.activo } : { id: fila.id, activo: fila.activo, modelo });
+    const agente: Agente = { id: fila.id, activo: fila.activo };
+    if (modelo !== undefined) agente.modelo = modelo;
+    if (fila.razonamiento !== undefined) {
+      if (fila.id !== 'local' || !esRazonamiento(fila.razonamiento)) return null;
+      agente.razonamiento = fila.razonamiento;
+    }
+    agentes.push(agente);
   }
   return agentes;
 }
@@ -97,13 +109,16 @@ export function leerPrioridad(home: string): Agente[] {
   const lineas = leerConfig(rutaConfig(home)).replace(/^\xef\xbb\xbf/, '').split(/(\r?\n)/);
   const guardadas = asignaciones(lineas);
   const env = parseEnv([...guardadas.values()].map(({ partes }) => partes[0]).join('\n'));
+  const valor = env.LOCAL_RAZONAMIENTO;
+  const razonamiento = esRazonamiento(valor) ? valor : 'low';
+  const fila = (id: IdAgente, activo: boolean): Agente => id === 'local' ? { id, activo, razonamiento } : { id, activo };
   const activos = separar(env.ORQ_PRIORIDAD);
   const inactivos = separar(env.ORQ_DESACTIVADOS);
   const localFaltante = !activos.includes('local') && !inactivos.includes('local');
   if (localFaltante) inactivos.push('local');
   const lista = [...activos, ...inactivos];
   if (!lista.every(esId) || new Set(lista).size !== lista.length) {
-    return IDS.map(id => ({ id, activo: id !== 'local' }));
+    return IDS.map(id => fila(id, id !== 'local'));
   }
 
   const orden = separar(guardadas.get('ORQ_PRIORIDAD')?.partes[5].match(ORDEN)?.[1]);
@@ -113,10 +128,10 @@ export function leerPrioridad(home: string): Agente[] {
     && orden.filter(id => activos.includes(id)).join(' ') === activos.join(' ')
     && orden.filter(id => inactivos.includes(id)).join(' ') === inactivos.join(' ')
     && lista.length === IDS.length) {
-    return orden.map(id => ({ id, activo: !inactivos.includes(id) }));
+    return orden.map(id => fila(id, !inactivos.includes(id)));
   }
   const faltantes = IDS.filter(id => !lista.includes(id));
-  return [...activos.filter(esId), ...faltantes, ...inactivos.filter(esId)].map(id => ({ id, activo: !inactivos.includes(id) }));
+  return [...activos.filter(esId), ...faltantes, ...inactivos.filter(esId)].map(id => fila(id, !inactivos.includes(id)));
 }
 
 /** Modelo elegido por agente en la config; `null` si no hay línea (se usa el predeterminado). */
@@ -147,13 +162,14 @@ export function guardarPrioridad(home: string, agentes: Agente[]): void {
   ]);
   for (const agente of agentes) {
     if (agente.modelo !== undefined) valores.set(VARIABLE_MODELO[agente.id], agente.modelo ?? '');
+    if (agente.id === 'local' && agente.razonamiento !== undefined) valores.set('LOCAL_RAZONAMIENTO', agente.razonamiento);
   }
   const nuevas: string[] = [];
   for (const variable of VARIABLES) {
     if (!valores.has(variable)) continue;
     const valor = valores.get(variable)!;
     const esPrioridad = variable === 'ORQ_PRIORIDAD';
-    const esModelo = !esPrioridad && variable !== 'ORQ_DESACTIVADOS';
+    const esModelo = variable.endsWith('_MODELO');
     const comentario = esPrioridad ? comentarioOrden : '';
     const guardada = guardadas.get(variable);
     if (guardada) {
