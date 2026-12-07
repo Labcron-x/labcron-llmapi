@@ -162,12 +162,20 @@ it('shows the start button when the model is already downloaded', async () => {
   expect(container.textContent).not.toContain('The first time it downloads')
 })
 
-it('shows the preparing indicator while starting', async () => {
+it.each([
+  { descargado: true, text: 'Loading the model into memory… this can take a few minutes.' },
+  { descargado: false, text: 'Preparing the model… (the first time it downloads and may take several minutes)' },
+])('shows an indeterminate startup indicator when downloaded is $descargado', async ({ descargado, text }) => {
   await mount(strata({
     servidor: { estado: 'arrancando', puerto: 3011, error: null },
     tarea: { tipo: 'encender', registro: ['loading…'] },
+    modelo: { id: null, paquete: 'balanced', descargado },
   }))
-  expect(container.textContent).toContain('Preparing the model…')
+  expect(container.textContent).toContain(text)
+  const bar = container.querySelector('div[role="progressbar"]')
+  expect(bar?.getAttribute('aria-label')).toBe(text)
+  expect(bar?.getAttribute('aria-valuetext')).toBe(text)
+  expect(bar?.hasAttribute('aria-valuenow')).toBe(false)
 })
 
 it('shows the running badge, copy button and stop when on', async () => {

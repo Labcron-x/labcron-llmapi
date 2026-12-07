@@ -130,6 +130,7 @@
       "stop": "Apagar",
       "on": "Encendido",
       "preparing": "Preparando el modelo… (la primera vez descarga y puede tardar varios minutos)",
+      "loading": "Cargando el modelo en memoria… puede tardar unos minutos.",
       "downloadHint": "La primera vez descarga unos {gb} GB y puede tardar; después solo enciende.",
       "copyModelId": "Copiar id del modelo",
       "autoStart": "Arrancar con Labcron",

@@ -130,6 +130,7 @@
       "stop": "Stop",
       "on": "On",
       "preparing": "Preparing the model… (the first time it downloads and may take several minutes)",
+      "loading": "Loading the model into memory… this can take a few minutes.",
       "downloadHint": "The first time it downloads about {gb} GB and can take a while; after that it just starts.",
       "copyModelId": "Copy model id",
       "autoStart": "Start with Labcron",
