@@ -208,7 +208,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
       const downloading = descarga !== null && descarga.descargadosGb < descarga.totalGb
       const text = downloading
         ? t('localModels.strata.downloading', { descargados: gb(descarga.descargadosGb), total: gb(descarga.totalGb) })
-        : t('localModels.strata.preparing')
+        : t(data!.modelo.descargado ? 'localModels.strata.loading' : 'localModels.strata.preparing')
       return (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -220,12 +220,14 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
                 className="h-2 w-full max-w-64 accent-primary"
               />
             ) : (
-              <progress
+              <div
                 role="progressbar"
                 aria-label={text}
                 aria-valuetext={text}
-                className="h-2 w-full max-w-64 accent-primary"
-              />
+                className="h-2 w-full max-w-64 overflow-hidden rounded-full bg-muted"
+              >
+                <div className="h-full w-1/3 translate-x-[300%] rounded-full bg-primary animate-[enter_1.5s_linear_infinite] [--tw-enter-translate-x:-400%] motion-reduce:translate-x-full motion-reduce:animate-none" />
+              </div>
             )}
             <span className="text-sm text-muted-foreground">{text}</span>
           </div>
