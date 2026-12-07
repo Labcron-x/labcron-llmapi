@@ -3,14 +3,16 @@ import { ChevronsUpDown, Check, Search } from 'lucide-react'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { Tooltip } from '@/components/tooltip'
 import { useI18n } from '@/i18n'
+import type { OrigenModelo } from '@/lib/model-origin'
 
 // Searchable model picker, extracted from the Playground so every model
 // selection in the dashboard can use the same control. Substring match over
-// name, provider names, and id; arrow keys + Enter select. The Add key dialog
+// name, provider names, id, and origin; arrow keys + Enter select. The Add key dialog
 // reuses it for its provider list too (#707), hence `header`/`triggerPlaceholder`.
 export interface ModelComboOption {
   value: string
   label: string
+  origin?: OrigenModelo
   /** Right-aligned hint: provider name or "N providers". */
   sub?: string
   isNew?: boolean
@@ -32,6 +34,7 @@ export interface ModelComboOption {
 export function ModelCombobox({
   value,
   options,
+  originFilter,
   onSelect,
   ariaLabel,
   placeholder,
@@ -45,6 +48,7 @@ export function ModelCombobox({
 }: {
   value: string
   options: ModelComboOption[]
+  originFilter?: OrigenModelo
   onSelect: (value: string) => void
   ariaLabel: string
   placeholder: string
@@ -65,10 +69,18 @@ export function ModelCombobox({
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
 
+  function originLabel(origin: OrigenModelo) {
+    return t(`playground.origin.${origin === 'nube' ? 'cloud' : origin}`)
+  }
+
+  const visibleOptions = originFilter ? options.filter(o => o.origin === originFilter) : options
   const q = query.trim().toLowerCase()
   const filtered = q
-    ? options.filter(o => `${o.label} ${o.sub ?? ''} ${o.value} ${(o.platforms ?? []).join(' ')}`.toLowerCase().includes(q))
-    : options
+    ? visibleOptions.filter(o =>
+      `${o.label} ${o.sub ?? ''} ${o.value} ${(o.platforms ?? []).join(' ')}`.toLowerCase().includes(q) ||
+      (o.origin && originLabel(o.origin).toLowerCase().includes(q)))
+    : visibleOptions
+  const activeIndex = Math.min(active, filtered.length - 1)
   const triggerLabel = options.find(o => o.value === value)?.label ?? value
 
   function pick(v: string) {
@@ -80,13 +92,13 @@ export function ModelCombobox({
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setActive(a => Math.min(a + 1, filtered.length - 1))
+      setActive(Math.max(0, Math.min(activeIndex + 1, filtered.length - 1)))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setActive(a => Math.max(a - 1, 0))
-    } else if (e.key === 'Enter' && filtered[active]) {
+      setActive(Math.max(activeIndex - 1, 0))
+    } else if (e.key === 'Enter' && filtered[activeIndex]) {
       e.preventDefault()
-      pick(filtered[active].value)
+      pick(filtered[activeIndex].value)
     }
   }
 
@@ -142,11 +154,16 @@ export function ModelCombobox({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o.value)}
                   className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground ${
-                    o.value === value ? 'bg-accent/50' : i === active ? 'bg-muted' : ''
+                    o.value === value ? 'bg-accent/50' : i === activeIndex ? 'bg-muted' : ''
                   }`}
                 >
                   <Check className={`size-4 shrink-0 ${o.value === value ? 'opacity-100' : 'opacity-0'}`} />
                   <span className={`min-w-0 flex-1 truncate ${o.note ? 'opacity-50' : ''}`} title={o.label}>{o.label}</span>
+                  {o.origin && (
+                    <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+                      {originLabel(o.origin)}
+                    </span>
+                  )}
                   {o.note && (
                     <span className="rounded px-1 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-wide bg-amber-500/15 text-amber-600 dark:text-amber-400">
                       {o.note}

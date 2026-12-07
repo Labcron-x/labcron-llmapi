@@ -1261,6 +1261,13 @@
     "allEvents": "ಎಲ್ಲಾ ಘಟನೆಗಳು"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "ಆಟದ ಮೈದಾನ",
     "description": "ರೂಟರ್ ಮೂಲಕ ಚಾಟ್ ಪೂರ್ಣಗೊಳಿಸುವಿಕೆಯನ್ನು ಕಳುಹಿಸಿ ಮತ್ತು ಯಾವ ಪೂರೈಕೆದಾರರು ಅದನ್ನು ಪೂರೈಸುತ್ತಾರೆ ಎಂಬುದನ್ನು ನೋಡಿ.",
     "autoModel": "ಸ್ವಯಂ (ಫಾಲ್ಬ್ಯಾಕ್ ಚೈನ್)",

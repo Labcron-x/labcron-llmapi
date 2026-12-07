@@ -1261,6 +1261,13 @@
     "allEvents": "Todos los eventos"
   },
   "playground": {
+    "origin": {
+      "all": "Todos",
+      "cloud": "Nube",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filtrar por origen"
+    },
     "title": "Entorno de pruebas",
     "description": "Envía una finalización de chat a través del enrutador y observa qué proveedor la atiende.",
     "autoModel": "Auto (cadena de reserva)",

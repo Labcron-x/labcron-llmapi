@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleAlert, FileText, Globe, X } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { buildModelOptions } from '@/lib/model-groups'
+import { origenModelo, type OrigenModelo } from '@/lib/model-origin'
 import type { Chain } from '@/components/chain-manager'
 import { Markdown } from '@/components/markdown'
 import { ArtifactHostContext } from '@/lib/artifact-host'
@@ -82,6 +83,8 @@ interface FallbackEntry {
   intelligenceRank: number
   supportsVision: boolean
   keyCount: number
+  endpointScope?: string | null
+  keyLabel?: string | null
 }
 
 // ChatMessage / FusionPanelEntry now live in lib/playground-conversations.ts:
@@ -446,6 +449,16 @@ export default function PlaygroundPage() {
   // Collapse the same model from multiple providers into one option (value =
   // canonical id, which the proxy resolves to the whole group).
   const modelOptions = buildModelOptions(availableModels, unifyOn)
+  const origins = new Map<string, OrigenModelo>()
+  // Keyed by both ids: the option value is the canonical id with unify ON and
+  // the provider's model_id with it OFF.
+  for (const entry of availableModels) {
+    const origin = origenModelo(entry)
+    if (origin === 'nube') continue
+    for (const value of [entry.canonicalId ?? entry.modelId, entry.modelId]) {
+      if (!origins.has(value)) origins.set(value, origin)
+    }
+  }
 
   // Picker values that can accept images. A unified option counts as vision-
   // capable when ANY of its providers is, because routing picks a vision member
@@ -1020,6 +1033,7 @@ export default function PlaygroundPage() {
       .map(o => ({
         value: o.value,
         label: o.label,
+        origin: origins.get(o.value) ?? 'nube',
         sub: o.providerCount > 1 ? t('models.providerCount', { count: o.providerCount }) : o.platform,
         isNew: false,
         // Provider names for the multi-provider hover + search; empty when solo.

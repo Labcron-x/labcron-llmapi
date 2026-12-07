@@ -1261,6 +1261,13 @@
     "allEvents": "เหตุการณ์ทั้งหมด"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "สนามเด็กเล่น",
     "description": "ส่งการแชทให้เสร็จสิ้นผ่านเราเตอร์และดูว่าผู้ให้บริการรายใดให้บริการ",
     "autoModel": "อัตโนมัติ (ลูกโซ่ทางเลือก)",

@@ -1261,6 +1261,13 @@
     "allEvents": "جميع الأحداث"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "ملعب",
     "description": "أرسل استكمال الدردشة عبر جهاز التوجيه واعرف الموفر الذي يخدمها.",
     "autoModel": "تلقائي (سلسلة احتياطية)",

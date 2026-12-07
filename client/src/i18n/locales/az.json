@@ -1261,6 +1261,13 @@
     "allEvents": "Bütün hadisələr"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Uşaq meydançası",
     "description": "Router vasitəsilə çat tamamlama mesajı göndərin və hansı provayderin xidmət etdiyini görün.",
     "autoModel": "Avtomatik (ehtiyat zəncir)",

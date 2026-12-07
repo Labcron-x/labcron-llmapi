@@ -1261,6 +1261,13 @@
     "allEvents": "Alle gebeurtenissen"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Speeltuin",
     "description": "Stuur een chatvoltooiing via de router en kijk welke provider het bedient.",
     "autoModel": "Auto (vangketting)",

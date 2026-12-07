@@ -1261,6 +1261,13 @@
     "allEvents": "すべてのイベント"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "遊び場",
     "description": "ルーター経由でチャット完了を送信し、どのプロバイダーがサービスを提供しているかを確認します。",
     "autoModel": "自動 (フォールバック チェーン)",

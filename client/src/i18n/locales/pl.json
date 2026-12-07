@@ -1261,6 +1261,13 @@
     "allEvents": "Wszystkie zdarzenia"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Plac zabaw",
     "description": "Wyślij zakończenie czatu przez router i zobacz, który dostawca je obsługuje.",
     "autoModel": "Auto (łańcuch awaryjny)",

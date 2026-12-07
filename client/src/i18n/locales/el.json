@@ -1261,6 +1261,13 @@
     "allEvents": "Όλα τα γεγονότα"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Παιδική χαρά",
     "description": "Στείλτε μια ολοκλήρωση συνομιλίας μέσω του δρομολογητή και δείτε ποιος πάροχος την εξυπηρετεί.",
     "autoModel": "Αυτόματο (εφεδρική αλυσίδα)",

@@ -1261,6 +1261,13 @@
     "allEvents": "Matukio yote"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Uwanja wa michezo",
     "description": "Tuma kukamilika kwa mazungumzo kupitia kipanga njia na uone ni mtoa huduma gani anayeihudumia.",
     "autoModel": "Otomatiki (msururu wa kurudi nyuma)",

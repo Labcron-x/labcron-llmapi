@@ -1261,6 +1261,13 @@
     "allEvents": "Toate evenimentele"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Locul de joacă",
     "description": "Trimite un chat de finalizare prin router și vezi ce furnizor îl deservește.",
     "autoModel": "Auto (lanț de rezervă)",

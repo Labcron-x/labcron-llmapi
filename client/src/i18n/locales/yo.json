@@ -1261,6 +1261,13 @@
     "allEvents": "Gbogbo ìṣẹ̀lẹ̀"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Ibi isereile",
     "description": "Firanṣẹ ipari iwiregbe nipasẹ olulana ki o wo olupese wo ni o nṣe iranṣẹ rẹ.",
     "autoModel": "Aifọwọyi (ẹwọn idapada)",

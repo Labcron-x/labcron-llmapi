@@ -1261,6 +1261,13 @@
     "allEvents": "تمام واقعات"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "کھیل کا میدان",
     "description": "روٹر کے ذریعے چیٹ کی تکمیل بھیجیں اور دیکھیں کہ کون سا فراہم کنندہ اسے پیش کرتا ہے۔",
     "autoModel": "آٹو (فال بیک چین)",

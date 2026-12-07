@@ -1261,6 +1261,13 @@
     "allEvents": "Alle hendelser"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Lekeplass",
     "description": "Send en chat-fullføring via ruteren og se hvilken leverandør som betjener den.",
     "autoModel": "Auto (reservekjede)",

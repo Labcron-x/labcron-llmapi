@@ -1261,6 +1261,13 @@
     "allEvents": "Barcha hodisalar"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "O'yin maydonchasi",
     "description": "Router orqali suhbatni yakunlang va qaysi provayder unga xizmat ko'rsatishini ko'ring.",
     "autoModel": "Avtomatik (qayta zanjir)",

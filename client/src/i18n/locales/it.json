@@ -1261,6 +1261,13 @@
     "allEvents": "Tutti gli eventi"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Playground",
     "description": "Invia una richiesta di chat attraverso il router e scopri quale fornitore la serve.",
     "autoModel": "Auto (catena di fallback)",

@@ -1261,6 +1261,13 @@
     "allEvents": "Všechny události"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Hřiště",
     "description": "Pošlete dokončení chatu přes router a zjistěte, který poskytovatel ho obsluhuje.",
     "autoModel": "Auto (záložní řetězec)",

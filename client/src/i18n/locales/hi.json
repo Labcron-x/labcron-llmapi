@@ -1261,6 +1261,13 @@
     "allEvents": "सभी इवेंट"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "खेल का मैदान",
     "description": "राउटर के माध्यम से चैट पूर्णता भेजें और देखें कि कौन सा प्रदाता इसे परोसता है।",
     "autoModel": "ऑटो (फ़ॉलबैक श्रृंखला)",

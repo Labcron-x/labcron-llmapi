@@ -1261,6 +1261,13 @@
     "allEvents": "Visi įvykiai"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Žaidimų aikštelė",
     "description": "Išsiųskite pokalbio užbaigimą per maršrutizatorių ir pažiūrėkite, kuris tiekėjas jį aptarnauja.",
     "autoModel": "Auto (atsarginė grandinė)",

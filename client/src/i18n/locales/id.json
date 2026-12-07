@@ -1261,6 +1261,13 @@
     "allEvents": "Semua event"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Taman bermain",
     "description": "Kirim penyelesaian obrolan melalui router dan lihat penyedia mana yang melayaninya.",
     "autoModel": "Otomatis (rantai cadangan)",

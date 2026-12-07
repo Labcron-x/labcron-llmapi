@@ -1261,6 +1261,13 @@
     "allEvents": "Todos os eventos"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "Parque infantil",
     "description": "Envia um chat completo através do router e vê qual o fornecedor que o atende.",
     "autoModel": "Auto (cadeia de recurso)",

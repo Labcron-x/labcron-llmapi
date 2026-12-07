@@ -1261,6 +1261,13 @@
     "allEvents": "ሁሉም ክስተቶች"
   },
   "playground": {
+    "origin": {
+      "all": "All",
+      "cloud": "Cloud",
+      "local": "Local",
+      "strata": "Strata",
+      "filter": "Filter by origin"
+    },
     "title": "የመጫወቻ ሜዳ",
     "description": "የውይይት ማጠናቀቅን በራውተር በኩል ይላኩ እና የትኛው አቅራቢ እንደሚያገለግለው ይመልከቱ።",
     "autoModel": "ራስ-ሰር (የመውደቅ ሰንሰለት)",
