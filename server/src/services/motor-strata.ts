@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs, { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import os, { platform, arch } from 'node:os';
+import os from 'node:os';
 import path from 'node:path';
 import { getDb, getSetting, setSetting } from '../db/index.js';
 import { decrypt, encrypt } from '../lib/crypto.js';
@@ -36,7 +36,7 @@ const PACKAGE = 'strata_paquete';
 const KEY = 'strata_api_key';
 const PAUSED = 'strata_modelos_pausados';
 const LABEL = 'Strata (local)';
-const supported = () => platform() === 'win32' && arch() === 'x64';
+const supported = () => os.platform() === 'win32' && os.arch() === 'x64';
 const strataBase = () => path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Strata');
 const strataRoot = () => path.join(strataBase(), 'terminal', 'current');
 const carpetaPorDefecto = () => path.join(strataBase(), 'Strata-data');

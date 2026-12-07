@@ -34,6 +34,8 @@ vi.mock('node:fs', async importar => {
   const readdirSync = vi.fn((dir: string, options?: unknown) => {
     const listado = fakes.listados.get(String(dir));
     if (listado) return listado.map(({ name }) => ({ name, isDirectory: () => false, isFile: () => true }));
+    // Rutas de unidad (C:\ a Z:\) nunca van al disco real: la PC de pruebas puede tener un Strata-data de verdad.
+    if (!fakes.carpetas.has(String(dir)) && /^[A-Za-z]:\\/.test(String(dir))) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
     if (!fakes.carpetas.has(String(dir))) return actual.readdirSync(dir, options as { withFileTypes: true });
     return [{ name: 'modelo.strata', isDirectory: () => false, isFile: () => true }];
   });
