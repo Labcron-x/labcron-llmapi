@@ -95,6 +95,8 @@
 | T74 | Monitor de Strata, servidor: GET /api/local/strata/monitor (lee /metrics con la clave de Labcron, sin exponerla) | codex | @high | Integrada (1f0d50a5), sin subir. 11 min |
 | T75 | Monitor de Strata, panel: página /monitor en el menú y «Ver monitor» en la tarjeta | codex | @high | Integrada (1eec4c2d), sin subir. 9 min |
 | T76 | Strata: «Encender» si el paquete ya está en disco (.strata.done), «Descargar y encender» solo si falta | codex | @high | Integrada (49ff4216), sin subir. 9 min |
+| T77 | Strata: «Cargando el modelo en memoria…» y barra animada visible al encender | codex | @high | Integrada (bacd87dc), sin subir |
+| T78 | Prioridad de agentes: agente «local» (Strata sin router), apagado por defecto, LOCAL_MODELO | codex + Claude (prueba de rutas) | @high | Integrada (3718db6a), sin subir. 11 min |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -103,6 +105,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
+000000000000000000000. 2026-12-07 (tarde, 2): T77-T78 integradas, SIN subir; router reconstruido con 3718db6a. En la skill (rama local `feat/agente-local`, 9747c3e, sin subir; mientras no vuelva a main la skill no se auto-actualiza): agente `local` = OpenCode → Strata directo (proveedor `strata` en opencode.jsonc), sin MCP por defecto. Probado: responde, pero lento (OpenCode manda ~15k tokens; Strata los lee a ~80 t/s ≈ 3 min por llamada sin caché; escribe a ~7 t/s). Falta: el usuario lo activa en Orquestador → Prioridad de agentes y lo prueba en tareas chicas; decidir si se sube la rama de la skill (PR a Labcron-x/orquestador-labcron) y main de Labcron.
 00000000000000000000. 2026-12-07 (tarde): main local al día con origin (v0.17.12) + T74-T76 integradas, SIN subir (pedir «súbelo»). Router reconstruido con 49ff4216. Falta que el usuario pruebe /monitor mientras usa Strata y la tarjeta con Strata apagado («Encender»). Pendiente aparte: el usuario reportó que «abrir el agente» desde Inicio/Orquestador (en proyecto o consulta nueva) no abre; falta el mensaje exacto (POST /api/labcron/iniciar-orquestador → abrirTerminal en server/src/lib/orquestador-terminal.ts). LABCRON_LLM_DESARROLLO=1 en la config impide que `labcron-llm.sh actualizar` baje de GitHub: hacer `git merge --ff-only origin/main` a mano.
 0000000000000000000. 2026-12-07: v0.17.12 en publicación (T63-T73: Strata, Recomendados para agentes, Default por capacidad). Notas en docs/agentes/release-v0.17.12.md. Verificar que el release quede publicado con Labcron-Setup-0.17.12.exe.
 000000000000000000. 2026-12-07: T71-T73 subidas (f71deddc, CI verde); router reconstruido y reiniciado. Prueba real en curso: Strata 0.1.75.2 instalado, Compact bajando a D:\Strata-data (C: sin espacio). Al terminar: verificar el modelo en /v1/models y en «Prioridad de agentes». El usuario prueba también en otra PC con más capacidad.
