@@ -6,7 +6,9 @@ import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
-import type { EstadoStrata, InfoPaquete, Paquete } from '@/pages/LocalModelsPage'
+import type { EstadoStrata as EstadoStrataBase, InfoPaquete, Paquete } from '@/pages/LocalModelsPage'
+
+export type EstadoStrata = EstadoStrataBase & { modelo: { descargado: boolean } }
 
 const strataKey = ['local-models', 'strata'] as const
 
@@ -247,7 +249,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
       )
     }
 
-    const firstDownload = data!.modelo.id === null
+    const firstDownload = !data!.modelo.descargado
     if (firstDownload) {
       return (
         <div className="flex flex-col gap-2">

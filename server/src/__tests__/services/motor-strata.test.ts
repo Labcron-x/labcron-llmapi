@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import fsReal from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -333,6 +334,24 @@ describe('motor Strata', () => {
     expect(getSetting('strata_carpeta')).toBe('E:\\Strata-data');
     fakes.discos.set('D:\\', 500e9); reiniciarCachesStrata();
     expect((await getEstadoStrata()).almacenamiento).toMatchObject({ carpeta: 'E:\\Strata-data', automatica: false });
+  });
+
+  it('detecta la marca de descarga del paquete en la carpeta elegida con Strata apagado', async () => {
+    const carpeta = await fsReal.mkdtemp(path.join(os.tmpdir(), 'strata-descarga-'));
+    try {
+      const modelos = path.join(carpeta, 'models', 'qwen4-35b-a3b');
+      await fsReal.mkdir(modelos, { recursive: true });
+      setSetting('strata_carpeta', carpeta);
+      setSetting('strata_paquete', 'balanced');
+
+      expect((await getEstadoStrata()).modelo).toEqual({ id: null, paquete: 'balanced', descargado: false });
+      await fsReal.writeFile(path.join(modelos, 'Qwen4-35B-A3B-Compact.strata.done'), '');
+      expect((await getEstadoStrata()).modelo.descargado).toBe(false);
+      await fsReal.writeFile(path.join(modelos, 'Qwen4-35B-A3B-Balanced.strata.done'), '');
+      expect((await getEstadoStrata()).modelo.descargado).toBe(true);
+    } finally {
+      await fsReal.rm(carpeta, { recursive: true, force: true });
+    }
   });
 
   it('no arranca nada si ningún disco alcanza, y descuenta lo ya descargado', async () => {
