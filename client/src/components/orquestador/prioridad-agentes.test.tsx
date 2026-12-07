@@ -113,12 +113,13 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
   }
 })
 
-it('muestra el modelo de cada agente y permite elegir otro y guardarlo', async () => {
+it('guarda el modelo de un agente y el razonamiento de local', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  const ids = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron']
+  const ids = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local']
   let persistida = {
     agentes: ids.map(id => ({
       id, activo: true, modelo: null, predeterminado: id === 'agy' ? 'gemini-4-hydrogen-medium' : null,
+      ...(id === 'local' ? { razonamiento: 'low' } : {}),
     })),
   }
   const cuerpos: { agentes: { id: string; modelo?: string | null }[] }[] = []
@@ -149,6 +150,25 @@ it('muestra el modelo de cada agente y permite elegir otro y guardarlo', async (
       </QueryClientProvider>,
     ))
     await esperar(() => expect(filaAgy().textContent).toContain('Model: default (gemini-4-hydrogen-medium)'))
+    const guardar = [...container.querySelectorAll('button')]
+      .find(el => (el.getAttribute('aria-label') ?? el.textContent) === 'Save')!
+    const labels = [...container.querySelectorAll('label')].filter(label => label.textContent === 'Reasoning')
+    expect(labels).toHaveLength(1)
+    const razonamiento = labels[0].control as HTMLSelectElement
+    expect(razonamiento.closest('li')?.querySelector('code')?.textContent).toBe('local')
+    expect(razonamiento.value).toBe('low')
+    expect([...razonamiento.options].map(option => option.value)).toEqual(['off', 'low', 'high', 'xhigh'])
+    const elegirRazonamiento = (valor: string) => act(() => {
+      razonamiento.value = valor
+      razonamiento.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(guardar.disabled).toBe(true)
+    elegirRazonamiento('high')
+    expect(guardar.disabled).toBe(false)
+    elegirRazonamiento('low')
+    expect(guardar.disabled).toBe(true)
+    elegirRazonamiento('high')
+
     const selector = filaAgy().querySelector('select')!
     act(() => { selector.focus() })
     await esperar(() => expect(filaAgy().querySelectorAll('option').length).toBeGreaterThanOrEqual(4))
@@ -157,13 +177,17 @@ it('muestra el modelo de cada agente y permite elegir otro y guardarlo', async (
       selector.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await esperar(() => expect(filaAgy().textContent).toContain('Model: gemini-4-hydrogen-high'))
-    const guardar = [...container.querySelectorAll('button')]
-      .find(el => (el.getAttribute('aria-label') ?? el.textContent) === 'Save')!
     act(() => guardar.click())
-    await esperar(() => expect(cuerpos.length).toBe(1))
+    await esperar(() => expect(container.querySelector('section > div:last-child [role="status"]')?.textContent)
+      .toBe('Agent priority saved.'))
+    expect(cuerpos).toHaveLength(1)
     expect(cuerpos[0]).toEqual({
-      agentes: ids.map(id => ({ id, activo: true, modelo: id === 'agy' ? 'gemini-4-hydrogen-high' : null })),
+      agentes: ids.map(id => ({
+        id, activo: true, modelo: id === 'agy' ? 'gemini-4-hydrogen-high' : null,
+        ...(id === 'local' ? { razonamiento: 'high' } : {}),
+      })),
     })
+    expect(razonamiento.value).toBe('high')
   } finally {
     act(() => root.unmount())
     container.remove()
@@ -171,12 +195,13 @@ it('muestra el modelo de cada agente y permite elegir otro y guardarlo', async (
   }
 })
 
-it('tiene los textos del modelo en todos los idiomas', () => {
+it('tiene los textos del modelo y el razonamiento en todos los idiomas', () => {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../i18n/locales')
   const files = readdirSync(dir).filter(file => file.endsWith('.json'))
   expect(files).toHaveLength(60)
   const keys = ['priorityModel', 'priorityModelDefault', 'priorityModelDefaultEmpty', 'priorityModelOther',
-    'priorityModelMissing', 'priorityModelListError', 'priorityModelChoose']
+    'priorityModelMissing', 'priorityModelListError', 'priorityModelChoose', 'priorityReasoning',
+    'priorityReasoningOff', 'priorityReasoningLow', 'priorityReasoningHigh', 'priorityReasoningXhigh', 'priorityReasoningHint']
   for (const file of files) {
     const dictionary = JSON.parse(readFileSync(path.join(dir, file), 'utf8'))
     for (const key of keys) expect(typeof dictionary.orquestador?.[key], `${file} ${key}`).toBe('string')

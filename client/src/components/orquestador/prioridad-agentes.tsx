@@ -10,7 +10,8 @@ import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-type Agente = { id: string; activo: boolean; modelo?: string | null; predeterminado?: string | null }
+type Razonamiento = 'off' | 'low' | 'high' | 'xhigh'
+type Agente = { id: string; activo: boolean; modelo?: string | null; predeterminado?: string | null; razonamiento?: Razonamiento }
 type Prioridad = { agentes: Agente[] }
 type Modelos = { modelos: string[]; error?: string }
 const ruta = '/api/labcron/orquestador-prioridad'
@@ -20,7 +21,7 @@ const NOMBRES = new Map([['labcron', 'Labcron LLM Router'], ['local', 'Strata lo
 const PREDETERMINADO = '__predeterminado__'
 const OTRO = '__otro__'
 
-function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarModelo }: {
+function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarModelo, cambiarRazonamiento }: {
   agente: Agente
   indice: number
   total: number
@@ -28,6 +29,7 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
   mover: (offset: number) => void
   activar: (activo: boolean) => void
   cambiarModelo: (modelo: string | null) => void
+  cambiarRazonamiento: (razonamiento: Razonamiento) => void
 }) {
   const { t, locale } = useI18n()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -100,6 +102,23 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
           )}
           {noAparece && <span className="text-amber-600">{t('orquestador.priorityModelMissing')}</span>}
           {modelos.data?.error && <span>{t('orquestador.priorityModelListError')}</span>}
+          {agente.id === 'local' && (
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <label htmlFor="orquestador-prioridad-razonamiento">{t('orquestador.priorityReasoning')}</label>
+                <select id="orquestador-prioridad-razonamiento" value={agente.razonamiento ?? 'low'} disabled={guardando}
+                  onChange={event => cambiarRazonamiento(event.target.value as Razonamiento)}
+                  aria-describedby="orquestador-prioridad-razonamiento-ayuda"
+                  className="max-w-full rounded-md border bg-background px-2 py-1 text-xs text-foreground">
+                  <option value="off">{t('orquestador.priorityReasoningOff')}</option>
+                  <option value="low">{t('orquestador.priorityReasoningLow')}</option>
+                  <option value="high">{t('orquestador.priorityReasoningHigh')}</option>
+                  <option value="xhigh">{t('orquestador.priorityReasoningXhigh')}</option>
+                </select>
+              </div>
+              <p id="orquestador-prioridad-razonamiento-ayuda" className="mt-1">{t('orquestador.priorityReasoningHint')}</p>
+            </div>
+          )}
         </div>
       </div>
       <div className="flex shrink-0">
@@ -121,11 +140,13 @@ export function PrioridadAgentes() {
   const guardados = consulta.data?.agentes
   const agentes = borrador ?? guardados ?? []
   const cambios = borrador?.some((a, i) => a.id !== guardados?.[i]?.id || a.activo !== guardados?.[i]?.activo
-    || (a.modelo ?? null) !== (guardados?.[i]?.modelo ?? null)) ?? false
+    || (a.modelo ?? null) !== (guardados?.[i]?.modelo ?? null)
+    || (a.razonamiento ?? 'low') !== (guardados?.[i]?.razonamiento ?? 'low')) ?? false
   const guardar = useMutation({
     onMutate: () => queryClient.cancelQueries({ queryKey }),
     mutationFn: (agentes: Agente[]) => apiFetch<Prioridad>(ruta, {
-      method: 'PUT', body: JSON.stringify({ agentes: agentes.map(({ id, activo, modelo }) => ({ id, activo, modelo })) }),
+      method: 'PUT',
+      body: JSON.stringify({ agentes: agentes.map(({ id, activo, modelo, razonamiento }) => ({ id, activo, modelo, razonamiento })) }),
     }),
     onSuccess: data => {
       queryClient.setQueryData(queryKey, data)
@@ -161,7 +182,8 @@ export function PrioridadAgentes() {
                 <FilaAgente key={agente.id} agente={agente} indice={indice} total={agentes.length} guardando={guardar.isPending}
                   mover={offset => editar(arrayMove(agentes, indice, indice + offset))}
                   activar={activo => editar(agentes.map(a => a.id === agente.id ? { ...a, activo } : a))}
-                  cambiarModelo={modelo => editar(agentes.map(a => a.id === agente.id ? { ...a, modelo } : a))} />
+                  cambiarModelo={modelo => editar(agentes.map(a => a.id === agente.id ? { ...a, modelo } : a))}
+                  cambiarRazonamiento={razonamiento => editar(agentes.map(a => a.id === agente.id ? { ...a, razonamiento } : a))} />
               ))}
             </ol>
           </SortableContext>

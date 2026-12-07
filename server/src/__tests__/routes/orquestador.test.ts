@@ -136,8 +136,11 @@ describe('rutas del orquestador', () => {
     });
     const { agentes: iniciales } = await (await fetch(url)).json();
     // «local» (Strata sin router) aparece apagado mientras el config no lo nombre.
-    expect(iniciales).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local'].map(id =>
-      ({ id, activo: id !== 'local', modelo: null, predeterminado: null })));
+    expect(iniciales).toEqual([
+      ...['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'].map(id =>
+        ({ id, activo: true, modelo: null, predeterminado: null })),
+      { id: 'local', activo: false, modelo: null, predeterminado: null, razonamiento: 'low' },
+    ]);
     const [codex, agy, opencode, gemini, labcron, local] = iniciales;
     const agentes = [gemini, { ...agy, activo: false }, codex, labcron, { ...opencode, activo: false }, local];
     const guardada = await put(agentes);
@@ -148,7 +151,7 @@ describe('rutas del orquestador', () => {
     const config = fs.readFileSync(archivo);
     expect(config.toString()).toBe('# Conservar\r\nLABCRON_KEY="fixture"\r\n'
       + 'ORQ_PRIORIDAD="gemini-cli codex labcron" # orq-orden=gemini-cli agy codex labcron opencode local\r\n'
-      + 'ORQ_DESACTIVADOS="agy opencode local"\r\n');
+      + 'ORQ_DESACTIVADOS="agy opencode local"\r\nLOCAL_RAZONAMIENTO="low"\r\n');
     for (const lista of [null, [], [codex, agy, opencode, gemini, codex],
       [codex, agy, opencode, gemini, { id: 'otro', activo: true }],
       [codex, agy, opencode, gemini, { id: '$(comando)', activo: true }],
@@ -160,6 +163,47 @@ describe('rutas del orquestador', () => {
       expect(await respuesta.json()).toEqual({ error: { message: 'Prioridad de agentes inválida.' } });
       expect(fs.readFileSync(archivo)).toEqual(config);
     }
+  });
+
+  it('lee, valida y guarda el razonamiento solo para local', async () => {
+    const config = [
+      '# Conservar',
+      'ORQ_PRIORIDAD="codex agy opencode gemini-cli labcron"',
+      'ORQ_DESACTIVADOS="local"',
+      'seleccionar() {',
+      '  LOCAL_RAZONAMIENTO="xhigh"',
+      '}',
+      '',
+    ].join('\r\n');
+    const archivo = guardar('.config/orquestar-agentes/config', config);
+    const url = base + '/orquestador-prioridad';
+    const get = async () => (await (await fetch(url)).json()).agentes;
+    const put = (agentes: unknown) => fetch(url, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agentes }),
+    });
+    const agentes = await get();
+    const otros = agentes.slice(0, -1);
+    const local = { id: 'local', activo: false };
+    expect(agentes.at(-1)).toMatchObject({ ...local, razonamiento: 'low' });
+    expect(otros.every((a: object) => !('razonamiento' in a))).toBe(true);
+
+    const alto = await put([...otros, { ...local, razonamiento: 'high' }]);
+    expect(alto.status).toBe(200);
+    expect((await alto.json()).agentes.at(-1)).toMatchObject({ ...local, razonamiento: 'high' });
+    expect((await get()).at(-1)).toMatchObject({ razonamiento: 'high' });
+    expect(fs.readFileSync(archivo, 'utf8')).toBe(config + 'LOCAL_RAZONAMIENTO="high"\r\n');
+
+    const anterior = config + "export LOCAL_RAZONAMIENTO='invalido' # elegido\r\n";
+    fs.writeFileSync(archivo, anterior);
+    expect((await get()).at(-1)).toMatchObject({ razonamiento: 'low' });
+    expect((await put([...otros, local])).status).toBe(200);
+    expect((await put([...otros, { ...local, razonamiento: 'invalido' }])).status).toBe(400);
+    expect((await put([{ ...otros[0], razonamiento: 'low' }, ...otros.slice(1), local])).status).toBe(400);
+    expect(fs.readFileSync(archivo, 'utf8')).toBe(anterior);
+
+    expect((await put([...otros, { ...local, razonamiento: 'xhigh' }])).status).toBe(200);
+    expect((await get()).at(-1)).toMatchObject({ razonamiento: 'xhigh' });
+    expect(fs.readFileSync(archivo, 'utf8')).toBe(config + 'export LOCAL_RAZONAMIENTO="xhigh" # elegido\r\n');
   });
 
   it('guarda y vacía el modelo de un agente sin tocar el resto del archivo', async () => {

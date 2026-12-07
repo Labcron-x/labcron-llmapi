@@ -19,13 +19,17 @@ afterEach(() => {
 
 it('devuelve el orden por defecto y permite guardar todos los agentes desactivados', () => {
   const agentes = leerPrioridad(home);
-  expect(agentes).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local'].map(id => ({ id, activo: id !== 'local' })));
+  expect(agentes).toEqual([
+    ...['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'].map(id => ({ id, activo: true })),
+    { id: 'local', activo: false, razonamiento: 'low' },
+  ]);
   expect(fs.existsSync(archivo)).toBe(false);
 
   const desactivados = agentes.map(agente => ({ ...agente, activo: false }));
   guardarPrioridad(home, desactivados);
   expect(leerPrioridad(home)).toEqual(desactivados);
-  expect(fs.readFileSync(archivo, 'utf8')).toBe('ORQ_PRIORIDAD=""\nORQ_DESACTIVADOS="codex agy opencode gemini-cli labcron local"\n');
+  expect(fs.readFileSync(archivo, 'utf8')).toBe('ORQ_PRIORIDAD=""\nORQ_DESACTIVADOS="codex agy opencode gemini-cli labcron local"\n'
+    + 'LOCAL_RAZONAMIENTO="low"\n');
   if (process.platform !== 'win32') expect(fs.statSync(archivo).mode & 0o777).toBe(0o600);
 });
 
@@ -33,7 +37,7 @@ it('conserva los bytes de otras líneas y reconstruye el orden intercalado', () 
   fs.mkdirSync(path.dirname(archivo), { recursive: true });
   const inicio = Buffer.concat([
     Buffer.from('# comentario '), Buffer.from([0x80, 0xff]),
-    Buffer.from('\r\nLABCRON_KEY="fixture # clave"\r\n# ORQ_PRIORIDAD="agy"\n'),
+    Buffer.from('\r\nLABCRON_KEY="fixture # clave"\r\nLOCAL_RAZONAMIENTO="off"\r\n# ORQ_PRIORIDAD="agy"\n'),
   ]);
   const final = '\r\nseleccionar() {\r\n  ORQ_PRIORIDAD="agy"\r\n  printf \'%s\\n\' "$LABCRON_KEY"\r\n}\r\n'
     + 'OTRA_CLAVE=\'inicio\r\nORQ_DESACTIVADOS="codex"\r\nfin\'';
@@ -61,8 +65,10 @@ it('agrega local apagado al final de un orden intercalado anterior', () => {
   fs.writeFileSync(archivo, 'ORQ_PRIORIDAD="codex opencode gemini-cli labcron" # orq-orden=codex agy opencode gemini-cli labcron\n'
     + 'ORQ_DESACTIVADOS="agy"\n');
 
-  expect(leerPrioridad(home)).toEqual(['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local']
-    .map(id => ({ id, activo: id !== 'agy' && id !== 'local' })));
+  expect(leerPrioridad(home)).toEqual([
+    ...['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'].map(id => ({ id, activo: id !== 'agy' })),
+    { id: 'local', activo: false, razonamiento: 'low' },
+  ]);
 });
 
 it('mantiene activos a los otros agentes faltantes y guarda local activo con su modelo', () => {
@@ -71,8 +77,10 @@ it('mantiene activos a los otros agentes faltantes y guarda local activo con su 
   fs.writeFileSync(archivo, `ORQ_PRIORIDAD="agy"\r\nORQ_DESACTIVADOS="codex"\r\n${otrasLineas}`);
 
   const inicial = leerPrioridad(home);
-  expect(inicial).toEqual(['agy', 'opencode', 'gemini-cli', 'labcron', 'codex', 'local']
-    .map(id => ({ id, activo: id !== 'codex' && id !== 'local' })));
+  expect(inicial).toEqual([
+    ...['agy', 'opencode', 'gemini-cli', 'labcron', 'codex'].map(id => ({ id, activo: id !== 'codex' })),
+    { id: 'local', activo: false, razonamiento: 'low' },
+  ]);
   const modelo = 'strata/qwen4-35b-a3b-balanced';
   const agentes = [{ id: 'local', activo: true, modelo } as const, ...inicial.slice(0, -1)];
   expect(validarPrioridad(agentes)).toEqual(agentes);
@@ -80,7 +88,7 @@ it('mantiene activos a los otros agentes faltantes y guarda local activo con su 
 
   expect(fs.readFileSync(archivo, 'utf8')).toBe('ORQ_PRIORIDAD="local agy opencode gemini-cli labcron"\r\n'
     + `ORQ_DESACTIVADOS="codex"\r\n${otrasLineas}LOCAL_MODELO="${modelo}"\r\n`);
-  expect(leerPrioridad(home)).toEqual(agentes.map(({ id, activo }) => ({ id, activo })));
+  expect(leerPrioridad(home)).toEqual([{ id: 'local', activo: true, razonamiento: 'low' }, ...inicial.slice(0, -1)]);
   expect(leerModelos(home).local).toBe(modelo);
 });
 
