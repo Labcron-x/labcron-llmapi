@@ -193,6 +193,9 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
             <Button disabled={!canManage || apagar.isPending} onClick={() => apagar.mutate()}>
               {t('localModels.strata.stop')}
             </Button>
+            <a href={`${import.meta.env.BASE_URL}monitor`} className="text-sm font-medium text-primary underline underline-offset-4">
+              {t('monitor.view')}
+            </a>
           </div>
         </div>
       )

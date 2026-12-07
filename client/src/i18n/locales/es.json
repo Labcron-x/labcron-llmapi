@@ -1,4 +1,43 @@
 {
+  "monitor": {
+    "status": "Estado",
+    "loading": "Cargando el monitor de Strata…",
+    "off": "Strata está apagado. Enciéndelo en",
+    "localModels": "Modelos locales",
+    "view": "Ver monitor",
+    "state": {
+      "idle": "En espera",
+      "reading": "Leyendo el prompt",
+      "generating": "Generando",
+      "queued": "En cola ({count})",
+      "unloaded": "Fuera de memoria",
+      "error": "Error"
+    },
+    "speed": "Velocidad",
+    "gpu": "GPU",
+    "vram": "VRAM",
+    "temperature": "Temperatura",
+    "power": "Potencia",
+    "cpu": "CPU",
+    "ram": "RAM",
+    "context": "Contexto",
+    "history": {
+      "speed": "Historial de velocidad",
+      "gpu": "Historial de uso de GPU"
+    },
+    "recent": "Peticiones recientes",
+    "empty": "Aún no hay peticiones",
+    "columns": {
+      "time": "Hora",
+      "finish": "Fin",
+      "prompt": "Prompt",
+      "reused": "Reusados",
+      "output": "Salida",
+      "prefill": "Prefill t/s",
+      "decode": "Decode t/s",
+      "duration": "Duración (s)"
+    }
+  },
   "localModels": {
     "title": "Modelos locales",
     "hardware": "Tu PC",
@@ -270,6 +309,7 @@
     "playground": "Entorno de pruebas",
     "keys": "API Keys",
     "localModels": "Modelos locales",
+    "monitor": "Monitor",
     "analytics": "Analíticas",
     "premium": "Premium",
     "upgrade": "Actualizar",

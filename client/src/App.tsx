@@ -34,6 +34,7 @@ import { ThemeProvider } from '@/theme'
 // shipping in the entry chunk. Shell, navbar and auth gate stay eager.
 const KeysPage = lazy(() => import('@/pages/KeysPage'))
 const LocalModelsPage = lazy(() => import('@/pages/LocalModelsPage'))
+const MonitorPage = lazy(() => import('@/pages/MonitorPage'))
 const ModelConfigPage = lazy(() => import('@/pages/ModelConfigPage'))
 const PlaygroundPage = lazy(() => import('@/pages/PlaygroundPage'))
 const FallbackPage = lazy(() => import('@/pages/FallbackPage'))
@@ -85,6 +86,7 @@ const navItems = [
   { to: '/models', labelKey: 'nav.models' },
   { to: '/keys', labelKey: 'nav.keys' },
   { to: '/locales', labelKey: 'nav.localModels' },
+  { to: '/monitor', labelKey: 'nav.monitor' },
   { to: '/perfiles-modelos', labelKey: 'nav.modelConfig' },
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/agents', labelKey: 'nav.agents' },
@@ -559,6 +561,7 @@ function App() {
                       <Route path="/playground" element={<PlaygroundPage />} />
                       <Route path="/keys" element={<KeysPage />} />
                       <Route path="/locales" element={<LocalModelsPage />} />
+                      <Route path="/monitor" element={<MonitorPage />} />
                       <Route path="/perfiles-modelos" element={<ModelConfigPage />} />
                       <Route path="/config-modelos" element={<Navigate to="/perfiles-modelos" replace />} />
                       <Route path="/agents" element={<AgentsPage />} />
