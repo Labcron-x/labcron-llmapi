@@ -38,9 +38,11 @@ const tercerId = 'ggml-org/Qwen3.8-27B-GGUF:Q4_K_M';
 const etiqueta = 'Labcron local (llama.cpp)';
 
 function nuevoProceso() {
-  return Object.assign(new EventEmitter(), {
+  const proceso = Object.assign(new EventEmitter(), {
     pid: 8012, stderr: new PassThrough(), exitCode: null as number | null, signalCode: null as string | null,
+    stdout: new PassThrough(), kill() { this.exitCode = 0; this.emit('close', 0); return true; }, unref() {},
   });
+  return proceso;
 }
 
 describe('/api/local', () => {
@@ -128,7 +130,12 @@ describe('/api/local', () => {
       }
       cb(new Error(`Comando simulado sin resultado: ${exe}`));
     });
-    procesos.spawn.mockImplementation(() => hijo = nuevoProceso());
+    procesos.spawn.mockImplementation((_exe: string, args: string[]) => {
+      const proceso = nuevoProceso();
+      if (args.includes('--stop')) proceso.exitCode = 0;
+      hijo = proceso;
+      return proceso;
+    });
     internet.mockReset();
     internet.mockImplementation(async () => { throw new Error('Fetch sin simular.'); });
     vi.stubGlobal('fetch', internet);
@@ -648,5 +655,21 @@ describe('/api/local', () => {
   it('bloquea cambios de Strata que llegan fuera de loopback', async () => {
     const respuesta = await peticion('/strata/encender', 'POST', undefined, true);
     expect(respuesta.status).toBe(403);
+  });
+
+  it('responde 409 al cambiar el paquete por PUT mientras Strata está encendido', async () => {
+    vi.stubEnv('LOCALAPPDATA', path.join(home, 'localappdata'));
+    const strata = path.join(home, 'localappdata', 'Strata', 'terminal', 'current');
+    mkdirSync(path.join(strata, 'python'), { recursive: true });
+    writeFileSync(path.join(strata, 'python', 'python.exe'), 'python simulado');
+    writeFileSync(path.join(strata, 'strata.py'), '# simulada');
+    internet.mockImplementation(async input => String(input).endsWith('/health')
+      ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
+    expect((await peticion('/strata/encender', 'POST')).status).toBe(202);
+    await vi.waitFor(async () => expect((await peticion('/strata')).body.servidor.estado).toBe('encendido'));
+    const cambio = await peticion('/strata/ajustes', 'PUT', { paquete: 'balanced' });
+    expect(cambio.status).toBe(409);
+    expect(cambio.body.error.message).toContain('Apaga Strata');
+    expect((await peticion('/strata/apagar', 'POST')).status).toBe(200);
   });
 });
