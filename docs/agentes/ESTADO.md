@@ -92,6 +92,9 @@
 | T71 | Strata (Qwen4-35B-A3B) gestionado por Labcron: instalar, elegir paquete, encender/apagar, autoarranque, registro del modelo | codex + Claude | @high | Integrada (b795c1e4), sin subir |
 | T72 | Tarjeta «Strata · Qwen4-35B-A3B» en /locales con «Elige tu paquete» | labcron + Claude | auto | Integrada (0fa25e84), sin subir |
 | T73 | Strata: disco con espacio (--data-dir), avance real por .part.chunks, espera por falta de avance, Cancelar | Claude | — | Publicada en v0.17.12 |
+| T74 | Monitor de Strata, servidor: GET /api/local/strata/monitor (lee /metrics con la clave de Labcron, sin exponerla) | codex | @high | Integrada (1f0d50a5), sin subir. 11 min |
+| T75 | Monitor de Strata, panel: página /monitor en el menú y «Ver monitor» en la tarjeta | codex | @high | Integrada (1eec4c2d), sin subir. 9 min |
+| T76 | Strata: «Encender» si el paquete ya está en disco (.strata.done), «Descargar y encender» solo si falta | codex | @high | Integrada (49ff4216), sin subir. 9 min |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
@@ -100,6 +103,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 
 ## Siguiente paso
 
+00000000000000000000. 2026-12-07 (tarde): main local al día con origin (v0.17.12) + T74-T76 integradas, SIN subir (pedir «súbelo»). Router reconstruido con 49ff4216. Falta que el usuario pruebe /monitor mientras usa Strata y la tarjeta con Strata apagado («Encender»). Pendiente aparte: el usuario reportó que «abrir el agente» desde Inicio/Orquestador (en proyecto o consulta nueva) no abre; falta el mensaje exacto (POST /api/labcron/iniciar-orquestador → abrirTerminal en server/src/lib/orquestador-terminal.ts). LABCRON_LLM_DESARROLLO=1 en la config impide que `labcron-llm.sh actualizar` baje de GitHub: hacer `git merge --ff-only origin/main` a mano.
 0000000000000000000. 2026-12-07: v0.17.12 en publicación (T63-T73: Strata, Recomendados para agentes, Default por capacidad). Notas en docs/agentes/release-v0.17.12.md. Verificar que el release quede publicado con Labcron-Setup-0.17.12.exe.
 000000000000000000. 2026-12-07: T71-T73 subidas (f71deddc, CI verde); router reconstruido y reiniciado. Prueba real en curso: Strata 0.1.75.2 instalado, Compact bajando a D:\Strata-data (C: sin espacio). Al terminar: verificar el modelo en /v1/models y en «Prioridad de agentes». El usuario prueba también en otra PC con más capacidad.
 00000000000000000. 2026-12-07: T71-T72 (Strata) integradas en main local, SIN subir. Falta la prueba real en la PC del usuario (instalar Strata, Compact, encender, usar desde agentes). Solo win32-x64.
