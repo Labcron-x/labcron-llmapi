@@ -351,6 +351,8 @@ it('shows the recommended for agents section with update now button', async () =
   await mount()
 
   expect(container.textContent).toContain('Recommended for agents')
+  expect(container.textContent).toContain('Updated once a day from Hugging Face · last update')
+  expect(container.textContent).toContain(new Date(recomendados.fecha).toLocaleString())
   expect(container.textContent).toContain('Update now')
   expect(container.textContent).toContain('Test Model')
   expect(container.textContent).toContain('New')
@@ -377,4 +379,5 @@ it('shows no recommendations when list is empty', async () => {
 
   expect(container.textContent).toContain('Recommended for agents')
   expect(container.textContent).toContain('No recommendations yet')
+  expect(container.textContent).toContain('No data yet')
 })

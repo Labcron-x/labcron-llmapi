@@ -10,12 +10,15 @@ const fsMock = vi.hoisted(() => ({
 const mockBuscarArchivosLocal = vi.fn();
 const mockDetectarHardware = vi.fn();
 const mockGetCatalogoLocal = vi.fn();
+const mockGetModelosLocales = vi.fn();
+const mockMemoriaUtilizableLocal = vi.fn();
 
 vi.mock('../../services/motor-local.js', () => ({
   buscarArchivosLocal: (...args: unknown[]) => mockBuscarArchivosLocal(...args),
   detectarHardware: (...args: unknown[]) => mockDetectarHardware(...args),
   getCatalogoLocal: (...args: unknown[]) => mockGetCatalogoLocal(...args),
-  memoriaUtilizableLocal: () => 5000,
+  getModelosLocales: (...args: unknown[]) => mockGetModelosLocales(...args),
+  memoriaUtilizableLocal: (...args: unknown[]) => mockMemoriaUtilizableLocal(...args),
   backendSugerido: () => 'cpu',
   calcularEncaje: (ramMinMb: number, memoriaUtilizableMb: number) =>
     ramMinMb <= memoriaUtilizableMb * 0.8 ? 'si' : ramMinMb <= memoriaUtilizableMb ? 'justo' : 'no',
@@ -62,6 +65,8 @@ describe('recomendados-locales', () => {
       ramTotalMb: 16384, ramLibreMb: 8192, cpuNucleos: 8,
       gpus: [{ nombre: 'RTX 4060', vramMb: 8192, tipo: 'nvidia' }],
     });
+    mockGetModelosLocales.mockResolvedValue([]);
+    mockMemoriaUtilizableLocal.mockReturnValue(5000);
     mockGetCatalogoLocal.mockResolvedValue([
       { id: 'ggml-org/Qwen3.5-0.8B-GGUF:Q4_0', ramMinMb: 1802, nombre: 'Qwen3.5 0.8B' },
       { id: 'unsloth/Qwen3.5-2B-GGUF:Q4_K_M', ramMinMb: 3255, nombre: 'Qwen3.5 2B' },
@@ -114,6 +119,78 @@ describe('recomendados-locales', () => {
     expect(ids).toContain('ggml-org/ModeloOk-GGUF:Q4_K_M');
     expect(ids).not.toContain('ggml-org/ModeloViejo-GGUF');
     expect(ids).not.toContain('ggml-org/ModeloSinTools-GGUF');
+  });
+
+  it('consulta trendingScore y ordena con ese campo cuando está disponible', async () => {
+    const { getRecomendadosLocal } = await import('../../services/recomendados-locales.js');
+    const modelos = [
+      hfModelo('ggml-org/TendenciaBaja-GGUF', { trendingScore: 1, downloads: 10000 }),
+      hfModelo('ggml-org/TendenciaAlta-GGUF', { trendingScore: 2, downloads: 1 }),
+    ];
+    simularAutores(modelos);
+    mockGetCatalogoLocal.mockResolvedValue([]);
+
+    const result = await getRecomendadosLocal({ forzar: true });
+
+    expect(result.modelos.map(modelo => modelo.repo)).toEqual([
+      'ggml-org/TendenciaAlta-GGUF', 'ggml-org/TendenciaBaja-GGUF',
+    ]);
+    for (const [input] of internet.mock.calls) {
+      expect(new URL(String(input)).searchParams.getAll('expand[]')).toContain('trendingScore');
+    }
+  });
+
+  it('excluye repos cuyo nombre no termina en -GGUF', async () => {
+    const { getRecomendadosLocal } = await import('../../services/recomendados-locales.js');
+    simularAutores([
+      hfModelo('ggml-org/Qwen4-35B-A3B-GGUF'),
+      hfModelo('ggml-org/Qwen4-35B-A3B-GGUF-old'),
+    ]);
+    mockGetCatalogoLocal.mockResolvedValue([]);
+
+    const result = await getRecomendadosLocal({ forzar: true });
+
+    expect(result.modelos.map(modelo => modelo.repo)).toEqual(['ggml-org/Qwen4-35B-A3B-GGUF']);
+    expect(mockBuscarArchivosLocal).toHaveBeenCalledTimes(1);
+  });
+
+  it('recalcula encaje y estado local en cada respuesta sin guardar esos campos en caché', async () => {
+    const { getRecomendadosLocal } = await import('../../services/recomendados-locales.js');
+    const id = 'unsloth/ModeloDinamico-GGUF:Q4_K_M';
+    const idDescargado = 'unsloth/ModeloDescargado-GGUF:Q4_K_M';
+    simularAutores([
+      hfModelo('unsloth/ModeloDinamico-GGUF'),
+      hfModelo('unsloth/ModeloDescargado-GGUF'),
+    ]);
+    mockGetCatalogoLocal.mockResolvedValue([]);
+    mockBuscarArchivosLocal.mockImplementation((repo: string) => Promise.resolve([{
+      quant: 'Q4_K_M', tamanoMb: 1024,
+      id: repo === 'unsloth/ModeloDinamico-GGUF' ? id : idDescargado,
+    }]));
+    mockGetModelosLocales.mockResolvedValue([
+      { id: id.toUpperCase(), estado: 'descargando', progreso: 37, vision: false, error: null },
+      { id: idDescargado, estado: 'descargado', progreso: null, vision: false, error: null },
+    ]);
+
+    const descargando = await getRecomendadosLocal({ forzar: true });
+    expect(descargando.modelos).toContainEqual(expect.objectContaining({ id, estado: 'descargando', progreso: 37, error: null }));
+    expect(descargando.modelos).toContainEqual(expect.objectContaining({ id: idDescargado, estado: 'descargado', progreso: null }));
+    const persistida = JSON.parse(String(fsMock.writeFile.mock.calls[0][1]));
+    expect(persistida.modelos[0]).not.toHaveProperty('estado');
+    expect(persistida.modelos[0]).not.toHaveProperty('progreso');
+    expect(persistida.modelos[0]).not.toHaveProperty('error');
+    expect(persistida.modelos[0]).not.toHaveProperty('encaja');
+
+    mockGetModelosLocales.mockResolvedValue([{
+      id, estado: 'error', progreso: null, vision: false, error: 'falló la descarga',
+    }, { id: idDescargado, estado: 'descargado', progreso: null, vision: false, error: null }]);
+    mockMemoriaUtilizableLocal.mockReturnValue(2000);
+    const conError = await getRecomendadosLocal();
+
+    expect(internet).toHaveBeenCalledTimes(3);
+    expect(conError.modelos).toContainEqual(expect.objectContaining({
+      id, encaja: 'no', estado: 'error', progreso: null, error: 'falló la descarga',
+    }));
   });
 
   it('deduplica por autor preferido (ggml-org > unsloth > bartowski)', async () => {

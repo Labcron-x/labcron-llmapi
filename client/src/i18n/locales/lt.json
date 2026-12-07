@@ -24,7 +24,6 @@
     "installedTitle": "Installed models",
     "installFirst": "Install the engine first",
     "installProgress": "Engine installation progress",
-    "lastUpdate": "Last update",
     "loading": "Loading…",
     "localOnly": "You can only manage local models from the PC running Labcron",
     "modelState": {
@@ -74,7 +73,6 @@
     "unknownVram": "Unknown VRAM",
     "updateHint": "Updated once a day from Hugging Face · last update {date}",
     "updateNow": "Update now",
-    "updateTitle": "Recommended for agents",
     "vision": "Vision",
     "vram": "{size} VRAM"
   },

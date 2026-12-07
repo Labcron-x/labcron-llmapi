@@ -1,7 +1,10 @@
-import { homedir } from 'node:os';
+import os from 'node:os';
 import path from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { buscarArchivosLocal, getCatalogoLocal, detectarHardware, memoriaUtilizableLocal, calcularEncaje } from './motor-local.js';
+import {
+  buscarArchivosLocal, getCatalogoLocal, getModelosLocales,
+  detectarHardware, memoriaUtilizableLocal, calcularEncaje,
+} from './motor-local.js';
 import type { FitLevel } from './motor-local.js';
 
 export type ModeloRecomendadoSinEncaje = {
@@ -32,12 +35,14 @@ export type ListaRecomendados = {
   modelos: ModeloRecomendado[];
 };
 
+type CacheRecomendados = { fecha: string | null; modelos: ModeloRecomendadoSinEncaje[] };
+
 const autores = ['ggml-org', 'unsloth', 'bartowski'] as const;
 const quantsPreferidos = ['Q4_K_M', 'Q4_0', 'MXFP4', 'IQ4_NL'] as const;
-const cachePath = () => path.join(homedir(), '.labcron', 'motor-local', 'recomendados.json');
-let cache: ListaRecomendados = { fecha: null, modelos: [] };
+const cachePath = () => path.join(os.homedir(), '.labcron', 'motor-local', 'recomendados.json');
+let cache: CacheRecomendados = { fecha: null, modelos: [] };
 let cacheCargada: Promise<void> | null = null;
-let promesaRenovacion: Promise<ListaRecomendados> | null = null;
+let promesaRenovacion: Promise<CacheRecomendados> | null = null;
 
 function extraerRepoBase(repoCompleto: string): string {
   return (repoCompleto.split('/').at(-1) ?? '').replace(/-GGUF$/i, '').toLowerCase();
@@ -50,23 +55,56 @@ function esNueva(publicado: string): boolean {
 async function cargarCache(): Promise<void> {
   try {
     const datos = await readFile(cachePath(), 'utf8');
-    const guardada = JSON.parse(datos) as ListaRecomendados;
-    if (guardada && Array.isArray(guardada.modelos)) cache = guardada;
+    const guardada = JSON.parse(datos) as CacheRecomendados;
+    if (guardada && Array.isArray(guardada.modelos)) {
+      cache = { fecha: guardada.fecha ?? null, modelos: guardada.modelos.map(modelo => soloDatosRecomendados(modelo)) };
+    }
   } catch {
     // Sin archivo de caché se empieza con una lista vacía.
   }
 }
 
-async function guardarCache(lista: ListaRecomendados): Promise<void> {
+async function guardarCache(lista: CacheRecomendados): Promise<void> {
   const dir = path.dirname(cachePath());
   await mkdir(dir, { recursive: true });
   await writeFile(cachePath(), JSON.stringify(lista, null, 2), 'utf8');
 }
 
-async function calcularEncajeParaModelos(modelos: ModeloRecomendadoSinEncaje[]): Promise<Map<string, FitLevel>> {
-  const hardware = await detectarHardware();
+function soloDatosRecomendados(modelo: ModeloRecomendadoSinEncaje): ModeloRecomendadoSinEncaje {
+  return {
+    id: modelo.id,
+    nombre: modelo.nombre,
+    repo: modelo.repo,
+    quant: modelo.quant,
+    tamanoMb: modelo.tamanoMb,
+    ramMinMb: modelo.ramMinMb,
+    contexto: modelo.contexto,
+    vision: modelo.vision,
+    herramientas: modelo.herramientas,
+    descargas: modelo.descargas,
+    likes: modelo.likes,
+    publicado: modelo.publicado,
+    nuevo: modelo.nuevo,
+  };
+}
+
+async function enriquecerLista(lista: CacheRecomendados): Promise<ListaRecomendados> {
+  const [hardware, modelosLocales] = await Promise.all([detectarHardware(), getModelosLocales()]);
   const memoriaUtilizableMb = memoriaUtilizableLocal(hardware);
-  return new Map(modelos.map(modelo => [modelo.id, calcularEncaje(modelo.ramMinMb, memoriaUtilizableMb)]));
+  const estadosLocales = new Map(modelosLocales.map(modelo => [modelo.id.toLowerCase(), modelo]));
+  return {
+    fecha: lista.fecha,
+    modelos: lista.modelos.map(modelo => {
+      const local = estadosLocales.get(modelo.id.toLowerCase());
+      return {
+        ...modelo,
+        encaja: calcularEncaje(modelo.ramMinMb, memoriaUtilizableMb),
+        estado: local?.estado ?? 'no',
+        progreso: local?.progreso ?? null,
+        error: local?.error ?? null,
+      };
+    }),
+  };
 }
 
 type ModeloHF = {
@@ -104,7 +142,9 @@ async function obtenerModelosHF(): Promise<ModeloRecomendadoSinEncaje[]> {
       direction: '-1',
       limit: '30',
     });
-    for (const campo of ['createdAt', 'downloads', 'likes', 'pipeline_tag', 'gguf']) params.append('expand[]', campo);
+    for (const campo of ['createdAt', 'downloads', 'likes', 'pipeline_tag', 'gguf', 'trendingScore']) {
+      params.append('expand[]', campo);
+    }
 
     let respuesta: Response;
     try {
@@ -130,6 +170,7 @@ async function obtenerModelosHF(): Promise<ModeloRecomendadoSinEncaje[]> {
       if (item.pipeline_tag !== 'text-generation' && item.pipeline_tag !== 'image-text-to-text') continue;
       if (!item.gguf?.chat_template?.toLowerCase().includes('tools')) continue;
       if (!item.id.startsWith(`${autor}/`)) continue;
+      if (!/-GGUF$/i.test(item.id.split('/').at(-1) ?? '')) continue;
 
       const base = extraerRepoBase(item.id);
       if (idsCatalogoBase.has(base)) continue;
@@ -177,7 +218,7 @@ async function obtenerModelosHF(): Promise<ModeloRecomendadoSinEncaje[]> {
 
   if (consultasExitosas === 0 || consultasFallidas > 0) throw new Error('No se pudo consultar Hugging Face.');
 
-  const preferenciaAutor = new Map(autores.map((autor, indice) => [autor, indice]));
+  const preferenciaAutor = new Map<string, number>(autores.map((autor, indice) => [autor, indice]));
   const porRepoBase = new Map<string, Candidato[]>();
   for (const candidato of candidatos) {
     const base = extraerRepoBase(candidato.modelo.repo);
@@ -194,18 +235,10 @@ async function obtenerModelosHF(): Promise<ModeloRecomendadoSinEncaje[]> {
   return elegidos.slice(0, 12).map(candidato => candidato.modelo);
 }
 
-async function renovarInterno(): Promise<ListaRecomendados> {
+async function renovarInterno(): Promise<CacheRecomendados> {
   try {
     const nuevosSinEncaje = await obtenerModelosHF();
-    const encajes = await calcularEncajeParaModelos(nuevosSinEncaje);
-    const nuevos: ModeloRecomendado[] = nuevosSinEncaje.map(modelo => ({
-      ...modelo,
-      encaja: encajes.get(modelo.id) ?? 'no',
-      estado: 'no',
-      progreso: null,
-      error: null,
-    }));
-    cache = { fecha: new Date().toISOString(), modelos: nuevos };
+    cache = { fecha: new Date().toISOString(), modelos: nuevosSinEncaje.map(soloDatosRecomendados) };
     await guardarCache(cache);
   } catch (error) {
     console.warn('[recomendados] Error al renovar:', error instanceof Error ? error.message : String(error));
@@ -221,9 +254,9 @@ export async function getRecomendadosLocal(opciones?: { forzar?: boolean }): Pro
 
   const forzar = opciones?.forzar ?? false;
   const hace24h = Date.now() - 24 * 60 * 60 * 1000;
-  if (cache.fecha && new Date(cache.fecha).getTime() > hace24h && !forzar) return cache;
+  if (cache.fecha && new Date(cache.fecha).getTime() > hace24h && !forzar) return enriquecerLista(cache);
 
   if (!promesaRenovacion) promesaRenovacion = renovarInterno();
-  if (forzar) return promesaRenovacion;
-  return cache;
+  const lista = forzar ? await promesaRenovacion : cache;
+  return enriquecerLista(lista);
 }

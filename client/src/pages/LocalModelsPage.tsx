@@ -403,7 +403,7 @@ export default function LocalModelsPage() {
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <span className="text-muted-foreground">
                   {recomendados.data?.fecha
-                    ? t('localModels.lastUpdate', { date: new Date(recomendados.data.fecha).toLocaleString() })
+                    ? t('localModels.updateHint', { date: new Date(recomendados.data.fecha).toLocaleString() })
                     : t('localModels.noData')}
                 </span>
                 <Button
