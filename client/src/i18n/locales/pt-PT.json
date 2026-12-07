@@ -442,6 +442,7 @@
     "newBadge": "Novo",
     "monthlyTokenBudget": "Orçamento mensal de tokens",
     "remaining": "remanescente",
+    "tokensWord": "tokens",
     "used": "Usado",
     "usedScopeHint": "Apenas pedidos de chat, desde o início deste mês civil, somados em todos os modelos da cadeia ativa, incluindo endpoints personalizados. O tráfego enviado a um fornecedor fora do Labcron não é contado.",
     "legendRemainingTitle": "Restante / orçamento mensal de {name} ({platform})",

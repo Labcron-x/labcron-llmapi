@@ -442,6 +442,7 @@
     "newBadge": "Nouveau",
     "monthlyTokenBudget": "Budget mensuel de tokens",
     "remaining": "restant",
+    "tokensWord": "tokens",
     "used": "utilisés",
     "usedScopeHint": "Uniquement les requêtes de chat, depuis le début de ce mois civil, cumulées sur tous les modèles de la chaîne active, endpoints personnalisés compris. Le trafic envoyé à un fournisseur en dehors de Labcron n'est pas compté.",
     "legendRemainingTitle": "Restant / budget mensuel de {name} ({platform})",

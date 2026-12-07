@@ -442,6 +442,7 @@
     "newBadge": "Baru",
     "monthlyTokenBudget": "Anggaran token bulanan",
     "remaining": "tersisa",
+    "tokensWord": "token",
     "used": "digunakan",
     "usedScopeHint": "Hanya permintaan chat, sejak awal bulan kalender ini, dijumlahkan atas semua model dalam rantai aktif — termasuk endpoint kustom. Lalu lintas yang Anda kirim ke penyedia di luar Labcron tidak dihitung.",
     "legendRemainingTitle": "Sisa / anggaran bulanan untuk {name} ({platform})",

@@ -442,6 +442,7 @@
     "newBadge": "Mới",
     "monthlyTokenBudget": "Ngân sách mã thông báo hàng tháng",
     "remaining": "còn lại",
+    "tokensWord": "mã thông báo",
     "used": "đã sử dụng",
     "usedScopeHint": "Chỉ tính các yêu cầu trò chuyện từ đầu tháng dương lịch này, cộng dồn trên mọi mô hình trong chuỗi đang hoạt động — bao gồm cả endpoint tùy chỉnh. Lưu lượng bạn gửi thẳng tới nhà cung cấp ngoài Labcron không được tính.",
     "legendRemainingTitle": "Còn lại / hạn mức hằng tháng của {name} ({platform})",

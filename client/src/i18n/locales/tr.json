@@ -442,6 +442,7 @@
     "newBadge": "Yeni",
     "monthlyTokenBudget": "Aylık token bütçesi",
     "remaining": "kalan",
+    "tokensWord": "token",
     "used": "kullanılan",
     "usedScopeHint": "Yalnızca bu takvim ayının başından bu yana yapılan sohbet istekleri; etkin zincirdeki tüm modeller (özel uç noktalar dâhil) toplanır. Labcron dışından sağlayıcıya gönderdiğiniz trafik sayılmaz.",
     "legendRemainingTitle": "{name} ({platform}) için kalan / aylık bütçe",

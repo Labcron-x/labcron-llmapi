@@ -95,6 +95,10 @@ describe('TokenUsageBar remaining meter', () => {
       expect(remainingSpan.className).toContain('whitespace-nowrap')
       expect(remainingSpan.className).toContain('leading-none')
 
+      const meterSpan = header.querySelector('span.text-base') as HTMLSpanElement
+      expect(meterSpan).toBe(remainingSpan.parentElement)
+      expect(meterSpan.textContent).toContain(`${expectedRemaining} Tokens remaining`)
+
       expect(usedSpan.textContent).toBe(formatTokens(totalUsed))
       expect(usedSpan.style.fontSize).toBe('')
     },

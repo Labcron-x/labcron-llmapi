@@ -442,6 +442,7 @@
     "newBadge": "Nieuw",
     "monthlyTokenBudget": "Maandelijks tokenbudget",
     "remaining": "Overblijft",
+    "tokensWord": "token",
     "used": "Gebruikt",
     "usedScopeHint": "Alleen chatverzoeken, vanaf het begin van deze kalendermaand, opgeteld over alle modellen in de actieve keten — aangepaste endpoints inbegrepen. Verkeer dat je buiten Labcron om naar een provider stuurt, telt niet mee.",
     "legendRemainingTitle": "Resterend / maandbudget voor {name} ({platform})",

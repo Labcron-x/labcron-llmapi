@@ -442,6 +442,7 @@
     "newBadge": "പുതിയത്",
     "monthlyTokenBudget": "പ്രതിമാസ ടോക്കൺ ബജറ്റ്",
     "remaining": "അവശേഷിക്കുന്നു",
+    "tokensWord": "ടോക്കൺ",
     "used": "ഉപയോഗിച്ചു",
     "usedScopeHint": "Chat requests only, since the start of this calendar month, summed over every model in the active chain — custom endpoints included. Traffic you send to a provider outside Labcron is not counted.",
     "legendRemainingTitle": "Remaining / monthly budget for {name} ({platform})",
