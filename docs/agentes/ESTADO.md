@@ -100,6 +100,7 @@
 | T79 | Entorno de pruebas: insignia Nube/Local/Strata, búsqueda por origen y filtros con conteo | local (falló) → codex + Claude (ajuste de ids) | strata/auto → @high | Integrada (3520ab02), sin subir. local: 50 min sin cambios, cortado por el vigilante; codex: 5 min. Mediciones de local (sin integrar): Balanced sin razonamiento 36 min (~90 %, cortado por memoria); Compact con razonamiento alto 47 min, 43 herramientas, 0 ediciones, 1 resumen de contexto (cortado a pedido) |
 | T80 | Prioridad de agentes: selector de razonamiento del agente local (LOCAL_RAZONAMIENTO, por defecto low) | codex | @high | Integrada (fb43a649). 6 min |
 | T81 | Strata: razonamiento por defecto (Apagado/Bajo/Alto, por defecto Bajo) que el router agrega a peticiones sin nivel propio; select en la tarjeta | codex | @high | Integrada (cb1960de). 13 min |
+| T82 | Menú: "Entorno de pruebas" → "Pruebas" (nav.playground en es.json) | opencode | big-pickle | Integrada (c4883f30), sin subir |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
