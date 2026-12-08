@@ -108,7 +108,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
                 type="button"
                 role="radio"
                 aria-checked={selectedOption}
-                disabled={!canManage || locked}
+                disabled={!canManage || locked || paquete.encaja === 'no'}
                 onClick={() => pickPackage(paquete.id)}
                 className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-left text-sm transition-colors ${selectedOption ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
               >
@@ -160,7 +160,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
           className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         >
           {data!.paquetes.map((paquete: InfoPaquete) => (
-            <option key={paquete.id} value={paquete.id} disabled={paquete.encaja === 'no' && paquete.id !== data!.ajustes.paquete}>
+            <option key={paquete.id} value={paquete.id} disabled={paquete.encaja === 'no'}>
               {`${paquete.nombre} · ${mbToGb(paquete.tamanoMb)} GB · ${t(`localModels.fit.${paquete.encaja}`)}`}
             </option>
           ))}

@@ -213,11 +213,12 @@ it('asks for confirmation before starting when there is a local-engine conflict'
 it('sends PUT with the package when a package is chosen', async () => {
   mocked.mockClear()
   await mount(strata())
-  await click(radio('Ultra'))
+  await click(radio('Compact'))
   expect(mocked).toHaveBeenCalledWith('/api/local/strata/ajustes', {
     method: 'PUT',
-    body: JSON.stringify({ paquete: 'ultra' }),
+    body: JSON.stringify({ paquete: 'compact' }),
   })
+  expect(radio('Ultra').disabled).toBe(true)
 })
 
 it('shows the no-fit warning when the selected package does not fit', async () => {

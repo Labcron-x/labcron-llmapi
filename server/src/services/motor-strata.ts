@@ -264,7 +264,9 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
   const nvidia = detected.gpus.filter(gpu => gpu.tipo === 'nvidia' && gpu.vramMb !== null);
   const vramGb = nvidia.length ? Number((Math.max(...nvidia.map(gpu => gpu.vramMb!)) / 1024).toFixed(1)) : null;
   const { recomendado, paquetes } = evaluarPaquetes(ramGb, vramGb);
-  const elegido = packageOf(getSetting(PACKAGE) ?? recomendado);
+  // Un paquete guardado que no cabe en esta PC no se usa: se preselecciona el recomendado.
+  const guardado = getSetting(PACKAGE);
+  const elegido = guardado && paquetes.find(p => p.id === packageOf(guardado))?.encaja !== 'no' ? packageOf(guardado) : recomendado;
   const info = paquetes.find(p => p.id === elegido) ?? paquetes[0];
   const paqueteModelo = state === 'encendido' && currentPackage ? paquetes.find(p => p.id === currentPackage) ?? info : info;
   const espacio = almacenamiento(descargaGbDe(info));
@@ -455,7 +457,7 @@ export async function apagarStrata(): Promise<void> {
 }
 export async function actualizarAjustesStrata(c: { enRouter?: boolean; puerto?: number; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }): Promise<EstadoStrata> {
   const running = state === 'arrancando' || state === 'encendido';
-  const selected = packageOf(getSetting(PACKAGE) ?? (await getEstadoStrata()).hardware.recomendado);
+  const selected = (await getEstadoStrata()).ajustes.paquete;
   if (running && ((c.puerto !== undefined && c.puerto !== port()) || (c.paquete !== undefined && c.paquete !== selected))) throw new Error('Apaga Strata para cambiar de paquete o de puerto.');
   const carpetaActual = getSetting(CARPETA) || null;
   if (running && c.carpeta !== undefined && (c.carpeta === null ? carpetaActual !== null : carpetaActual === null || !misma(c.carpeta, carpetaActual))) throw new Error('Apaga Strata para cambiar de carpeta.');
