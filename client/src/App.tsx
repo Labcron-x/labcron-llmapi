@@ -86,7 +86,7 @@ const navItems = [
   { to: '/models', labelKey: 'nav.models' },
   { to: '/keys', labelKey: 'nav.keys' },
   { to: '/locales', labelKey: 'nav.localModels' },
-  { to: '/monitor', labelKey: 'nav.monitor' },
+  // Monitor oculto del menú: su resumen está en Arranque; la página sigue en /monitor.
   // Perfiles de modelos oculto del menú; la página sigue en /perfiles-modelos.
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/agents', labelKey: 'nav.agents' },

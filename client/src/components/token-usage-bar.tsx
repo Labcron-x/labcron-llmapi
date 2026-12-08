@@ -5,6 +5,8 @@ import { buildBudgetLegend } from '@/lib/budget-legend'
 import { formatPercent, formatTokens, platformColors, type TokenUsageData } from '@/lib/routing'
 
 const LEGEND_COLLAPSED_PX = 126
+// Compacto: 4 filas de leyenda (16 px de línea + 6 px de separación).
+const LEGEND_COLLAPSED_COMPACT_PX = 82
 
 // The monthly token budget: a stacked bar of every configured model's remaining
 // allowance, and under it one flat legend of models, smartest first. No
@@ -21,6 +23,7 @@ export function TokenUsageBar({ data, compacto = false }: { data: TokenUsageData
 
   const { rows, unpublishedCount } = buildBudgetLegend(models, totalBudget)
 
+  const collapsedPx = compacto ? LEGEND_COLLAPSED_COMPACT_PX : LEGEND_COLLAPSED_PX
   const [expanded, setExpanded] = useState(false)
   const [collapsible, setCollapsible] = useState(false)
   // The legend's full height, measured in the effect (refs are not read during
@@ -32,13 +35,13 @@ export function TokenUsageBar({ data, compacto = false }: { data: TokenUsageData
     if (!el) return
     const check = () => {
       setFullHeight(el.scrollHeight)
-      setCollapsible(el.scrollHeight > LEGEND_COLLAPSED_PX + 1)
+      setCollapsible(el.scrollHeight > collapsedPx + 1)
     }
     check()
     const ro = new ResizeObserver(check)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [rows.length, unpublishedCount])
+  }, [rows.length, unpublishedCount, collapsedPx])
 
   return (
     <section className={`rounded-3xl border bg-card ${compacto ? 'p-4' : 'p-5'}`}>
@@ -84,7 +87,7 @@ export function TokenUsageBar({ data, compacto = false }: { data: TokenUsageData
       <div
         ref={legendRef}
         className="mt-4 overflow-hidden transition-[max-height] duration-300 ease-in-out"
-        style={collapsible ? { maxHeight: expanded ? fullHeight : LEGEND_COLLAPSED_PX } : undefined}
+        style={collapsible ? { maxHeight: expanded ? fullHeight : collapsedPx } : undefined}
       >
         <div className={`grid grid-cols-1 gap-x-5 gap-y-1.5 text-xs tabular-nums ${compacto ? '' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
           {rows.map(m => (
