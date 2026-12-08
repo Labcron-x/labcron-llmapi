@@ -108,7 +108,7 @@ export function InicioActualizaciones() {
 
   const faseServidor = servidor.phase === 'failed' ? 'fallo' : servidor.phase === 'timeout' ? 'tope' : fase
   return (
-    <section aria-labelledby="inicio-actualizaciones" className="flex flex-col items-start justify-between gap-3 rounded-3xl border bg-card p-6">
+    <section aria-labelledby="inicio-actualizaciones" className="flex flex-col items-center justify-center gap-3 rounded-3xl border bg-card p-6 text-center">
       <p id="inicio-actualizaciones" className="text-sm">
         <span className="font-semibold">{t('inicio.updates.title')}: </span>
         {buscando ? t('inicio.updates.checking')
