@@ -50,9 +50,9 @@ export default function MonitorPc() {
   }
 
   const hw = data?.hardware
+  const routerTokS = data?.historial.routerTokS ?? []
+  const strataTokS = data?.historial.tokS ?? []
   const metricas = [
-    // Velocidad dividida: la del router (todas sus respuestas) y la de Strata. Gráfico: la del router.
-    { key: 'speed', icon: Gauge, texto: null, historial: data?.historial.routerTokS },
     { key: 'gpu', icon: Activity, texto: valor(hw?.gpuUso, '%'), historial: data?.historial.gpuUso },
     { key: 'vram', icon: MemoryStick, texto: par(hw?.vramUsadaMb, hw?.vramTotalMb, ' GB', 1024, 1) },
     { key: 'temperature', icon: Thermometer, texto: valor(hw?.gpuTempC, ' °C') },
@@ -65,22 +65,30 @@ export default function MonitorPc() {
 
   return (
     <section aria-label={t('nav.monitor')} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className={tarjeta}>
+        <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
+          <Gauge aria-hidden className="size-3.5 shrink-0" />{t('monitor.speed')}
+        </span>
+        <dl className="mt-2 space-y-0.5 text-xs tabular-nums">
+          <div className="flex items-baseline justify-between gap-1">
+            <dt className="text-muted-foreground text-sky-500">Router</dt>
+            <dd className="text-sm font-semibold text-sky-500">{valor(data?.router.tokS, ' t/s')}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-1">
+            <dt className="text-muted-foreground text-orange-500">Strata</dt>
+            <dd className="text-sm font-semibold text-orange-500">{valor(data?.strata.tokS, ' t/s')}</dd>
+          </div>
+        </dl>
+        {routerTokS.length > 1 && <Sparkline values={routerTokS} label={t('monitor.history.speed')} className="text-sky-500" />}
+        {strataTokS.length > 1 && <Sparkline values={strataTokS} label={t('monitor.history.speed')} className="text-orange-500" />}
+      </div>
       {metricas.map(({ key, icon: Icon, texto, historial }) => (
         <div key={key} className={tarjeta}>
           <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
             <Icon aria-hidden className="size-3.5 shrink-0" />{t(`monitor.${key}`)}
           </span>
           {texto === null ? (
-            <dl className="mt-2 space-y-0.5 text-xs tabular-nums">
-              <div className="flex items-baseline justify-between gap-1">
-                <dt className="text-muted-foreground">Router</dt>
-                <dd className="text-sm font-semibold">{valor(data?.router.tokS, ' t/s')}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-1">
-                <dt className="text-muted-foreground">Strata</dt>
-                <dd className="text-sm font-semibold">{valor(data?.strata.tokS, ' t/s')}</dd>
-              </div>
-            </dl>
+            <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
           ) : (
             <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
           )}

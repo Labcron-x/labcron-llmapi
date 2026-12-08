@@ -33,8 +33,12 @@ export type MonitorPc = {
 
 const MAX_HISTORIAL = 60;
 const historialGpu: number[] = [];
+const historialRouter: number[] = [];
 let peticiones: Peticion[] = [];
 let cpuAnterior: { ocupado: number; total: number } | null = null;
+let routerUltimoId: number | null = null;
+let routerUltimaHora: number | null = null;
+const historialStrataApagado: number[] = [];
 
 function tiemposCpu() {
   let ocupado = 0; let total = 0;
@@ -53,6 +57,50 @@ async function usoCpu(): Promise<number | null> {
   const uso = total > 0 ? ((ahora.ocupado - cpuAnterior.ocupado) / total) * 100 : null;
   cpuAnterior = ahora;
   return uso === null ? null : Math.round(uso * 10) / 10;
+}
+
+// Tokens de salida por segundo del router desde la última muestra.
+// La primera llamada fija ultimoId y la hora; no agrega muestra.
+// Cálculo: SUM(output_tokens) con id > ultimoId / segundos transcurridos.
+async function leerTokSRouter(): Promise<number | null> {
+  const db = getDb();
+  const ahora = Date.now();
+  const esPrimera = routerUltimoId === null || routerUltimaHora === null;
+
+  if (esPrimera) {
+    try {
+      const ultimo = db.prepare('SELECT MAX(id) as id FROM requests').get() as { id: number | null };
+      routerUltimoId = ultimo.id;
+      routerUltimaHora = ahora;
+      return null;
+    } catch {
+      routerUltimoId = null;
+      routerUltimaHora = ahora;
+      return null;
+    }
+  }
+
+  try {
+    const filas = db.prepare(
+      'SELECT SUM(output_tokens) as total, COUNT(*) as count FROM requests WHERE id > ? AND output_tokens > 0'
+    ).all(routerUltimoId!) as { total: number | null; count: number }[];
+
+    const sumaTokens = filas.reduce((acc, fila) => acc + (fila.total ?? 0), 0);
+    const segundos = (ahora - routerUltimaHora) / 1000;
+
+    const tokS = segundos > 0 ? Math.round((sumaTokens / segundos) * 10) / 10 : 0;
+
+    const ultimoId = db.prepare('SELECT MAX(id) as id FROM requests').get() as { id: number | null };
+    routerUltimoId = ultimoId.id;
+    routerUltimaHora = ahora;
+
+    historialRouter.push(tokS);
+    if (historialRouter.length > MAX_HISTORIAL) historialRouter.shift();
+
+    return tokS;
+  } catch {
+    return null;
+  }
 }
 
 const numero = (valor: string | undefined) => {
@@ -110,23 +158,30 @@ export async function leerMonitorPc(): Promise<MonitorPc> {
   let contexto: number | null = null;
   let historialTokS: number[] = [];
   if (strata.encendido) {
-    // Las de Strata primero; completa hasta 10 con las anteriores (por ejemplo, de antes de reiniciarlo).
     const ids = new Set(strata.peticiones.map(p => p.id));
     peticiones = [...strata.peticiones, ...peticiones.filter(p => !ids.has(p.id))].slice(0, 10);
     tokS = strata.vivo.tokS;
     historialTokS = strata.historial.tokS;
+    if (historialStrataApagado.length > 0) historialStrataApagado.length = 0;
     const { vivo, modelo } = strata;
     if ((vivo.estado === 'reading' || vivo.estado === 'generating') && vivo.promptTotal !== null && modelo.contextoMax > 0) {
       contexto = Math.round(((vivo.promptTotal + (vivo.generados ?? 0)) / modelo.contextoMax) * 1000) / 10;
     }
+  } else {
+    if (historialStrataApagado.length === 0) {
+      for (let i = 0; i < MAX_HISTORIAL; i++) historialStrataApagado.push(0);
+    }
+    historialTokS = [...historialStrataApagado];
   }
   const ramTotalMb = Math.round(os.totalmem() / 1048576);
-  let router: ReturnType<typeof velocidadRouter> = { tokS: null, historial: [] };
-  try { router = velocidadRouter(); } catch { /* Sin base de datos: sin velocidad del router. */ }
+  const routerTokS = await leerTokSRouter();
+  if (routerTokS !== null && historialRouter.length >= MAX_HISTORIAL) {
+    historialRouter.shift();
+  }
   return {
     hardware: { ...gpu, cpuUso, ramUsadaMb: ramTotalMb - Math.round(os.freemem() / 1048576), ramTotalMb },
-    historial: { gpuUso: [...historialGpu], tokS: historialTokS, routerTokS: router.historial },
-    router: { tokS: router.tokS },
+    historial: { gpuUso: [...historialGpu], tokS: historialTokS, routerTokS: [...historialRouter] },
+    router: { tokS: routerTokS },
     strata: { encendido: strata.encendido, tokS, contexto },
     peticiones,
   };

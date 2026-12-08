@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const fakes = vi.hoisted(() => ({ execFile: vi.fn(), monitor: vi.fn(), filas: [] as unknown[] }));
-vi.mock('../../db/index.js', () => ({ getDb: () => ({ prepare: () => ({ all: () => fakes.filas }) }) }));
+const fakes = vi.hoisted(() => ({ execFile: vi.fn(), monitor: vi.fn(), db: { prepare: vi.fn() } }));
+vi.mock('../../db/index.js', () => ({ getDb: () => fakes.db }));
 vi.mock('node:child_process', () => ({ execFile: fakes.execFile }));
 vi.mock('../../services/motor-strata.js', () => ({ leerMonitorStrata: fakes.monitor }));
 
@@ -17,6 +17,7 @@ const strata = (ids: string[]) => ({
 beforeEach(() => {
   fakes.execFile.mockImplementation((_cmd: string, _args: string[], _opts: unknown, cb: (e: Error | null, r?: { stdout: string; stderr: string }) => void) =>
     cb(null, { stdout: 'NVIDIA GeForce RTX 2060, 5, 5530, 6144, 48, 5.53, 170.00\n', stderr: '' }));
+  fakes.db.prepare.mockReset();
 });
 
 describe('monitor de la PC', () => {
@@ -46,17 +47,79 @@ describe('monitor de la PC', () => {
     expect(off.peticiones.map(p => p.id)).toEqual(['c', 'a', 'b']);
   });
 
-  it('mide la velocidad del router sin la espera al primer token, y sin tráfico reciente la deja vacía', async () => {
-    const { velocidadRouter } = await import('../../services/monitor-pc.js');
-    fakes.filas = [
-      { salida: 100, total: 3000, primero: 1000, reciente: 1 },
-      { salida: 60, total: 2000, primero: null, reciente: 1 },
-      { salida: 10, total: 1000, primero: null, reciente: 0 },
-    ];
-    expect(velocidadRouter()).toEqual({ tokS: 40, historial: [10, 30, 50] });
-    fakes.filas = [{ salida: 10, total: 1000, primero: null, reciente: 0 }];
-    expect(velocidadRouter().tokS).toBeNull();
-    fakes.filas = [];
+  it('mide la velocidad del router: primera llamada sin muestra, luego calcula tokS', async () => {
+    fakes.monitor.mockResolvedValue({ encendido: false });
+    fakes.db.prepare.mockImplementation((sql: string) => {
+      if (sql.includes('MAX(id)')) {
+        return { get: () => ({ id: 100 }) };
+      }
+      if (sql.includes('SUM(output_tokens)')) {
+        return { all: () => [] };
+      }
+      return { all: () => [] };
+    });
+    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
+    const m1 = await leerMonitorPc();
+    expect(m1.router.tokS).toBeNull();
+  });
+
+  it('la velocidad del router muestra 0 cuando no hay nuevas filas', async () => {
+    fakes.monitor.mockResolvedValue({ encendido: false });
+    fakes.db.prepare.mockImplementation((sql: string) => {
+      if (sql.includes('MAX(id)')) {
+        return { get: () => ({ id: 100 }) };
+      }
+      if (sql.includes('SUM(output_tokens)')) {
+        return { all: () => [] };
+      }
+      return { all: () => [] };
+    });
+    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
+    await leerMonitorPc();
+    fakes.db.prepare.mockImplementation((sql: string) => {
+      if (sql.includes('MAX(id)')) {
+        return { get: () => ({ id: 100 }) };
+      }
+      if (sql.includes('SUM(output_tokens)')) {
+        return { all: () => [] };
+      }
+      return { all: () => [] };
+    });
+    const m2 = await leerMonitorPc();
+    expect(m2.router.tokS).toBe(0);
+  });
+
+  it('la velocidad del router calcula tokS con nuevas filas', async () => {
+    fakes.monitor.mockResolvedValue({ encendido: false });
+    fakes.db.prepare.mockImplementation((sql: string) => {
+      if (sql.includes('MAX(id)')) {
+        if (sql.includes('SUM(output_tokens)')) {
+          return { all: () => [{ total: 100, count: 1 }] };
+        }
+        return { get: () => ({ id: 100 }) };
+      }
+      if (sql.includes('SUM(output_tokens)')) {
+        return { all: () => [{ total: 100, count: 1 }] };
+      }
+      return { all: () => [] };
+    });
+    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
+    await leerMonitorPc();
+    fakes.db.prepare.mockImplementation((sql: string) => {
+      if (sql.includes('MAX(id)')) {
+        if (sql.includes('SUM(output_tokens)')) {
+          return { all: () => [{ total: 100, count: 1 }] };
+        }
+        return { get: () => ({ id: 101 }) };
+      }
+      if (sql.includes('SUM(output_tokens)')) {
+        return { all: () => [{ total: 100, count: 1 }] };
+      }
+      return { all: () => [] };
+    });
+    const m2 = await leerMonitorPc();
+    expect(m2.router.tokS).not.toBeNull();
+    expect(m2.router.tokS).toBeGreaterThan(0);
   });
 
   it('sin nvidia-smi deja la GPU vacía', async () => {

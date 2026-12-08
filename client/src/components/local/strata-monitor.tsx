@@ -58,7 +58,7 @@ function isProcessing(state: string) {
   return state === 'reading' || state === 'generating'
 }
 
-export function Sparkline({ values, label }: { values: number[]; label: string }) {
+export function Sparkline({ values, label, className }: { values: number[]; label: string; className?: string }) {
   const min = Math.min(...values)
   const range = Math.max(...values) - min
   const points = range === 0
@@ -70,7 +70,7 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
     }).join(' ')
 
   return (
-    <svg role="img" aria-label={label} viewBox="0 0 100 24" className="mt-2 h-6 w-full text-primary" preserveAspectRatio="none">
+    <svg role="img" aria-label={label} viewBox="0 0 100 24" className={`mt-2 h-6 w-full ${className ?? 'text-primary'}`} preserveAspectRatio="none">
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   )
