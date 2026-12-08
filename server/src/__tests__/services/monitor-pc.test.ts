@@ -47,79 +47,39 @@ describe('monitor de la PC', () => {
     expect(off.peticiones.map(p => p.id)).toEqual(['c', 'a', 'b']);
   });
 
-  it('mide la velocidad del router: primera llamada sin muestra, luego calcula tokS', async () => {
+  it('mide la actividad del router en el tiempo: sin muestra la primera vez, tokens/s después y 0 sin peticiones', async () => {
     fakes.monitor.mockResolvedValue({ encendido: false });
-    fakes.db.prepare.mockImplementation((sql: string) => {
-      if (sql.includes('MAX(id)')) {
-        return { get: () => ({ id: 100 }) };
-      }
-      if (sql.includes('SUM(output_tokens)')) {
-        return { all: () => [] };
-      }
-      return { all: () => [] };
-    });
+    const filas = { total: 0, ultimo: 100 };
+    const consultas: number[] = [];
+    fakes.db.prepare.mockImplementation(() => ({
+      get: (desde: number) => { consultas.push(desde); return { ...filas }; },
+      all: () => [],
+    }));
+    const reloj = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     const { leerMonitorPc } = await import('../../services/monitor-pc.js');
+
     const m1 = await leerMonitorPc();
     expect(m1.router.tokS).toBeNull();
-  });
+    expect(m1.historial.routerTokS).toEqual([]);
 
-  it('la velocidad del router muestra 0 cuando no hay nuevas filas', async () => {
-    fakes.monitor.mockResolvedValue({ encendido: false });
-    fakes.db.prepare.mockImplementation((sql: string) => {
-      if (sql.includes('MAX(id)')) {
-        return { get: () => ({ id: 100 }) };
-      }
-      if (sql.includes('SUM(output_tokens)')) {
-        return { all: () => [] };
-      }
-      return { all: () => [] };
-    });
-    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
-    await leerMonitorPc();
-    fakes.db.prepare.mockImplementation((sql: string) => {
-      if (sql.includes('MAX(id)')) {
-        return { get: () => ({ id: 100 }) };
-      }
-      if (sql.includes('SUM(output_tokens)')) {
-        return { all: () => [] };
-      }
-      return { all: () => [] };
-    });
+    // 3 s después llegaron 150 tokens nuevos (ids 101-103): 50 t/s.
+    reloj.mockReturnValue(1_003_000);
+    Object.assign(filas, { total: 150, ultimo: 103 });
     const m2 = await leerMonitorPc();
-    expect(m2.router.tokS).toBe(0);
-  });
+    expect(consultas.at(-1)).toBe(100);
+    expect(m2.router.tokS).toBe(50);
 
-  it('la velocidad del router calcula tokS con nuevas filas', async () => {
-    fakes.monitor.mockResolvedValue({ encendido: false });
-    fakes.db.prepare.mockImplementation((sql: string) => {
-      if (sql.includes('MAX(id)')) {
-        if (sql.includes('SUM(output_tokens)')) {
-          return { all: () => [{ total: 100, count: 1 }] };
-        }
-        return { get: () => ({ id: 100 }) };
-      }
-      if (sql.includes('SUM(output_tokens)')) {
-        return { all: () => [{ total: 100, count: 1 }] };
-      }
-      return { all: () => [] };
-    });
-    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
-    await leerMonitorPc();
-    fakes.db.prepare.mockImplementation((sql: string) => {
-      if (sql.includes('MAX(id)')) {
-        if (sql.includes('SUM(output_tokens)')) {
-          return { all: () => [{ total: 100, count: 1 }] };
-        }
-        return { get: () => ({ id: 101 }) };
-      }
-      if (sql.includes('SUM(output_tokens)')) {
-        return { all: () => [{ total: 100, count: 1 }] };
-      }
-      return { all: () => [] };
-    });
-    const m2 = await leerMonitorPc();
-    expect(m2.router.tokS).not.toBeNull();
-    expect(m2.router.tokS).toBeGreaterThan(0);
+    // Sin peticiones nuevas: 0.
+    reloj.mockReturnValue(1_006_000);
+    Object.assign(filas, { total: 0, ultimo: 103 });
+    const m3 = await leerMonitorPc();
+    expect(consultas.at(-1)).toBe(103);
+    expect(m3.router.tokS).toBe(0);
+    expect(m3.historial.routerTokS).toEqual([50, 0]);
+    // Strata apagado: su línea sigue en 0.
+    expect(m3.historial.tokS.length).toBeGreaterThanOrEqual(3);
+    expect(m3.historial.tokS.every(v => v === 0)).toBe(true);
+    reloj.mockRestore();
   });
 
   it('sin nvidia-smi deja la GPU vacía', async () => {

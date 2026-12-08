@@ -1,125 +1,84 @@
 #!/usr/bin/env node
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, win32 } from 'node:path';
+// Ejemplo de uso del monitor de Velocidad (Arranque): genera actividad real para ver moverse las líneas.
+//   node scripts/demo-velocidad.mjs [router|strata|ambos] [segundos=60]
+// router: POST $LABCRON_URL/v1/chat/completions (modelo auto) con LABCRON_KEY (entorno o ~/.config/orquestar-agentes/config).
+// strata: directo a Strata (STRATA_URL/STRATA_KEY, o el arranque más reciente de %LOCALAPPDATA%/Strata/launch).
+// ambos: alterna. Nunca imprime las claves.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
-const PORT_REGEX = /"port"\s*:\s*(\d+)/;
-const API_KEY_REGEX = /"api_key"\s*:\s*"([^"]+)"/;
-
-function getRandomTopic() {
-  const topics = [
-    'el poder del pensamiento consciente',
-    'la evolución de la inteligencia artificial',
-    'la creatividad en la era digital',
-    'el impacto de las redes neuronales en la ciencia',
-    'el futuro de los lenguajes naturales y programación',
-    'la pausa en la conversación: más allá de la respuesta',
-    'la emoción del horizonte: la infinita espera',
-    'el silencio entre las palabras',
-    'la memoria fugaz de la pantalla',
-    'un día sin pantallas: la rutina imaginaria'
-  ];
-  return topics[Math.floor(Math.random() * topics.length)];
+const [modo = 'ambos', segArg = '60'] = process.argv.slice(2);
+const segundos = Number(segArg);
+if (!['router', 'strata', 'ambos'].includes(modo) || !(segundos > 0)) {
+  console.error('Uso: node scripts/demo-velocidad.mjs [router|strata|ambos] [segundos=60]');
+  process.exit(2);
 }
 
-function getStrataConfig() {
-  const localAppData = process.env.LOCALAPPDATA || join(require('node:os').homedir(), 'AppData', 'Local');
-  const strataDir = join(localAppData, 'Strata', 'launch');
-  const files = readdirSync(strataDir, { withFileTypes: true });
-  const jsonFiles = files
-    .filter(f => f.isFile() && f.name.endsWith('.json') && !f.name.endsWith('.choices.json'))
-    .map(f => ({ name: f.name, path: join(strataDir, f.name), mtime: statSync(join(strataDir, f.name)).mtime.getTime() }))
-    .sort((a, b) => b.mtime - a.mtime);
+const temas = ['los volcanes', 'la historia del café', 'los pulpos', 'las bibliotecas', 'los trenes nocturnos', 'el ajedrez', 'las mareas', 'los faros'];
 
-  if (jsonFiles.length === 0) return null;
-
-  const config = JSON.parse(readFileSync(jsonFiles[0].path, 'utf8'));
-  if (!config.api_key || !config.port) return null;
-
-  return { url: `http://127.0.0.1:${config.port}/v1`, apiKey: config.api_key };
+function claveLabcron() {
+  if (process.env.LABCRON_KEY) return process.env.LABCRON_KEY;
+  const archivo = join(homedir(), '.config', 'orquestar-agentes', 'config');
+  if (!existsSync(archivo)) return null;
+  return readFileSync(archivo, 'utf8').match(/^LABCRON_KEY="?([^"\s]+)"?/m)?.[1] ?? null;
 }
 
-async function getModelId(url, apiKey) {
-  const res = await fetch(`${url}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(5000) });
-  if (!res.ok) return null;
-  const data = await res.json();
-  return data.data?.[0]?.id || null;
+function conexionStrata() {
+  if (process.env.STRATA_URL) return { url: process.env.STRATA_URL.replace(/\/+$/, '').replace(/\/v1$/, ''), clave: process.env.STRATA_KEY ?? '' };
+  const dir = join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'Strata', 'launch');
+  if (!existsSync(dir)) return null;
+  const archivos = readdirSync(dir).filter(f => f.endsWith('.json') && !f.endsWith('.choices.json'))
+    .map(f => join(dir, f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  for (const f of archivos) {
+    try {
+      const j = JSON.parse(readFileSync(f, 'utf8'));
+      if (j.api_key && j.port) return { url: `http://127.0.0.1:${j.port}`, clave: process.env.STRATA_KEY ?? j.api_key };
+    } catch { /* archivo a medio escribir: siguiente */ }
+  }
+  return null;
 }
 
-async function sendChat(url, apiKey, modelId, prompt, maxTokens) {
-  const res = await fetch(`${url}/chat/completions`, {
+async function pedir(url, clave, modelo) {
+  const tema = temas[Math.floor(Math.random() * temas.length)];
+  const inicio = Date.now();
+  const res = await fetch(`${url}/v1/chat/completions`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ model: modelId, messages: [{ role: 'user', content: prompt }], max_tokens: maxTokens, stream: false }),
-    signal: AbortSignal.timeout(30000)
+    headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: modelo, stream: false, max_tokens: 300, messages: [{ role: 'user', content: `Escribe un párrafo de 150 palabras sobre ${tema}.` }] }),
+    signal: AbortSignal.timeout(180_000),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  const usage = data.usage || {};
-  return { outputTokens: usage.output_tokens || 0 };
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+  const datos = await res.json();
+  const salida = datos.usage?.completion_tokens ?? datos.usage?.output_tokens ?? 0;
+  const s = (Date.now() - inicio) / 1000;
+  return { salida, tokS: Math.round((salida / s) * 10) / 10, modelo: datos.model ?? modelo };
 }
 
-async function main() {
-  const [mode = 'ambos', secondsArg = '60'] = process.argv.slice(2);
-  const seconds = parseInt(secondsArg, 10);
-  if (isNaN(seconds) || seconds <= 0) {
-    console.error('Uso: node scripts/demo-velocidad.mjs [router|strata|ambos] [segundos=60]');
-    process.exit(1);
-  }
-
-  const labcronUrl = process.env.LABCRON_URL || 'http://localhost:3001';
-  const labcronKey = process.env.LABCRON_KEY;
-
-  let strataConfig = null;
-  if (mode === 'strata' || mode === 'ambos') {
-    strataConfig = getStrataConfig();
-    if (!strataConfig) {
-      console.error('No se encontró configuración de Strata en %LOCALAPPDATA%/Strata/launch/');
-      process.exit(1);
-    }
-  }
-
-  let lastStrataTokS = 0;
-
-  for (let i = 0; i < seconds; i++) {
-    const topic = getRandomTopic();
-    const prompt = `Escribe un párrafo de 150 palabras sobre ${topic}`;
-    const maxTokens = 300;
-
-    if (mode === 'router' || mode === 'ambos') {
-      const start = Date.now();
-      try {
-        const result = await sendChat(labcronUrl, labcronKey, 'auto', prompt, maxTokens);
-        const elapsed = (Date.now() - start) / 1000;
-        const tokS = elapsed > 0 ? Math.round((result.outputTokens / elapsed) * 10) / 10 : 0;
-        lastStrataTokS = tokS;
-        console.log(`[Router] destino=router tokens=${result.outputTokens} t/s=${tokS}`);
-      } catch (e) {
-        console.error(`[Router] error: ${e.message}`);
-      }
-    }
-
-    if (mode === 'strata' || mode === 'ambos') {
-      const topic = getRandomTopic();
-      const prompt = `Escribe un párrafo de 150 palabras sobre ${topic}`;
-      const start = Date.now();
-      try {
-        const result = await sendChat(strataConfig.url, strataConfig.apiKey, await getModelId(strataConfig.url, strataConfig.apiKey), prompt, maxTokens);
-        const elapsed = (Date.now() - start) / 1000;
-        const tokS = elapsed > 0 ? Math.round((result.outputTokens / elapsed) * 10) / 10 : 0;
-        console.log(`[Strata] destino=strata tokens=${result.outputTokens} t/s=${tokS}`);
-      } catch (e) {
-        console.error(`[Strata] error: ${e.message}`);
-      }
-    }
-
-    if (i < seconds - 1) await new Promise(r => setTimeout(r, 1000));
-  }
+const destinos = [];
+if (modo !== 'strata') {
+  const clave = claveLabcron();
+  if (!clave) { console.error('Falta LABCRON_KEY (entorno o ~/.config/orquestar-agentes/config).'); process.exit(1); }
+  destinos.push({ nombre: 'router', url: (process.env.LABCRON_URL ?? 'http://localhost:3001').replace(/\/+$/, ''), clave, modelo: 'auto' });
+}
+if (modo !== 'router') {
+  const c = conexionStrata();
+  if (!c) { console.error('Strata no encontrado: enciéndelo en Modelos locales o define STRATA_URL/STRATA_KEY.'); process.exit(1); }
+  const res = await fetch(`${c.url}/v1/models`, { headers: { Authorization: `Bearer ${c.clave}` }, signal: AbortSignal.timeout(5000) }).catch(() => null);
+  const modelo = res?.ok ? (await res.json()).data?.[0]?.id : null;
+  if (!modelo) { console.error(`Strata no responde en ${c.url}: ¿está encendido?`); process.exit(1); }
+  destinos.push({ nombre: 'strata', url: c.url, clave: c.clave, modelo });
 }
 
-main().catch(e => {
-  console.error(e.message);
-  process.exit(1);
-});
+console.log(`Generando actividad (${modo}) durante ${segundos} s. Mira Arranque → Velocidad: la línea sube con cada respuesta y vuelve a 0 al terminar.`);
+const fin = Date.now() + segundos * 1000;
+for (let i = 0; Date.now() < fin; i++) {
+  const d = destinos[i % destinos.length];
+  try {
+    const r = await pedir(d.url, d.clave, d.modelo);
+    console.log(`[${d.nombre}] ${r.modelo}: ${r.salida} tokens · ${r.tokS} t/s`);
+  } catch (e) {
+    console.error(`[${d.nombre}] error: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+console.log('Listo. En unos segundos las líneas vuelven a 0.');

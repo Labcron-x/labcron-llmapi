@@ -62,7 +62,7 @@ export function Sparkline({ values, label, className }: { values: number[]; labe
   const min = Math.min(...values)
   const range = Math.max(...values) - min
   const points = range === 0
-    ? '1,12 99,12'
+    ? (min === 0 ? '1,22 99,22' : '1,12 99,12')
     : values.map((value, index) => {
       const x = 1 + (index / (values.length - 1)) * 98
       const y = 22 - ((value - min) / range) * 20

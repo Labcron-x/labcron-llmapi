@@ -69,15 +69,19 @@ export default function MonitorPc() {
         <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
           <Gauge aria-hidden className="size-3.5 shrink-0" />{t('monitor.speed')}
         </span>
+        {/* Leyenda como la referencia: nombre, t/s actuales y trazo del color de su gráfico. */}
         <dl className="mt-2 space-y-0.5 text-xs tabular-nums">
-          <div className="flex items-baseline justify-between gap-1">
-            <dt className="text-muted-foreground text-sky-500">Router</dt>
-            <dd className="text-sm font-semibold text-sky-500">{valor(data?.router.tokS, ' t/s')}</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-1">
-            <dt className="text-muted-foreground text-orange-500">Strata</dt>
-            <dd className="text-sm font-semibold text-orange-500">{valor(data?.strata.tokS, ' t/s')}</dd>
-          </div>
+          {[
+            { nombre: 'Router', tokS: data?.router.tokS, color: 'bg-sky-500' },
+            { nombre: 'Strata', tokS: data?.strata.tokS, color: 'bg-orange-500' },
+          ].map(({ nombre, tokS, color }) => (
+            <div key={nombre} className="flex items-center justify-between gap-2">
+              <dt className="text-sm">{nombre}</dt>
+              <dd className="flex items-center gap-2 text-muted-foreground">
+                {valor(tokS, ' t/s')}<span aria-hidden className={`h-0.5 w-4 rounded-full ${color}`} />
+              </dd>
+            </div>
+          ))}
         </dl>
         {routerTokS.length > 1 && <Sparkline values={routerTokS} label={t('monitor.history.speed')} className="text-sky-500" />}
         {strataTokS.length > 1 && <Sparkline values={strataTokS} label={t('monitor.history.speed')} className="text-orange-500" />}
@@ -87,11 +91,7 @@ export default function MonitorPc() {
           <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
             <Icon aria-hidden className="size-3.5 shrink-0" />{t(`monitor.${key}`)}
           </span>
-          {texto === null ? (
-            <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
-          ) : (
-            <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
-          )}
+          <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
           {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} />}
         </div>
       ))}
