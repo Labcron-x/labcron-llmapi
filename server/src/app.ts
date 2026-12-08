@@ -37,6 +37,7 @@ import { geminiRouter } from './routes/gemini.js';
 import { ollamaRouter } from './routes/ollama.js';
 import { urlTokenRouter } from './routes/url-tokens.js';
 import { skillsRouter } from './routes/skills.js';
+import { sincronizarEccAlArrancar } from './services/skills.js';
 import { reaRouter } from './routes/rea.js';
 import { localRouter } from './routes/local.js';
 import { arrancarMotorLocal } from './services/motor-local.js';
@@ -477,5 +478,6 @@ export function createApp(config?: Config) {
   }
 
   arrancarMotorLocal();
+  sincronizarEccAlArrancar();
   return app;
 }

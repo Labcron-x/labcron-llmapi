@@ -477,6 +477,20 @@ export async function toggleSkill(tipo: SkillType, nombre: string, activa: boole
   return item;
 }
 
+// Trae (clone) o actualiza (pull) las skills del Lab sola: al arrancar Labcron y luego una vez al día, en segundo
+// plano. Un fallo (sin internet, sin git) solo se anota: el panel sigue con lo que ya hay.
+const CADA_DIA_MS = 24 * 60 * 60_000;
+let sincronizacion: ReturnType<typeof setInterval> | undefined;
+export function sincronizarEccAlArrancar(): void {
+  if (sincronizacion || process.env.VITEST || process.env.NODE_ENV === 'test') return;
+  const sincronizar = () => {
+    syncEcc().catch(error => console.warn(`[skills] No se pudo traer/actualizar el Lab: ${error instanceof Error ? error.message : String(error)}`));
+  };
+  setImmediate(sincronizar);
+  sincronizacion = setInterval(sincronizar, CADA_DIA_MS);
+  sincronizacion.unref();
+}
+
 export async function syncEcc(): Promise<{ instalado: boolean; commit?: string }> {
   const dir = eccDir();
   const parent = path.dirname(dir);

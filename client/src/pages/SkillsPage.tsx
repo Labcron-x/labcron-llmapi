@@ -101,6 +101,8 @@ export default function SkillsPage() {
   const { data, isLoading } = useQuery<SkillsResponse>({
     queryKey: ['skills'],
     queryFn: () => apiFetch('/api/skills'),
+    // El Lab se trae solo al arrancar Labcron: mientras no esté, revisar cada 5 s para mostrarlo apenas llegue.
+    refetchInterval: (query) => (query.state.data && !query.state.data.ecc.instalado ? 5000 : false),
   })
 
   const toggle = useMutation({
@@ -176,6 +178,9 @@ export default function SkillsPage() {
           <p className="text-sm text-muted-foreground">
             Activas: <span className="font-medium text-foreground">{activas}</span> · ~{totalTokens} tokens por sesión
             {data?.ecc.commit ? <span className="ml-2 text-xs">Lab {data.ecc.commit}</span> : null}
+            {data && !data.ecc.instalado ? (
+              <span className="ml-2 text-xs"><Loader2 className="mr-1 inline size-3 animate-spin" />Trayendo las skills del Lab…</span>
+            ) : null}
           </p>
           <p className="text-xs text-muted-foreground">Los cambios se aplican al abrir una nueva sesión de Claude Code.</p>
         </div>
