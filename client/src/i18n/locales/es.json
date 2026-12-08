@@ -133,7 +133,7 @@
       "loading": "Cargando el modelo en memoria… puede tardar unos minutos.",
       "downloadHint": "La primera vez descarga unos {gb} GB y puede tardar; después solo enciende.",
       "copyModelId": "Copiar id del modelo",
-      "useInRouter": "Usar en el router",
+      "useInRouter": "Usar en el Labcron LLM Router",
       "useInRouterHint": "Activado: el router usa Strata dentro de la estrategia activa. Desactivado: Strata queda solo para el orquestador.",
       "viewDetails": "Ver detalles",
       "retry": "Reintentar",
