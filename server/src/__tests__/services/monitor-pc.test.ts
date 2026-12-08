@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const fakes = vi.hoisted(() => ({ execFile: vi.fn(), monitor: vi.fn(), filas: [] as unknown[] }));
-vi.mock('../../db/index.js', () => ({ getDb: () => ({ prepare: () => ({ all: () => fakes.filas }) }) }));
+const fakes = vi.hoisted(() => ({ execFile: vi.fn(), monitor: vi.fn(), db: { prepare: vi.fn() } }));
+vi.mock('../../db/index.js', () => ({ getDb: () => fakes.db }));
 vi.mock('node:child_process', () => ({ execFile: fakes.execFile }));
 vi.mock('../../services/motor-strata.js', () => ({ leerMonitorStrata: fakes.monitor }));
 
@@ -17,6 +17,7 @@ const strata = (ids: string[]) => ({
 beforeEach(() => {
   fakes.execFile.mockImplementation((_cmd: string, _args: string[], _opts: unknown, cb: (e: Error | null, r?: { stdout: string; stderr: string }) => void) =>
     cb(null, { stdout: 'NVIDIA GeForce RTX 2060, 5, 5530, 6144, 48, 5.53, 170.00\n', stderr: '' }));
+  fakes.db.prepare.mockReset();
 });
 
 describe('monitor de la PC', () => {
@@ -46,17 +47,39 @@ describe('monitor de la PC', () => {
     expect(off.peticiones.map(p => p.id)).toEqual(['c', 'a', 'b']);
   });
 
-  it('mide la velocidad del router sin la espera al primer token, y sin tráfico reciente la deja vacía', async () => {
-    const { velocidadRouter } = await import('../../services/monitor-pc.js');
-    fakes.filas = [
-      { salida: 100, total: 3000, primero: 1000, reciente: 1 },
-      { salida: 60, total: 2000, primero: null, reciente: 1 },
-      { salida: 10, total: 1000, primero: null, reciente: 0 },
-    ];
-    expect(velocidadRouter()).toEqual({ tokS: 40, historial: [10, 30, 50] });
-    fakes.filas = [{ salida: 10, total: 1000, primero: null, reciente: 0 }];
-    expect(velocidadRouter().tokS).toBeNull();
-    fakes.filas = [];
+  it('mide la actividad del router en el tiempo: sin muestra la primera vez, tokens/s después y 0 sin peticiones', async () => {
+    fakes.monitor.mockResolvedValue({ encendido: false });
+    const filas = { total: 0, ultimo: 100 };
+    const consultas: number[] = [];
+    fakes.db.prepare.mockImplementation(() => ({
+      get: (desde: number) => { consultas.push(desde); return { ...filas }; },
+      all: () => [],
+    }));
+    const reloj = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
+
+    const m1 = await leerMonitorPc();
+    expect(m1.router.tokS).toBeNull();
+    expect(m1.historial.routerTokS).toEqual([]);
+
+    // 3 s después llegaron 150 tokens nuevos (ids 101-103): 50 t/s.
+    reloj.mockReturnValue(1_003_000);
+    Object.assign(filas, { total: 150, ultimo: 103 });
+    const m2 = await leerMonitorPc();
+    expect(consultas.at(-1)).toBe(100);
+    expect(m2.router.tokS).toBe(50);
+
+    // Sin peticiones nuevas: 0.
+    reloj.mockReturnValue(1_006_000);
+    Object.assign(filas, { total: 0, ultimo: 103 });
+    const m3 = await leerMonitorPc();
+    expect(consultas.at(-1)).toBe(103);
+    expect(m3.router.tokS).toBe(0);
+    expect(m3.historial.routerTokS).toEqual([50, 0]);
+    // Strata apagado: su línea sigue en 0.
+    expect(m3.historial.tokS.length).toBeGreaterThanOrEqual(3);
+    expect(m3.historial.tokS.every(v => v === 0)).toBe(true);
+    reloj.mockRestore();
   });
 
   it('sin nvidia-smi deja la GPU vacía', async () => {
