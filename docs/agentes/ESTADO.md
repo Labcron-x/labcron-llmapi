@@ -102,6 +102,7 @@
 | T81 | Strata: razonamiento por defecto (Apagado/Bajo/Alto, por defecto Bajo) que el router agrega a peticiones sin nivel propio; select en la tarjeta | codex | @high | Integrada (cb1960de). 13 min |
 | T82 | Menú: "Entorno de pruebas" → "Pruebas" (nav.playground en es.json) | opencode | big-pickle | Integrada (c4883f30), sin subir |
 | T83 | Presupuesto: línea «Usas X de ~Y posibles» (catalogBudget) | agy (sin permisos) → opencode | big-pickle | NO integrada: el catálogo local suma ~1.32B (438 modelos, 46 proveedores), menor que el presupuesto con varias keys; la línea no aparecería. Rama agente/T83 conservada |
+| T84 | README sin FreeLLMAPI, cifras reales, keys de equipo, solo es+en | opencode | big-pickle | Hecha. Publicada (PR #3, 263117d6) + About actualizado |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
