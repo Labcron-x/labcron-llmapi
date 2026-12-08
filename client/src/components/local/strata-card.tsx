@@ -292,7 +292,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
   if (strata.isLoading) {
     return (
       <Card>
-        <CardHeader><CardTitle role="heading" aria-level={2}>Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+        <CardHeader><CardTitle role="heading" aria-level={2}>Motor Local Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">{t('localModels.loading')}</p>
         </CardContent>
@@ -303,7 +303,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
   if (!data || !data.soportado) {
     return (
       <Card>
-        <CardHeader><CardTitle role="heading" aria-level={2}>Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+        <CardHeader><CardTitle role="heading" aria-level={2}>Motor Local Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">{t('localModels.strata.unsupported')}</p>
         </CardContent>
@@ -313,7 +313,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
 
   return (
     <Card>
-      <CardHeader><CardTitle role="heading" aria-level={2}>Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+      <CardHeader><CardTitle role="heading" aria-level={2}>Motor Local Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">{t('localModels.strata.description')}</p>
 
