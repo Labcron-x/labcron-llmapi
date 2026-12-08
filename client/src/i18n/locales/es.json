@@ -318,7 +318,7 @@
   "nav": {
     "modelConfig": "Perfiles de modelos",
     "models": "Modelos",
-    "playground": "Entorno de pruebas",
+    "playground": "Pruebas",
     "keys": "API Keys",
     "localModels": "Modelos locales",
     "monitor": "Monitor",
