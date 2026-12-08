@@ -41,18 +41,16 @@ function TarjetaRouter({ instalacion }: { instalacion?: Instalacion }) {
   const ofrecerAsistente = !setupCompleted() || keys?.ok === false
   return (
     <section aria-labelledby="inicio-router" className="space-y-2 rounded-3xl border bg-card p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="inicio-router" className="text-lg font-semibold">{t('inicio.router.title')}</h2>
-        {ofrecerAsistente && (
-          <Button size="sm" className="border-transparent bg-[#d90bfe] text-white hover:bg-[#b809d8]" onClick={() => navigate('/models?asistente=1')}>
-            <Settings className="size-4" />{t('inicio.router.setup')}
-          </Button>
-        )}
-      </div>
+      <h2 id="inicio-router" className="text-lg font-semibold">{t('inicio.router.title')}</h2>
       <p className="flex items-center gap-2 text-sm">
         <Check className="size-4 text-emerald-600" aria-hidden />
         {t('inicio.router.running', { origin: window.location.origin })}
       </p>
+      {ofrecerAsistente && (
+        <Button size="sm" className="border-transparent bg-[#d90bfe] text-white hover:bg-[#b809d8]" onClick={() => navigate('/models?asistente=1')}>
+          <Settings className="size-4" />{t('inicio.router.setup')}
+        </Button>
+      )}
       {keys && (
         <p className="text-sm text-muted-foreground">
           {t('inicio.router.keys', { count: keys.detalle ?? '0' })}{' '}
@@ -278,8 +276,8 @@ export default function InicioPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} />
-      <TarjetaRouter instalacion={instalacion.data} />
       <InicioActualizaciones />
+      <TarjetaRouter instalacion={instalacion.data} />
       <div className="grid gap-6 lg:grid-cols-3">
         <TarjetaAgentes />
         <ListaConversaciones />
