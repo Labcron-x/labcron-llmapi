@@ -108,7 +108,7 @@ export function ListaConversaciones() {
         </Button>
       </div>
 
-      <div className="relative mt-4 min-h-48 flex-1">
+      <div className="relative mt-4 min-h-60 flex-1">
         <div className="max-h-96 space-y-2 overflow-y-auto pr-1 lg:absolute lg:inset-0 lg:max-h-none">
         {cargando && <div className="text-sm text-muted-foreground"><Loader2 className="mr-1 inline size-4 animate-spin" /> Buscando tus conversaciones…</div>}
         {!cargando && !sesiones.length && (
@@ -118,7 +118,7 @@ export function ListaConversaciones() {
         )}
         {visibles.map(s => (
           <div key={`${s.proveedor}-${s.sessionId}`} className="rounded-xl border p-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+            <div className="flex flex-col gap-2">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{s.proveedor === 'claude' ? 'Claude' : 'Codex'}</span>
