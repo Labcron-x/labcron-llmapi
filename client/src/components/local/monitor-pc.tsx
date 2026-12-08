@@ -72,7 +72,7 @@ export default function MonitorPc() {
           {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} />}
         </div>
       ))}
-      <button type="button" onClick={() => setAbierto(true)} className={`${tarjeta} transition-colors hover:bg-muted`}>
+      <button type="button" onClick={() => setAbierto(true)} className={`${tarjeta} cursor-pointer transition-colors hover:bg-muted`}>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           <ListChecks aria-hidden className="size-4 shrink-0" />{t('monitor.recent')}
         </span>
