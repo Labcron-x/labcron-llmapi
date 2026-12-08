@@ -1,21 +1,17 @@
 import { useState } from 'react'
 import { useIsFetching, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Loader2, Play, RefreshCw, TerminalSquare, Zap } from 'lucide-react'
+import { Loader2, RefreshCw, TerminalSquare, Zap } from 'lucide-react'
 import { API_BASE, apiFetch, getToken } from '@/lib/api'
 import { useI18n } from '@/i18n'
-import { copyText } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { PageHeader } from '@/components/page-header'
 import { PrioridadAgentes } from '@/components/orquestador/prioridad-agentes'
+import { CopiarBoton, type Perfil, type RespuestaSesiones } from '@/components/orquestador/lista-conversaciones'
+import { PERFIL_ORQUESTADOR } from '@/components/orquestador/perfil-orquestador'
 
 type Proveedor = 'claude' | 'codex'
-type Comandos = { bash?: string; powershell?: string; orquestador: string }
-type Sesion = { sessionId: string; cwd: string; updatedAt: string; title: string; mensajes: number; comandos: Comandos }
-type SesionProveedor = Sesion & { proveedor: Proveedor }
-type RespuestaSesiones = { sessions?: Sesion[]; puedeAbrir?: boolean; perfilLabcron?: boolean }
-type Perfil = { id: number; name: string; is_active?: boolean | number }
 type FilaPerfil = { model_db_id: number; priority: number; enabled: boolean; platform: string; model_id: string }
 type Ventana = { usado: number; renueva?: string }
 type Medidor = {
@@ -29,7 +25,6 @@ type Modo = Proveedor | 'labcron' | 'codex-api'
 type PerfilOrquestador = { perfilId: number | null }
 
 const COMANDO_CODEX = 'codex --profile labcron -m auto:codex-primero --sandbox workspace-write --ask-for-approval on-request'
-const PERFIL_ORQUESTADOR = ['labcron', 'orquestador-perfil']
 const rutaPerfil = (proveedor: Proveedor) => `/api/labcron/orquestador-perfil/${proveedor}`
 
 function usePerfilOrquestador(proveedor: Proveedor) {
@@ -251,27 +246,6 @@ function IniciarOrquestador() {
         <p id="orquestador-codex-key" className="text-sm text-muted-foreground">{t('orquestador.apiKeyMissing')}</p>
       )}
     </section>
-  )
-}
-
-function hace(iso: string): string {
-  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
-  if (min < 1) return 'ahora'
-  if (min < 60) return `hace ${min} min`
-  const h = Math.round(min / 60)
-  if (h < 24) return `hace ${h} h`
-  return `hace ${Math.round(h / 24)} d`
-}
-
-function CopiarBoton({ texto, etiqueta }: { texto: string; etiqueta: string }) {
-  const [ok, setOk] = useState(false)
-  return (
-    <Button size="sm" variant="outline" onClick={() => void copyText(texto).then(r => {
-      if (!r) { toast.error('No se pudo copiar'); return }
-      setOk(true); toast.success(`${etiqueta} copiado`); setTimeout(() => setOk(false), 1500)
-    })}>
-      {ok ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {etiqueta}
-    </Button>
   )
 }
 
@@ -511,117 +485,6 @@ function ModoAutomatico({ proveedor }: { proveedor: Proveedor }) {
   )
 }
 
-function ListaConversaciones() {
-  const [filtro, setFiltro] = useState<'todas' | 'claude' | 'codex'>('todas')
-  const guardandoPerfil = useIsMutating({ mutationKey: PERFIL_ORQUESTADOR }) > 0
-  const claude = useQuery<RespuestaSesiones>({
-    queryKey: ['labcron', 'claude-sessions'],
-    queryFn: () => apiFetch('/api/labcron/claude-sessions'),
-  })
-  const codex = useQuery<RespuestaSesiones>({
-    queryKey: ['labcron', 'codex-sessions'],
-    queryFn: () => apiFetch('/api/labcron/codex-sessions'),
-  })
-  const { data: perfiles } = useQuery<Perfil[]>({ queryKey: ['profiles'], queryFn: () => apiFetch('/api/profiles') })
-  const hayCadenaCodex = (Array.isArray(perfiles) ? perfiles : []).some(p => p.name === 'codex-primero')
-
-  const abrir = useMutation({
-    mutationFn: (s: SesionProveedor) => apiFetch<{ cwd: string }>(
-      s.proveedor === 'codex' ? '/api/labcron/codex-continue' : '/api/labcron/claude-continue',
-      { method: 'POST', body: JSON.stringify(s.proveedor === 'codex' && hayCadenaCodex
-        ? { sessionId: s.sessionId, cadena: true }
-        : { sessionId: s.sessionId }) },
-    ),
-    onSuccess: r => toast.success(`Se abrió una terminal en ${r.cwd} con la conversación y los modelos de Labcron`),
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : String(e)),
-  })
-
-  const sesiones: SesionProveedor[] = [
-    ...(claude.data?.sessions ?? []).map(s => ({ ...s, proveedor: 'claude' as const })),
-    ...(codex.data?.sessions ?? []).map(s => ({ ...s, proveedor: 'codex' as const })),
-  ].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-  const conteos = {
-    todas: sesiones.length,
-    claude: sesiones.filter(s => s.proveedor === 'claude').length,
-    codex: sesiones.filter(s => s.proveedor === 'codex').length,
-  }
-  const visibles = filtro === 'todas' ? sesiones : sesiones.filter(s => s.proveedor === filtro)
-  const cargando = claude.isLoading || codex.isLoading
-
-  return (
-    <section className="rounded-3xl border bg-card p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Tus conversaciones</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Retoma la conversación que estabas usando con los modelos gratis del router.</p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          key="todas"
-          variant={filtro === 'todas' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setFiltro('todas')}
-        >
-          {`Todas (${conteos.todas})`}
-        </Button>
-        <Button
-          key="claude"
-          variant={filtro === 'claude' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setFiltro('claude')}
-        >
-          {`Claude (${conteos.claude})`}
-        </Button>
-        <Button
-          key="codex"
-          variant={filtro === 'codex' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setFiltro('codex')}
-        >
-          {`Codex (${conteos.codex})`}
-        </Button>
-      </div>
-
-      <div className="mt-4 space-y-2">
-        {cargando && <div className="text-sm text-muted-foreground"><Loader2 className="mr-1 inline size-4 animate-spin" /> Buscando tus conversaciones…</div>}
-        {!cargando && !sesiones.length && (
-          <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-            No encontré conversaciones de Claude Code ni de Codex en esta computadora.
-          </div>
-        )}
-        {visibles.map(s => (
-          <div key={`${s.proveedor}-${s.sessionId}`} className="rounded-xl border p-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{s.proveedor === 'claude' ? 'Claude' : 'Codex'}</span>
-                  <div className="line-clamp-2 text-sm font-medium" title={s.title}>{s.title}</div>
-                </div>
-                <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={s.cwd}>
-                  {s.cwd} · {s.mensajes} mensaje{s.mensajes === 1 ? '' : 's'} · {hace(s.updatedAt)}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {(s.proveedor === 'claude' ? claude.data?.puedeAbrir : codex.data?.puedeAbrir) && (
-                  <Button size="sm" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate(s)}>
-                    {abrir.isPending && abrir.variables?.sessionId === s.sessionId && abrir.variables?.proveedor === s.proveedor
-                      ? <Loader2 className="size-3.5 animate-spin" />
-                      : <Play className="size-3.5" />}
-                    Seguir con Labcron
-                  </Button>
-                )}
-                <CopiarBoton texto={s.comandos.orquestador} etiqueta="Comando" />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
 export default function OrquestadorPage() {
   return (
     <div>
@@ -638,7 +501,6 @@ export default function OrquestadorPage() {
           <TarjetaClaude />
           <TarjetaCodex />
         </div>
-        <ListaConversaciones />
         <p className="text-xs text-muted-foreground">
           Los modelos gratis piensan peor que Claude: sirven para terminar lo que estabas haciendo, no para empezar algo complejo.
           Para mejores resultados, deja la estrategia en Equilibrado o Fiable en Modelos.
