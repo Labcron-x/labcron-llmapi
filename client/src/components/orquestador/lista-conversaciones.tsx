@@ -74,12 +74,7 @@ export function ListaConversaciones() {
 
   return (
     <section aria-labelledby="inicio-conversaciones" className="flex flex-col rounded-3xl border bg-card p-6 lg:col-span-2">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="inicio-conversaciones" className="text-lg font-semibold">Tus conversaciones</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Retoma la conversación que estabas usando con los modelos gratis del router.</p>
-        </div>
-      </div>
+      <h2 id="inicio-conversaciones" className="text-lg font-semibold">Tus conversaciones</h2>
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
