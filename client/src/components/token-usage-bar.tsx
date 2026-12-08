@@ -11,7 +11,8 @@ const LEGEND_COLLAPSED_PX = 126
 // provider headers — the provider pool grouping (#1010) made the first thing on
 // the Models page read as "arranged by provider"; pool quota readings live on
 // each model's own page instead.
-export function TokenUsageBar({ data }: { data: TokenUsageData }) {
+// compacto: versión angosta para la tarjeta del Router en Arranque (cifra más chica y leyenda en una columna).
+export function TokenUsageBar({ data, compacto = false }: { data: TokenUsageData; compacto?: boolean }) {
   const { t } = useI18n()
   const { totalBudget, totalUsed, models } = data
   const remaining = Math.max(0, totalBudget - totalUsed)
@@ -40,11 +41,11 @@ export function TokenUsageBar({ data }: { data: TokenUsageData }) {
   }, [rows.length, unpublishedCount])
 
   return (
-    <section className="rounded-3xl border bg-card p-5">
+    <section className={`rounded-3xl border bg-card ${compacto ? 'p-4' : 'p-5'}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
         <h2 className="text-sm font-medium">{t('models.monthlyTokenBudget')}</h2>
         <span className="text-base text-muted-foreground tabular-nums">
-          <span className="text-foreground font-medium whitespace-nowrap leading-none" style={{ fontSize: '40px' }}>{formatTokens(remaining)}</span> {t('models.tokensWord')} {t('models.remaining')}
+          <span className="text-foreground font-medium whitespace-nowrap leading-none" style={{ fontSize: compacto ? '32px' : '40px' }}>{formatTokens(remaining)}</span> {t('models.tokensWord')} {t('models.remaining')}
           <span className="mx-1.5">·</span>
           {remainingPct} {t('models.of')} {formatTokens(totalBudget)}
           {totalUsed > 0 && (
@@ -85,7 +86,7 @@ export function TokenUsageBar({ data }: { data: TokenUsageData }) {
         className="mt-4 overflow-hidden transition-[max-height] duration-300 ease-in-out"
         style={collapsible ? { maxHeight: expanded ? fullHeight : LEGEND_COLLAPSED_PX } : undefined}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-1.5 text-xs tabular-nums">
+        <div className={`grid grid-cols-1 gap-x-5 gap-y-1.5 text-xs tabular-nums ${compacto ? '' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
           {rows.map(m => (
             <div key={m.modelDbId ?? `${m.platform}:${m.modelId ?? m.displayName}`} className="flex items-center gap-2 min-w-0">
               <span

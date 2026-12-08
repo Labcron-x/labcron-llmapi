@@ -15,6 +15,8 @@ import { ListaConversaciones } from '@/components/orquestador/lista-conversacion
 import { setupCompleted } from '@/components/labcron-setup-wizard'
 import StrataCard from '@/components/local/strata-card'
 import MonitorPc from '@/components/local/monitor-pc'
+import { TokenUsageBar } from '@/components/token-usage-bar'
+import type { TokenUsageData } from '@/lib/routing'
 
 type Item = { id: string; ok: boolean; detalle?: string }
 type Instalacion = { items: Item[]; instalador: boolean }
@@ -51,6 +53,12 @@ function TarjetaRouter({ instalacion }: { instalacion?: Instalacion }) {
   const navigate = useNavigate()
   // El asistente paso a paso (en Modelos) se ofrece mientras no se haya terminado o no haya ninguna key de proveedor.
   const ofrecerAsistente = !setupCompleted() || keys?.ok === false
+  // Con el paso a paso terminado, en su lugar va el presupuesto mensual de tokens (el mismo de Modelos).
+  const presupuesto = useQuery({
+    queryKey: ['fallback', 'token-usage'],
+    queryFn: () => apiFetch<TokenUsageData>('/api/fallback/token-usage'),
+    enabled: !ofrecerAsistente,
+  })
   return (
     <section aria-labelledby="inicio-router" className="space-y-2 rounded-3xl border bg-card p-6">
       <h2 id="inicio-router" className="text-lg font-semibold">{t('inicio.router.title')}</h2>
@@ -70,6 +78,9 @@ function TarjetaRouter({ instalacion }: { instalacion?: Instalacion }) {
         </p>
       )}
       {faltaClave && <p className="text-sm text-muted-foreground">{t('inicio.items.claveLabcron.fix')}</p>}
+      {!ofrecerAsistente && presupuesto.data && presupuesto.data.totalBudget > 0 && (
+        <div className="pt-2"><TokenUsageBar data={presupuesto.data} compacto /></div>
+      )}
     </section>
   )
 }

@@ -293,20 +293,24 @@ it('incluye los textos nuevos de Inicio en los 60 idiomas', () => {
 })
 
 it('ofrece el asistente de configuración hasta terminarlo o mientras no haya keys de proveedores', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   let faltan: string[] = []
   mocked.mockImplementation(async (ruta: string) => {
     if (ruta === '/api/labcron/instalacion') return instalacion(faltan, true)
+    if (ruta === '/api/fallback/token-usage') return { totalBudget: 1000, totalUsed: 100, models: [] }
     throw new Error(`inesperado ${ruta}`)
   })
   localStorage.removeItem('labcron.setup.completed')
   await mount()
   expect(boton('Step-by-Step Setup')).toBeTruthy()
+  expect(container.textContent).not.toContain('Monthly token budget')
 
   act(() => root.unmount())
   root = createRoot(container)
   localStorage.setItem('labcron.setup.completed', '1')
   await mount()
   expect(boton('Step-by-Step Setup')).toBeUndefined()
+  expect(container.textContent).toContain('Monthly token budget')
 
   act(() => root.unmount())
   root = createRoot(container)
