@@ -276,8 +276,10 @@ export default function InicioPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} />
-      <InicioActualizaciones />
-      <TarjetaRouter instalacion={instalacion.data} />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <InicioActualizaciones />
+        <TarjetaRouter instalacion={instalacion.data} />
+      </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <TarjetaAgentes />
         <ListaConversaciones />
