@@ -107,7 +107,8 @@ it('redirects to Profiles and saves the visible models in order with a copyable 
     await wait(() => {
       expect(window.location.pathname).toBe('/perfiles-modelos')
       expect(container.querySelector('h1')?.textContent).toBe('Perfiles de modelos')
-      expect(container.querySelector('nav a[href="/perfiles-modelos"]')?.textContent).toBe('Perfiles de modelos')
+      // Oculto del menú: la página solo se abre por su ruta o por los enlaces del asistente y de Fallback.
+      expect(container.querySelector('nav a[href="/perfiles-modelos"]')).toBeNull()
       expect(button('Perfiles')?.getAttribute('aria-selected')).toBe('true')
     })
     fill('form input', 'programador')

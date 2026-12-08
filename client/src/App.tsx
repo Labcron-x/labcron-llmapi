@@ -87,7 +87,7 @@ const navItems = [
   { to: '/keys', labelKey: 'nav.keys' },
   { to: '/locales', labelKey: 'nav.localModels' },
   { to: '/monitor', labelKey: 'nav.monitor' },
-  { to: '/perfiles-modelos', labelKey: 'nav.modelConfig' },
+  // Perfiles de modelos oculto del menú; la página sigue en /perfiles-modelos.
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/agents', labelKey: 'nav.agents' },
   // Labcron: sección propia (texto en español, sin clave de i18n).
