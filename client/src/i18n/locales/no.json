@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Oppsettsveiviser"
+      "setup": "Oppsett trinn for trinn"
     },
     "agents": {
       "title": "Open an agent",

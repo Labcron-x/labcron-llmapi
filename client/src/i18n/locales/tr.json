@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Kurulum yardımcısı"
+      "setup": "Adım Adım Kurulum"
     },
     "agents": {
       "title": "Open an agent",

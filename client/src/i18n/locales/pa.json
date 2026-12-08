@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "ਸੈੱਟਅੱਪ ਸਹਾਇਕ"
+      "setup": "ਕਦਮ-ਦਰ-ਕਦਮ ਸੈੱਟਅੱਪ"
     },
     "agents": {
       "title": "Open an agent",

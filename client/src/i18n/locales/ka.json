@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "დაყენების ასისტენტი"
+      "setup": "ეტაპობრივი დაყენება"
     },
     "agents": {
       "title": "Open an agent",

@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "ಸೆಟಪ್ ಸಹಾಯಕ"
+      "setup": "ಹಂತ ಹಂತದ ಸೆಟಪ್"
     },
     "agents": {
       "title": "Open an agent",

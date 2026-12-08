@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Trợ lý thiết lập"
+      "setup": "Thiết lập từng bước"
     },
     "agents": {
       "title": "Open an agent",

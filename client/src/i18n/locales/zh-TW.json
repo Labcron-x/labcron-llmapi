@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "設定精靈"
+      "setup": "逐步設定"
     },
     "agents": {
       "title": "Open an agent",

@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "설정 도우미"
+      "setup": "단계별 설정"
     },
     "agents": {
       "title": "Open an agent",

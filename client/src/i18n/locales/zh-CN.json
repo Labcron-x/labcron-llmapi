@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "设置向导"
+      "setup": "分步设置"
     },
     "agents": {
       "title": "Open an agent",

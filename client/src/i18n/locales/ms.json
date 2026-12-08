@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Pembantu persediaan"
+      "setup": "Persediaan Langkah demi Langkah"
     },
     "agents": {
       "title": "Open an agent",

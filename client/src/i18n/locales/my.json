@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "စနစ်ထည့်သွင်းမှု အကူ"
+      "setup": "အဆင့်ဆင့် စနစ်ထည့်သွင်းမှု"
     },
     "agents": {
       "title": "Open an agent",

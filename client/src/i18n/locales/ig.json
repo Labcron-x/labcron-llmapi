@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Onye enyemaka nhazi"
+      "setup": "Nhazi nzọụkwụ n'nzọụkwụ"
     },
     "agents": {
       "title": "Open an agent",

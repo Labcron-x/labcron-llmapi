@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Msaidizi wa usanidi"
+      "setup": "Usanidi hatua kwa hatua"
     },
     "agents": {
       "title": "Open an agent",

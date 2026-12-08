@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Čarobnjak za postavljanje"
+      "setup": "Postavljanje korak po korak"
     },
     "agents": {
       "title": "Open an agent",

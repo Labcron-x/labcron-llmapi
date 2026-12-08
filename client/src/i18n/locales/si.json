@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "සැකසුම් සහායක"
+      "setup": "පියවරෙන් පියවර සැකසුම"
     },
     "agents": {
       "title": "Open an agent",

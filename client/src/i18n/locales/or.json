@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "ସେଟଅପ୍ ସହାୟକ"
+      "setup": "ପଦକ୍ଷେପ ଅନୁସାରେ ସେଟଅପ୍"
     },
     "agents": {
       "title": "Open an agent",

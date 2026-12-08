@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "அமைவு உதவியாளர்"
+      "setup": "படிப்படியான அமைவு"
     },
     "agents": {
       "title": "Open an agent",

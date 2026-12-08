@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "సెటప్ సహాయకుడు"
+      "setup": "దశలవారీ సెటప్"
     },
     "agents": {
       "title": "Open an agent",

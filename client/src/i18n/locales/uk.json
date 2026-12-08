@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Майстер налаштування"
+      "setup": "Покрокове налаштування"
     },
     "agents": {
       "title": "Open an agent",

@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Ohjattu asennus"
+      "setup": "Asennus vaihe vaiheelta"
     },
     "agents": {
       "title": "Open an agent",

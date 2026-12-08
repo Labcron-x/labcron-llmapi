@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "دستیار راه‌اندازی"
+      "setup": "راه‌اندازی گام‌به‌گام"
     },
     "agents": {
       "title": "Open an agent",

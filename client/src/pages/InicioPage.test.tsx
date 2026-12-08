@@ -298,18 +298,18 @@ it('ofrece el asistente de configuración hasta terminarlo o mientras no haya ke
   })
   localStorage.removeItem('labcron.setup.completed')
   await mount()
-  expect(boton('Setup assistant')).toBeTruthy()
+  expect(boton('Step-by-Step Setup')).toBeTruthy()
 
   act(() => root.unmount())
   root = createRoot(container)
   localStorage.setItem('labcron.setup.completed', '1')
   await mount()
-  expect(boton('Setup assistant')).toBeUndefined()
+  expect(boton('Step-by-Step Setup')).toBeUndefined()
 
   act(() => root.unmount())
   root = createRoot(container)
   faltan = ['keys-proveedores']
   await mount()
-  expect(boton('Setup assistant')).toBeTruthy()
+  expect(boton('Step-by-Step Setup')).toBeTruthy()
   localStorage.removeItem('labcron.setup.completed')
 })

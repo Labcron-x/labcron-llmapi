@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "سیٹ اپ معاون"
+      "setup": "مرحلہ وار سیٹ اپ"
     },
     "agents": {
       "title": "Open an agent",

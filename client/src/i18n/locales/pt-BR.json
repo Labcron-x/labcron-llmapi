@@ -1777,7 +1777,7 @@
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
       "manageKeys": "See keys",
-      "setup": "Assistente de configuração"
+      "setup": "Configuração Passo a Passo"
     },
     "agents": {
       "title": "Open an agent",
