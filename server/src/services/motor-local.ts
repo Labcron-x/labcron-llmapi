@@ -693,7 +693,6 @@ export function arrancarMotorLocal() {
   if (!process.listeners('exit').includes(cerrarMotorLocal)) process.once('exit', cerrarMotorLocal);
   setImmediate(() => {
     void enCiclo(async () => {
-      if (getSetting('strata_auto_arranque') === '1') return;
       if (getAjustesLocal().autoArranque && motorInstalado()?.binario) await encender();
     }).catch(error => registrarError(error));
   });

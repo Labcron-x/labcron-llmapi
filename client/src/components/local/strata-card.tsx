@@ -56,7 +56,7 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
   })
   const setSettings = useMutation({
     ...mutationOptions,
-    mutationFn: (payload: { autoArranque?: boolean; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }) =>
+    mutationFn: (payload: { enRouter?: boolean; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }) =>
       apiFetch('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify(payload) }),
   })
 
@@ -349,13 +349,14 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
 
         <div className="flex items-center gap-3">
           <Switch
-            checked={data.ajustes.autoArranque}
+            checked={data.ajustes.enRouter}
             disabled={!canManage || setSettings.isPending}
-            onCheckedChange={(autoArranque) => setSettings.mutate({ autoArranque })}
-            aria-label={t('localModels.strata.autoStart')}
+            onCheckedChange={(enRouter) => setSettings.mutate({ enRouter })}
+            aria-label={t('localModels.strata.useInRouter')}
           />
-          <span className="text-sm">{t('localModels.strata.autoStart')}</span>
+          <span className="text-sm">{t('localModels.strata.useInRouter')}</span>
         </div>
+        <p className="text-xs text-muted-foreground">{t('localModels.strata.useInRouterHint')}</p>
 
         {renderDetails()}
       </CardContent>

@@ -77,7 +77,7 @@ localRouter.post('/strata/encender', async (_req, res) => {
 localRouter.post('/strata/apagar', async (_req, res) => { await apagarStrata(); res.json(await getEstadoStrata()); });
 localRouter.put('/strata/ajustes', async (req, res) => {
   const entrada = z.object({
-    autoArranque: z.boolean().optional(),
+    enRouter: z.boolean().optional(),
     puerto: z.number().int().min(1024).max(65535).optional(),
     paquete: z.enum(['compact', 'balanced', 'ultra']).optional(),
     carpeta: z.string().max(240).regex(/^[A-Za-z]:\\/).refine(ruta => !ruta.split(/[\\/]/).includes('..')).nullable().optional(),

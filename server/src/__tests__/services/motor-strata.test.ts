@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decrypt } from '../../lib/crypto.js';
 import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
 import {
-  apagarStrata, arrancarStrata, actualizarAjustesStrata, encenderStrata,
+  apagarStrata, actualizarAjustesStrata, encenderStrata,
   evaluarPaquetes, getEstadoStrata, instalarStrata, leerMonitorStrata, reiniciarCachesStrata,
 } from '../../services/motor-strata.js';
 
@@ -298,11 +298,17 @@ describe('motor Strata', () => {
     expect(fakes.spawn.mock.calls.some(call => call[1]?.includes('--stop'))).toBe(true);
   });
 
-  it('autoarranca y rechaza cambiar paquete con Strata encendido', async () => {
-    installTree(home); setSetting('strata_auto_arranque', '1');
+  it('sin «Usar en el router» deja el modelo fuera del router y lo suma o quita al momento', async () => {
+    installTree(home); setSetting('strata_en_router', '0');
     fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
-    await arrancarStrata(); await settleTask();
-    expect(fakes.spawn.mock.calls.some(call => call[1]?.includes('--family'))).toBe(true);
+    await encenderStrata(); await settleTask();
+    const enabled = () => (getDb().prepare("SELECT enabled FROM models WHERE platform = 'custom' AND model_id = 'strata/Qwen4-35B-A3B:compact'").get() as { enabled: number }).enabled;
+    expect((await getEstadoStrata()).ajustes.enRouter).toBe(false);
+    expect(enabled()).toBe(0);
+    expect((await actualizarAjustesStrata({ enRouter: true })).ajustes.enRouter).toBe(true);
+    expect(enabled()).toBe(1);
+    await actualizarAjustesStrata({ enRouter: false });
+    expect(enabled()).toBe(0);
     await expect(actualizarAjustesStrata({ paquete: 'balanced' })).rejects.toThrow('Apaga Strata');
   });
 

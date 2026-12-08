@@ -30,7 +30,7 @@ function strata(overrides: Partial<EstadoStrata> = {}): EstadoStrata {
     servidor: { estado: 'apagado', puerto: 3011, error: null },
     modelo: { id: null, paquete: 'balanced', descargado: true },
     paquetes,
-    ajustes: { autoArranque: false, puerto: 3011, paquete: 'balanced', razonamiento: 'low' },
+    ajustes: { enRouter: false, puerto: 3011, paquete: 'balanced', razonamiento: 'low' },
     hardware: { ramGb: 16, vramGb: 8, recomendado: 'balanced' },
     conflictoMotorLocal: false,
     almacenamiento: {
@@ -233,14 +233,14 @@ it('locks the package selector while Strata is starting or on', async () => {
   for (const name of ['Compact', 'Balanced', 'Ultra']) expect(radio(name).disabled).toBe(true)
 })
 
-it('sends PUT for the auto-start switch', async () => {
+it('sends PUT for the use-in-router switch', async () => {
   mocked.mockClear()
   await mount(strata())
   const switchEl = container.querySelector('[role="switch"]') as HTMLElement
   await click(switchEl)
   expect(mocked).toHaveBeenCalledWith('/api/local/strata/ajustes', {
     method: 'PUT',
-    body: JSON.stringify({ autoArranque: true }),
+    body: JSON.stringify({ enRouter: true }),
   })
 })
 
