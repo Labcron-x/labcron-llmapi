@@ -312,6 +312,8 @@ export default function LocalModelsPage() {
             </CardContent>
           </Card>
 
+          <StrataCard puedeGestionar={canManage} />
+
           <Card>
             <CardHeader><CardTitle role="heading" aria-level={2}>{t('localModels.engine')}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -426,8 +428,6 @@ export default function LocalModelsPage() {
               </ul>
             </CardContent>
           </Card>
-
-          <StrataCard puedeGestionar={canManage} />
 
           <Card>
             <CardHeader>
