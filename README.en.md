@@ -2,7 +2,7 @@
 
 # Labcron LLM
 
-**Over 1 billion free tokens per month · 46 providers · 438 models**
+**Over 1 billion free tokens per month (and it grows with your team's keys) · 46 providers · 438 models**
 **All behind a single OpenAI-compatible `/v1` endpoint, plus any custom compatible endpoint.**
 
 A local router that pools the free tiers of dozens of AI providers, stores your keys encrypted, picks the best
@@ -161,6 +161,8 @@ Each key adds its quota to the pool. To get started:
 | Cloudflare, Cohere, Z.ai, HuggingFace... | from the Keys form | see the catalog |
 
 Use *Test* to check each key. The full list, with each model's limits, is on the dashboard **Models** page.
+
+> 👥 **Working as a team?** Each person can add their own key for the same provider: the panel adds up the quota of all of them and spreads requests across them. More people, more tokens for everyone. Use only keys from each member's own account: providers don't allow several free accounts for the same person.
 
 **Step 3. Order the fallback chain** (optional). On **Fallback Chain**, drag models into the order you prefer.
 `auto` follows that order; the `auto:*` strategies ignore it and rank by score.
