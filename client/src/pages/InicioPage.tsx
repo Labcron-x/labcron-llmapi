@@ -269,7 +269,7 @@ export default function InicioPage() {
       <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} />
       <TarjetaRouter instalacion={instalacion.data} />
       <InicioActualizaciones />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
         <TarjetaAgentes />
         <ListaConversaciones />
       </div>

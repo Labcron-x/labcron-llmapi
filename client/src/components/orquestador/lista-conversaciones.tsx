@@ -9,7 +9,7 @@ import { PERFIL_ORQUESTADOR } from '@/components/orquestador/perfil-orquestador'
 
 type Proveedor = 'claude' | 'codex'
 type Comandos = { bash?: string; powershell?: string; orquestador: string }
-type Sesion = { sessionId: string; cwd: string; updatedAt: string; title: string; mensajes: number; comandos: Comandos }
+type Sesion = { sessionId: string; cwd: string; updatedAt: string; title: string; mensajes: number; ultimo?: string; comandos: Comandos }
 type SesionProveedor = Sesion & { proveedor: Proveedor }
 export type RespuestaSesiones = { sessions?: Sesion[]; puedeAbrir?: boolean; perfilLabcron?: boolean }
 export type Perfil = { id: number; name: string; is_active?: boolean | number }
@@ -73,7 +73,7 @@ export function ListaConversaciones() {
   const cargando = claude.isLoading || codex.isLoading
 
   return (
-    <section aria-labelledby="inicio-conversaciones" className="flex flex-col rounded-3xl border bg-card p-6">
+    <section aria-labelledby="inicio-conversaciones" className="flex flex-col rounded-3xl border bg-card p-6 lg:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="inicio-conversaciones" className="text-lg font-semibold">Tus conversaciones</h2>
@@ -118,12 +118,15 @@ export function ListaConversaciones() {
         )}
         {visibles.map(s => (
           <div key={`${s.proveedor}-${s.sessionId}`} className="rounded-xl border p-3">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between md:gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{s.proveedor === 'claude' ? 'Claude' : 'Codex'}</span>
                   <div className="line-clamp-2 text-sm font-medium" title={s.title}>{s.title}</div>
                 </div>
+                {s.ultimo && (
+                  <div className="mt-1 truncate text-xs text-muted-foreground" title={s.ultimo}>Último: {s.ultimo}</div>
+                )}
                 <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={s.cwd}>
                   {s.cwd} · {s.mensajes} mensaje{s.mensajes === 1 ? '' : 's'} · {hace(s.updatedAt)}
                 </div>

@@ -38,6 +38,9 @@ beforeAll(() => {
     linea({ type: 'session_meta', payload: { id: EXEC, cwd: CWD, source: 'exec' } })
     + linea({ type: 'event_msg', payload: { type: 'user_message', message: 'no debe aparecer' } }))
   fs.writeFileSync(config, 'model = "gpt-5"\n[profiles.labcron]\nmodel = "gpt-5"\n')
+  // Nombre que Codex le pone a la conversación; el último gana.
+  fs.writeFileSync(path.join(dir, 'session_index.jsonl'),
+    linea({ id: S2, thread_name: 'Nombre viejo' }) + '{roto\n' + linea({ id: S2, thread_name: 'Pruebas del cliente' }))
   fs.utimesSync(f1, new Date('2026-01-03T00:00:00Z'), new Date('2026-01-03T00:00:00Z'))
   fs.utimesSync(f4, new Date('2026-01-02T12:00:00Z'), new Date('2026-01-02T12:00:00Z'))
   fs.utimesSync(f2, new Date('2026-01-02T00:00:00Z'), new Date('2026-01-02T00:00:00Z'))
@@ -53,8 +56,9 @@ describe('labcron: conversaciones de Codex', () => {
     expect(s.map(x => x.updatedAt)).toEqual([
       '2026-01-03T00:00:00.000Z', '2026-01-02T00:00:00.000Z', '2026-01-01T00:00:00.000Z',
     ])
-    expect(s[0]).toMatchObject({ cwd: CWD, title: 'Arregla el login', mensajes: 2 })
-    expect(s[1]).toMatchObject({ title: 'Revisa las pruebas', mensajes: 1 })
+    expect(s[0]).toMatchObject({ cwd: CWD, title: 'Arregla el login', mensajes: 2, ultimo: 'y las pruebas' })
+    expect(s[1]).toMatchObject({ title: 'Pruebas del cliente', mensajes: 1 })
+    expect(s[1].ultimo).toBeUndefined()
     expect(s[2].title).toHaveLength(140)
   })
   it('respeta el límite de sesiones', async () => {

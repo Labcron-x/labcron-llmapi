@@ -23,32 +23,53 @@ export const labcronRouter = Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const projectsDir = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
 
-export type ClaudeSession = { sessionId: string; cwd: string; updatedAt: string; title: string; mensajes: number };
+export type ClaudeSession = { sessionId: string; cwd: string; updatedAt: string; title: string; mensajes: number; ultimo?: string };
 
-// Lee lo justo de cada .jsonl: el cwd, el primer mensaje del usuario (título) y cuántos turnos tiene.
+// Textos que Claude Code mete como si fueran del usuario: el cuerpo de una skill, el resumen al compactar y avisos.
+const TEXTO_INTERNO = /^(Base directory for this skill|This session is being continued|Caveat:|\[Request interrupted|<task-notification|<system-reminder)/;
+// Títulos que no dicen nada: los que genera Claude Code cuando la conversación arranca con la skill, o los de ramas.
+const TITULO_GENERICO = /^(skill\b|\/?orquestar|orquestaci[oó]n de agentes|branched session|new session)/i;
+
+// Lo que escribió la persona en un mensaje, sin avisos internos; si solo invocó un comando, sus argumentos.
+function textoPersona(e: any): string {
+  if (e.isMeta) return '';
+  const c = e.message?.content;
+  const t = String(typeof c === 'string' ? c : Array.isArray(c) ? (c.find((p: any) => p?.type === 'text')?.text ?? '') : '');
+  if (TEXTO_INTERNO.test(t.trim())) return '';
+  const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t)?.[1]?.trim() ?? '';
+  const limpio = t.replace(/<[^>]+>[\s\S]*?<\/[^>]+>/g, '').replace(/\[Image[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  // Git Bash convierte "/orquestar-agentes" escrito en la terminal en "C:/Program Files/Git/orquestar-agentes".
+  return (limpio || args).replace(/^[A-Za-z]:\/Program Files\/Git\//, '/');
+}
+
+// Lee lo justo de cada .jsonl: el cwd, un título entendible, lo último que escribió la persona y cuántos mensajes suyos hay.
 function readSession(file: string): ClaudeSession | null {
   const sessionId = path.basename(file, '.jsonl');
   if (!UUID.test(sessionId)) return null;
-  let cwd = '', title = '', mensajes = 0;
+  let cwd = '', primero = '', ultimo = '', tituloPropio = '', tituloIA = '', mensajes = 0;
   const text = fs.readFileSync(file, 'utf8');
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     let e: any;
     try { e = JSON.parse(line); } catch { continue; }
     if (!cwd && typeof e.cwd === 'string') cwd = e.cwd;
+    if (e.type === 'custom-title' && typeof e.customTitle === 'string') tituloPropio = e.customTitle.trim();
+    if (e.type === 'ai-title' && typeof e.aiTitle === 'string') tituloIA = e.aiTitle.trim();
     if (e.type === 'user' && e.message?.role === 'user') {
+      const t = textoPersona(e);
+      if (!t) continue;
       mensajes++;
-      if (!title) {
-        const c = e.message.content;
-        const t = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((p: any) => p?.type === 'text')?.text ?? '') : '';
-        // Saltar avisos internos (<command-name>, <system-reminder>...) y quedarse con lo que escribió la persona.
-        const limpio = String(t).replace(/<[^>]+>[\s\S]*?<\/[^>]+>/g, '').replace(/\[Image[^\]]*\]/g, '').trim();
-        if (limpio) title = limpio.slice(0, 140);
-      }
+      if (!primero) primero = t;
+      ultimo = t;
     }
   }
   if (!cwd || !mensajes) return null;
-  return { sessionId, cwd, updatedAt: fs.statSync(file).mtime.toISOString(), title: title || '(sin texto)', mensajes };
+  const util = (t: string) => (t && !TITULO_GENERICO.test(t) ? t : '');
+  const title = (util(tituloPropio) || util(tituloIA) || primero).slice(0, 140);
+  return {
+    sessionId, cwd, updatedAt: fs.statSync(file).mtime.toISOString(), title, mensajes,
+    ...(ultimo && ultimo !== primero ? { ultimo: ultimo.slice(0, 140) } : {}),
+  };
 }
 
 export function listClaudeSessions(limit = 15): ClaudeSession[] {
@@ -242,7 +263,7 @@ function abrirClaudeAnterior(sessionId: string, cwd: string, url: string) {
 // Igual que Claude Code, pero con las sesiones locales de Codex (~/.codex/sessions).
 const codexHome = () => process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 
-export type CodexSession = { sessionId: string; cwd: string; updatedAt: string; title: string; mensajes: number };
+export type CodexSession = { sessionId: string; cwd: string; updatedAt: string; title: string; mensajes: number; ultimo?: string };
 
 function archivosRollout(dir: string): string[] {
   const out: string[] = [];
@@ -282,8 +303,22 @@ function esTextoUsuario(texto: string): boolean {
   return !!limpio && !/^(# AGENTS\.md|<)/.test(limpio);
 }
 
-function readCodexSession(file: string): CodexSession | null {
-  let sessionId = '', cwd = '', source = '', tituloEvento = '', tituloItem = '';
+// Nombres que Codex le pone a cada conversación (session_index.jsonl: { id, thread_name }); el último gana.
+function nombresCodex(): Map<string, string> {
+  const nombres = new Map<string, string>();
+  let texto = '';
+  try { texto = fs.readFileSync(path.join(codexHome(), 'session_index.jsonl'), 'utf8'); } catch { return nombres; }
+  for (const line of texto.split('\n')) {
+    try {
+      const e = JSON.parse(line);
+      if (typeof e?.id === 'string' && typeof e.thread_name === 'string' && e.thread_name.trim()) nombres.set(e.id, e.thread_name.trim());
+    } catch { /* línea incompleta */ }
+  }
+  return nombres;
+}
+
+function readCodexSession(file: string, nombres = new Map<string, string>()): CodexSession | null {
+  let sessionId = '', cwd = '', source = '', tituloEvento = '', tituloItem = '', ultimoEvento = '', ultimoItem = '';
   let eventosUsuario = 0, itemsUsuario = 0;
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     if (!line.trim()) continue;
@@ -299,7 +334,9 @@ function readCodexSession(file: string): CodexSession | null {
     }
     if (e.type === 'event_msg' && payload.type === 'user_message') {
       eventosUsuario++;
-      if (!tituloEvento) tituloEvento = limpiarTituloCodex(textoMensajeCodex(payload.message));
+      const texto = limpiarTituloCodex(textoMensajeCodex(payload.message));
+      if (!tituloEvento) tituloEvento = texto;
+      ultimoEvento = texto;
       continue;
     }
     if (e.type === 'response_item' && payload.type === 'message' && payload.role === 'user') {
@@ -307,15 +344,19 @@ function readCodexSession(file: string): CodexSession | null {
       if (esTextoUsuario(texto)) {
         itemsUsuario++;
         if (!tituloItem) tituloItem = limpiarTituloCodex(texto);
+        ultimoItem = limpiarTituloCodex(texto);
       }
     }
   }
   if (source === 'exec' || !sessionId || !cwd) return null;
   const mensajes = eventosUsuario || itemsUsuario;
   if (!mensajes) return null;
+  const primero = tituloEvento || tituloItem || '(sin texto)';
+  const ultimo = eventosUsuario ? ultimoEvento : ultimoItem;
   return {
     sessionId, cwd, updatedAt: fs.statSync(file).mtime.toISOString(),
-    title: tituloEvento || tituloItem || '(sin texto)', mensajes,
+    title: (nombres.get(sessionId) ?? primero).slice(0, 140), mensajes,
+    ...(ultimo && ultimo !== primero ? { ultimo } : {}),
   };
 }
 
@@ -330,10 +371,11 @@ function rolloutsPorFecha() {
 
 export function listCodexSessions(limit = 15, cwd?: string): CodexSession[] {
   const out: CodexSession[] = [];
+  const nombres = nombresCodex();
   for (const { file } of rolloutsPorFecha()) {
     if (out.length >= limit) break;
     try {
-      const s = readCodexSession(file);
+      const s = readCodexSession(file, nombres);
       if (s && (cwd === undefined || path.relative(cwd, s.cwd) === '')) out.push(s);
     } catch { /* ignore */ }
   }
