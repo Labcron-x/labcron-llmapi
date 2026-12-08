@@ -7,7 +7,7 @@ export function PageHeader({
   divider = true,
 }: {
   title: string
-  description?: string
+  description?: ReactNode
   actions?: ReactNode
   divider?: boolean
 }) {

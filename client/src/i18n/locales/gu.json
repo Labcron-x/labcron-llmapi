@@ -1778,7 +1778,8 @@
   },
   "inicio": {
     "title": "Startup",
-    "description": "Open Claude or Codex in your project and check what is missing for everything to work.",
+    "description": "Your control center: the router with your free models, the Strata local engine, your PC monitor and your Claude and Codex conversations.",
+    "tips": "To get started: 1) finish the Step-by-Step Setup · 2) start Strata if you want a model on your PC · 3) open an agent in your project or resume a conversation.",
     "router": {
       "title": "Labcron LLM router",
       "running": "Running at {origin}",
