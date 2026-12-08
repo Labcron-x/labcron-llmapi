@@ -2,7 +2,7 @@
 
 # Labcron LLM
 
-**Más de 1.000 millones de tokens gratis al mes (y crece con las keys de tu equipo) · 46 proveedores · 438 modelos**
+**Más de 1.000 millones de tokens gratis al mes (y crece con las keys de tu equipo) · 103 proveedores · 438 modelos**
 **Todo detrás de un solo endpoint `/v1` compatible con OpenAI, más cualquier endpoint propio compatible.**
 
 Router local que junta los niveles gratuitos de decenas de proveedores de IA, guarda tus keys cifradas, elige el
@@ -33,10 +33,10 @@ Licencia MIT ([LICENSE](LICENSE)) · [English](README.en.md)
 ## 1. Qué es y por qué sirve
 
 Casi todos los laboratorios de IA dan un nivel gratuito: algunos millones de tokens o miles de peticiones al día.
-Uno solo se queda corto. **Sumados, dan más de 1.000 millones de tokens gratis al mes**, repartidos en 46 proveedores y
+Uno solo se queda corto. **Sumados, dan más de 1.000 millones de tokens gratis al mes**, repartidos en 103 proveedores y
 438 modelos (modelos pequeños y rápidos, y otros bastante capaces).
 
-Usarlos a mano es pesado: 46 SDK distintos, 46 límites distintos, 46 puntos donde algo puede fallar. Labcron LLM lo
+Usarlos a mano es pesado: 103 SDK distintos, 103 límites distintos, 103 puntos donde algo puede fallar. Labcron LLM lo
 resuelve con **un solo endpoint**: apuntas cualquier cliente de OpenAI a tu servidor local y él reparte las
 peticiones entre los proveedores para los que agregaste keys.
 

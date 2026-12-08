@@ -103,6 +103,7 @@
 | T82 | Menú: "Entorno de pruebas" → "Pruebas" (nav.playground en es.json) | opencode | big-pickle | Integrada (c4883f30), sin subir |
 | T83 | Presupuesto: línea «Usas X de ~Y posibles» (catalogBudget) | agy (sin permisos) → opencode | big-pickle | NO integrada: el catálogo local suma ~1.32B (438 modelos, 46 proveedores), menor que el presupuesto con varias keys; la línea no aparecería. Rama agente/T83 conservada |
 | T84 | README sin FreeLLMAPI, cifras reales, keys de equipo, solo es+en | opencode | big-pickle | Hecha. Publicada (PR #3, 263117d6) + About actualizado |
+| T85 | Títulos de tareas T02-T06 para coherencia visual (emoji) | Claude | opus-5.5 | Hecha (integrada) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 

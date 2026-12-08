@@ -1279,7 +1279,7 @@
       "strata": "Strata",
       "filter": "Filtrar por origen"
     },
-    "title": "Entorno de pruebas",
+    "title": "Pruebas",
     "description": "Envía una finalización de chat a través del enrutador y observa qué proveedor la atiende.",
     "autoModel": "Auto (cadena de reserva)",
     "fusionModel": "Fusión (síntesis multimodelo)",
