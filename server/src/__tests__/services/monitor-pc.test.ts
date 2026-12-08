@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const fakes = vi.hoisted(() => ({ execFile: vi.fn(), monitor: vi.fn() }));
+const fakes = vi.hoisted(() => ({ execFile: vi.fn(), monitor: vi.fn(), filas: [] as unknown[] }));
+vi.mock('../../db/index.js', () => ({ getDb: () => ({ prepare: () => ({ all: () => fakes.filas }) }) }));
 vi.mock('node:child_process', () => ({ execFile: fakes.execFile }));
 vi.mock('../../services/motor-strata.js', () => ({ leerMonitorStrata: fakes.monitor }));
 
@@ -43,6 +44,19 @@ describe('monitor de la PC', () => {
     const off = await leerMonitorPc();
     expect(off.strata.encendido).toBe(false);
     expect(off.peticiones.map(p => p.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('mide la velocidad del router sin la espera al primer token, y sin tráfico reciente la deja vacía', async () => {
+    const { velocidadRouter } = await import('../../services/monitor-pc.js');
+    fakes.filas = [
+      { salida: 100, total: 3000, primero: 1000, reciente: 1 },
+      { salida: 60, total: 2000, primero: null, reciente: 1 },
+      { salida: 10, total: 1000, primero: null, reciente: 0 },
+    ];
+    expect(velocidadRouter()).toEqual({ tokS: 40, historial: [10, 30, 50] });
+    fakes.filas = [{ salida: 10, total: 1000, primero: null, reciente: 0 }];
+    expect(velocidadRouter().tokS).toBeNull();
+    fakes.filas = [];
   });
 
   it('sin nvidia-smi deja la GPU vacía', async () => {

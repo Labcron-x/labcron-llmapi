@@ -19,7 +19,8 @@ export type MonitorPcDatos = {
     gpuTempC: number | null; gpuW: number | null; gpuWMax: number | null
     cpuUso: number | null; ramUsadaMb: number | null; ramTotalMb: number
   }
-  historial: { gpuUso: number[]; tokS: number[] }
+  historial: { gpuUso: number[]; tokS: number[]; routerTokS: number[] }
+  router: { tokS: number | null }
   strata: { encendido: boolean; tokS: number | null; contexto: number | null }
   peticiones: Peticion[]
 }
@@ -50,7 +51,8 @@ export default function MonitorPc() {
 
   const hw = data?.hardware
   const metricas = [
-    { key: 'speed', icon: Gauge, texto: valor(data?.strata.tokS, ' t/s'), historial: data?.historial.tokS },
+    // Velocidad dividida: la del router (todas sus respuestas) y la de Strata. Gráfico: la del router.
+    { key: 'speed', icon: Gauge, texto: null, historial: data?.historial.routerTokS },
     { key: 'gpu', icon: Activity, texto: valor(hw?.gpuUso, '%'), historial: data?.historial.gpuUso },
     { key: 'vram', icon: MemoryStick, texto: par(hw?.vramUsadaMb, hw?.vramTotalMb, ' GB', 1024, 1) },
     { key: 'temperature', icon: Thermometer, texto: valor(hw?.gpuTempC, ' °C') },
@@ -68,7 +70,20 @@ export default function MonitorPc() {
           <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
             <Icon aria-hidden className="size-3.5 shrink-0" />{t(`monitor.${key}`)}
           </span>
-          <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
+          {texto === null ? (
+            <dl className="mt-2 space-y-0.5 text-xs tabular-nums">
+              <div className="flex items-baseline justify-between gap-1">
+                <dt className="text-muted-foreground">Router</dt>
+                <dd className="text-sm font-semibold">{valor(data?.router.tokS, ' t/s')}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-1">
+                <dt className="text-muted-foreground">Strata</dt>
+                <dd className="text-sm font-semibold">{valor(data?.strata.tokS, ' t/s')}</dd>
+              </div>
+            </dl>
+          ) : (
+            <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
+          )}
           {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} />}
         </div>
       ))}

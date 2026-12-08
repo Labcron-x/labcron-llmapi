@@ -12,7 +12,8 @@ const mocked = vi.mocked(apiFetch)
 
 const datos: MonitorPcDatos = {
   hardware: { gpu: 'RTX', gpuUso: 5, vramUsadaMb: 5530, vramTotalMb: 6144, gpuTempC: 48, gpuW: 5.5, gpuWMax: 170, cpuUso: 19.1, ramUsadaMb: 29491, ramTotalMb: 32666 },
-  historial: { gpuUso: [1, 5, 3], tokS: [] },
+  historial: { gpuUso: [1, 5, 3], tokS: [], routerTokS: [20, 40] },
+  router: { tokS: 40 },
   strata: { encendido: false, tokS: null, contexto: null },
   peticiones: [{ id: 'a', hora: 0, fin: 'length', promptTokens: 23, reusados: 0, salida: 1, prefillTokS: 54.1, decodeTokS: null, segundos: 0.4 }],
 }
@@ -40,6 +41,8 @@ it('shows the PC metrics with Strata off and opens the recent requests', async (
   expect(text).toContain('48 °C')
   expect(text).toContain('5.4 / 6.0 GB')
   expect(text).toContain('19.1%')
+  expect(text).toContain('Router40 t/s')
+  expect(text).toContain('Strata—')
   const boton = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Recent requests'))!
   await act(async () => { boton.click() })
   expect(document.body.textContent).toContain('length')
