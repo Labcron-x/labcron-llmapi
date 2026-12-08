@@ -2,14 +2,13 @@
 
 # Labcron LLM
 
-**~10.100 millones de tokens al mes · 87 proveedores LLM gratuitos · 1.313 endpoints de modelos gratis**
+**Más de 1.000 millones de tokens gratis al mes · 46 proveedores · 438 modelos**
 **Todo detrás de un solo endpoint `/v1` compatible con OpenAI, más cualquier endpoint propio compatible.**
 
 Router local que junta los niveles gratuitos de decenas de proveedores de IA, guarda tus keys cifradas, elige el
 mejor modelo disponible en cada petición y salta al siguiente proveedor cuando uno se queda sin cuota.
 
-Basado en [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) de Tashfeen Ahmed · Licencia MIT ([LICENSE](LICENSE)) ·
-[README original en inglés](README.en.md)
+Licencia MIT ([LICENSE](LICENSE)) · [English](README.en.md)
 
 </div>
 
@@ -34,10 +33,10 @@ Basado en [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) de Tashfeen 
 ## 1. Qué es y por qué sirve
 
 Casi todos los laboratorios de IA dan un nivel gratuito: algunos millones de tokens o miles de peticiones al día.
-Uno solo se queda corto. **Sumados, dan unos 10.100 millones de tokens al mes**, repartidos en 87 proveedores y
-1.313 endpoints (modelos pequeños y rápidos, y otros bastante capaces).
+Uno solo se queda corto. **Sumados, dan más de 1.000 millones de tokens gratis al mes**, repartidos en 46 proveedores y
+438 modelos (modelos pequeños y rápidos, y otros bastante capaces).
 
-Usarlos a mano es pesado: 87 SDK distintos, 87 límites distintos, 87 puntos donde algo puede fallar. Labcron LLM lo
+Usarlos a mano es pesado: 46 SDK distintos, 46 límites distintos, 46 puntos donde algo puede fallar. Labcron LLM lo
 resuelve con **un solo endpoint**: apuntas cualquier cliente de OpenAI a tu servidor local y él reparte las
 peticiones entre los proveedores para los que agregaste keys.
 
@@ -161,12 +160,12 @@ key. Cada key suma su cuota al grupo. Para empezar:
 | MegaNova AI | desde el formulario de Keys | cuota diaria gratis, modelos chicos |
 | Cloudflare, Cohere, Z.ai, HuggingFace... | desde el formulario de Keys | ver el catálogo |
 
-Con *Test* compruebas cada key. La lista completa, con los límites de cada modelo, está en https://freellmapi.co/models.html.
+Con *Test* compruebas cada key. La lista completa, con los límites de cada modelo, está en la página **Modelos** del panel.
 
 **Paso 3. Ordenar la cadena de respaldo** (opcional). En **Fallback Chain**, arrastra los modelos en el orden que
 prefieras. `auto` sigue ese orden; las estrategias `auto:*` lo ignoran y ordenan por puntaje.
 
-**Paso 4. Copiar tu clave unificada.** Está en el encabezado de la página **Keys** y empieza con `labcron-` (claves antiguas: `freellmapi-`). Es
+**Paso 4. Copiar tu clave unificada.** Está en el encabezado de la página **Keys** y empieza con `labcron-` (las claves antiguas con otro prefijo siguen funcionando). Es
 la **única** clave que usan tus programas. No la confundas con la licencia premium (`fla_...`).
 
 **Paso 5. Probar.** En el **Playground** del panel, o desde la terminal:
@@ -262,7 +261,6 @@ orquestador en una terminal nueva y elegir un perfil de modelos para las sesione
 | Arrancar | `iniciar-labcron.cmd` (Windows), `bash iniciar-labcron.sh`, o `labcron-llm.sh iniciar` con el orquestador |
 | Detener | Cerrar la ventana, o `labcron-llm.sh detener` |
 | Actualizar | `git pull && npm install && npm run build`, y reiniciar (o `labcron-llm.sh actualizar`) |
-| Traer mejoras del proyecto original | `git remote add upstream https://github.com/tashfeenahmed/freellmapi.git && git pull upstream main` |
 | Respaldos | Panel → Keys → sección de respaldos (cifrados). La base está en `server/data/` |
 | Rotar la clave de cifrado | Ver [docs/en/install/01-install.md](docs/en/install/01-install.md#rotating-the-encryption-key) |
 | Modo desarrollo | `npm run dev`: panel con recarga en caliente en :5173 y API en :3001 |
@@ -288,5 +286,4 @@ orquestador en una terminal nueva y elegir un perfil de modelos para las sesione
 
 ---
 
-Labcron LLM es una versión de [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) © 2026 Tashfeen Ahmed,
-distribuida bajo la [licencia MIT](LICENSE).
+Licencia MIT, ver [LICENSE](LICENSE).
