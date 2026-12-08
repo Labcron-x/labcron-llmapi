@@ -78,6 +78,8 @@ export function InicioActualizaciones() {
   }
   const firma = pendientes.map(item => `${item.id}@${item.nueva}`).sort().join('|')
   const buscando = propias.isFetching || router.isFetching
+  // Al día se muestra la versión instalada del router (p. ej. v0.17.13) en vez de «todo al día».
+  const version = router.data?.version ? `v${router.data.version.replace(/^v/, '')}` : null
   const mostrar = pendientes.length > 0 && (abierto ?? firma !== leerDescartadas())
 
   function ahoraNo() {
@@ -112,7 +114,9 @@ export function InicioActualizaciones() {
       <p id="inicio-actualizaciones" className="text-sm">
         <span className="font-semibold">{t('inicio.updates.title')}: </span>
         {buscando ? t('inicio.updates.checking')
-          : pendientes.length ? t('inicio.updates.available', { count: pendientes.length }) : t('inicio.updates.upToDate')}
+          : pendientes.length
+            ? `${version ? `${version} · ` : ''}${t('inicio.updates.available', { count: pendientes.length })}`
+            : version ?? t('inicio.updates.upToDate')}
       </p>
       <div className="flex gap-2">
         {pendientes.length > 0 && !mostrar && (
