@@ -65,16 +65,16 @@ export default function MonitorPc() {
     <section aria-label={t('nav.monitor')} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {metricas.map(({ key, icon: Icon, texto, historial }) => (
         <div key={key} className={tarjeta}>
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Icon aria-hidden className="size-4 shrink-0" />{t(`monitor.${key}`)}
+          <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
+            <Icon aria-hidden className="size-3.5 shrink-0" />{t(`monitor.${key}`)}
           </span>
           <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
           {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} />}
         </div>
       ))}
       <button type="button" onClick={() => setAbierto(true)} className={`${tarjeta} cursor-pointer transition-colors hover:bg-muted`}>
-        <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          <ListChecks aria-hidden className="size-4 shrink-0" />{t('monitor.recent')}
+        <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
+          <ListChecks aria-hidden className="size-3.5 shrink-0" />{t('monitor.recent')}
         </span>
         <span className="mt-3 text-lg font-semibold tabular-nums">{peticiones.length}</span>
       </button>
