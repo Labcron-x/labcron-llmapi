@@ -167,7 +167,7 @@ function Brand() {
   return (
     <Link to="/" className="flex items-center gap-2 transition-opacity hover:opacity-70">
       <img src={`${import.meta.env.BASE_URL}labcron-logo.png`} alt="" className="m-1.5 size-[70px] shrink-0 rounded-full border-4 border-[aliceblue] p-0.5" />
-      <span className="text-xl font-semibold tracking-tight">Labcron - x</span>
+      <span className="text-xl font-semibold tracking-tight">Labcron - LLM Router</span>
     </Link>
   )
 }
