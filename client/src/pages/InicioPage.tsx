@@ -11,6 +11,7 @@ import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/page-header'
 import { InicioActualizaciones } from '@/components/inicio-actualizaciones'
+import { ListaConversaciones } from '@/components/orquestador/lista-conversaciones'
 
 type Item = { id: string; ok: boolean; detalle?: string }
 type Instalacion = { items: Item[]; instalador: boolean }
@@ -268,7 +269,10 @@ export default function InicioPage() {
       <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} />
       <TarjetaRouter instalacion={instalacion.data} />
       <InicioActualizaciones />
-      <TarjetaAgentes />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TarjetaAgentes />
+        <ListaConversaciones />
+      </div>
       <TarjetaFalta consulta={instalacion} />
     </div>
   )
