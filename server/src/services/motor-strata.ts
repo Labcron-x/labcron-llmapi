@@ -20,7 +20,7 @@ export type EstadoStrata = {
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; puerto: number; error: string | null };
   modelo: { id: string | null; paquete: Paquete; descargado: boolean };
   paquetes: InfoPaquete[];
-  ajustes: { autoArranque: boolean; puerto: number; paquete: Paquete; razonamiento: RazonamientoStrata };
+  ajustes: { enRouter: boolean; puerto: number; paquete: Paquete; razonamiento: RazonamientoStrata };
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete };
   conflictoMotorLocal: boolean;
   almacenamiento: { carpeta: string; automatica: boolean; libresGb: number; necesariosGb: number; alcanza: boolean; opciones: OpcionCarpeta[] };
@@ -70,7 +70,8 @@ export type MonitorStrata =
     totales: { peticiones: number; promptTokens: number; salidaTokens: number };
   };
 export type OpcionCarpeta = { carpeta: string; libresGb: number; alcanza: boolean };
-const AUTO = 'strata_auto_arranque';
+const EN_ROUTER = 'strata_en_router';
+const enRouter = () => getSetting(EN_ROUTER) !== '0';
 const CARPETA = 'strata_carpeta';
 // Strata pide la descarga más 8 GB de margen (DISK_ROOM_GB en strata_cli/launch/catalog.py).
 const MARGEN_GB = 8;
@@ -270,7 +271,7 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
   const descargado = existsSync(path.join(espacio.carpeta, 'models', 'qwen4-35b-a3b', `Qwen4-35B-A3B-${paqueteModelo.nombre}.strata.done`));
   const descarga = task?.tipo === 'encender' && enCurso
     ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
-  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: paqueteModelo.id, descargado }, paquetes, ajustes: { autoArranque: getSetting(AUTO) === '1', puerto: port(), paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
+  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: paqueteModelo.id, descargado }, paquetes, ajustes: { enRouter: enRouter(), puerto: port(), paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
 }
 
 export class ClaveStrataRechazadaError extends Error {}
@@ -433,7 +434,8 @@ export async function encenderStrata(): Promise<void> {
     if (puntajes) for (const item of registered) if (item.created) db.prepare('UPDATE models SET size_label = ?, intelligence_rank = ?, speed_rank = ? WHERE id = ?').run(puntajes.sizeLabel, puntajes.intelligenceRank, puntajes.speedRank, item.modelDbId);
     const borrarFallback = db.prepare('DELETE FROM fallback_config WHERE model_db_id = ?'); const borrarPerfil = db.prepare('DELETE FROM profile_models WHERE model_db_id = ?'); const borrar = db.prepare('DELETE FROM models WHERE id = ?');
     for (const prev of anteriores) if (prev.model_id !== modelId) { recordCustomModelTombstone(db, scope, prev.model_id); borrarFallback.run(prev.id); borrarPerfil.run(prev.id); borrar.run(prev.id); }
-    resumeModels(); currentPackage = selected; state = 'encendido';
+    if (enRouter()) resumeModels(); else pauseModels();
+    currentPackage = selected; state = 'encendido';
   } catch (e) {
     // No dejar una descarga huérfana llenando el disco después de marcar el error.
     if (child && child.exitCode === null && child.signalCode === null) child.kill();
@@ -451,21 +453,21 @@ export async function apagarStrata(): Promise<void> {
     pauseModels(); state = 'apagado'; modelId = null; currentPackage = null; error = null;
   } finally { child = undefined; closing = false; }
 }
-export async function actualizarAjustesStrata(c: { autoArranque?: boolean; puerto?: number; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }): Promise<EstadoStrata> {
+export async function actualizarAjustesStrata(c: { enRouter?: boolean; puerto?: number; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }): Promise<EstadoStrata> {
   const running = state === 'arrancando' || state === 'encendido';
   const selected = packageOf(getSetting(PACKAGE) ?? (await getEstadoStrata()).hardware.recomendado);
   if (running && ((c.puerto !== undefined && c.puerto !== port()) || (c.paquete !== undefined && c.paquete !== selected))) throw new Error('Apaga Strata para cambiar de paquete o de puerto.');
   const carpetaActual = getSetting(CARPETA) || null;
   if (running && c.carpeta !== undefined && (c.carpeta === null ? carpetaActual !== null : carpetaActual === null || !misma(c.carpeta, carpetaActual))) throw new Error('Apaga Strata para cambiar de carpeta.');
-  if (c.autoArranque !== undefined) setSetting(AUTO, c.autoArranque ? '1' : '0');
+  if (c.enRouter !== undefined) {
+    setSetting(EN_ROUTER, c.enRouter ? '1' : '0');
+    // Encendido: el router empieza o deja de usar el modelo al momento. Apagado ya está pausado.
+    if (state === 'encendido') { if (c.enRouter) resumeModels(); else pauseModels(); }
+  }
   if (c.puerto !== undefined) setSetting(PORT, String(c.puerto));
   if (c.paquete !== undefined) setSetting(PACKAGE, c.paquete);
   if (c.carpeta !== undefined) { if (c.carpeta === null) setSetting(CARPETA, ''); else setSetting(CARPETA, path.win32.normalize(c.carpeta)); }
   if (c.razonamiento !== undefined) setSetting(RAZONAMIENTO, c.razonamiento);
   return getEstadoStrata();
-}
-export async function arrancarStrata(): Promise<void> {
-  if (getSetting(AUTO) !== '1' || !installReady()) return;
-  try { await encenderStrata(); } catch (e) { error = safeError(e); state = 'error'; console.warn(`[strata] No se pudo arrancar: ${error}`); }
 }
 export function cerrarStrata(): void { closing = true; if (!startedByLabcron) return; const proc = runStrata(['launch', '--stop'], key()); proc.unref(); }

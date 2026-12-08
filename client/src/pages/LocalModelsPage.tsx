@@ -96,7 +96,7 @@ export type EstadoStrata = {
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; puerto: number; error: string | null }
   modelo: { id: string | null; paquete: Paquete }
   paquetes: InfoPaquete[]
-  ajustes: { autoArranque: boolean; puerto: number; paquete: Paquete }
+  ajustes: { enRouter: boolean; puerto: number; paquete: Paquete }
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete }
   conflictoMotorLocal: boolean
   almacenamiento: {
