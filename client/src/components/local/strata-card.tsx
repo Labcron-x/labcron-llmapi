@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronDown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,7 +25,9 @@ const fitColors = {
   no: 'bg-red-500/15 text-red-700 dark:text-red-300',
 }
 
-export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean }) {
+// compacto: versión de Arranque (paquete, razonamiento, encender y router). Lo que falta configurar
+// (instalar, primera descarga, carpeta) se hace en Modelos locales (/locales#strata).
+export default function StrataCard({ puedeGestionar, compacto = false, alConfigurar }: { puedeGestionar: boolean; compacto?: boolean; alConfigurar?: () => void }) {
   const { locale, t } = useI18n()
   const queryClient = useQueryClient()
 
@@ -68,6 +72,12 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
 
   const selectedPackage = data?.ajustes?.paquete
   const selected = data?.paquetes?.find(p => p.id === selectedPackage) ?? data?.paquetes?.[0]
+
+  // Llegar desde Arranque con #strata: bajar hasta esta tarjeta cuando ya cargó.
+  const cargada = Boolean(data)
+  useEffect(() => {
+    if (!compacto && cargada && window.location.hash === '#strata') document.getElementById('strata')?.scrollIntoView({ block: 'start' })
+  }, [compacto, cargada])
 
   function handleStart() {
     if (data?.conflictoMotorLocal) {
@@ -128,6 +138,37 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
     )
   }
 
+  function packageSelect() {
+    const locked = data!.servidor.estado === 'arrancando' || data!.servidor.estado === 'encendido'
+    return (
+      <div className="relative rounded-lg border p-2 text-sm focus-within:ring-2 focus-within:ring-ring">
+        <span className="flex flex-wrap items-center gap-2 pr-6">
+          <span className="font-medium">{selected?.nombre}</span>
+          {selected && <span className="text-muted-foreground">{mbToGb(selected.tamanoMb)} GB</span>}
+          {selected && (
+            <Badge variant="outline" className={fitColors[selected.encaja]}>{t(`localModels.fit.${selected.encaja}`)}</Badge>
+          )}
+          {selected?.recomendado && <Badge variant="secondary">{t('localModels.strata.recommendedBadge')}</Badge>}
+        </span>
+        <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        {/* Select nativo e invisible encima de la caja: accesible y con teclado. Solo se eligen los que caben. */}
+        <select
+          aria-label={t('localModels.strata.choosePackage')}
+          value={data!.ajustes.paquete}
+          disabled={!canManage || locked || setSettings.isPending}
+          onChange={(event) => pickPackage(event.target.value as Paquete)}
+          className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        >
+          {data!.paquetes.map((paquete: InfoPaquete) => (
+            <option key={paquete.id} value={paquete.id} disabled={paquete.encaja === 'no' && paquete.id !== data!.ajustes.paquete}>
+              {`${paquete.nombre} · ${mbToGb(paquete.tamanoMb)} GB · ${t(`localModels.fit.${paquete.encaja}`)}`}
+            </option>
+          ))}
+        </select>
+      </div>
+    )
+  }
+
   function storageSelector() {
     const storage = data!.almacenamiento
     const locked = data!.servidor.estado === 'arrancando' || data!.servidor.estado === 'encendido'
@@ -169,6 +210,15 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
   }
 
   function mainButton() {
+    const enCurso = Boolean(data!.tarea) || data!.servidor.estado !== 'apagado'
+    if (compacto && !enCurso && (!data!.instalado || !data!.modelo.descargado)) {
+      return (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-muted-foreground">{t('localModels.strata.notReady')}</p>
+          <Button onClick={alConfigurar}>{t('localModels.strata.configure')}</Button>
+        </div>
+      )
+    }
     if (!data!.instalado) {
       if (data!.tarea?.tipo === 'instalar') {
         return <Button disabled>{t('localModels.strata.installing')}</Button>
@@ -312,20 +362,20 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
   }
 
   return (
-    <Card>
+    <Card id={compacto ? undefined : 'strata'} className={compacto ? 'rounded-3xl' : undefined}>
       <CardHeader><CardTitle role="heading" aria-level={2}>Motor Local Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{t('localModels.strata.description')}</p>
+        <p className="text-sm text-muted-foreground">{t(compacto ? 'localModels.strata.descriptionShort' : 'localModels.strata.description')}</p>
 
-        {packageSelector()}
+        {compacto ? packageSelect() : packageSelector()}
 
-        {storageSelector()}
+        {!compacto && storageSelector()}
 
         <div className="space-y-1">
           <label className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-medium">{t('localModels.strata.reasoningTitle')}</span>
             <select
-              aria-describedby="strata-reasoning-hint"
+              aria-describedby={compacto ? undefined : 'strata-reasoning-hint'}
               value={data.ajustes.razonamiento ?? 'low'}
               disabled={!canManage || setSettings.isPending}
               onChange={(event) => setSettings.mutate({ razonamiento: event.target.value as RazonamientoStrata })}
@@ -336,9 +386,11 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
               <option value="high">{t('localModels.strata.reasoningHigh')}</option>
             </select>
           </label>
-          <p id="strata-reasoning-hint" className="text-xs text-muted-foreground">
-            {t('localModels.strata.reasoningHint')}
-          </p>
+          {!compacto && (
+            <p id="strata-reasoning-hint" className="text-xs text-muted-foreground">
+              {t('localModels.strata.reasoningHint')}
+            </p>
+          )}
         </div>
 
         {data.conflictoMotorLocal && data.instalado && data.servidor.estado !== 'encendido' && (
@@ -356,9 +408,9 @@ export default function StrataCard({ puedeGestionar }: { puedeGestionar: boolean
           />
           <span className="text-sm">{t('localModels.strata.useInRouter')}</span>
         </div>
-        <p className="text-xs text-muted-foreground">{t('localModels.strata.useInRouterHint')}</p>
+        {!compacto && <p className="text-xs text-muted-foreground">{t('localModels.strata.useInRouterHint')}</p>}
 
-        {renderDetails()}
+        {!compacto && renderDetails()}
       </CardContent>
     </Card>
   )

@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/page-header'
 import { InicioActualizaciones } from '@/components/inicio-actualizaciones'
 import { ListaConversaciones } from '@/components/orquestador/lista-conversaciones'
 import { setupCompleted } from '@/components/labcron-setup-wizard'
+import StrataCard from '@/components/local/strata-card'
 
 type Item = { id: string; ok: boolean; detalle?: string }
 type Instalacion = { items: Item[]; instalador: boolean }
@@ -30,6 +31,16 @@ function useInstalacion() {
     queryFn: () => apiFetch<Instalacion>('/api/labcron/instalacion'),
     refetchOnMount: 'always',
   })
+}
+
+// Strata compacto: se gestiona solo desde la PC donde corre Labcron (lo dice /api/local/estado).
+function TarjetaStrata() {
+  const estado = useQuery({
+    queryKey: ['local-models', 'estado'],
+    queryFn: () => apiFetch<{ puedeGestionar?: boolean }>('/api/local/estado'),
+  })
+  const navigate = useNavigate()
+  return <StrataCard compacto puedeGestionar={estado.data?.puedeGestionar === true} alConfigurar={() => navigate('/locales#strata')} />
 }
 
 function TarjetaRouter({ instalacion }: { instalacion?: Instalacion }) {
@@ -275,10 +286,10 @@ export default function InicioPage() {
   const instalacion = useInstalacion()
   return (
     <div className="space-y-6">
-      <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} />
+      <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} actions={<InicioActualizaciones />} />
       <div className="grid gap-6 lg:grid-cols-3">
-        <InicioActualizaciones />
         <TarjetaRouter instalacion={instalacion.data} />
+        <TarjetaStrata />
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <TarjetaAgentes />

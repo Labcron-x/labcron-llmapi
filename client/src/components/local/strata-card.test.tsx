@@ -80,7 +80,7 @@ async function flush() {
   }
 }
 
-async function mount(data: EstadoStrata, puedeGestionar = true) {
+async function mount(data: EstadoStrata, puedeGestionar = true, compacto = false) {
   mocked.mockImplementation(async (url, options) => {
     if (options?.method) return {}
     if (url === '/api/local/strata') return data
@@ -90,7 +90,7 @@ async function mount(data: EstadoStrata, puedeGestionar = true) {
     <StrictMode>
       <QueryClientProvider client={client}>
         <I18nProvider initialLocale="en">
-          <StrataCard puedeGestionar={puedeGestionar} />
+          <StrataCard puedeGestionar={puedeGestionar} compacto={compacto} />
         </I18nProvider>
       </QueryClientProvider>
     </StrictMode>,
@@ -334,4 +334,24 @@ it('shows download progress with a cancel button while starting', async () => {
   expect(container.querySelector<HTMLSelectElement>('select[aria-label="Where the model is saved"]')!.disabled).toBe(true)
   await click(button('Cancel'))
   expect(mocked).toHaveBeenCalledWith('/api/local/strata/apagar', { method: 'POST' })
+})
+
+it('compact: picks a package from the select, only the ones that fit, and hides the storage selector', async () => {
+  mocked.mockClear()
+  await mount(strata(), true, true)
+  const select = container.querySelector('select[aria-label="Choose your package"]') as HTMLSelectElement
+  expect([...select.options].map(o => o.disabled)).toEqual([false, false, true])
+  expect(container.textContent).not.toContain('Where the model is saved')
+  act(() => {
+    select.value = 'compact'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await flush()
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify({ paquete: 'compact' }) })
+})
+
+it('compact: sends you to Local models when Strata is not installed or downloaded yet', async () => {
+  await mount(strata({ modelo: { id: null, paquete: 'balanced', descargado: false } }), true, true)
+  expect(container.textContent).toContain('Set up Strata')
+  expect(container.textContent).not.toContain('Download and start')
 })

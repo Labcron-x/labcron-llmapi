@@ -108,7 +108,7 @@ export function InicioActualizaciones() {
 
   const faseServidor = servidor.phase === 'failed' ? 'fallo' : servidor.phase === 'timeout' ? 'tope' : fase
   return (
-    <section aria-labelledby="inicio-actualizaciones" className="flex flex-col items-center justify-center gap-3 rounded-3xl border bg-card p-6 text-center">
+    <section aria-labelledby="inicio-actualizaciones" className="flex flex-col items-start gap-1">
       <p id="inicio-actualizaciones" className="text-sm">
         <span className="font-semibold">{t('inicio.updates.title')}: </span>
         {buscando ? t('inicio.updates.checking')
@@ -118,7 +118,7 @@ export function InicioActualizaciones() {
         {pendientes.length > 0 && !mostrar && (
           <Button size="sm" variant="outline" onClick={() => setAbierto(true)}>{t('inicio.updates.see')}</Button>
         )}
-        <Button size="sm" variant="ghost" disabled={buscando} onClick={() => { setForzar(n => n + 1); setAbierto(true); setFase('idle') }}>
+        <Button size="sm" variant="secondary" className="rounded-full" disabled={buscando} onClick={() => { setForzar(n => n + 1); setAbierto(true); setFase('idle') }}>
           <RefreshCw className={buscando ? 'size-3.5 animate-spin' : 'size-3.5'} />
           {t('inicio.updates.check')}
         </Button>

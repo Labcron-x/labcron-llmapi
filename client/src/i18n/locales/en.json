@@ -118,6 +118,9 @@
     "newBadge": "New",
     "strata": {
       "description": "An optimized engine to run Qwen4-35B-A3B (35B, MoE) on small cards. Once on, the model appears in Labcron and your agents and profiles can use it.",
+      "descriptionShort": "Engine optimized for small graphics cards.",
+      "notReady": "Strata still needs to be installed or the model downloaded.",
+      "configure": "Set up Strata",
       "unsupported": "Windows only for now",
       "choosePackage": "Choose your package",
       "packageBetter": "Runs best on a {gb} GB card",

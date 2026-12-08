@@ -118,6 +118,9 @@
     "newBadge": "Nuevo",
     "strata": {
       "description": "Motor optimizado para correr Qwen4-35B-A3B (35B, MoE) en tarjetas pequeñas. Al encenderlo, el modelo aparece en Labcron y lo pueden usar tus agentes y tus perfiles.",
+      "descriptionShort": "Motor optimizado para tarjetas pequeñas.",
+      "notReady": "Falta instalar Strata o descargar el modelo.",
+      "configure": "Configurar Strata",
       "unsupported": "Por ahora solo en Windows",
       "choosePackage": "Elige tu paquete",
       "packageBetter": "Rinde mejor con una tarjeta de {gb} GB",
