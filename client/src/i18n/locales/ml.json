@@ -1776,7 +1776,8 @@
       "title": "Labcron LLM router",
       "running": "Running at {origin}",
       "keys": "Provider keys: {count}.",
-      "manageKeys": "See keys"
+      "manageKeys": "See keys",
+      "setup": "സജ്ജീകരണ സഹായി"
     },
     "agents": {
       "title": "Open an agent",

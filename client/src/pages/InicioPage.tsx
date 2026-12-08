@@ -1,9 +1,9 @@
 // Labcron: lanzador que abre el ícono "Labcron" del instalador de Windows. Abre Claude o Codex en una terminal
 // (POST /api/labcron/iniciar-orquestador, el mismo de /orquestador) y muestra lo que falta instalar o configurar.
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Check, Copy, Loader2, RefreshCw, X } from 'lucide-react'
+import { Check, Copy, Loader2, RefreshCw, Settings, X } from 'lucide-react'
 import { API_BASE, apiFetch, getToken } from '@/lib/api'
 import { useI18n } from '@/i18n'
 import { copyText } from '@/lib/clipboard'
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/page-header'
 import { InicioActualizaciones } from '@/components/inicio-actualizaciones'
 import { ListaConversaciones } from '@/components/orquestador/lista-conversaciones'
+import { setupCompleted } from '@/components/labcron-setup-wizard'
 
 type Item = { id: string; ok: boolean; detalle?: string }
 type Instalacion = { items: Item[]; instalador: boolean }
@@ -35,9 +36,19 @@ function TarjetaRouter({ instalacion }: { instalacion?: Instalacion }) {
   const { t } = useI18n()
   const keys = instalacion?.items.find(item => item.id === 'keys-proveedores')
   const faltaClave = instalacion?.items.some(item => item.id === 'clave-labcron' && !item.ok)
+  const navigate = useNavigate()
+  // El asistente paso a paso (en Modelos) se ofrece mientras no se haya terminado o no haya ninguna key de proveedor.
+  const ofrecerAsistente = !setupCompleted() || keys?.ok === false
   return (
     <section aria-labelledby="inicio-router" className="space-y-2 rounded-3xl border bg-card p-6">
-      <h2 id="inicio-router" className="text-lg font-semibold">{t('inicio.router.title')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="inicio-router" className="text-lg font-semibold">{t('inicio.router.title')}</h2>
+        {ofrecerAsistente && (
+          <Button size="sm" className="border-transparent bg-[#d90bfe] text-white hover:bg-[#b809d8]" onClick={() => navigate('/models?asistente=1')}>
+            <Settings className="size-4" />{t('inicio.router.setup')}
+          </Button>
+        )}
+      </div>
       <p className="flex items-center gap-2 text-sm">
         <Check className="size-4 text-emerald-600" aria-hidden />
         {t('inicio.router.running', { origin: window.location.origin })}

@@ -289,3 +289,27 @@ it('incluye los textos nuevos de Inicio en los 60 idiomas', () => {
     }
   }
 })
+
+it('ofrece el asistente de configuración hasta terminarlo o mientras no haya keys de proveedores', async () => {
+  let faltan: string[] = []
+  mocked.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/labcron/instalacion') return instalacion(faltan, true)
+    throw new Error(`inesperado ${ruta}`)
+  })
+  localStorage.removeItem('labcron.setup.completed')
+  await mount()
+  expect(boton('Setup assistant')).toBeTruthy()
+
+  act(() => root.unmount())
+  root = createRoot(container)
+  localStorage.setItem('labcron.setup.completed', '1')
+  await mount()
+  expect(boton('Setup assistant')).toBeUndefined()
+
+  act(() => root.unmount())
+  root = createRoot(container)
+  faltan = ['keys-proveedores']
+  await mount()
+  expect(boton('Setup assistant')).toBeTruthy()
+  localStorage.removeItem('labcron.setup.completed')
+})

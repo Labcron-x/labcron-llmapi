@@ -1776,7 +1776,8 @@
       "title": "Router Labcron LLM",
       "running": "Corriendo en {origin}",
       "keys": "Keys de proveedores: {count}.",
-      "manageKeys": "Ver keys"
+      "manageKeys": "Ver keys",
+      "setup": "Asistente de configuración"
     },
     "agents": {
       "title": "Abrir un agente",
