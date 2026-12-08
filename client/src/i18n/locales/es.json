@@ -73,6 +73,7 @@
     "context": "Contexto",
     "routerHint": "Los modelos que bajes aparecen solos en el router como proveedor «Labcron local (llama.cpp)», con una key propia de esta PC.",
     "recommended": "Recomendados",
+    "recommendedSource": "Fuente: lista fija elegida por Labcron, con modelos GGUF de Hugging Face (ggml-org y unsloth) que funcionan con el motor local. Cambia con cada versión de Labcron.",
     "fit": {
       "si": "Cabe",
       "justo": "Justo",
@@ -109,6 +110,7 @@
     "localOnly": "Solo se puede gestionar desde la PC donde corre Labcron",
     "loading": "Cargando…",
     "recommendedAgents": "Recomendados para agentes",
+    "recommendedAgentsSource": "Fuente: Hugging Face. Los modelos GGUF en tendencia de ggml-org, unsloth y bartowski que soportan herramientas (tools), sin repetir los de «Recomendados».",
     "updateNow": "Actualizar ahora",
     "noRecommendations": "Aún no hay recomendaciones; prueba Actualizar ahora o usa el buscador",
     "updateHint": "Se actualiza solo cada día desde Hugging Face · última actualización {date}",

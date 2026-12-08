@@ -73,6 +73,7 @@
     "context": "Context size",
     "routerHint": "Models you download automatically appear in the router under the “Labcron local (llama.cpp)” provider, with an API key unique to this PC.",
     "recommended": "Recommended",
+    "recommendedSource": "Source: a fixed list picked by Labcron, with GGUF models from Hugging Face (ggml-org and unsloth) that run on the local engine. It changes with each Labcron release.",
     "fit": {
       "si": "Fits",
       "justo": "Tight fit",
@@ -109,6 +110,7 @@
     "localOnly": "You can only manage local models from the PC running Labcron",
     "loading": "Loading…",
     "recommendedAgents": "Recommended for agents",
+    "recommendedAgentsSource": "Source: Hugging Face. Trending GGUF models from ggml-org, unsloth and bartowski that support tools, without repeating the ones in «Recommended».",
     "updateNow": "Update now",
     "noRecommendations": "No recommendations yet; try Update now or use the search",
     "updateHint": "Updated once a day from Hugging Face · last update {date}",

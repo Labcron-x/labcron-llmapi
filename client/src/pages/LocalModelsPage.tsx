@@ -393,6 +393,7 @@ export default function LocalModelsPage() {
           <Card>
             <CardHeader><CardTitle role="heading" aria-level={2}>{t('localModels.recommended')}</CardTitle></CardHeader>
             <CardContent className="space-y-3">
+              <p className="text-xs text-muted-foreground">{t('localModels.recommendedSource')}</p>
               {!engineReady && <p id="local-model-engine-required" className="text-muted-foreground">{t('localModels.installFirst')}</p>}
               {catalog.isLoading && <p className="text-muted-foreground">{t('localModels.loading')}</p>}
               {catalog.error && <p role="alert" className="text-destructive">{catalog.error.message}</p>}
@@ -434,6 +435,7 @@ export default function LocalModelsPage() {
               <CardTitle role="heading" aria-level={2}>{t('localModels.recommendedAgents')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
+              <p className="text-xs text-muted-foreground">{t('localModels.recommendedAgentsSource')}</p>
               {!engineReady && <p className="text-muted-foreground">{t('localModels.installFirst')}</p>}
               {recomendados.isLoading && <p className="text-muted-foreground">{t('localModels.loading')}</p>}
               {recomendados.error && <p role="alert" className="text-destructive">{recomendados.error.message}</p>}
