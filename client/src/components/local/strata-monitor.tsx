@@ -58,7 +58,7 @@ function isProcessing(state: string) {
   return state === 'reading' || state === 'generating'
 }
 
-function Sparkline({ values, label }: { values: number[]; label: string }) {
+export function Sparkline({ values, label }: { values: number[]; label: string }) {
   const min = Math.min(...values)
   const range = Math.max(...values) - min
   const points = range === 0

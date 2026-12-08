@@ -14,6 +14,7 @@ import { InicioActualizaciones } from '@/components/inicio-actualizaciones'
 import { ListaConversaciones } from '@/components/orquestador/lista-conversaciones'
 import { setupCompleted } from '@/components/labcron-setup-wizard'
 import StrataCard from '@/components/local/strata-card'
+import MonitorPc from '@/components/local/monitor-pc'
 
 type Item = { id: string; ok: boolean; detalle?: string }
 type Instalacion = { items: Item[]; instalador: boolean }
@@ -290,6 +291,7 @@ export default function InicioPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <TarjetaRouter instalacion={instalacion.data} />
         <TarjetaStrata />
+        <MonitorPc />
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <TarjetaAgentes />

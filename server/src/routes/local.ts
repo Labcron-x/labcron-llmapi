@@ -17,6 +17,7 @@ import {
   MotorSinInstalarError,
 } from '../services/motor-local.js';
 import { getRecomendadosLocal } from '../services/recomendados-locales.js';
+import { leerMonitorPc } from '../services/monitor-pc.js';
 import {
   actualizarAjustesStrata, apagarStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata,
 } from '../services/motor-strata.js';
@@ -59,6 +60,7 @@ localRouter.get('/estado', async (req, res) => {
 });
 
 localRouter.get('/strata', async (_req, res) => res.json(await getEstadoStrata()));
+localRouter.get('/pc', async (_req, res) => res.json(await leerMonitorPc()));
 localRouter.get('/strata/monitor', async (_req, res) => {
   try { res.json(await leerMonitorStrata()); }
   catch (error) {

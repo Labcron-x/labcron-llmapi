@@ -27,6 +27,7 @@
     },
     "recent": "Recent requests",
     "empty": "No requests yet",
+    "close": "Close",
     "columns": {
       "time": "Time",
       "finish": "Finish",

@@ -1,0 +1,47 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { I18nProvider } from '@/i18n'
+import { apiFetch } from '@/lib/api'
+import MonitorPc, { type MonitorPcDatos } from './monitor-pc'
+
+vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
+const mocked = vi.mocked(apiFetch)
+
+const datos: MonitorPcDatos = {
+  hardware: { gpu: 'RTX', gpuUso: 5, vramUsadaMb: 5530, vramTotalMb: 6144, gpuTempC: 48, gpuW: 5.5, gpuWMax: 170, cpuUso: 19.1, ramUsadaMb: 29491, ramTotalMb: 32666 },
+  historial: { gpuUso: [1, 5, 3], tokS: [] },
+  strata: { encendido: false, tokS: null, contexto: null },
+  peticiones: [{ id: 'a', hora: 0, fin: 'length', promptTokens: 23, reusados: 0, salida: 1, prefillTokS: 54.1, decodeTokS: null, segundos: 0.4 }],
+}
+
+let root: Root
+let container: HTMLDivElement
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  mocked.mockReset()
+  mocked.mockResolvedValue(datos)
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals() })
+
+it('shows the PC metrics with Strata off and opens the recent requests', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><I18nProvider initialLocale="en"><MonitorPc /></I18nProvider></QueryClientProvider>)
+  })
+  await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  expect(mocked).toHaveBeenCalledWith('/api/local/pc', expect.anything())
+  const text = container.textContent ?? ''
+  expect(text).toContain('48 °C')
+  expect(text).toContain('5.4 / 6.0 GB')
+  expect(text).toContain('19.1%')
+  const boton = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Recent requests'))!
+  await act(async () => { boton.click() })
+  expect(document.body.textContent).toContain('length')
+  expect(document.body.textContent).toContain('54.1')
+})

@@ -15,6 +15,7 @@ import InicioPage, { COMANDO_INSTALAR } from './InicioPage'
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn(), API_BASE: '', getToken: () => null }))
 vi.mock('@/components/inicio-actualizaciones', () => ({ InicioActualizaciones: () => null }))
 vi.mock('@/components/local/strata-card', () => ({ default: () => null }))
+vi.mock('@/components/local/monitor-pc', () => ({ default: () => null }))
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mocked = vi.mocked(apiFetch)

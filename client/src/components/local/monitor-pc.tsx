@@ -1,0 +1,119 @@
+// Monitor de la PC en Arranque: siempre encendido (GPU, VRAM, temperatura, potencia, CPU y RAM). Velocidad y
+// contexto se llenan con Strata encendido; «Peticiones recientes» abre las últimas 10 (también las de antes de apagarlo).
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Activity, Cpu, Gauge, Layers, ListChecks, MemoryStick, Thermometer, X, Zap } from 'lucide-react'
+import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Sparkline } from '@/components/local/strata-monitor'
+import { useI18n } from '@/i18n'
+import { apiFetch } from '@/lib/api'
+
+type Peticion = {
+  id: string; hora: number; fin: string | null; promptTokens: number; reusados: number; salida: number
+  prefillTokS: number | null; decodeTokS: number | null; segundos: number
+}
+export type MonitorPcDatos = {
+  hardware: {
+    gpu: string | null; gpuUso: number | null; vramUsadaMb: number | null; vramTotalMb: number | null
+    gpuTempC: number | null; gpuW: number | null; gpuWMax: number | null
+    cpuUso: number | null; ramUsadaMb: number | null; ramTotalMb: number
+  }
+  historial: { gpuUso: number[]; tokS: number[] }
+  strata: { encendido: boolean; tokS: number | null; contexto: number | null }
+  peticiones: Peticion[]
+}
+
+const falta = '—'
+const columnas = ['time', 'finish', 'prompt', 'reused', 'output', 'prefill', 'decode', 'duration']
+const tarjeta = 'flex min-h-28 flex-col rounded-3xl border bg-card p-3 text-left'
+
+export default function MonitorPc() {
+  const { locale, t } = useI18n()
+  const [abierto, setAbierto] = useState(false)
+  const { data } = useQuery({
+    queryKey: ['local-models', 'monitor-pc'],
+    queryFn: ({ signal }) => apiFetch<MonitorPcDatos>('/api/local/pc', { signal }),
+    refetchInterval: 3000,
+    retry: false,
+  })
+
+  function valor(n: number | null | undefined, unidad = '', decimales = 0) {
+    if (n === null || n === undefined) return falta
+    return `${n.toLocaleString(locale, { maximumFractionDigits: Math.max(1, decimales), minimumFractionDigits: decimales })}${unidad}`
+  }
+  function par(usado: number | null | undefined, total: number | null | undefined, unidad: string, divisor = 1, decimales = 0) {
+    if ((usado ?? null) === null && (total ?? null) === null) return falta
+    const div = (n: number | null | undefined) => (n === null || n === undefined ? null : n / divisor)
+    return `${valor(div(usado), '', decimales)} / ${valor(div(total), '', decimales)}${unidad}`
+  }
+
+  const hw = data?.hardware
+  const metricas = [
+    { key: 'speed', icon: Gauge, texto: valor(data?.strata.tokS, ' t/s'), historial: data?.historial.tokS },
+    { key: 'gpu', icon: Activity, texto: valor(hw?.gpuUso, '%'), historial: data?.historial.gpuUso },
+    { key: 'vram', icon: MemoryStick, texto: par(hw?.vramUsadaMb, hw?.vramTotalMb, ' GB', 1024, 1) },
+    { key: 'temperature', icon: Thermometer, texto: valor(hw?.gpuTempC, ' °C') },
+    { key: 'power', icon: Zap, texto: par(hw?.gpuW, hw?.gpuWMax, ' W', 1, 1) },
+    { key: 'cpu', icon: Cpu, texto: valor(hw?.cpuUso, '%', 1) },
+    { key: 'ram', icon: MemoryStick, texto: par(hw?.ramUsadaMb, hw?.ramTotalMb, ' GB', 1024, 1) },
+    { key: 'context', icon: Layers, texto: valor(data?.strata.contexto, '%') },
+  ]
+  const peticiones = data?.peticiones ?? []
+
+  return (
+    <section aria-label={t('nav.monitor')} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {metricas.map(({ key, icon: Icon, texto, historial }) => (
+        <div key={key} className={tarjeta}>
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Icon aria-hidden className="size-4 shrink-0" />{t(`monitor.${key}`)}
+          </span>
+          <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
+          {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} />}
+        </div>
+      ))}
+      <button type="button" onClick={() => setAbierto(true)} className={`${tarjeta} transition-colors hover:bg-muted`}>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <ListChecks aria-hidden className="size-4 shrink-0" />{t('monitor.recent')}
+        </span>
+        <span className="mt-3 text-lg font-semibold tabular-nums">{peticiones.length}</span>
+      </button>
+
+      <Dialog open={abierto} onOpenChange={setAbierto}>
+        <DialogPopup maxWidth="max-w-4xl" className="space-y-4 p-5">
+          <div className="flex items-start justify-between gap-4">
+            <DialogTitle>{t('monitor.recent')}</DialogTitle>
+            <DialogClose aria-label={t('monitor.close')} className="-me-1 rounded-lg p-1 text-muted-foreground hover:text-foreground">
+              <X className="size-4" />
+            </DialogClose>
+          </div>
+          {peticiones.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('monitor.empty')}</p>
+          ) : (
+            <Table aria-label={t('monitor.recent')} className="tabular-nums">
+              <TableHeader>
+                <TableRow>
+                  {columnas.map(c => <TableHead key={c} scope="col">{t(`monitor.columns.${c}`)}</TableHead>)}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {peticiones.map(p => (
+                  <TableRow key={p.id}>
+                    <TableCell>{new Date(p.hora).toLocaleTimeString(locale)}</TableCell>
+                    <TableCell>{p.fin ?? falta}</TableCell>
+                    <TableCell>{valor(p.promptTokens)}</TableCell>
+                    <TableCell>{valor(p.reusados)}</TableCell>
+                    <TableCell>{valor(p.salida)}</TableCell>
+                    <TableCell>{valor(p.prefillTokS)}</TableCell>
+                    <TableCell>{valor(p.decodeTokS)}</TableCell>
+                    <TableCell>{valor(p.segundos)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </DialogPopup>
+      </Dialog>
+    </section>
+  )
+}

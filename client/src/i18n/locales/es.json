@@ -27,6 +27,7 @@
     },
     "recent": "Peticiones recientes",
     "empty": "Aún no hay peticiones",
+    "close": "Cerrar",
     "columns": {
       "time": "Hora",
       "finish": "Fin",
