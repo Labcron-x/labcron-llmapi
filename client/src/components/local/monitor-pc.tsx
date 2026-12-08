@@ -53,7 +53,7 @@ export default function MonitorPc() {
   const routerTokS = data?.historial.routerTokS ?? []
   const strataTokS = data?.historial.tokS ?? []
   const metricas = [
-    { key: 'gpu', icon: Activity, texto: valor(hw?.gpuUso, '%'), historial: data?.historial.gpuUso },
+    { key: 'gpu', icon: Activity, texto: valor(hw?.gpuUso, '%'), historial: data?.historial.gpuUso, color: 'text-green-500' },
     { key: 'vram', icon: MemoryStick, texto: par(hw?.vramUsadaMb, hw?.vramTotalMb, ' GB', 1024, 1) },
     { key: 'temperature', icon: Thermometer, texto: valor(hw?.gpuTempC, ' °C') },
     { key: 'power', icon: Zap, texto: par(hw?.gpuW, hw?.gpuWMax, ' W', 1, 1) },
@@ -86,13 +86,13 @@ export default function MonitorPc() {
         {routerTokS.length > 1 && <Sparkline values={routerTokS} label={t('monitor.history.speed')} className="text-sky-500" />}
         {strataTokS.length > 1 && <Sparkline values={strataTokS} label={t('monitor.history.speed')} className="text-orange-500" />}
       </div>
-      {metricas.map(({ key, icon: Icon, texto, historial }) => (
+      {metricas.map(({ key, icon: Icon, texto, historial, color }) => (
         <div key={key} className={tarjeta}>
           <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
             <Icon aria-hidden className="size-3.5 shrink-0" />{t(`monitor.${key}`)}
           </span>
           <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
-          {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} />}
+          {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} className={color} />}
         </div>
       ))}
       <button type="button" onClick={() => setAbierto(true)} className={`${tarjeta} cursor-pointer transition-colors hover:bg-muted`}>
