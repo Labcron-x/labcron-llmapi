@@ -1,7 +1,8 @@
 // Monitor de la PC en Arranque: siempre encendido (GPU, VRAM, temperatura, potencia, CPU y RAM). Velocidad se llena
 // con tráfico; «Salud IA Sin API» cuenta los modelos activos y su modal lanza la prueba; «Peticiones Recientes» abre las últimas 10.
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+// Prueba de disponibilidad que Arranque lanza sola una vez por carga del panel (luego sigue la automática del servidor).
+import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Cpu, Gauge, Heart, ListChecks, MemoryStick, Thermometer, X, Zap } from 'lucide-react'
 import EgressAvailability, { type EgressData } from '@/components/egress-availability'
 import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog'
@@ -30,6 +31,9 @@ const falta = '—'
 const columnas = ['time', 'finish', 'prompt', 'reused', 'output', 'prefill', 'decode', 'duration']
 const tarjeta = 'flex min-h-28 flex-col rounded-3xl border bg-card p-3 text-left'
 
+let pruebaInicialHecha = false
+export function reiniciarPruebaInicial() { pruebaInicialHecha = false }
+
 export default function MonitorPc() {
   const { locale, t } = useI18n()
   const [abierto, setAbierto] = useState(false)
@@ -46,6 +50,18 @@ export default function MonitorPc() {
     refetchInterval: 60_000,
     retry: false,
   })
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    if (pruebaInicialHecha) return
+    const id = setTimeout(() => {
+      pruebaInicialHecha = true
+      apiFetch<EgressData>('/api/health/egress/probe', { method: 'POST' })
+        .then(fresh => queryClient.setQueryData(['egress'], fresh))
+        .catch(() => {})
+    }, 5000)
+    return () => clearTimeout(id)
+  }, [queryClient])
 
   function valor(n: number | null | undefined, unidad = '', decimales = 0) {
     if (n === null || n === undefined) return falta
