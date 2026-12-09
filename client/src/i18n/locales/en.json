@@ -20,6 +20,7 @@
     "power": "Power",
     "cpu": "CPU",
     "ram": "RAM",
+    "aiHealth": "AI health (no API)",
     "context": "Context",
     "history": {
       "speed": "Speed history",
