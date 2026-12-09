@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Disponibilitate din rețeaua ta",
+    "loading": "Se încarcă…",
+    "empty": "Încă nu există teste",
+    "probeNow": "Testează acum",
+    "probing": "Se testează…",
+    "help": "Modelele blocate sau căzute din rețeaua ta sunt excluse din rutarea automată timp de 6 h.",
+    "verdicts": {
+      "available": "Disponibil",
+      "throttled": "Limitat",
+      "region_blocked": "Blocat per regiune",
+      "unavailable": "Nedisponibil",
+      "lane_locked": "Potrava blocată"
+    }
   }
 }

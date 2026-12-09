@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Nnweta site na netwọk gị",
+    "loading": "Na-ebugo…",
+    "empty": "Enweghị ule ọ bụla ka",
+    "probeNow": "Nwalee ugbu a",
+    "probing": "Na-anwale…",
+    "help": "A na-ewepụ ụdị ndị egbochiri ma ọ bụ ndị adaghị site na netwọk gị na nhazi ụzọ akpaaka ruo awa 6.",
+    "verdicts": {
+      "available": "Dị",
+      "throttled": "Amachibidoro",
+      "region_blocked": "Egbochiri site na mpaghara",
+      "unavailable": "Adịghị",
+      "lane_locked": "Akpọchiri ụzọ"
+    }
   }
 }

@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Dostupnost z vaší sítě",
+    "loading": "Načítání…",
+    "empty": "Zatím žádné testy",
+    "probeNow": "Otestovat nyní",
+    "probing": "Testování…",
+    "help": "Modely blokované nebo nedostupné z vaší sítě jsou na 6 h vyřazeny z automatického směrování.",
+    "verdicts": {
+      "available": "Dostupné",
+      "throttled": "Omezen",
+      "region_blocked": "Region byl blokován",
+      "unavailable": "Nedostupné",
+      "lane_locked": "Ovládací páska je uzamčena"
+    }
   }
 }

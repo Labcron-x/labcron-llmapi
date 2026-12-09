@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Availability mula sa iyong network",
+    "loading": "Naglo-load…",
+    "empty": "Wala pang mga pagsubok",
+    "probeNow": "Subukan ngayon",
+    "probing": "Sinusubukan…",
+    "help": "Ang mga modelong naka-block o down mula sa iyong network ay hindi isinasama sa awtomatikong routing nang 6 na oras.",
+    "verdicts": {
+      "available": "Magagamit",
+      "throttled": "Pinoproteksiyon",
+      "region_blocked": "Blokado ng reyon",
+      "unavailable": "Hindi tersedia",
+      "lane_locked": "Pinagblokehan ang lane"
+    }
   }
 }

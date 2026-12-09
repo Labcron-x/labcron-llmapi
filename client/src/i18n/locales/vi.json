@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Khả dụng từ mạng của bạn",
+    "loading": "Đang tải…",
+    "empty": "Chưa có bài kiểm tra",
+    "probeNow": "Kiểm tra ngay",
+    "probing": "Đang kiểm tra…",
+    "help": "Các mô hình bị chặn hoặc ngừng hoạt động từ mạng của bạn bị loại khỏi định tuyến tự động trong 6 giờ.",
+    "verdicts": {
+      "available": "Khả dụng",
+      "throttled": "Bị giới hạn",
+      "region_blocked": "Khu vực bị chặn",
+      "unavailable": "Không tersedia",
+      "lane_locked": "Đường bị khóa"
+    }
   }
 }

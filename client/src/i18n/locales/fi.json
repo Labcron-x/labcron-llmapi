@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Saatavuus verkostasi",
+    "loading": "Ladataan…",
+    "empty": "Ei vielä testejä",
+    "probeNow": "Testaa nyt",
+    "probing": "Testataan…",
+    "help": "Verkostasi estetyt tai alhaalla olevat mallit jätetään automaattisen reitityksen ulkopuolelle 6 tunniksi.",
+    "verdicts": {
+      "available": "Saatavilla",
+      "throttled": "Rajoitettu",
+      "region_blocked": "Alue on estetty",
+      "unavailable": "Ei saatavilla",
+      "lane_locked": "Ratta on lukittu"
+    }
   }
 }

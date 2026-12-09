@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Dostupnosť z vašej siete",
+    "loading": "Načítava sa…",
+    "empty": "Zatiaľ žiadne testy",
+    "probeNow": "Otestovať teraz",
+    "probing": "Testuje sa…",
+    "help": "Modely blokované alebo nedostupné z vašej siete sú na 6 h vyradené z automatického smerovania.",
+    "verdicts": {
+      "available": "Dostupný",
+      "throttled": "Obmedzený",
+      "region_blocked": "Region blokovaný",
+      "unavailable": "Nedostupný",
+      "lane_locked": "Cesta je uzamknutá"
+    }
   }
 }

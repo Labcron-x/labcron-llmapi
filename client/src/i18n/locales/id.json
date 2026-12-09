@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Ketersediaan dari jaringan Anda",
+    "loading": "Memuat…",
+    "empty": "Belum ada tes",
+    "probeNow": "Uji sekarang",
+    "probing": "Menguji…",
+    "help": "Model yang diblokir atau mati dari jaringan Anda dikecualikan dari routing otomatis selama 6 jam.",
+    "verdicts": {
+      "available": "Tersedia",
+      "throttled": "Dibatasi",
+      "region_blocked": "Diblokir region",
+      "unavailable": "Tidak tersedia",
+      "lane_locked": "Lalu lintas dikunci"
+    }
   }
 }

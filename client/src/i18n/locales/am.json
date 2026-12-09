@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "ከአውታረ መረብዎ ያለ ተገኝነት",
+    "loading": "በመጫን ላይ…",
+    "empty": "ገና ሙከራዎች የሉም",
+    "probeNow": "አሁን ሞክር",
+    "probing": "በመሞከር ላይ…",
+    "help": "ከአውታረ መረብዎ የታገዱ ወይም የቆሙ ሞዴሎች ለ6 ሰዓት ከራስ-ሰር ማዞሪያ ይወጣሉ።",
+    "verdicts": {
+      "available": "የአቅርን አይነት",
+      "throttled": "አስተካክለው",
+      "region_blocked": "ልጆች አይዘው",
+      "unavailable": "አይዘው አይደለም",
+      "lane_locked": "የአይብለ መረጃ"
+    }
   }
 }

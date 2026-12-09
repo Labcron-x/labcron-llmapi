@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Şəbəkənizdən əlçatanlıq",
+    "loading": "Yüklənir…",
+    "empty": "Hələ test yoxdur",
+    "probeNow": "İndi yoxla",
+    "probing": "Yoxlanılır…",
+    "help": "Şəbəkənizdən bloklanmış və ya işləməyən modellər 6 saat avtomatik marşrutlaşdırmadan çıxarılır.",
+    "verdicts": {
+      "available": "Əlçatandır",
+      "throttled": "Məhdudlaşdırılıb",
+      "region_blocked": "Regiona görə bloklanıb",
+      "unavailable": "Əlçatan deyil",
+      "lane_locked": "Xətt bağlıdır"
+    }
   }
 }

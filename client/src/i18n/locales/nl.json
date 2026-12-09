@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Beschikbaarheid vanuit uw netwerk",
+    "loading": "Laden…",
+    "empty": "Nog geen tests",
+    "probeNow": "Nu testen",
+    "probing": "Testen…",
+    "help": "Modellen die geblokkeerd of uitgevallen zijn vanuit uw netwerk, worden 6 uur lang uitgesloten van automatische routing.",
+    "verdicts": {
+      "available": "Beschikbaar",
+      "throttled": "Gedompteld",
+      "region_blocked": "Regio geblokkeerd",
+      "unavailable": "Niet beschikbaar",
+      "lane_locked": "Lane vergrendeld"
+    }
   }
 }

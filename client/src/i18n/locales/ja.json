@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "ネットワークからの利用可能性",
+    "loading": "読み込み中…",
+    "empty": "テストなし",
+    "probeNow": "今すぐテスト",
+    "probing": "テスト中…",
+    "help": "ネットワークからブロックまたはダウンしたモデルは、6時間の間、自動ルーティングから除外されます。",
+    "verdicts": {
+      "available": "利用可能",
+      "throttled": "スロッティング",
+      "region_blocked": "地域ブロック",
+      "unavailable": "利用不可",
+      "lane_locked": "レーンロック"
+    }
   }
 }

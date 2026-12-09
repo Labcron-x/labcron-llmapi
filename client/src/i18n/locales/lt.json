@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Pasiekiamumas iš jūsų tinklo",
+    "loading": "Įkeliama…",
+    "empty": "Testų dar nėra",
+    "probeNow": "Testuoti dabar",
+    "probing": "Testuojama…",
+    "help": "Iš jūsų tinklo užblokuoti arba neveikiantys modeliai 6 val. neįtraukiami į automatinį maršrutizavimą.",
+    "verdicts": {
+      "available": "Prieinamas",
+      "throttled": "Ribojami",
+      "region_blocked": "Regionas užblokuotas",
+      "unavailable": "Neprieinamas",
+      "lane_locked": "Keliai užblokuoti"
+    }
   }
 }

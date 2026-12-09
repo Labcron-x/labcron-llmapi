@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Disponibilidad desde tu red",
+    "loading": "Cargando…",
+    "empty": "Aún no hay pruebas",
+    "probeNow": "Probar ahora",
+    "probing": "Probando…",
+    "help": "Los modelos bloqueados o caídos desde tu red se excluyen del enrutado automático durante 6 h.",
+    "verdicts": {
+      "available": "Disponible",
+      "throttled": "Limitado",
+      "region_blocked": "Bloqueado por región",
+      "unavailable": "No disponible",
+      "lane_locked": "Carril bloqueado"
+    }
   }
 }

@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "來自您網路的可用性",
+    "loading": "載入中…",
+    "empty": "暫無測試",
+    "probeNow": "立即測試",
+    "probing": "測試中…",
+    "help": "來自您網路的被阻止或下線的模型在6小時內被排除在自動路由之外。",
+    "verdicts": {
+      "available": "可用",
+      "throttled": "限流",
+      "region_blocked": "區域封鎖",
+      "unavailable": "不可用",
+      "lane_locked": "車道鎖定"
+    }
   }
 }

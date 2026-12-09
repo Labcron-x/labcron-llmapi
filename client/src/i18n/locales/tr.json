@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Ağınızdan kullanılabilirlik",
+    "loading": "Yükleniyor…",
+    "empty": "Henüz test yok",
+    "probeNow": "Şimdi test et",
+    "probing": "Test ediliyor…",
+    "help": "Ağınızdan engellenen veya düşen modeller 6 saat boyunca otomatik yönlendirmeden çıkarılır.",
+    "verdicts": {
+      "available": "Kullanılabilir",
+      "throttled": "Sınırlandırılmış",
+      "region_blocked": "Bölge engellendi",
+      "unavailable": "Kullanılabilir değil",
+      "lane_locked": "Şerit kilitlendi"
+    }
   }
 }

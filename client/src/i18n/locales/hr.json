@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Dostupnost s vaše mreže",
+    "loading": "Učitavanje…",
+    "empty": "Još nema testova",
+    "probeNow": "Testiraj sada",
+    "probing": "Testiranje…",
+    "help": "Modeli blokirani ili nedostupni s vaše mreže isključuju se iz automatskog usmjeravanja na 6 h.",
+    "verdicts": {
+      "available": "Dostupno",
+      "throttled": "Ograničeno",
+      "region_blocked": "Regija je blokirana",
+      "unavailable": "Nije dostupno",
+      "lane_locked": "Kordon je zaključan"
+    }
   }
 }

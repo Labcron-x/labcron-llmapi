@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Disponibilità dalla tua rete",
+    "loading": "Caricamento…",
+    "empty": "Nessun test ancora",
+    "probeNow": "Testa ora",
+    "probing": "Test in corso…",
+    "help": "I modelli bloccati o non disponibili dalla tua rete vengono esclusi dal routing automatico per 6 ore.",
+    "verdicts": {
+      "available": "Disponibile",
+      "throttled": "Limitato",
+      "region_blocked": "Bloccato per regione",
+      "unavailable": "Non disponibile",
+      "lane_locked": "Corsia bloccata"
+    }
   }
 }

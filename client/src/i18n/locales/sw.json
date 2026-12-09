@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Upatikanaji kutoka mtandao wako",
+    "loading": "Inapakia…",
+    "empty": "Bado hakuna majaribio",
+    "probeNow": "Jaribu sasa",
+    "probing": "Inajaribu…",
+    "help": "Miundo iliyozuiwa au isiyofanya kazi kutoka mtandao wako huondolewa kwenye uelekezaji wa kiotomatiki kwa saa 6.",
+    "verdicts": {
+      "available": "Inapatikiswa",
+      "throttled": "Kusimamishwa",
+      "region_blocked": "Imarishwa jimbo",
+      "unavailable": "Hapatikwa",
+      "lane_locked": "Bara limefungwa"
+    }
   }
 }

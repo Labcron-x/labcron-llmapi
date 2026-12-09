@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Elérhetőség a hálózatodról",
+    "loading": "Betöltés…",
+    "empty": "Még nincsenek tesztek",
+    "probeNow": "Tesztelés most",
+    "probing": "Tesztelés…",
+    "help": "A hálózatodról letiltott vagy nem működő modellek 6 órára kimaradnak az automatikus útválasztásból.",
+    "verdicts": {
+      "available": "Elérhető",
+      "throttled": "Leállítva",
+      "region_blocked": "Régió blokkolva",
+      "unavailable": "Nem érhető el",
+      "lane_locked": "Bárrelkészítés"
+    }
   }
 }

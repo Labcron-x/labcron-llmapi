@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Wíwà láti inú nẹ́tíwọ̀ọ̀kì rẹ",
+    "loading": "Ó ń gbé e wọlé…",
+    "empty": "Kò sí ìdánwò síbẹ̀",
+    "probeNow": "Dánwò báyìí",
+    "probing": "Ó ń dánwò…",
+    "help": "Àwọn àwòṣe tí a dí tàbí tí kò ṣiṣẹ́ láti inú nẹ́tíwọ̀ọ̀kì rẹ ni a yọ kúrò nínú ìtọ́sọ́nà aládàáṣe fún wákàtí 6.",
+    "verdicts": {
+      "available": "Ó wà",
+      "throttled": "A ti fi òdiwọ̀n sí i",
+      "region_blocked": "A dí i nípa agbègbè",
+      "unavailable": "Kò sí",
+      "lane_locked": "A ti ti ọ̀nà náà pa"
+    }
   }
 }

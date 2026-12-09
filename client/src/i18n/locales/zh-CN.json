@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "来自您网络的可用性",
+    "loading": "加载中…",
+    "empty": "暂无测试",
+    "probeNow": "立即测试",
+    "probing": "测试中…",
+    "help": "来自您网络的被阻止或下线的模型在6小时内被排除在自动路由之外。",
+    "verdicts": {
+      "available": "可用",
+      "throttled": "限流",
+      "region_blocked": "区域阻止",
+      "unavailable": "不可用",
+      "lane_locked": "车道锁定"
+    }
   }
 }

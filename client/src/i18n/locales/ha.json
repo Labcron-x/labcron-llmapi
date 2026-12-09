@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Samuwa daga cibiyar sadarwarka",
+    "loading": "Ana lodawa…",
+    "empty": "Babu gwaje-gwaje tukuna",
+    "probeNow": "Gwada yanzu",
+    "probing": "Ana gwadawa…",
+    "help": "Samfuran da aka toshe ko suka tsaya daga cibiyar sadarwarka ana cire su daga zaɓin hanya ta atomatik na awa 6.",
+    "verdicts": {
+      "available": "Akwai",
+      "throttled": "An iyakance",
+      "region_blocked": "An toshe ta yanki",
+      "unavailable": "Babu",
+      "lane_locked": "An kulle hanya"
+    }
   }
 }

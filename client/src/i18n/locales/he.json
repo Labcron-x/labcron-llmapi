@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "זמינות מהרשת שלך",
+    "loading": "טוען…",
+    "empty": "עדיין אין בדיקות",
+    "probeNow": "בדוק עכשיו",
+    "probing": "בודק…",
+    "help": "מודלים חסומים או מושבתים מהרשת שלך מוחרגים מהניתוב האוטומטי למשך 6 שעות.",
+    "verdicts": {
+      "available": "זמין",
+      "throttled": "מוגבל",
+      "region_blocked": "חסום לפי אזור",
+      "unavailable": "לא זמין",
+      "lane_locked": "ערוץ נעול"
+    }
   }
 }

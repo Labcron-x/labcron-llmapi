@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Verfügbarkeit aus Ihrem Netzwerk",
+    "loading": "Lädt…",
+    "empty": "Noch keine Tests",
+    "probeNow": "Jetzt testen",
+    "probing": "Testet…",
+    "help": "Modelle, die von Ihrem Netzwerk blockiert oder ausgefallen sind, werden für 6 h von der automatischen Routing ausgeschlossen.",
+    "verdicts": {
+      "available": "Verfügbar",
+      "throttled": "Gedrosselt",
+      "region_blocked": "Region blockiert",
+      "unavailable": "Nicht verfügbar",
+      "lane_locked": "Fahrstreifen gesperrt"
+    }
   }
 }

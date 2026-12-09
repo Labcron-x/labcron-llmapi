@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Tarmog‘ingizdan foydalanish imkoniyati",
+    "loading": "Yuklanmoqda…",
+    "empty": "Hali sinovlar yo‘q",
+    "probeNow": "Hozir sinash",
+    "probing": "Sinalmoqda…",
+    "help": "Tarmog‘ingizdan bloklangan yoki ishlamayotgan modellar 6 soatga avtomatik marshrutlashdan chiqariladi.",
+    "verdicts": {
+      "available": "Band qilingan",
+      "throttled": "Boshqarilgan",
+      "region_blocked": "Hudud band qilingan",
+      "unavailable": "Mavjud emas",
+      "lane_locked": "Yoʻri oʻy joylashgan"
+    }
   }
 }

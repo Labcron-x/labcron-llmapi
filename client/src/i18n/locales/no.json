@@ -1906,5 +1906,20 @@
         "gemini": "Gemini CLI"
       }
     }
+  },
+  "egress": {
+    "title": "Tilgjengelighet fra nettverket ditt",
+    "loading": "Laster…",
+    "empty": "Ingen tester ennå",
+    "probeNow": "Test nå",
+    "probing": "Tester…",
+    "help": "Modeller som er blokkert eller nede fra nettverket ditt, utelates fra automatisk ruting i 6 t.",
+    "verdicts": {
+      "available": "Tilgjengelig",
+      "throttled": "Begrenset",
+      "region_blocked": "Område blokkert",
+      "unavailable": "Ikke tilgjengelig",
+      "lane_locked": "Strekke opptatt"
+    }
   }
 }
