@@ -271,7 +271,10 @@ export default function FallbackPage() {
   const chainStrategyMutation = useMutation({
     mutationFn: (profileId: number) =>
       apiFetch(`/api/profiles/${profileId}`, { method: 'PUT', body: JSON.stringify({ routing_strategy: null }) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profiles'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profiles'] })
+      queryClient.invalidateQueries({ queryKey: ['fallback'] })
+    },
   })
 
   // Merge fallback metadata with live scores, keyed by model. Memoized (#1047):
