@@ -1908,18 +1908,18 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Disponibilité depuis votre réseau",
+    "loading": "Chargement…",
+    "empty": "Pas encore de tests",
+    "probeNow": "Tester maintenant",
+    "probing": "Test en cours…",
+    "help": "Les modèles bloqués ou hors service depuis votre réseau sont exclus du routage automatique pendant 6 h.",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "Disponible",
+      "throttled": "Limité",
+      "region_blocked": "Bloqué par région",
+      "unavailable": "Non disponible",
+      "lane_locked": "Voie verrouillée"
     }
   }
 }

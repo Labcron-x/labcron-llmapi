@@ -1908,18 +1908,18 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "ความพร้อมใช้งานจากเครือข่ายของคุณ",
+    "loading": "กำลังโหลด…",
+    "empty": "ยังไม่มีการทดสอบ",
+    "probeNow": "ทดสอบเลย",
+    "probing": "กำลังทดสอบ…",
+    "help": "โมเดลที่ถูกบล็อกหรือล้มเหลวจากเครือข่ายของคุณจะถูกตัดออกจากการกำหนดเส้นทางอัตโนมัติเป็นเวลา 6 ชม.",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "พร้อมใช้งาน",
+      "throttled": "คาบเคลือบ",
+      "region_blocked": "บล็อกพื้นที่",
+      "unavailable": "ไม่พร้อมใช้งาน",
+      "lane_locked": "จอดรถรอย"
     }
   }
 }

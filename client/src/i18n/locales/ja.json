@@ -1908,18 +1908,18 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "ネットワークからの利用可能性",
+    "loading": "読み込み中…",
+    "empty": "テストなし",
+    "probeNow": "今すぐテスト",
+    "probing": "テスト中…",
+    "help": "ネットワークからブロックまたはダウンしたモデルは、6時間の間、自動ルーティングから除外されます。",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "利用可能",
+      "throttled": "スロッティング",
+      "region_blocked": "地域ブロック",
+      "unavailable": "利用不可",
+      "lane_locked": "レーンロック"
     }
   }
 }

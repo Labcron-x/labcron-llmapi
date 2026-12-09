@@ -1908,18 +1908,18 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "التوفر من شبكتك",
+    "loading": "جاري التحميل…",
+    "empty": "لا توجد اختبارات بعد",
+    "probeNow": "اختبر الآن",
+    "probing": "جارٍ الاختبار…",
+    "help": "النماذج المحظورة أو المعطلة من شبكتك مستبعدة من التوجيه التلقائي لمدة 6 ساعات.",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "متاح",
+      "throttled": "محدود",
+      "region_blocked": "محجوب من النطاق",
+      "unavailable": "غير متاح",
+      "lane_locked": "مسار محجوب"
     }
   }
 }

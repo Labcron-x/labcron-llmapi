@@ -1915,11 +1915,11 @@
     "probing": "Testing…",
     "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "ઉપલબ્ધ",
+      "throttled": "મર્યાદિત",
+      "region_blocked": "વિસ્તાર દ્વારા બ્લોક કરેલું",
+      "unavailable": "ઉપલબ્ધ નથી",
+      "lane_locked": "માર્ગ બ્લોક કરેલું"
     }
   }
 }

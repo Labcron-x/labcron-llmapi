@@ -1908,18 +1908,18 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Ağınızdan kullanılabilirlik",
+    "loading": "Yükleniyor…",
+    "empty": "Henüz test yok",
+    "probeNow": "Şimdi test et",
+    "probing": "Test ediliyor…",
+    "help": "Ağınızdan engellenen veya düşen modeller 6 saat boyunca otomatik yönlendirmeden çıkarılır.",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "Kullanılabilir",
+      "throttled": "Sınırlandırılmış",
+      "region_blocked": "Bölge engellendi",
+      "unavailable": "Kullanılabilir değil",
+      "lane_locked": "Şerit kilitlendi"
     }
   }
 }

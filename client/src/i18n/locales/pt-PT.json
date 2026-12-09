@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Disponibilidade da sua rede",
+    "loading": "A carregar…",
+    "empty": "Ainda sem testes",
+    "probeNow": "Testar agora",
+    "probing": "A testar…",
+    "help": "Modelos bloqueados ou inativos na sua rede são excluídos do encaminhamento automático por 6 h.",
     "verdicts": {
       "available": "Available",
       "throttled": "Throttled",

@@ -1915,11 +1915,11 @@
     "probing": "Testing…",
     "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "در دسترس",
+      "throttled": "محدود",
+      "region_blocked": "محافظه شده",
+      "unavailable": "غیرفعال",
+      "lane_locked": "مسیر قفل شده"
     }
   }
 }
