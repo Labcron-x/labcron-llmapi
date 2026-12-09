@@ -88,12 +88,12 @@ const navItems = [
   { to: '/keys', labelKey: 'nav.keys' },
   // Monitor oculto del menú: su resumen está en Arranque; la página sigue en /monitor.
   // Perfiles de modelos oculto del menú; la página sigue en /perfiles-modelos.
-  { to: '/playground', labelKey: 'nav.playground' },
   { to: '/agents', labelKey: 'nav.agents' },
   // Labcron: sección propia (texto en español, sin clave de i18n).
   { to: '/orquestador', labelKey: 'nav.orquestador', label: 'Orquestador' },
   { to: '/skills', labelKey: 'nav.skills', label: 'Skills' },
   { to: '/rea', labelKey: 'nav.rea', label: 'REA' },
+  { to: '/playground', labelKey: 'nav.playground' },
   { to: '/analytics', labelKey: 'nav.analytics' },
   // Premium oculto para los usuarios de Labcron (es la suscripción del autor original). La página sigue en
   // /premium para el dueño; reactivar aquí cuando Labcron ofrezca su propio servicio.
