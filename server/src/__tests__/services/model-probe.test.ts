@@ -16,6 +16,11 @@ import {
   MODEL_PROBE_STALE_MS,
 } from '../../services/model-probe.js';
 import type { ProbeCandidate } from '../../services/model-probe.js';
+import {
+  resetEgressVerdicts,
+  getEgressVerdict,
+  listEgressVerdicts,
+} from '../../services/egress-availability.js';
 
 beforeAll(() => {
   process.env.ENCRYPTION_KEY = '0'.repeat(64);
@@ -206,5 +211,42 @@ describe('kill switch and lifecycle', () => {
     expect(scheduler.every.mock.calls[0][0]).toBe(30 * 60 * 1000);
     delete process.env.MODEL_PROBE_ENABLED;
     stopModelProbe();
+  });
+});
+
+describe('egress verdict recording', () => {
+  beforeEach(() => {
+    resetEgressVerdicts();
+  });
+
+  it('a successful probe leaves available verdict', async () => {
+    const outcome = await probeModel(candidate(), { chat: chatOk() });
+    expect(outcome.status).toBe('working');
+    expect(getEgressVerdict('probe-test', 'm1', 1)).toBe('available');
+  });
+
+  it('a probe with 429 leaves throttled verdict', async () => {
+    await probeModel(candidate(), { chat: chatFail('429 Too Many Requests') });
+    expect(getEgressVerdict('probe-test', 'm1', 1)).toBe('throttled');
+  });
+
+  it('a probe with 404 leaves unavailable verdict', async () => {
+    const outcome = await probeModel(candidate(), { chat: chatFail('404 model not found') });
+    expect(outcome.status).toBe('unavailable');
+    expect(getEgressVerdict('probe-test', 'm1', 1)).toBe('unavailable');
+  });
+
+  it('a transport error leaves error status and does not record verdict', async () => {
+    const outcome = await probeModel(candidate(), { chat: chatFail('fetch failed: ECONNREFUSED') });
+    expect(outcome.status).toBe('error');
+    expect(getEgressVerdict('probe-test', 'm1', 1)).toBe('unknown');
+  });
+
+  it('verdict is recorded with httpStatus', async () => {
+    await probeModel(candidate(), { chat: chatFail('429 Rate limit exceeded') });
+    const entries = listEgressVerdicts();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].httpStatus).toBe(429);
+    expect(entries[0].verdict).toBe('throttled');
   });
 });

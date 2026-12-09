@@ -76,3 +76,70 @@ export function listEgressVerdicts(now = Date.now()): Array<EgressVerdictEntry &
 export function resetEgressVerdicts(): void {
   verdicts.clear();
 }
+
+export interface ClassifyEgressInput {
+  ok: boolean;
+  httpStatus: number | null;
+  message: string;
+}
+
+export function classifyEgress(input: ClassifyEgressInput): Exclude<EgressVerdict, 'unknown'> | null {
+  if (input.ok) return 'available';
+
+  const msg = input.message.toLowerCase();
+  const status = input.httpStatus;
+
+  if (status === 429 || /rate\s*limit|quota|too\s*many\s*requests/i.test(msg)) return 'throttled';
+  if (status === 403 || status === 451) {
+    if (/country|region|location|not available in your region|unsupported_country/i.test(msg)) return 'region_blocked';
+    if (/freetiererror|free tier can only be used|client not allowed/i.test(msg)) return 'lane_locked';
+  }
+  if (status === 404 || /model not found|does not exist|decommissioned|deprecated/i.test(msg)) return 'unavailable';
+  if (status !== null && status >= 500) return 'unavailable';
+  if (status !== null && status >= 400) return 'unavailable';
+
+  if (status === null || /fetch failed|network|econnrefused|enotfound|etimedout|eai_again|certificate|tls|timeout/i.test(msg)) return null;
+
+  return null;
+}
+
+let egressCountry: string | null = null;
+let egressCountryCheckedAt: number | null = null;
+const EGRESS_COUNTRY_TTL_MS = 6 * 60 * 60 * 1000;
+
+export async function detectEgressCountry(fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const res = await fetchImpl('https://www.cloudflare.com/cdn-cgi/trace', { signal: controller.signal });
+    clearTimeout(timeout);
+    if (!res.ok) return null;
+    const text = await res.text();
+    const locMatch = text.match(/^loc=([A-Z]{2})/m);
+    if (locMatch) {
+      egressCountry = locMatch[1];
+      egressCountryCheckedAt = Date.now();
+      return egressCountry;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getEgressCountry(): { country: string | null; checkedAtMs: number | null } {
+  if (egressCountryCheckedAt !== null && Date.now() - egressCountryCheckedAt > EGRESS_COUNTRY_TTL_MS) {
+    egressCountry = null;
+    egressCountryCheckedAt = null;
+  }
+  return { country: egressCountry, checkedAtMs: egressCountryCheckedAt };
+}
+
+export function resetEgressCountry(): void {
+  egressCountry = null;
+  egressCountryCheckedAt = null;
+}
+
+export function getEgressVerdicts(): EgressVerdictEntry[] {
+  return listEgressVerdicts() as EgressVerdictEntry[];
+}

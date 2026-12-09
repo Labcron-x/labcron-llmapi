@@ -6,6 +6,7 @@ import { getDegradationStatus } from '../services/degradation.js';
 import { runModelProbePass } from '../services/model-probe.js';
 import { hasProvider, resolveProvider } from '../providers/index.js';
 import { getQuotaStateForKeys } from '../services/provider-quota.js';
+import { detectEgressCountry, getEgressCountry, listEgressVerdicts } from '../services/egress-availability.js';
 import type { Platform } from '@freellmapi/shared/types.js';
 
 export const healthRouter = Router();
@@ -138,5 +139,34 @@ healthRouter.post('/probe-models', async (_req: Request, res: Response) => {
       latencyMs: o.outcome.latencyMs ?? null,
       error: o.outcome.error ?? null,
     })),
+  });
+});
+
+// GET egress status with automatic country detection if needed
+healthRouter.get('/egress', async (_req: Request, res: Response) => {
+  const { country, checkedAtMs } = getEgressCountry();
+  if (country === null || checkedAtMs === null || Date.now() - checkedAtMs > 6 * 60 * 60 * 1000) {
+    await detectEgressCountry();
+  }
+  const egress = getEgressCountry();
+  res.json({
+    country: egress.country,
+    checkedAtMs: egress.checkedAtMs,
+    verdicts: listEgressVerdicts(),
+  });
+});
+
+// POST /api/health/egress/probe - run model probe now and return egress status
+healthRouter.post('/egress/probe', async (_req: Request, res: Response) => {
+  const { country, checkedAtMs } = getEgressCountry();
+  if (country === null || checkedAtMs === null || Date.now() - checkedAtMs > 6 * 60 * 60 * 1000) {
+    await detectEgressCountry();
+  }
+  await runModelProbePass();
+  const egress = getEgressCountry();
+  res.json({
+    country: egress.country,
+    checkedAtMs: egress.checkedAtMs,
+    verdicts: listEgressVerdicts(),
   });
 });
