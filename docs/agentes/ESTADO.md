@@ -113,6 +113,7 @@
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
 - `npm run lint -w client` ya fallaba en `main` antes de T01 (38 problemas en otros archivos): compara contra esa base.
+0000000000000000000000000000. 2026-12-08 (noche, 3): el usuario pidió subir y publicar: v0.17.14 (estilo nuevo, Arranque, Velocidad en el tiempo, Strata solo con Encender, Lab diario). Notas en docs/agentes/release-v0.17.14.md. Verificar CI, el release con instaladores y Docker.
 - agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
