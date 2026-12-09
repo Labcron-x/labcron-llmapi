@@ -289,6 +289,9 @@ export interface ProbePassOptions extends ModelProbeRequestDeps {
   jitter?: () => number; // [0, 1), defaults to Math.random
   maxProbes?: number;
   select?: (limit: number, now: number) => ProbeCandidate[];
+  /** Pedido manual («Probar ahora»): prueba ya, sin el escalonado de arranque ni la espera del backoff. Sigue
+   *  eligiendo solo candidatos vencidos y respeta maxProbes, así que no gasta cuota en lo ya probado. */
+  force?: boolean;
 }
 
 /** One probe pass: probe up to maxProbes stale candidates, record the outcomes.
@@ -306,13 +309,18 @@ export async function runModelProbePass(opts: ProbePassOptions = {}): Promise<Pr
   for (const candidate of candidates) {
     if (probed.length >= maxProbes) break;
     const key = stateKey(candidate);
-    const state = probeState.get(key);
+    let state = probeState.get(key);
     if (!state) {
-      // First sighting after boot: schedule, don't probe (restart stagger).
-      probeState.set(key, { failures: 0, nextProbeAtMs: now + Math.floor(jitter() * FIRST_PROBE_STAGGER_MS) });
-      continue;
+      if (opts.force) {
+        state = { failures: 0, nextProbeAtMs: now };
+        probeState.set(key, state);
+      } else {
+        // First sighting after boot: schedule, don't probe (restart stagger).
+        probeState.set(key, { failures: 0, nextProbeAtMs: now + Math.floor(jitter() * FIRST_PROBE_STAGGER_MS) });
+        continue;
+      }
     }
-    if (now < state.nextProbeAtMs) continue;
+    if (!opts.force && now < state.nextProbeAtMs) continue;
 
     probed.push(candidate);
     const outcome = await probeModel(candidate, opts);

@@ -156,7 +156,8 @@ healthRouter.get('/egress', async (_req: Request, res: Response) => {
 // POST /api/health/egress/probe - run model probe now and return egress status
 healthRouter.post('/egress/probe', async (_req: Request, res: Response) => {
   if (egressCountryNeedsRefresh()) await detectEgressCountry();
-  await runModelProbePass();
+  // Manual: prueba ya (sin escalonado) hasta 8 modelos vencidos; la pasada automática sigue con su ritmo.
+  await runModelProbePass({ force: true, maxProbes: 8 });
   const egress = getEgressCountry();
   res.json({
     country: egress.country,

@@ -155,6 +155,15 @@ describe('probe pass', () => {
     expect(chat).toHaveBeenCalledTimes(3);
   });
 
+  it('force (Probar ahora) prueba en la primera pasada, dentro del límite, y registra el veredicto', async () => {
+    const list = seedCandidates(5);
+    const chat = chatOk();
+    const pass = await runModelProbePass({ chat, jitter: noJitter, maxProbes: 2, select: selectFrom(list), force: true });
+    expect(pass.probed).toHaveLength(2);
+    expect(chat).toHaveBeenCalledTimes(2);
+    expect(getEgressVerdict(list[0].platform, list[0].modelId, list[0].keyId)).toBe('available');
+  });
+
   it('a working probe clears pacing so the model is not re-probed until stale', async () => {
     const list = seedCandidates(1);
     const chat = chatOk;
