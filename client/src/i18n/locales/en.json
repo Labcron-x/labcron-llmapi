@@ -325,10 +325,10 @@
   },
   "nav": {
     "modelConfig": "Model profiles",
-    "models": "Models",
+    "models": "Cloud Models",
     "playground": "Playground",
     "keys": "API Keys",
-    "localModels": "Local models",
+    "localModels": "Local Models",
     "monitor": "Monitor",
     "agents": "Agents",
     "analytics": "Analytics",

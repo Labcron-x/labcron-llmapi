@@ -325,10 +325,10 @@
   },
   "nav": {
     "modelConfig": "Perfiles de modelos",
-    "models": "Modelos",
+    "models": "Modelos Nube",
     "playground": "Pruebas",
     "keys": "API Keys",
-    "localModels": "Modelos locales",
+    "localModels": "Modelos Locales",
     "monitor": "Monitor",
     "analytics": "Analíticas",
     "premium": "Premium",

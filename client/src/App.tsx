@@ -84,8 +84,8 @@ const navItems = [
   // Labcron: lanzador que abre el ícono del instalador de Windows.
   { to: '/inicio', labelKey: 'nav.inicio', label: 'Arranque' },
   { to: '/models', labelKey: 'nav.models' },
-  { to: '/keys', labelKey: 'nav.keys' },
   { to: '/locales', labelKey: 'nav.localModels' },
+  { to: '/keys', labelKey: 'nav.keys' },
   // Monitor oculto del menú: su resumen está en Arranque; la página sigue en /monitor.
   // Perfiles de modelos oculto del menú; la página sigue en /perfiles-modelos.
   { to: '/playground', labelKey: 'nav.playground' },
