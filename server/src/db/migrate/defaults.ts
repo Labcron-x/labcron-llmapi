@@ -57,6 +57,7 @@ import * as embeddingSourceProvenance from '../migrations/20261118_000001_embedd
 import * as oidcIdentities from '../migrations/20261124_000001_oidc_identities.js';
 import * as mediaSourceProvenance from '../migrations/20261125_000001_media_source_provenance.js';
 import * as evaluacionesModelos from '../migrations/20261206_000001_evaluaciones_modelos.js';
+import * as egressVerdicts from '../migrations/20261209_000001_egress_verdicts.js';
 
 export interface MigrationModule {
   up(db: Db): void;
@@ -125,6 +126,7 @@ export const EMBEDDING_SOURCE_PROVENANCE_FILENAME = '20261118_000001_embedding_s
 export const OIDC_IDENTITIES_FILENAME = '20261124_000001_oidc_identities.ts';
 export const MEDIA_SOURCE_PROVENANCE_FILENAME = '20261125_000001_media_source_provenance.ts';
 export const EVALUACIONES_MODELOS_FILENAME = '20261206_000001_evaluaciones_modelos.ts';
+export const EGRESS_VERDICTS_FILENAME = '20261209_000001_egress_verdicts.ts';
 
 export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: LEGACY_BASELINE_FILENAME, module: legacyBaseline },
@@ -185,4 +187,5 @@ export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: OIDC_IDENTITIES_FILENAME, module: oidcIdentities },
   { filename: MEDIA_SOURCE_PROVENANCE_FILENAME, module: mediaSourceProvenance },
   { filename: EVALUACIONES_MODELOS_FILENAME, module: evaluacionesModelos },
+  { filename: EGRESS_VERDICTS_FILENAME, module: egressVerdicts },
 ];

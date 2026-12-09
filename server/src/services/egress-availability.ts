@@ -2,8 +2,10 @@
 // veredicto que dice POR QUÉ un modelo responde o no desde esta PC: bloqueo por región, límite de peticiones,
 // carril cerrado por el proveedor, modelo caído. El router lo usa como guardrail (availabilityFactor).
 //
-// Solo en memoria, por decisión del usuario: nada se guarda en la base y se pierde al reiniciar (las pruebas vuelven
-// a llenarlo). Un veredicto viejo cuenta como 'unknown', que es neutro: nunca se castiga un modelo por un dato rancio.
+// En memoria para la lectura rápida (la usa el router) y write-through a `egress_verdicts` en la base: al arrancar se
+// cargan los veredictos vigentes y se borran los vencidos, así sobreviven al reinicio. El país de salida sigue solo en
+// memoria. Un veredicto viejo cuenta como 'unknown', que es neutro: nunca se castiga un modelo por un dato rancio.
+import type { Db } from '../db/types.js';
 
 export type EgressVerdict =
   | 'available'       // respondió bien desde esta salida
@@ -31,8 +33,56 @@ export const EGRESS_FRESH_BONUS_MS = 60 * 60 * 1000;
 const verdicts = new Map<string, EgressVerdictEntry>();
 const clave = (platform: string, modelId: string, keyId: number | null) => `${platform}\u0000${modelId}\u0000${keyId ?? ''}`;
 
+let store: Db | null = null;
+
+interface EgressVerdictRow {
+  platform: string;
+  model_id: string;
+  key_id: number;
+  verdict: Exclude<EgressVerdict, 'unknown'>;
+  http_status: number | null;
+  detail: string;
+  probed_at_ms: number;
+}
+
+/** Carga los veredictos vigentes de la base al Map y borra los vencidos. Best-effort: un error deja solo memoria. */
+export function initEgressPersistence(db: Db, now = Date.now()): void {
+  try {
+    db.prepare('DELETE FROM egress_verdicts WHERE probed_at_ms < ?').run(now - EGRESS_VERDICT_TTL_MS);
+    const rows = db.prepare('SELECT platform, model_id, key_id, verdict, http_status, detail, probed_at_ms FROM egress_verdicts').all() as EgressVerdictRow[];
+    for (const row of rows) {
+      verdicts.set(clave(row.platform, row.model_id, row.key_id === 0 ? null : row.key_id), {
+        platform: row.platform,
+        modelId: row.model_id,
+        keyId: row.key_id === 0 ? null : row.key_id,
+        verdict: row.verdict,
+        httpStatus: row.http_status,
+        detail: row.detail,
+        probedAtMs: row.probed_at_ms,
+      });
+    }
+    store = db;
+  } catch {
+    // La base no está lista: el router arranca igual y queda solo en memoria, como antes.
+  }
+}
+
 export function recordEgressVerdict(entry: EgressVerdictEntry): void {
   verdicts.set(clave(entry.platform, entry.modelId, entry.keyId), entry);
+  if (!store) return;
+  try {
+    store.prepare(`
+      INSERT INTO egress_verdicts (platform, model_id, key_id, verdict, http_status, detail, probed_at_ms)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(platform, model_id, key_id) DO UPDATE SET
+        verdict = excluded.verdict,
+        http_status = excluded.http_status,
+        detail = excluded.detail,
+        probed_at_ms = excluded.probed_at_ms
+    `).run(entry.platform, entry.modelId, entry.keyId ?? 0, entry.verdict, entry.httpStatus, entry.detail, entry.probedAtMs);
+  } catch {
+    // Persistir es best-effort: el veredicto ya está en el Map.
+  }
 }
 
 /** Veredicto vigente de un modelo en una key; con keyId null, el más reciente de cualquiera de sus keys. Viejo = null. */
@@ -75,6 +125,7 @@ export function listEgressVerdicts(now = Date.now()): Array<EgressVerdictEntry &
 
 export function resetEgressVerdicts(): void {
   verdicts.clear();
+  store = null;
 }
 
 export interface ClassifyEgressInput {
