@@ -113,7 +113,7 @@
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
 - `npm run lint -w client` ya fallaba en `main` antes de T01 (38 problemas en otros archivos): compara contra esa base.
-0000000000000000000000000000. 2026-12-08 (noche, 3): el usuario pidió subir y publicar: v0.17.14 (estilo nuevo, Arranque, Velocidad en el tiempo, Strata solo con Encender, Lab diario). Notas en docs/agentes/release-v0.17.14.md. Verificar CI, el release con instaladores y Docker.
+0000000000000000000000000000. 2026-12-08 (noche, 3): v0.17.14 PUBLICADA (2026-12-09 03:23 UTC): 18 archivos (Windows exe/zip, macOS arm64/x64 dmg/zip, Linux AppImage/deb/rpm/tar.xz, latest*.yml) y Docker amd64+arm64. El 1.er CI falló por 2 pruebas de Strata viejas (PC simulada sin GPU vs preselección del paquete que cabe); arregladas en f841e271. main al día con origin. Pendiente: T83 sin integrar (decidir si se descarta), worktree wt-orquestador-labcron-T04, revisar por qué codex se cuelga.
 - agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
