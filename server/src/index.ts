@@ -25,7 +25,7 @@ import { cleanupExpiredCooldowns } from './services/ratelimit.js';
 import { loadCacheFromDb } from './services/cache.js';
 import { installGracefulShutdown } from './lib/graceful-shutdown.js';
 import { cerrarMotorLocal } from './services/motor-local.js';
-import { cerrarStrata } from './services/motor-strata.js';
+import { adoptarStrataEnCurso, cerrarStrata } from './services/motor-strata.js';
 import { ordenarDefaultPorCapacidad, startCapacityScheduler } from './services/capacidad-modelos.js';
 
 // Before any other statement runs, so no provider key can reach stdout — users
@@ -52,6 +52,8 @@ async function main() {
   initDb(config.dbPath ?? undefined);
   applyDeclarativeConfigFromEnv();
   initEgressPersistence(getDb());
+  // Strata encendido por un router anterior (reinicio): mostrarlo encendido, no apagado.
+  void adoptarStrataEnCurso().then(adoptado => { if (adoptado) console.log('[Strata] adoptado: ya estaba encendido'); });
 
   // After the migrations have seeded the Default profile, order it by
   // capacity instead of the hand order it was seeded with. Best-effort: a

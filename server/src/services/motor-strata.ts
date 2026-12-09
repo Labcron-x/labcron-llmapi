@@ -537,6 +537,26 @@ export async function encenderStrata(): Promise<void> {
     error = safeError([e instanceof Error ? e.message : String(e), task?.registro.slice(-20).join('\n')].filter(Boolean).join('\n')); state = 'error'; log(error);
   } finally { task = null; enCurso = null; } })();
 }
+// Al arrancar el router: si Strata ya está sirviendo en su puerto (lo encendió un router anterior que se reinició),
+// adoptarlo como encendido en vez de mostrarlo apagado. Toma el modelo publicado y el tamaño elegido en los ajustes.
+export async function adoptarStrataEnCurso(): Promise<boolean> {
+  if (state !== 'apagado' || task || !supported() || !installReady()) return false;
+  const p = port(); const base = baseUrlStrata(p);
+  try {
+    const health = await fetch(`http://127.0.0.1:${p}/health`, { signal: AbortSignal.timeout(3000) });
+    if (health.status !== 200) return false;
+    const response = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${key()}` }, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return false;
+    const data = await response.json() as { data?: { id: string }[] };
+    const id = data.data?.[0]?.id; if (!id) return false;
+    if (state !== 'apagado' || task) return false;
+    const { ajustes } = await getEstadoStrata();
+    modelId = id; currentFamily = ajustes.modelo; currentPackage = ajustes.paquete; error = null;
+    state = 'encendido'; startedByLabcron = true;
+    if (enRouter()) resumeModels(); else pauseModels();
+    return true;
+  } catch { return false; }
+}
 export async function apagarStrata(): Promise<void> {
   if (state === 'apagado') return;
   closing = true;

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decrypt } from '../../lib/crypto.js';
 import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
 import {
-  apagarStrata, actualizarAjustesStrata, encenderStrata,
+  adoptarStrataEnCurso, apagarStrata, actualizarAjustesStrata, encenderStrata,
   evaluarOtroModelo, evaluarPaquetes, getEstadoStrata, instalarStrata, leerMonitorStrata, reiniciarCachesStrata,
 } from '../../services/motor-strata.js';
 
@@ -300,6 +300,23 @@ describe('motor Strata', () => {
     expect(launchProc!.kill).not.toHaveBeenCalled();
     expect(getDb().prepare('SELECT enabled FROM models WHERE id = ?').get(models[0].id)).toEqual({ enabled: 0 });
     expect(fakes.spawn.mock.calls.some(call => call[1]?.includes('--stop'))).toBe(true);
+  });
+
+  it('adopta un Strata que ya sirve en su puerto (reinicio del router) y no adopta si no responde', async () => {
+    installTree(home);
+    fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
+    await expect(adoptarStrataEnCurso()).resolves.toBe(false);
+    expect((await getEstadoStrata()).servidor.estado).toBe('apagado');
+    fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
+    await expect(adoptarStrataEnCurso()).resolves.toBe(true);
+    const estado = await getEstadoStrata();
+    expect(estado.servidor.estado).toBe('encendido');
+    expect(estado.modelo).toMatchObject({ id: 'strata/Qwen4-35B-A3B:compact', familia: 'qwen4-35b-a3b' });
+    expect(fakes.spawn.mock.calls.some(call => call[1]?.includes('launch') && !call[1]?.includes('--stop'))).toBe(false);
+    await expect(adoptarStrataEnCurso()).resolves.toBe(false);
+    await apagarStrata();
+    expect(fakes.spawn.mock.calls.some(call => call[1]?.includes('--stop'))).toBe(true);
+    expect((await getEstadoStrata()).servidor.estado).toBe('apagado');
   });
 
   it('sin «Usar en el router» deja el modelo fuera del router y lo suma o quita al momento', async () => {
