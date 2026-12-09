@@ -5,8 +5,8 @@ import { buildBudgetLegend } from '@/lib/budget-legend'
 import { formatPercent, formatTokens, platformColors, type TokenUsageData } from '@/lib/routing'
 
 const LEGEND_COLLAPSED_PX = 126
-// Compacto: 4 filas de leyenda (16 px de línea + 6 px de separación).
-const LEGEND_COLLAPSED_COMPACT_PX = 82
+// Compacto: 6 filas de leyenda (6 × 16 px de línea + 5 × 6 px de separación).
+const LEGEND_COLLAPSED_COMPACT_PX = 126
 
 // The monthly token budget: a stacked bar of every configured model's remaining
 // allowance, and under it one flat legend of models, smartest first. No
