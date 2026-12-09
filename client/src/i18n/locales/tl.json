@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Availability mula sa iyong network",
+    "loading": "Naglo-load…",
+    "empty": "Wala pang mga pagsubok",
+    "probeNow": "Subukan ngayon",
+    "probing": "Sinusubukan…",
+    "help": "Ang mga modelong naka-block o down mula sa iyong network ay hindi isinasama sa awtomatikong routing nang 6 na oras.",
     "verdicts": {
       "available": "Magagamit",
       "throttled": "Pinoproteksiyon",

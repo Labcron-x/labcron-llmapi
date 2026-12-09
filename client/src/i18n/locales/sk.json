@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Dostupnosť z vašej siete",
+    "loading": "Načítava sa…",
+    "empty": "Zatiaľ žiadne testy",
+    "probeNow": "Otestovať teraz",
+    "probing": "Testuje sa…",
+    "help": "Modely blokované alebo nedostupné z vašej siete sú na 6 h vyradené z automatického smerovania.",
     "verdicts": {
       "available": "Dostupný",
       "throttled": "Obmedzený",

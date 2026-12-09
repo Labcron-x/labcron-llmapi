@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "ඔබගේ ජාලයෙන් ලබාගත හැකි බව",
+    "loading": "පූරණය වෙමින්…",
+    "empty": "තවම පරීක්ෂණ නැත",
+    "probeNow": "දැන් පරීක්ෂා කරන්න",
+    "probing": "පරීක්ෂා කරමින්…",
+    "help": "ඔබගේ ජාලයෙන් අවහිර කළ හෝ ක්‍රියා නොකරන ආකෘති පැය 6ක් ස්වයංක්‍රීය මාර්ගගත කිරීමෙන් ඉවත් කෙරේ.",
     "verdicts": {
       "available": "පවත්‍ය",
       "throttled": "මුදල් කරන ලදී",

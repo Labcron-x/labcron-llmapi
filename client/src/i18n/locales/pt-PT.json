@@ -1915,11 +1915,11 @@
     "probing": "A testar…",
     "help": "Modelos bloqueados ou inativos na sua rede são excluídos do encaminhamento automático por 6 h.",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "Disponível",
+      "throttled": "Limitado",
+      "region_blocked": "Bloqueado por região",
+      "unavailable": "Indisponível",
+      "lane_locked": "Via bloqueada"
     }
   }
 }

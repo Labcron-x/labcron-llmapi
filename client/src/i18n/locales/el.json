@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Διαθεσιμότητα από το δίκτυό σας",
+    "loading": "Φόρτωση…",
+    "empty": "Δεν υπάρχουν ακόμη δοκιμές",
+    "probeNow": "Δοκιμή τώρα",
+    "probing": "Δοκιμή…",
+    "help": "Τα μοντέλα που είναι αποκλεισμένα ή εκτός λειτουργίας από το δίκτυό σας εξαιρούνται από την αυτόματη δρομολόγηση για 6 ώρες.",
     "verdicts": {
       "available": "Διαθέσιμο",
       "throttled": "Περιορισμένο",

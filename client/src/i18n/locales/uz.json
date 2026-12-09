@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Tarmog‘ingizdan foydalanish imkoniyati",
+    "loading": "Yuklanmoqda…",
+    "empty": "Hali sinovlar yo‘q",
+    "probeNow": "Hozir sinash",
+    "probing": "Sinalmoqda…",
+    "help": "Tarmog‘ingizdan bloklangan yoki ishlamayotgan modellar 6 soatga avtomatik marshrutlashdan chiqariladi.",
     "verdicts": {
       "available": "Band qilingan",
       "throttled": "Boshqarilgan",

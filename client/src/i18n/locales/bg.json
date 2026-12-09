@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Достъпност от вашата мрежа",
+    "loading": "Зареждане…",
+    "empty": "Все още няма тестове",
+    "probeNow": "Тествай сега",
+    "probing": "Тестване…",
+    "help": "Моделите, блокирани или недостъпни от вашата мрежа, се изключват от автоматичното маршрутизиране за 6 ч.",
     "verdicts": {
       "available": "Налично",
       "throttled": "Ограничен",

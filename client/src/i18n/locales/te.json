@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "మీ నెట్‌వర్క్ నుండి లభ్యత",
+    "loading": "లోడ్ అవుతోంది…",
+    "empty": "ఇంకా పరీక్షలు లేవు",
+    "probeNow": "ఇప్పుడు పరీక్షించండి",
+    "probing": "పరీక్షిస్తోంది…",
+    "help": "మీ నెట్‌వర్క్ నుండి బ్లాక్ చేయబడిన లేదా పనిచేయని మోడల్‌లు 6 గంటల పాటు ఆటోమేటిక్ రూటింగ్ నుండి మినహాయించబడతాయి.",
     "verdicts": {
       "available": "సిద్ధంగా ఉంది",
       "throttled": "సీమకంగా",

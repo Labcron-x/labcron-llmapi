@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Saatavuus verkostasi",
+    "loading": "Ladataan…",
+    "empty": "Ei vielä testejä",
+    "probeNow": "Testaa nyt",
+    "probing": "Testataan…",
+    "help": "Verkostasi estetyt tai alhaalla olevat mallit jätetään automaattisen reitityksen ulkopuolelle 6 tunniksi.",
     "verdicts": {
       "available": "Saatavilla",
       "throttled": "Rajoitettu",

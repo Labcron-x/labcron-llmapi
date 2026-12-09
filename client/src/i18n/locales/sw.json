@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Upatikanaji kutoka mtandao wako",
+    "loading": "Inapakia…",
+    "empty": "Bado hakuna majaribio",
+    "probeNow": "Jaribu sasa",
+    "probing": "Inajaribu…",
+    "help": "Miundo iliyozuiwa au isiyofanya kazi kutoka mtandao wako huondolewa kwenye uelekezaji wa kiotomatiki kwa saa 6.",
     "verdicts": {
       "available": "Inapatikiswa",
       "throttled": "Kusimamishwa",

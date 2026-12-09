@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Доступність із вашої мережі",
+    "loading": "Завантаження…",
+    "empty": "Ще немає перевірок",
+    "probeNow": "Перевірити зараз",
+    "probing": "Перевірка…",
+    "help": "Моделі, заблоковані або недоступні з вашої мережі, виключаються з автоматичної маршрутизації на 6 год.",
     "verdicts": {
       "available": "Доступний",
       "throttled": "Обмежений",

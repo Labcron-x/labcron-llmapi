@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "내 네트워크에서의 가용성",
+    "loading": "불러오는 중…",
+    "empty": "아직 테스트가 없습니다",
+    "probeNow": "지금 테스트",
+    "probing": "테스트 중…",
+    "help": "내 네트워크에서 차단되었거나 중단된 모델은 6시간 동안 자동 라우팅에서 제외됩니다.",
     "verdicts": {
       "available": "사용 가능",
       "throttled": "스로틀링",

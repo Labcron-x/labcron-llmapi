@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Pasiekiamumas iš jūsų tinklo",
+    "loading": "Įkeliama…",
+    "empty": "Testų dar nėra",
+    "probeNow": "Testuoti dabar",
+    "probing": "Testuojama…",
+    "help": "Iš jūsų tinklo užblokuoti arba neveikiantys modeliai 6 val. neįtraukiami į automatinį maršrutizavimą.",
     "verdicts": {
       "available": "Prieinamas",
       "throttled": "Ribojami",

@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "ከአውታረ መረብዎ ያለ ተገኝነት",
+    "loading": "በመጫን ላይ…",
+    "empty": "ገና ሙከራዎች የሉም",
+    "probeNow": "አሁን ሞክር",
+    "probing": "በመሞከር ላይ…",
+    "help": "ከአውታረ መረብዎ የታገዱ ወይም የቆሙ ሞዴሎች ለ6 ሰዓት ከራስ-ሰር ማዞሪያ ይወጣሉ።",
     "verdicts": {
       "available": "የአቅርን አይነት",
       "throttled": "አስተካክለው",

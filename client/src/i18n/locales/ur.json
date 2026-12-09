@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "آپ کے نیٹ ورک سے دستیابی",
+    "loading": "لوڈ ہو رہا ہے…",
+    "empty": "ابھی کوئی ٹیسٹ نہیں",
+    "probeNow": "ابھی ٹیسٹ کریں",
+    "probing": "ٹیسٹ ہو رہا ہے…",
+    "help": "آپ کے نیٹ ورک سے بلاک یا بند ماڈلز 6 گھنٹے کے لیے خودکار روٹنگ سے خارج کر دیے جاتے ہیں۔",
     "verdicts": {
       "available": "دستیاب",
       "throttled": "محدود",

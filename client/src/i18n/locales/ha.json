@@ -1908,18 +1908,18 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Samuwa daga cibiyar sadarwarka",
+    "loading": "Ana lodawa…",
+    "empty": "Babu gwaje-gwaje tukuna",
+    "probeNow": "Gwada yanzu",
+    "probing": "Ana gwadawa…",
+    "help": "Samfuran da aka toshe ko suka tsaya daga cibiyar sadarwarka ana cire su daga zaɓin hanya ta atomatik na awa 6.",
     "verdicts": {
-      "available": "Available",
-      "throttled": "Throttled",
-      "region_blocked": "Region blocked",
-      "unavailable": "Unavailable",
-      "lane_locked": "Lane locked"
+      "available": "Akwai",
+      "throttled": "An iyakance",
+      "region_blocked": "An toshe ta yanki",
+      "unavailable": "Babu",
+      "lane_locked": "An kulle hanya"
     }
   }
 }

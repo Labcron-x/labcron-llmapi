@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "तुमच्या नेटवर्कवरून उपलब्धता",
+    "loading": "लोड होत आहे…",
+    "empty": "अद्याप कोणत्याही चाचण्या नाहीत",
+    "probeNow": "आता चाचणी करा",
+    "probing": "चाचणी सुरू आहे…",
+    "help": "तुमच्या नेटवर्कवरून अवरोधित किंवा बंद मॉडेल्स 6 तासांसाठी स्वयंचलित राउटिंगमधून वगळली जातात.",
     "verdicts": {
       "available": "उपलब्ध",
       "throttled": "प्रतिबंधित",

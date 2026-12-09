@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "دسترس‌پذیری از شبکه شما",
+    "loading": "در حال بارگذاری…",
+    "empty": "هنوز آزمایشی انجام نشده",
+    "probeNow": "اکنون آزمایش کن",
+    "probing": "در حال آزمایش…",
+    "help": "مدل‌هایی که از شبکه شما مسدود یا از کار افتاده‌اند، به مدت ۶ ساعت از مسیریابی خودکار کنار گذاشته می‌شوند.",
     "verdicts": {
       "available": "در دسترس",
       "throttled": "محدود",

@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Elérhetőség a hálózatodról",
+    "loading": "Betöltés…",
+    "empty": "Még nincsenek tesztek",
+    "probeNow": "Tesztelés most",
+    "probing": "Tesztelés…",
+    "help": "A hálózatodról letiltott vagy nem működő modellek 6 órára kimaradnak az automatikus útválasztásból.",
     "verdicts": {
       "available": "Elérhető",
       "throttled": "Leállítva",

@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "Tilgjengelighet fra nettverket ditt",
+    "loading": "Laster…",
+    "empty": "Ingen tester ennå",
+    "probeNow": "Test nå",
+    "probing": "Tester…",
+    "help": "Modeller som er blokkert eller nede fra nettverket ditt, utelates fra automatisk ruting i 6 t.",
     "verdicts": {
       "available": "Tilgjengelig",
       "throttled": "Begrenset",

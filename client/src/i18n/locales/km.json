@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "ភាពអាចប្រើបានពីបណ្ដាញរបស់អ្នក",
+    "loading": "កំពុងផ្ទុក…",
+    "empty": "មិនទាន់មានការសាកល្បងនៅឡើយ",
+    "probeNow": "សាកល្បងឥឡូវ",
+    "probing": "កំពុងសាកល្បង…",
+    "help": "ម៉ូដែលដែលត្រូវបានរារាំង ឬមិនដំណើរការពីបណ្ដាញរបស់អ្នក ត្រូវបានដកចេញពីការបញ្ជូនស្វ័យប្រវត្តិរយៈពេល 6 ម៉ោង។",
     "verdicts": {
       "available": "មានសកម្មភាព",
       "throttled": "តិច",

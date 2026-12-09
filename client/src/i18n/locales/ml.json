@@ -1908,12 +1908,12 @@
     }
   },
   "egress": {
-    "title": "Availability from your network",
-    "loading": "Loading…",
-    "empty": "No tests yet",
-    "probeNow": "Test now",
-    "probing": "Testing…",
-    "help": "Models blocked or down from your network are excluded from automatic routing for 6 h.",
+    "title": "നിങ്ങളുടെ നെറ്റ്‌വർക്കിൽ നിന്നുള്ള ലഭ്യത",
+    "loading": "ലോഡ് ചെയ്യുന്നു…",
+    "empty": "ഇതുവരെ പരിശോധനകളൊന്നുമില്ല",
+    "probeNow": "ഇപ്പോൾ പരിശോധിക്കുക",
+    "probing": "പരിശോധിക്കുന്നു…",
+    "help": "നിങ്ങളുടെ നെറ്റ്‌വർക്കിൽ നിന്ന് തടയപ്പെട്ടതോ പ്രവർത്തനരഹിതമായതോ ആയ മോഡലുകൾ 6 മണിക്കൂർ സ്വയമേവയുള്ള റൂട്ടിംഗിൽ നിന്ന് ഒഴിവാക്കപ്പെടും.",
     "verdicts": {
       "available": "സ്ഥിപ്പിച്ചു",
       "throttled": "പരിമിതപ്പെട്ടത്",
