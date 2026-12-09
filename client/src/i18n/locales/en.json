@@ -20,13 +20,13 @@
     "power": "Power",
     "cpu": "CPU",
     "ram": "RAM",
-    "aiHealth": "AI health (no API)",
+    "aiHealth": "AI Health (No API)",
     "context": "Context",
     "history": {
       "speed": "Speed history",
       "gpu": "GPU usage history"
     },
-    "recent": "Recent requests",
+    "recent": "Recent Requests",
     "empty": "No requests yet",
     "close": "Close",
     "columns": {

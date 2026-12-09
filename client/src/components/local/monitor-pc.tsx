@@ -1,5 +1,5 @@
 // Monitor de la PC en Arranque: siempre encendido (GPU, VRAM, temperatura, potencia, CPU y RAM). Velocidad se llena
-// con tráfico; «Salud IA sin API» cuenta los modelos activos y su modal lanza la prueba; «Peticiones recientes» abre las últimas 10.
+// con tráfico; «Salud IA Sin API» cuenta los modelos activos y su modal lanza la prueba; «Peticiones Recientes» abre las últimas 10.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, Cpu, Gauge, Heart, ListChecks, MemoryStick, Thermometer, X, Zap } from 'lucide-react'

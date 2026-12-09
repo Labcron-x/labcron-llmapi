@@ -20,13 +20,13 @@
     "power": "Potencia",
     "cpu": "CPU",
     "ram": "RAM",
-    "aiHealth": "Salud IA sin API",
+    "aiHealth": "Salud IA Sin API",
     "context": "Contexto",
     "history": {
       "speed": "Historial de velocidad",
       "gpu": "Historial de uso de GPU"
     },
-    "recent": "Peticiones recientes",
+    "recent": "Peticiones Recientes",
     "empty": "Aún no hay peticiones",
     "close": "Cerrar",
     "columns": {

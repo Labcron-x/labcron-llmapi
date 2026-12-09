@@ -61,7 +61,7 @@ it('shows the PC metrics with Strata off and opens the recent requests', async (
   expect(text).toContain('40 t/s')
   expect(text).toContain('Strata')
   expect(text).toContain('3')
-  const boton = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Recent requests'))!
+  const boton = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Recent Requests'))!
   await act(async () => { boton.click() })
   expect(document.body.textContent).toContain('length')
   expect(document.body.textContent).toContain('54.1')
@@ -84,7 +84,7 @@ it('shows active AI health count and probes on click', async () => {
   })
   await act(async () => { await new Promise(r => setTimeout(r, 0)) })
 
-  const botonSalud = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('AI health (no API)'))!
+  const botonSalud = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('AI Health (No API)'))!
   expect(botonSalud.textContent).toContain('3')
 
   await act(async () => { botonSalud.click() })
