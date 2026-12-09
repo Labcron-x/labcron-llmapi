@@ -60,7 +60,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
   })
   const setSettings = useMutation({
     ...mutationOptions,
-    mutationFn: (payload: { enRouter?: boolean; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }) =>
+    mutationFn: (payload: { enRouter?: boolean; modelo?: string; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }) =>
       apiFetch('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify(payload) }),
   })
 
@@ -72,6 +72,55 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
 
   const selectedPackage = data?.ajustes?.paquete
   const selected = data?.paquetes?.find(p => p.id === selectedPackage) ?? data?.paquetes?.[0]
+  const modeloElegido = data?.modelos?.find(m => m.id === (data.ajustes.modelo ?? data.modelo.familia))
+  const titulo = `Motor Local Strata · ${modeloElegido?.nombre ?? 'Qwen4-35B-A3B'}`
+
+  // «Rinde mejor con una tarjeta de X GB»; en los otros modelos, además, la memoria que pide Strata para correrlo.
+  function packageNote(paquete: InfoPaquete) {
+    if (paquete.memoriaGb == null) return t('localModels.strata.packageBetter', { gb: paquete.vramIdealGb ?? 0 })
+    return t(paquete.memoriaTotal ? 'localModels.strata.packageNeedsTotal' : 'localModels.strata.packageNeedsRam', { gb: gb(paquete.memoriaGb) })
+  }
+
+  function modelSelector() {
+    const modelos = data!.modelos ?? []
+    if (modelos.length < 2) return null
+    const locked = data!.servidor.estado === 'arrancando' || data!.servidor.estado === 'encendido'
+    const label = t('localModels.strata.chooseModel')
+    return (
+      <div className="space-y-1">
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-medium">{label}</span>
+          <select
+            aria-label={label}
+            value={data!.ajustes.modelo ?? modelos[0].id}
+            disabled={!canManage || locked || setSettings.isPending}
+            onChange={(event) => setSettings.mutate({ modelo: event.target.value })}
+            className="h-9 max-w-full rounded-md border bg-background px-2 text-sm"
+          >
+            {modelos.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+          </select>
+        </label>
+        {modeloElegido && <p className="text-xs text-muted-foreground">{modeloElegido.descripcion}</p>}
+        {locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.modelLocked')}</p>}
+      </div>
+    )
+  }
+
+  // Solo en Modelos locales (vista completa): baja a «Recomendados», donde están los modelos chicos de llama.cpp.
+  function smallModelsHint() {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {t('localModels.strata.smallModels')}{' '}
+        <a
+          href="#recomendados"
+          onClick={(e) => { e.preventDefault(); document.getElementById('recomendados')?.scrollIntoView({ block: 'start' }) }}
+          className="font-medium text-primary underline underline-offset-4"
+        >
+          {t('localModels.strata.smallModelsLink')}
+        </a>
+      </p>
+    )
+  }
 
   // Llegar desde Arranque con #strata: bajar hasta esta tarjeta cuando ya cargó.
   const cargada = Boolean(data)
@@ -123,13 +172,14 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
                   )}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {t('localModels.strata.packageBetter', { gb: paquete.vramIdealGb })}
+                  {packageNote(paquete)}
                 </span>
               </button>
             )
           })}
         </div>
         <p className="text-xs text-muted-foreground">{t('localModels.strata.packageHint')}</p>
+        {smallModelsHint()}
         {locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.packageLocked')}</p>}
         {selected?.encaja === 'no' && (
           <p role="alert" className="text-sm text-destructive">{t('localModels.strata.packageNoFit')}</p>
@@ -344,7 +394,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
   if (strata.isLoading) {
     return (
       <Card>
-        <CardHeader><CardTitle role="heading" aria-level={2}>Motor Local Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+        <CardHeader><CardTitle role="heading" aria-level={2}>{titulo}</CardTitle></CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">{t('localModels.loading')}</p>
         </CardContent>
@@ -355,7 +405,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
   if (!data || !data.soportado) {
     return (
       <Card>
-        <CardHeader><CardTitle role="heading" aria-level={2}>Motor Local Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+        <CardHeader><CardTitle role="heading" aria-level={2}>{titulo}</CardTitle></CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">{t('localModels.strata.unsupported')}</p>
         </CardContent>
@@ -365,9 +415,11 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
 
   return (
     <Card id={compacto ? undefined : 'strata'} className={compacto ? 'rounded-3xl' : undefined}>
-      <CardHeader><CardTitle role="heading" aria-level={2}>Motor Local Strata · Qwen4-35B-A3B</CardTitle></CardHeader>
+      <CardHeader><CardTitle role="heading" aria-level={2}>{titulo}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">{t(compacto ? 'localModels.strata.descriptionShort' : 'localModels.strata.description')}</p>
+
+        {modelSelector()}
 
         {compacto ? packageSelect() : packageSelector()}
 

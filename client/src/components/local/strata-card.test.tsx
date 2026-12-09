@@ -132,7 +132,7 @@ it('shows the three packages and marks only the recommended one', async () => {
 
 it('shows the 35B, MoE description and size in GB', async () => {
   await mount(strata())
-  expect(container.textContent).toContain('An optimized engine to run Qwen4-35B-A3B')
+  expect(container.textContent).toContain('Engine tuned to run large MoE models (Qwen4-35B-A3B')
   expect(container.textContent).toContain('20.0 GB')
 })
 
@@ -349,6 +349,40 @@ it('compact: picks a package from the select, only the ones that fit, and hides 
   })
   await flush()
   expect(mocked).toHaveBeenCalledWith('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify({ paquete: 'compact' }) })
+})
+
+it('lets you pick another Strata model, shows its sizes with the RAM they need, and links to the small models', async () => {
+  mocked.mockClear()
+  const modelos = [
+    { id: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', descripcion: 'el de siempre' },
+    { id: 'ornith', nombre: 'Ornith-1.5-35B-A3B', descripcion: 'misma base que Qwen3.6' },
+  ]
+  const ornith: InfoPaquete[] = [
+    { id: 'Q4_K_M', nombre: 'Q4_K_M', tamanoMb: 22231, descargaMb: 21710, vramIdealGb: 24, memoriaGb: 21.7, memoriaTotal: false, recomendado: true, encaja: 'si' },
+  ]
+  await mount(strata({ modelos, paquetes: ornith, modelo: { id: null, familia: 'ornith', paquete: 'Q4_K_M', descargado: false }, ajustes: { ...strata().ajustes, modelo: 'ornith', paquete: 'Q4_K_M' } }))
+  expect(container.querySelector('[role="heading"]')?.textContent).toBe('Motor Local Strata · Ornith-1.5-35B-A3B')
+  expect(container.textContent).toContain('misma base que Qwen3.6')
+  expect(radio('Q4_K_M').textContent).toContain('Needs 21.7 GB of RAM')
+  const link = [...container.querySelectorAll('a')].find(a => a.textContent === 'They are in Local Models')
+  expect(link?.getAttribute('href')).toBe('#recomendados')
+  const select = container.querySelector('select[aria-label="Model"]') as HTMLSelectElement
+  act(() => {
+    select.value = 'qwen4-35b-a3b'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await flush()
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify({ modelo: 'qwen4-35b-a3b' }) })
+})
+
+it('locks the model selector while Strata is on', async () => {
+  const modelos = [
+    { id: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', descripcion: 'x' },
+    { id: 'ornith', nombre: 'Ornith-1.5-35B-A3B', descripcion: 'y' },
+  ]
+  await mount(strata({ modelos, servidor: { estado: 'encendido', puerto: 3011, error: null } }))
+  expect((container.querySelector('select[aria-label="Model"]') as HTMLSelectElement).disabled).toBe(true)
+  expect(container.textContent).toContain('Turn Strata off to change the model')
 })
 
 it('compact: sends you to Local models when Strata is not installed or downloaded yet', async () => {

@@ -10,7 +10,7 @@ import { decrypt } from '../../lib/crypto.js';
 import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
 import {
   apagarStrata, actualizarAjustesStrata, encenderStrata,
-  evaluarPaquetes, getEstadoStrata, instalarStrata, leerMonitorStrata, reiniciarCachesStrata,
+  evaluarOtroModelo, evaluarPaquetes, getEstadoStrata, instalarStrata, leerMonitorStrata, reiniciarCachesStrata,
 } from '../../services/motor-strata.js';
 
 const fakes = vi.hoisted(() => ({
@@ -322,6 +322,43 @@ describe('motor Strata', () => {
     const sinGpu = evaluarPaquetes(32, null); expect(sinGpu.recomendado).toBe('compact'); expect(sinGpu.paquetes[0].encaja).toBe('justo');
   });
 
+  it('otros modelos: catálogo sin los de 48 GB+, encaje según la RAM y Gyro con tarjeta + RAM', async () => {
+    const estado = await getEstadoStrata();
+    expect(estado.modelos.map(m => m.id)).toEqual(['qwen4-35b-a3b', 'inkling-2-mini', 'ornith', 'qwen36', 'ling-3.2-air', 'gyro']);
+    expect(estado.ajustes.modelo).toBe('qwen4-35b-a3b');
+    // 8 GB de tarjeta + 32 GB de RAM (la PC del usuario)
+    const ornith = evaluarOtroModelo('ornith', 32, 8);
+    expect(ornith.paquetes.map(p => [p.id, p.encaja])).toEqual([['Q4_K_M', 'si'], ['Q5_K_M', 'si'], ['Q6_K', 'justo']]);
+    expect(ornith.recomendado).toBe('Q5_K_M');
+    expect(evaluarOtroModelo('qwen36', 32, 8).paquetes[0].encaja).toBe('justo');
+    expect(evaluarOtroModelo('gyro', 32, 8).paquetes[0]).toMatchObject({ encaja: 'si', memoriaTotal: true });
+    // 6 GB de tarjeta + 16 GB de RAM
+    const inkling = evaluarOtroModelo('inkling-2-mini', 16, 6);
+    expect(inkling.paquetes.map(p => p.encaja)).toEqual(['si', 'si', 'justo', 'no', 'no']);
+    expect(inkling.recomendado).toBe('GSQ-RCO-IQ3_S');
+    expect(evaluarOtroModelo('gyro', 16, 6).paquetes[0].encaja).toBe('no');
+    expect(evaluarOtroModelo('ling-3.2-air', 16, 6).paquetes[0].encaja).toBe('justo');
+  });
+
+  it('cambia de modelo con el PUT: valida, vuelve al tamaño recomendado y lanza con su --family/--model', async () => {
+    installTree();
+    await expect(actualizarAjustesStrata({ modelo: 'qwen' })).rejects.toThrow('no tiene ese modelo');
+    setSetting('strata_paquete', 'compact');
+    const estado = await actualizarAjustesStrata({ modelo: 'ornith' });
+    expect(estado.ajustes).toMatchObject({ modelo: 'ornith', paquete: 'Q5_K_M' });
+    expect(estado.paquetes.map(p => p.id)).toEqual(['Q4_K_M', 'Q5_K_M', 'Q6_K']);
+    expect(estado.modelo).toMatchObject({ familia: 'ornith', descargado: false });
+    await expect(actualizarAjustesStrata({ paquete: 'balanced' })).rejects.toThrow('no es de este modelo');
+    expect((await actualizarAjustesStrata({ paquete: 'Q4_K_M' })).ajustes.paquete).toBe('Q4_K_M');
+    fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Ornith-1.5-35B-A3B:Q4_K_M' }] }));
+    await encenderStrata(); await settleTask();
+    const argv = fakes.spawn.mock.calls.find(call => call[1]?.includes('--family'))![1] as string[];
+    expect(argv.slice(1, 6)).toEqual(['launch', '--family', 'ornith', '--model', 'Q4_K_M']);
+    const encendido = await getEstadoStrata();
+    expect(encendido.modelo).toMatchObject({ familia: 'ornith', paquete: 'Q4_K_M', descargado: true });
+    await expect(actualizarAjustesStrata({ modelo: 'qwen4-35b-a3b' })).rejects.toThrow('Apaga Strata para cambiar de modelo');
+  });
+
   it('rechaza encendido cuando la plataforma no está soportada', async () => {
     fakes.platform.mockReturnValue('linux');
     await expect(encenderStrata()).rejects.toThrow('no está instalado o no es compatible');
@@ -355,7 +392,7 @@ describe('motor Strata', () => {
       setSetting('strata_carpeta', carpeta);
       setSetting('strata_paquete', 'balanced');
 
-      expect((await getEstadoStrata()).modelo).toEqual({ id: null, paquete: 'balanced', descargado: false });
+      expect((await getEstadoStrata()).modelo).toEqual({ id: null, familia: 'qwen4-35b-a3b', paquete: 'balanced', descargado: false });
       await fsReal.writeFile(path.join(modelos, 'Qwen4-35B-A3B-Compact.strata.done'), '');
       expect((await getEstadoStrata()).modelo.descargado).toBe(false);
       await fsReal.writeFile(path.join(modelos, 'Qwen4-35B-A3B-Balanced.strata.done'), '');

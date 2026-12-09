@@ -119,7 +119,7 @@
     "noData": "Aún sin datos",
     "newBadge": "Nuevo",
     "strata": {
-      "description": "Motor optimizado para correr Qwen4-35B-A3B (35B, MoE) en tarjetas pequeñas. Al encenderlo, el modelo aparece en Labcron y lo pueden usar tus agentes y tus perfiles.",
+      "description": "Motor optimizado para correr modelos grandes de tipo MoE (Qwen4-35B-A3B, Ornith, Inkling y otros) en tarjetas pequeñas: reparte el modelo entre la tarjeta, la RAM y el disco. Al encenderlo, el modelo aparece en Labcron y lo pueden usar tus agentes y tus perfiles.",
       "descriptionShort": "Motor optimizado para tarjetas pequeñas.",
       "notReady": "Falta instalar Strata o descargar el modelo.",
       "configure": "Configurar Strata",
@@ -158,7 +158,13 @@
       "reasoningOff": "Apagado",
       "reasoningLow": "Bajo (recomendado)",
       "reasoningHigh": "Alto",
-      "reasoningHint": "Se usa cuando la app no pide un nivel. Más razonamiento = respuestas más pensadas pero mucho más lentas."
+      "reasoningHint": "Se usa cuando la app no pide un nivel. Más razonamiento = respuestas más pensadas pero mucho más lentas.",
+      "chooseModel": "Modelo",
+      "modelLocked": "Apaga Strata para cambiar de modelo",
+      "packageNeedsRam": "Pide {gb} GB de RAM",
+      "packageNeedsTotal": "Pide {gb} GB entre tarjeta y RAM",
+      "smallModels": "¿Buscas Qwen3.5 9B, Gemma 4 12B u otros modelos chicos?",
+      "smallModelsLink": "Están en Modelos Locales"
     }
   },
   "rea": {
