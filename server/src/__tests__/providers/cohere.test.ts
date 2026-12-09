@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { CohereProvider } from '../../providers/cohere.js';
+import { CohereProvider, dropTruncatedReasoningEcho } from '../../providers/cohere.js';
 
 describe('CohereProvider', () => {
   let provider: CohereProvider;
@@ -121,5 +121,29 @@ describe('CohereProvider', () => {
   it('should validate key', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce({ ok: true } as any);
     expect(await provider.validateKey('valid')).toBe(true);
+  });
+});
+
+describe('dropTruncatedReasoningEcho', () => {
+  const resp = (finish: string, reasoningTokens: number, completion = 60) => ({
+    id: 'x', object: 'chat.completion', created: 1, model: 'command-a-reasoning-08-2025',
+    choices: [{ index: 0, finish_reason: finish, message: { role: 'assistant', content: 'Okay, the user wants', reasoning_content: 'Okay, the user wants' } }],
+    usage: { prompt_tokens: 7, completion_tokens: completion, total_tokens: completion + 7, completion_tokens_details: { reasoning_tokens: reasoningTokens } },
+  }) as any;
+
+  it('vacía content cuando cortó por tokens y todo fue razonamiento', () => {
+    const d = resp('length', 60);
+    dropTruncatedReasoningEcho(d);
+    expect(d.choices[0].message.content).toBe('');
+    expect(d.choices[0].message.reasoning_content).toBe('Okay, the user wants');
+  });
+
+  it('no toca una respuesta terminada ni una cortada con texto propio', () => {
+    const ok = resp('stop', 60);
+    dropTruncatedReasoningEcho(ok);
+    expect(ok.choices[0].message.content).toBe('Okay, the user wants');
+    const parcial = resp('length', 40);
+    dropTruncatedReasoningEcho(parcial);
+    expect(parcial.choices[0].message.content).toBe('Okay, the user wants');
   });
 });

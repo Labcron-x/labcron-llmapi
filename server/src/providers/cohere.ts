@@ -78,6 +78,7 @@ export class CohereProvider extends BaseProvider {
     }
 
     const data = await res.json() as ChatCompletionResponse;
+    dropTruncatedReasoningEcho(data);
     data._routed_via = { platform: 'cohere', model: modelId };
     return data;
   }
@@ -145,5 +146,24 @@ export class CohereProvider extends BaseProvider {
       endpoint: 'models',
     });
     return this.validationResult(res);
+  }
+}
+
+/**
+ * Los modelos de razonamiento de Cohere (command-a-reasoning), cuando cortan por tokens (finish_reason 'length')
+ * sin haber empezado la respuesta, repiten el razonamiento también en `content`. El usage lo delata: todos los
+ * tokens generados son de razonamiento. Se vacía `content` (el razonamiento queda en reasoning_content), así el
+ * router lo trata como respuesta vacía y salta a otro modelo en vez de mostrar «Okay, the user wants…». Exportado
+ * para pruebas.
+ */
+export function dropTruncatedReasoningEcho(data: ChatCompletionResponse): void {
+  const usage = data.usage as { completion_tokens?: number; completion_tokens_details?: { reasoning_tokens?: number } } | undefined;
+  const completion = usage?.completion_tokens;
+  const reasoningTokens = usage?.completion_tokens_details?.reasoning_tokens;
+  if (completion == null || reasoningTokens == null || reasoningTokens < completion) return;
+  for (const choice of data.choices ?? []) {
+    const msg = choice.message as { content?: unknown; tool_calls?: unknown[] } | undefined;
+    if (choice.finish_reason !== 'length' || !msg || (msg.tool_calls?.length ?? 0) > 0) continue;
+    msg.content = '';
   }
 }
