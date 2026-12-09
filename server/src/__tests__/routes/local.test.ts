@@ -306,7 +306,9 @@ describe('/api/local', () => {
       expect((await peticion('/ajustes', 'PUT', { contexto })).status).toBe(400);
     }
     expect((await peticion('/ajustes', 'PUT', { autoArranque: false, contexto: 2048 })).body)
-      .toEqual({ autoArranque: false, contexto: 2048 });
+      .toEqual({ autoArranque: false, contexto: 2048, enRouter: true });
+    expect((await peticion('/ajustes', 'PUT', { enRouter: false })).body).toMatchObject({ enRouter: false });
+    expect((await peticion('/ajustes', 'PUT', { enRouter: 'no' })).status).toBe(400);
     expect((await peticion('/ajustes', 'PUT', { contexto: 131072 })).status).toBe(200);
     expect(await peticion('/buscar?q=a')).toMatchObject({ status: 400 });
     expect(await peticion('/buscar?q=' + 'a'.repeat(81))).toMatchObject({ status: 400 });

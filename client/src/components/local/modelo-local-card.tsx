@@ -133,9 +133,9 @@ export default function ModeloLocalCard({ puedeGestionar }: { puedeGestionar: bo
   const pequenos = (modelos.data?.modelos ?? []).filter(m => m.estado === 'descargado' || m.estado === 'cargado')
 
   let linea: string
-  if (strataActivo) linea = t('localModels.activo.strataStatus', { nombre: nombreModelo, paquete: nombrePaquete })
-  else if (localEncendido) linea = t('localModels.activo.localStatus', { count: pequenos.length })
-  else linea = t('localModels.activo.none')
+  if (strataActivo) linea = t('modeloLocal.strataStatus', { nombre: nombreModelo, paquete: nombrePaquete })
+  else if (localEncendido) linea = t('modeloLocal.localStatus', { count: pequenos.length })
+  else linea = t('modeloLocal.none')
 
   const switchMarcado = usarStrata ? data?.ajustes.enRouter === true : local?.ajustes.enRouter === true
   const alternarRouter = (valor: boolean) => {
@@ -193,10 +193,10 @@ export default function ModeloLocalCard({ puedeGestionar }: { puedeGestionar: bo
           <Badge variant="outline" className={fitColors[item.encaja]}>{t(`localModels.fit.${item.encaja}`)}</Badge>
         </span>
         {encendido ? (
-          <span className="text-sm text-muted-foreground">{t('localModels.activo.on')}</span>
+          <span className="text-sm text-muted-foreground">{t('modeloLocal.on')}</span>
         ) : (
           <Button size="sm" disabled={!puedeGestionar || ocupado} onClick={() => encenderStrata.mutate({ modelo: item.modelo, paquete: item.paquete })}>
-            {t('localModels.activo.start')}
+            {t('modeloLocal.start')}
           </Button>
         )}
       </li>
@@ -208,10 +208,10 @@ export default function ModeloLocalCard({ puedeGestionar }: { puedeGestionar: bo
       <li key={modelo.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm">
         <span className="min-w-0 break-all font-mono text-xs">{modelo.id}</span>
         {localEncendido ? (
-          <span className="text-sm text-muted-foreground">{t('localModels.activo.on')}</span>
+          <span className="text-sm text-muted-foreground">{t('modeloLocal.on')}</span>
         ) : (
           <Button size="sm" disabled={!puedeGestionar || ocupado} onClick={() => encenderLocal.mutate()}>
-            {t('localModels.activo.start')}
+            {t('modeloLocal.start')}
           </Button>
         )}
       </li>
@@ -221,9 +221,19 @@ export default function ModeloLocalCard({ puedeGestionar }: { puedeGestionar: bo
   const listos = data?.listos ?? []
   const motorInstalado = local?.motor.instalado === true
 
+  // Sin datos de ningún motor (cargando o sin respuesta): solo el título y un aviso, sin botones ni interruptor.
+  if (!data && !local) {
+    return (
+      <Card className="rounded-3xl">
+        <CardHeader><CardTitle role="heading" aria-level={2}>{t('modeloLocal.title')}</CardTitle></CardHeader>
+        <CardContent><p className="text-sm text-muted-foreground">{t('localModels.loading')}</p></CardContent>
+      </Card>
+    )
+  }
+
   return (
     <Card className="rounded-3xl">
-      <CardHeader><CardTitle role="heading" aria-level={2}>{t('localModels.activo.title')}</CardTitle></CardHeader>
+      <CardHeader><CardTitle role="heading" aria-level={2}>{t('modeloLocal.title')}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">{linea}</p>
 
@@ -238,11 +248,11 @@ export default function ModeloLocalCard({ puedeGestionar }: { puedeGestionar: bo
               disabled={!puedeGestionar || ocupado}
               onClick={() => (strataActivo ? apagarStrata.mutate() : apagarLocal.mutate())}
             >
-              {t('localModels.activo.stop')}
+              {t('modeloLocal.stop')}
             </Button>
           )}
           <Button disabled={!puedeGestionar || ocupado} onClick={() => setAbierto(true)}>
-            {t('localModels.activo.change')}
+            {t('modeloLocal.change')}
           </Button>
         </div>
 
@@ -251,42 +261,42 @@ export default function ModeloLocalCard({ puedeGestionar }: { puedeGestionar: bo
             checked={switchMarcado}
             disabled={!puedeGestionar || ocupado}
             onCheckedChange={alternarRouter}
-            aria-label={t('localModels.activo.useInRouter')}
+            aria-label={t('modeloLocal.useInRouter')}
           />
-          <span className="text-sm">{t('localModels.activo.useInRouter')}</span>
+          <span className="text-sm">{t('modeloLocal.useInRouter')}</span>
         </div>
 
         <Dialog open={abierto} onOpenChange={setAbierto}>
           <DialogPopup maxWidth="max-w-2xl" className="space-y-4 p-5">
             <div className="flex items-start justify-between gap-4">
-              <DialogTitle>{t('localModels.activo.modalTitle')}</DialogTitle>
-              <DialogClose aria-label={t('localModels.activo.close')} className="-me-1 rounded-lg p-1 text-muted-foreground hover:text-foreground">
+              <DialogTitle>{t('modeloLocal.modalTitle')}</DialogTitle>
+              <DialogClose aria-label={t('modeloLocal.close')} className="-me-1 rounded-lg p-1 text-muted-foreground hover:text-foreground">
                 <X className="size-4" />
               </DialogClose>
             </div>
 
             <section className="space-y-2">
-              <h3 className="text-sm font-medium">{t('localModels.activo.strataSection')}</h3>
+              <h3 className="text-sm font-medium">{t('modeloLocal.strataSection')}</h3>
               {!data?.instalado || listos.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('localModels.activo.noStrataModels')}</p>
+                <p className="text-sm text-muted-foreground">{t('modeloLocal.noStrataModels')}</p>
               ) : (
                 <ul className="space-y-2">{listos.map(filaStrata)}</ul>
               )}
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-sm font-medium">{t('localModels.activo.localSection')}</h3>
+              <h3 className="text-sm font-medium">{t('modeloLocal.localSection')}</h3>
               {!motorInstalado || pequenos.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('localModels.activo.noLocalModels')}</p>
+                <p className="text-sm text-muted-foreground">{t('modeloLocal.noLocalModels')}</p>
               ) : (
                 <ul className="space-y-2">{pequenos.map(filaPequeno)}</ul>
               )}
             </section>
 
-            <p className="text-xs text-muted-foreground">{t('localModels.activo.oneAtATime')}</p>
+            <p className="text-xs text-muted-foreground">{t('modeloLocal.oneAtATime')}</p>
 
             <Link to="/locales" onClick={() => setAbierto(false)} className="text-sm font-medium text-primary underline underline-offset-4">
-              {t('localModels.activo.moreModels')}
+              {t('modeloLocal.moreModels')}
             </Link>
           </DialogPopup>
         </Dialog>

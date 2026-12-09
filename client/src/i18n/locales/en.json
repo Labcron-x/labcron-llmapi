@@ -165,25 +165,6 @@
       "packageNeedsTotal": "Needs {gb} GB of card + RAM",
       "smallModels": "Looking for Qwen3.5 9B, Gemma 4 12B or other small models?",
       "smallModelsLink": "They are in Local Models"
-    },
-    "activo": {
-      "title": "Local model",
-      "none": "None running",
-      "strataStatus": "Strata · {nombre} {paquete}",
-      "localStatus": "Local Models · {count} models",
-      "stop": "Stop",
-      "change": "Change model",
-      "useInRouter": "Use in the Labcron LLM Router",
-      "modalTitle": "Change model",
-      "close": "Close",
-      "strataSection": "Strata · large models (MoE)",
-      "localSection": "Local Models · small models",
-      "start": "Start",
-      "on": "On",
-      "noStrataModels": "You haven’t downloaded any Strata models yet",
-      "noLocalModels": "You haven’t installed any small models yet",
-      "oneAtATime": "One at a time: turning one on turns the other off to free the card and RAM.",
-      "moreModels": "Download or configure more models"
     }
   },
   "rea": {
@@ -1949,5 +1930,24 @@
       "unavailable": "Unavailable",
       "lane_locked": "Lane locked"
     }
+  },
+  "modeloLocal": {
+    "title": "Local model",
+    "none": "None running",
+    "strataStatus": "Strata · {nombre} {paquete}",
+    "localStatus": "Local Models · {count} models",
+    "stop": "Stop",
+    "change": "Change model",
+    "useInRouter": "Use in the Labcron LLM Router",
+    "modalTitle": "Change model",
+    "close": "Close",
+    "strataSection": "Strata · large models (MoE)",
+    "localSection": "Local Models · small models",
+    "start": "Start",
+    "on": "On",
+    "noStrataModels": "You haven’t downloaded any Strata models yet",
+    "noLocalModels": "You haven’t installed any small models yet",
+    "oneAtATime": "One at a time: turning one on turns the other off to free the card and RAM.",
+    "moreModels": "Download or configure more models"
   }
 }
