@@ -410,7 +410,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
           />
           <span className="text-sm">{t('localModels.strata.useInRouter')}</span>
         </div>
-        {!compacto && <p className="text-xs text-muted-foreground">{t('localModels.strata.useInRouterHint')}</p>}
+        <p className="text-xs text-muted-foreground">{t('localModels.strata.useInRouterHint')}</p>
 
         {!compacto && renderDetails()}
       </CardContent>
