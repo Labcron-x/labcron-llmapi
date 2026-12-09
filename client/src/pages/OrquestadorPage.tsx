@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useIsFetching, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, RefreshCw, TerminalSquare, Zap } from 'lucide-react'
-import { API_BASE, apiFetch, getToken } from '@/lib/api'
+import { apiFetch } from '@/lib/api'
 import { useI18n } from '@/i18n'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
@@ -20,8 +20,6 @@ type Medidor = {
   statusLine?: 'conectada' | 'ninguna' | 'otra'; comandoStatusLine?: string
 }
 type Limites = Record<Proveedor, Medidor>
-type Proyectos = { carpetas: string[]; puedeAbrir: boolean }
-type Modo = Proveedor | 'labcron' | 'codex-api'
 type PerfilOrquestador = { perfilId: number | null }
 
 const COMANDO_CODEX = 'codex --profile labcron -m auto:codex-primero --sandbox workspace-write --ask-for-approval on-request'
@@ -170,84 +168,6 @@ function MedidoresLimites() {
   )
 }
 
-function IniciarOrquestador() {
-  const { t } = useI18n()
-  const guardandoPerfil = useIsMutating({ mutationKey: PERFIL_ORQUESTADOR }) > 0
-  const [seleccion, setSeleccion] = useState('')
-  const [continuar, setContinuar] = useState(false)
-  const proyectos = useQuery({
-    queryKey: ['labcron', 'proyectos'],
-    queryFn: async () => {
-      const token = getToken()
-      const res = await fetch(`${API_BASE}/api/labcron/proyectos`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data: Proyectos = await res.json()
-      return { ...data, codexApi: res.headers.get('X-Orquestador-Codex-Api') === 'true' }
-    },
-  })
-  const carpetas = proyectos.data?.carpetas
-  const faltaKey = proyectos.data?.puedeAbrir && !proyectos.data.codexApi
-  const cwd = carpetas?.includes(seleccion) ? seleccion : ''
-  const abrir = useMutation({
-    mutationFn: (modo: Modo) => apiFetch<{ ok: true }>('/api/labcron/iniciar-orquestador', {
-      method: 'POST', body: JSON.stringify({ modo, cwd, continuar }),
-    }),
-    onSuccess: () => toast.success(t('orquestador.opened')),
-    onError: () => {
-      toast.error(t('orquestador.openError'))
-      void proyectos.refetch()
-    },
-  })
-  const modos = [
-    ['claude', 'Claude'],
-    ['labcron', t('orquestador.labcron')],
-    ['codex', t('orquestador.codexChatgpt')],
-    ['codex-api', t('orquestador.codexApi')],
-  ] as const
-
-  return (
-    <section aria-labelledby="orquestador-terminal" className="space-y-4 rounded-3xl border bg-card p-6">
-      <h2 id="orquestador-terminal" className="text-lg font-semibold">{t('orquestador.openTerminal')}</h2>
-      <div className="flex flex-wrap items-end gap-4">
-        <label className="grid w-full gap-1 text-sm sm:max-w-xl">
-          {t('orquestador.projectFolder')}
-          <select value={cwd} title={cwd || undefined} onChange={e => setSeleccion(e.target.value)} disabled={!carpetas?.length || abrir.isPending}
-            className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
-            <option value="" disabled>{t('orquestador.chooseFolder')}</option>
-            {carpetas?.map(carpeta => {
-              const nombre = carpeta.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1)
-              return <option key={carpeta} value={carpeta}>{nombre ? `${nombre} — ${carpeta}` : carpeta}</option>
-            })}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 py-2 text-sm">
-          <input type="checkbox" checked={continuar} onChange={e => setContinuar(e.target.checked)} disabled={abrir.isPending} />
-          {t('orquestador.resumeLast')}
-        </label>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {modos.map(([modo, etiqueta]) => (
-          <Button key={modo} size="sm" variant="outline"
-            disabled={!cwd || !proyectos.data?.puedeAbrir || abrir.isPending || guardandoPerfil || (modo === 'codex-api' && !proyectos.data.codexApi)}
-            aria-describedby={modo === 'codex-api' && faltaKey ? 'orquestador-codex-key' : undefined}
-            onClick={() => abrir.mutate(modo)}>
-            {abrir.isPending && abrir.variables === modo && <Loader2 className="size-3.5 animate-spin" />}
-            {etiqueta}
-          </Button>
-        ))}
-      </div>
-      {proyectos.isPending && <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>}
-      {proyectos.isError && <p role="status" className="text-sm text-muted-foreground">{t('orquestador.projectsError')}</p>}
-      {proyectos.data?.puedeAbrir === false && <p className="text-sm text-muted-foreground">{t('orquestador.localOnly')}</p>}
-      {carpetas?.length === 0 && <p className="text-sm text-muted-foreground">{t('orquestador.noProjects')}</p>}
-      {faltaKey && (
-        <p id="orquestador-codex-key" className="text-sm text-muted-foreground">{t('orquestador.apiKeyMissing')}</p>
-      )}
-    </section>
-  )
-}
 
 function SelectorPerfilOrquestador({ proveedor }: { proveedor: Proveedor }) {
   const { t } = useI18n()
@@ -496,7 +416,6 @@ export default function OrquestadorPage() {
       <div className="space-y-6">
         <MedidoresLimites />
         <PrioridadAgentes />
-        <IniciarOrquestador />
         <div className="grid gap-6 lg:grid-cols-2">
           <TarjetaClaude />
           <TarjetaCodex />
