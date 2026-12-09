@@ -79,24 +79,30 @@ export function ListaConversaciones() {
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
           key="todas"
-          variant={filtro === 'todas' ? 'default' : 'outline'}
+          variant="outline"
           size="sm"
+          className={filtro === 'todas' ? 'border-transparent bg-[image:var(--grad)] text-white hover:brightness-110' : undefined}
+          aria-pressed={filtro === 'todas'}
           onClick={() => setFiltro('todas')}
         >
           {`Todas (${conteos.todas})`}
         </Button>
         <Button
           key="claude"
-          variant={filtro === 'claude' ? 'default' : 'outline'}
+          variant="outline"
           size="sm"
+          className={filtro === 'claude' ? 'border-transparent bg-[image:var(--grad)] text-white hover:brightness-110' : undefined}
+          aria-pressed={filtro === 'claude'}
           onClick={() => setFiltro('claude')}
         >
           {`Claude (${conteos.claude})`}
         </Button>
         <Button
           key="codex"
-          variant={filtro === 'codex' ? 'default' : 'outline'}
+          variant="outline"
           size="sm"
+          className={filtro === 'codex' ? 'border-transparent bg-[image:var(--grad)] text-white hover:brightness-110' : undefined}
+          aria-pressed={filtro === 'codex'}
           onClick={() => setFiltro('codex')}
         >
           {`Codex (${conteos.codex})`}
