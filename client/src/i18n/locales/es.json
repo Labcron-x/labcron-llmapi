@@ -720,7 +720,9 @@
     "decisionNoModels": "No decision model is turned on yet. Turn one on under Models → Decision.",
     "decisionOpenModels": "Open decision models",
     "manualAvailabilityWarning": "En «Por perfil» no se usa el filtro de disponibilidad: el router puede elegir modelos bloqueados o caídos desde tu red. Selecciona Labcron IA Adaptativo u otra estrategia automática (Equilibrado, El más inteligente, El más rápido, El más fiable o Personalizado) para activarlo.",
-    "useLabcronAdaptive": "Usar Labcron IA Adaptativo"
+    "useLabcronAdaptive": "Usar Labcron IA Adaptativo",
+    "chainManualAvailabilityWarning": "La cadena activa «{chain}» tiene su propia estrategia en «Orden manual» y manda sobre la de arriba: el router no usa el filtro de disponibilidad. Ponla en «Heredar global» para usar la estrategia elegida.",
+    "useGlobalStrategy": "Usar la estrategia global"
   },
   "penaltyInspector": {
     "title": "Presión del router",
@@ -1697,14 +1699,14 @@
     "renameConfirm": "¿Cambiar el nombre de la cadena \"{oldName}\" a \"{name}\"? Los clientes que llamen a auto:{oldName} deben pasar a auto:{name}.",
     "renamePlaceholder": "Nuevo nombre de la cadena",
     "renameFailed": "No se pudo cambiar el nombre de la cadena.",
-    "strategy": "Routing strategy",
-    "strategyHint": "How this chain ranks its models. Inherit uses the global setting.",
-    "strategyInherit": "Inherit global",
-    "strategyPriority": "Manual order",
-    "strategyBalanced": "Balanced",
-    "strategySmartest": "Smartest",
-    "strategyFastest": "Fastest",
-    "strategyReliable": "Most reliable"
+    "strategy": "Estrategia de enrutamiento",
+    "strategyHint": "Cómo ordena esta cadena sus modelos. «Heredar global» usa la estrategia elegida arriba.",
+    "strategyInherit": "Heredar global",
+    "strategyPriority": "Orden manual",
+    "strategyBalanced": "Equilibrado",
+    "strategySmartest": "El más inteligente",
+    "strategyFastest": "El más rápido",
+    "strategyReliable": "El más fiable"
   },
   "updates": {
     "versionAvailable": "La versión {version} está disponible",

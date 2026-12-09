@@ -138,7 +138,7 @@ export default function FallbackPage() {
   const activeProfileId = active?.activeProfileId ?? null
 
   // Fetch the profile list to get the active profile's name for the 'By profile' strategy label.
-  const { data: profileListData } = useQuery<{ id: number; name: string; type: string }[]>({
+  const { data: profileListData } = useQuery<{ id: number; name: string; type: string; routing_strategy?: string | null }[]>({
     queryKey: ['profiles'],
     queryFn: () => apiFetch('/api/profiles'),
   })
@@ -265,6 +265,14 @@ export default function FallbackPage() {
   const peakStrategy = strategy === 'labcron' ? 'balanced' : strategy
   const keySelection: KeySelectionStrategy = routing?.keySelectionStrategy ?? 'auto'
   const isManual = strategy === 'priority'
+  // La estrategia propia de la cadena activa manda sobre la global: una cadena en orden manual deja el router en
+  // modo manual (y sin el filtro de disponibilidad) aunque arriba esté elegida una estrategia automática.
+  const chainForcesManual = !isManual && activeProfile != null && activeProfile.routing_strategy === 'priority'
+  const chainStrategyMutation = useMutation({
+    mutationFn: (profileId: number) =>
+      apiFetch(`/api/profiles/${profileId}`, { method: 'PUT', body: JSON.stringify({ routing_strategy: null }) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profiles'] }),
+  })
 
   // Merge fallback metadata with live scores, keyed by model. Memoized (#1047):
   // recomputing these over the whole catalog on every render — and the page
@@ -552,6 +560,15 @@ export default function FallbackPage() {
               <span>{t('strategies.manualAvailabilityWarning')}</span>
               <Button size="sm" variant="outline" disabled={strategyMutation.isPending} onClick={() => strategyMutation.mutate({ strategy: 'labcron' })}>
                 {t('strategies.useLabcronAdaptive')}
+              </Button>
+            </div>
+          )}
+          {chainForcesManual && activeProfile && (
+            <div role="alert" className="border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 rounded-lg p-2 text-xs mt-2 flex items-start gap-2">
+              <AlertTriangle className="size-4 mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{t('strategies.chainManualAvailabilityWarning', { chain: activeProfile.name })}</span>
+              <Button size="sm" variant="outline" disabled={chainStrategyMutation.isPending} onClick={() => chainStrategyMutation.mutate(activeProfile.id)}>
+                {t('strategies.useGlobalStrategy')}
               </Button>
             </div>
           )}

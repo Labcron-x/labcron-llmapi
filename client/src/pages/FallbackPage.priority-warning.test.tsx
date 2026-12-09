@@ -142,4 +142,27 @@ describe('FallbackPage priority availability warning (T98)', () => {
     const alert = container.querySelector('[role="alert"]')
     expect(alert).toBeNull()
   })
+
+  it('global automática pero cadena activa en orden manual: avisa y el botón la pone en heredar', async () => {
+    localStorage.setItem('labcron.setup.completed', '1')
+    mockResponses({
+      '/api/fallback/routing GET': { strategy: 'labcron', scores: [] },
+      '/api/profiles/active GET': { activeProfileId: 1 },
+      '/api/profiles GET': [{ id: 1, name: 'Default', type: 'default', routing_strategy: 'priority' }],
+      '/api/profiles/1 PUT': {},
+      '/api/fallback?profile=1 GET': [],
+    })
+
+    await mountPage()
+    await flush()
+
+    const alert = container.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('The active chain “Default”')
+    await act(async () => {
+      alert?.querySelector('button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await flush()
+    const put = apiFetchMock.mock.calls.find(c => c[0] === '/api/profiles/1' && c[1]?.method === 'PUT')
+    expect(JSON.parse((put as unknown as [string, { body: string }])[1].body)).toEqual({ routing_strategy: null })
+  })
 })

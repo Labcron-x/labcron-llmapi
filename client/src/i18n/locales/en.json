@@ -720,7 +720,9 @@
     "decisionNoModels": "No decision model is turned on yet. Turn one on under Models → Decision.",
     "decisionOpenModels": "Open decision models",
     "manualAvailabilityWarning": "“By profile” skips the availability filter: the router may pick models that are blocked or down from your network. Select Labcron IA Adaptativo or another automatic strategy (Balanced, Smartest, Fastest, Most reliable or Custom) to turn it on.",
-    "useLabcronAdaptive": "Use Labcron IA Adaptativo"
+    "useLabcronAdaptive": "Use Labcron IA Adaptativo",
+    "chainManualAvailabilityWarning": "The active chain “{chain}” has its own manual-order strategy, which overrides the one above: the router skips the availability filter. Set it to “Inherit global” to use the selected strategy.",
+    "useGlobalStrategy": "Use the global strategy"
   },
   "penaltyInspector": {
     "title": "Router pressure",
