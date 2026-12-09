@@ -546,6 +546,8 @@
     "legendRemainingTitle": "Remaining / monthly budget for {name} ({platform})",
     "noPublishedQuota": "+{count} with no published quota",
     "noPublishedQuotaTitle": "These models have no documented monthly token budget, so there is no remaining figure to show.",
+    "keylessRow": "AI Without API",
+    "keylessRowTitle": "{count} models without an API key. They publish no quota: the total is this month's estimate from what they served so far ({used} used). Not added to the budget.",
     "of": "of",
     "showAllModels": "Show all {count} models",
     "showLess": "Show less",

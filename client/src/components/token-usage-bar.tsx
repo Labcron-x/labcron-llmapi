@@ -5,6 +5,7 @@ import { buildBudgetLegend } from '@/lib/budget-legend'
 import { formatPercent, formatTokens, platformColors, type TokenUsageData } from '@/lib/routing'
 
 const LEGEND_COLLAPSED_PX = 126
+const KEYLESS_COLOR = '#ec4899'
 // Compacto: 6 filas de leyenda (6 × 16 px de línea + 5 × 6 px de separación).
 const LEGEND_COLLAPSED_COMPACT_PX = 126
 
@@ -22,6 +23,9 @@ export function TokenUsageBar({ data, compacto = false }: { data: TokenUsageData
   const usedPct = totalBudget > 0 ? Math.min(100, (totalUsed / totalBudget) * 100) : 0
 
   const { rows, unpublishedCount } = buildBudgetLegend(models, totalBudget)
+  // «IA Sin API»: proveedores sin key, sin cuota publicada. Fila aparte con el estimado del mes (no entra en el total).
+  const keyless = data.keyless && data.keyless.models > 0 ? data.keyless : null
+  const hasKeyless = keyless !== null
 
   const collapsedPx = compacto ? LEGEND_COLLAPSED_COMPACT_PX : LEGEND_COLLAPSED_PX
   const [expanded, setExpanded] = useState(false)
@@ -41,7 +45,7 @@ export function TokenUsageBar({ data, compacto = false }: { data: TokenUsageData
     const ro = new ResizeObserver(check)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [rows.length, unpublishedCount, collapsedPx])
+  }, [rows.length, unpublishedCount, collapsedPx, hasKeyless])
 
   return (
     <section className={`rounded-3xl border bg-card ${compacto ? 'p-4' : 'p-5'}`}>
@@ -90,6 +94,21 @@ export function TokenUsageBar({ data, compacto = false }: { data: TokenUsageData
         style={collapsible ? { maxHeight: expanded ? fullHeight : collapsedPx } : undefined}
       >
         <div className={`grid grid-cols-1 gap-x-5 gap-y-1.5 text-xs tabular-nums ${compacto ? '' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
+          {keyless && (
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="size-2 rounded-sm flex-shrink-0" style={{ backgroundColor: KEYLESS_COLOR }} />
+              <span className="truncate">{t('models.keylessRow')}</span>
+              <span className="flex-1" />
+              <span
+                className="font-mono text-muted-foreground"
+                title={t('models.keylessRowTitle', { count: keyless.models, used: formatTokens(keyless.used) })}
+              >
+                {keyless.estimate > 0 ? (
+                  <>≈{formatTokens(Math.max(0, keyless.estimate - keyless.used))}<span className="mx-0.5">/</span>≈{formatTokens(keyless.estimate)}</>
+                ) : '—'}
+              </span>
+            </div>
+          )}
           {rows.map(m => (
             <div key={m.modelDbId ?? `${m.platform}:${m.modelId ?? m.displayName}`} className="flex items-center gap-2 min-w-0">
               <span

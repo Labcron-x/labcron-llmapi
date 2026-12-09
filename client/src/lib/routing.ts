@@ -138,6 +138,8 @@ export interface TokenUsageData {
   /** Served smartest-first (intelligenceRank 1 = smartest); the bar and its
    *  legend keep that order. */
   models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number }[]
+  /** «IA Sin API»: tokens del mes y estimado de proveedores sin key (no entra en totalBudget). */
+  keyless?: { used: number; estimate: number; models: number }
 }
 
 // Custom endpoints all share the generic 'custom' platform id, so show the
