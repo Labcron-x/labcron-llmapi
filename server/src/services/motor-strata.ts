@@ -10,17 +10,21 @@ import { registerCustomModels } from './custom-model-register.js';
 import { recordCustomModelTombstone } from './custom-model-tombstone.js';
 import { alcanceMotorLocalEncendido, apagarMotorLocal, detectarHardware, puntajesModeloLocal } from './motor-local.js';
 
-export type Paquete = 'compact' | 'balanced' | 'ultra';
+// Paquete = el `--model` de Strata para la familia elegida (Qwen4: compact/balanced/ultra; otras: Q4_K_M, SQ-10, ...).
+export type Paquete = string;
 export const nivelesRazonamientoStrata = ['off', 'low', 'high'] as const;
 type RazonamientoStrata = typeof nivelesRazonamientoStrata[number];
-export type InfoPaquete = { id: Paquete; nombre: 'Compact' | 'Balanced' | 'Ultra'; tamanoMb: number; descargaMb: number; vramIdealGb: number; recomendado: boolean; encaja: 'si' | 'justo' | 'no' };
+// memoriaGb: lo que Strata pide para correrlo (RAM, o tarjeta + RAM juntas si memoriaTotal); null en Qwen4 (usa su regla).
+export type InfoPaquete = { id: Paquete; nombre: string; tamanoMb: number; descargaMb: number; vramIdealGb: number | null; memoriaGb: number | null; memoriaTotal: boolean; recomendado: boolean; encaja: 'si' | 'justo' | 'no' };
+export type ModeloStrata = { id: string; nombre: string; descripcion: string };
 export type EstadoStrata = {
   soportado: boolean; instalado: boolean; version: string | null;
   tarea: { tipo: 'instalar' | 'encender'; registro: string[] } | null;
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; puerto: number; error: string | null };
-  modelo: { id: string | null; paquete: Paquete; descargado: boolean };
+  modelo: { id: string | null; familia: string; paquete: Paquete; descargado: boolean };
+  modelos: ModeloStrata[];
   paquetes: InfoPaquete[];
-  ajustes: { enRouter: boolean; puerto: number; paquete: Paquete; razonamiento: RazonamientoStrata };
+  ajustes: { enRouter: boolean; puerto: number; modelo: string; paquete: Paquete; razonamiento: RazonamientoStrata };
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete };
   conflictoMotorLocal: boolean;
   almacenamiento: { carpeta: string; automatica: boolean; libresGb: number; necesariosGb: number; alcanza: boolean; opciones: OpcionCarpeta[] };
@@ -79,6 +83,8 @@ const SIN_AVANCE_MS = 20 * 60_000;
 const TOPE_MS = 24 * 60 * 60_000;
 const PORT = 'strata_puerto';
 const PACKAGE = 'strata_paquete';
+const MODELO = 'strata_modelo';
+const DESCARGADOS = 'strata_descargados';
 const RAZONAMIENTO = 'strata_razonamiento';
 const KEY = 'strata_api_key';
 const PAUSED = 'strata_modelos_pausados';
@@ -186,6 +192,7 @@ export function getRazonamientoStrata(): RazonamientoStrata {
   return nivel === 'off' || nivel === 'high' ? nivel : 'low';
 }
 
+const QWEN4 = 'qwen4-35b-a3b';
 const validPackages: Paquete[] = ['compact', 'balanced', 'ultra'];
 const packageOf = (value: string | undefined): Paquete => validPackages.includes(value as Paquete) ? value as Paquete : 'compact';
 const paqueteInfo = [
@@ -198,15 +205,71 @@ export function evaluarPaquetes(ramGb: number, vramGb: number | null) {
   const paquetes: InfoPaquete[] = paqueteInfo.map(info => {
     const encaja = vramGb !== null && vramGb >= info.vramIdealGb ? 'si'
       : ramGb - 6 + (vramGb ?? 0) >= (info.tamanoMb + 11520) / 1024 ? 'justo' : 'no';
-    return { ...info, descargaMb: info.tamanoMb + 11520 + 375, recomendado: info.id === recomendado, encaja };
+    return { ...info, descargaMb: info.tamanoMb + 11520 + 375, memoriaGb: null, memoriaTotal: false, recomendado: info.id === recomendado, encaja };
   });
   return { recomendado, paquetes };
+}
+
+// Otros modelos que Strata 0.1.75 sabe correr (`setup.py --family/--model`). Datos de su propio código: `ram_gb` de
+// OWN_PATH_FAMILIES (ornith, qwen36), LING32_FAMILIES, `inkling_fit.BUILDS` (footprint_gb = file_gb) y MODELS (gyro:
+// `mem_total`, tarjeta + RAM juntas). Descarga = tamaño del archivo (Ling: 86,85 GB en `ling32_fit.py`). Fuera quedan las
+// familias que piden 48 GB de RAM o más (qwen, swift, coder, unsloth, nvfp4) y Hy4-Flash (220B, lee del disco).
+type TamanoOtro = { id: string; descargaGb: number; memoriaGb: number; vramIdealGb: number; total?: boolean };
+const otrosModelos: (ModeloStrata & { tamanos: TamanoOtro[] })[] = [
+  { id: 'inkling-2-mini', nombre: 'Inkling-2-Mini', descripcion: '26B MoE (3,4B activos): razonamiento y agentes, el más liviano', tamanos: [
+    { id: 'SQ-10', descargaGb: 10.47, memoriaGb: 11, vramIdealGb: 12 },
+    { id: 'GSQ-RCO-IQ3_S', descargaGb: 11.43, memoriaGb: 12, vramIdealGb: 12 },
+    { id: 'SQ-15', descargaGb: 14.35, memoriaGb: 15, vramIdealGb: 20 },
+    { id: 'UD-Q4_K_XL', descargaGb: 17.63, memoriaGb: 18, vramIdealGb: 24 },
+    { id: 'SQ-20', descargaGb: 19.37, memoriaGb: 20, vramIdealGb: 24 },
+  ] },
+  { id: 'ornith', nombre: 'Ornith-1.5-35B-A3B', descripcion: '35B MoE (3B activos), misma base que Qwen3.6-35B-A3B', tamanos: [
+    { id: 'Q4_K_M', descargaGb: 21.71, memoriaGb: 21.7, vramIdealGb: 24 },
+    { id: 'Q5_K_M', descargaGb: 25.35, memoriaGb: 25.3, vramIdealGb: 32 },
+    { id: 'Q6_K', descargaGb: 29.21, memoriaGb: 29.2, vramIdealGb: 32 },
+  ] },
+  { id: 'qwen36', nombre: 'Qwen3.6-35B-A3B', descripcion: '35B MoE (3B activos) de Qwen, lee imágenes', tamanos: [
+    { id: 'UD-Q4_K_XL', descargaGb: 22.85, memoriaGb: 32, vramIdealGb: 24 },
+  ] },
+  { id: 'ling-3.2-air', nombre: 'Ling-3.2-Air', descripcion: '104B MoE (7,4B activos); descarga de 87 GB y lento con poca memoria (5-9 t/s)', tamanos: [
+    { id: 'SQ-96', descargaGb: 86.85, memoriaGb: 16, vramIdealGb: 32 },
+  ] },
+  { id: 'gyro', nombre: 'Qwen3.8-Flash-Next (Gyro)', descripcion: 'el modelo grande de Qwen en su versión más chica; lento', tamanos: [
+    { id: 'Gyro-S', descargaGb: 58.5, memoriaGb: 27.6, vramIdealGb: 32, total: true },
+  ] },
+];
+const modelosStrata: ModeloStrata[] = [
+  { id: QWEN4, nombre: 'Qwen4-35B-A3B', descripcion: '35B MoE (3B activos), lee imágenes; el de siempre' },
+  ...otrosModelos.map(({ id, nombre, descripcion }) => ({ id, nombre, descripcion })),
+];
+const modeloDe = (valor: string | undefined) => modelosStrata.some(m => m.id === valor) ? valor! : QWEN4;
+/** Strata los corre si la RAM (o tarjeta + RAM, en Gyro) alcanza a lo que pide (`ram >= ram_gb` en su setup.py); con
+ *  menos de 4 GB de sobra para Windows y el resto de la PC se marca «justo». */
+export function evaluarOtroModelo(familia: string, ramGb: number, vramGb: number | null) {
+  const tamanos = otrosModelos.find(m => m.id === familia)?.tamanos ?? [];
+  const evaluados = tamanos.map(t => {
+    const memoria = t.total ? ramGb + (vramGb ?? 0) : ramGb;
+    const encaja: InfoPaquete['encaja'] = memoria - 4 >= t.memoriaGb ? 'si' : memoria >= t.memoriaGb ? 'justo' : 'no';
+    return { t, encaja };
+  });
+  const recomendado = [...evaluados].reverse().find(e => e.encaja === 'si')?.t.id
+    ?? evaluados.find(e => e.encaja === 'justo')?.t.id ?? tamanos[0]?.id ?? '';
+  const paquetes: InfoPaquete[] = evaluados.map(({ t, encaja }) => ({
+    id: t.id, nombre: t.id, tamanoMb: Math.round(t.descargaGb * 1024), descargaMb: Math.round(t.descargaGb * 1000),
+    vramIdealGb: t.vramIdealGb, memoriaGb: t.memoriaGb, memoriaTotal: Boolean(t.total), recomendado: t.id === recomendado, encaja,
+  }));
+  return { recomendado, paquetes };
+}
+function descargados(): string[] {
+  try { const lista: unknown = JSON.parse(getSetting(DESCARGADOS) ?? '[]'); return Array.isArray(lista) ? lista.filter((x): x is string => typeof x === 'string') : []; }
+  catch { return []; }
 }
 let task: EstadoStrata['tarea'] = null;
 let state: EstadoStrata['servidor']['estado'] = 'apagado';
 let error: string | null = null;
 let modelId: string | null = null;
 let currentPackage: Paquete | null = null;
+let currentFamily: string | null = null;
 let child: ChildProcess | undefined;
 let startedByLabcron = false;
 let closing = false;
@@ -263,17 +326,20 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
   const ramGb = Number((detected.ramTotalMb / 1024).toFixed(1));
   const nvidia = detected.gpus.filter(gpu => gpu.tipo === 'nvidia' && gpu.vramMb !== null);
   const vramGb = nvidia.length ? Number((Math.max(...nvidia.map(gpu => gpu.vramMb!)) / 1024).toFixed(1)) : null;
-  const { recomendado, paquetes } = evaluarPaquetes(ramGb, vramGb);
-  // Un paquete guardado que no cabe en esta PC no se usa: se preselecciona el recomendado.
+  const familia = modeloDe(getSetting(MODELO));
+  const { recomendado, paquetes } = familia === QWEN4 ? evaluarPaquetes(ramGb, vramGb) : evaluarOtroModelo(familia, ramGb, vramGb);
+  // Un paquete guardado que no cabe en esta PC (o que es de otro modelo) no se usa: se preselecciona el recomendado.
   const guardado = getSetting(PACKAGE);
-  const elegido = guardado && paquetes.find(p => p.id === packageOf(guardado))?.encaja !== 'no' ? packageOf(guardado) : recomendado;
+  const idGuardado = guardado ? (familia === QWEN4 ? packageOf(guardado) : guardado) : null;
+  const elegido = idGuardado && paquetes.some(p => p.id === idGuardado && p.encaja !== 'no') ? idGuardado : recomendado;
   const info = paquetes.find(p => p.id === elegido) ?? paquetes[0];
   const paqueteModelo = state === 'encendido' && currentPackage ? paquetes.find(p => p.id === currentPackage) ?? info : info;
   const espacio = almacenamiento(descargaGbDe(info));
-  const descargado = existsSync(path.join(espacio.carpeta, 'models', 'qwen4-35b-a3b', `Qwen4-35B-A3B-${paqueteModelo.nombre}.strata.done`));
+  const descargado = descargados().includes(`${familia}:${paqueteModelo.id}`)
+    || (familia === QWEN4 && existsSync(path.join(espacio.carpeta, 'models', QWEN4, `Qwen4-35B-A3B-${paqueteModelo.nombre}.strata.done`)));
   const descarga = task?.tipo === 'encender' && enCurso
     ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
-  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, paquete: paqueteModelo.id, descargado }, paquetes, ajustes: { enRouter: enRouter(), puerto: port(), paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
+  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, familia: state === 'encendido' && currentFamily ? currentFamily : familia, paquete: paqueteModelo.id, descargado }, modelos: modelosStrata, paquetes, ajustes: { enRouter: enRouter(), puerto: port(), modelo: familia, paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
 }
 
 export class ClaveStrataRechazadaError extends Error {}
@@ -386,6 +452,7 @@ export async function encenderStrata(): Promise<void> {
   const { carpeta, alcanza, necesariosGb, libresGb } = estado.almacenamiento;
   if (!alcanza) throw new Error(`No hay espacio: hacen falta ${necesariosGb} GB y hay ${libresGb} GB libres en ${carpeta}. Elige otro disco.`);
   const selected = estado.ajustes.paquete;
+  const familia = estado.ajustes.modelo;
   const info = estado.paquetes.find(p => p.id === selected) ?? estado.paquetes[0];
   // Fijar la carpeta desde la primera descarga: si después cambia el espacio libre, no se vuelve a bajar en otro disco.
   if (estado.almacenamiento.automatica) setSetting(CARPETA, carpeta);
@@ -395,7 +462,7 @@ export async function encenderStrata(): Promise<void> {
     if (alcanceMotorLocalEncendido()) await apagarMotorLocal();
     if (closing) return;
     const secret = key(); const p = port();
-    const launch = runStrata(['launch','--family','qwen4-35b-a3b','--model',selected,'--data-dir',carpeta,'--yes','--restart','--no-tui','--access','local','--port',String(p),'--api-key-env','LABCRON_STRATA_KEY','--output','json'], secret);
+    const launch = runStrata(['launch','--family',familia,'--model',selected,'--data-dir',carpeta,'--yes','--restart','--no-tui','--access','local','--port',String(p),'--api-key-env','LABCRON_STRATA_KEY','--output','json'], secret);
     child = launch;
     let ultimoAvance = Date.now();
     const salida = (d: unknown) => { ultimoAvance = Date.now(); log(String(d).trim()); };
@@ -437,7 +504,9 @@ export async function encenderStrata(): Promise<void> {
     const borrarFallback = db.prepare('DELETE FROM fallback_config WHERE model_db_id = ?'); const borrarPerfil = db.prepare('DELETE FROM profile_models WHERE model_db_id = ?'); const borrar = db.prepare('DELETE FROM models WHERE id = ?');
     for (const prev of anteriores) if (prev.model_id !== modelId) { recordCustomModelTombstone(db, scope, prev.model_id); borrarFallback.run(prev.id); borrarPerfil.run(prev.id); borrar.run(prev.id); }
     if (enRouter()) resumeModels(); else pauseModels();
-    currentPackage = selected; state = 'encendido';
+    currentPackage = selected; currentFamily = familia; state = 'encendido';
+    const listo = `${familia}:${selected}`;
+    if (!descargados().includes(listo)) setSetting(DESCARGADOS, JSON.stringify([...descargados(), listo]));
   } catch (e) {
     // No dejar una descarga huérfana llenando el disco después de marcar el error.
     if (child && child.exitCode === null && child.signalCode === null) child.kill();
@@ -452,13 +521,18 @@ export async function apagarStrata(): Promise<void> {
     const stop = runStrata(['launch', '--stop'], key());
     stop.once('error', () => {});
     await waitForExit(stop);
-    pauseModels(); state = 'apagado'; modelId = null; currentPackage = null; error = null;
+    pauseModels(); state = 'apagado'; modelId = null; currentPackage = null; currentFamily = null; error = null;
   } finally { child = undefined; closing = false; }
 }
-export async function actualizarAjustesStrata(c: { enRouter?: boolean; puerto?: number; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }): Promise<EstadoStrata> {
+export async function actualizarAjustesStrata(c: { enRouter?: boolean; puerto?: number; modelo?: string; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }): Promise<EstadoStrata> {
   const running = state === 'arrancando' || state === 'encendido';
-  const selected = (await getEstadoStrata()).ajustes.paquete;
-  if (running && ((c.puerto !== undefined && c.puerto !== port()) || (c.paquete !== undefined && c.paquete !== selected))) throw new Error('Apaga Strata para cambiar de paquete o de puerto.');
+  const actual = (await getEstadoStrata()).ajustes;
+  if (c.modelo !== undefined && !modelosStrata.some(m => m.id === c.modelo)) throw new Error('Strata no tiene ese modelo.');
+  if (running && c.modelo !== undefined && c.modelo !== actual.modelo) throw new Error('Apaga Strata para cambiar de modelo.');
+  if (running && ((c.puerto !== undefined && c.puerto !== port()) || (c.paquete !== undefined && c.paquete !== actual.paquete))) throw new Error('Apaga Strata para cambiar de paquete o de puerto.');
+  // Otro modelo: el tamaño vuelve al recomendado de ese modelo (salvo que se pida uno en la misma llamada).
+  if (c.modelo !== undefined && c.modelo !== actual.modelo) { setSetting(MODELO, c.modelo); setSetting(PACKAGE, ''); }
+  if (c.paquete !== undefined && !(await getEstadoStrata()).paquetes.some(p => p.id === c.paquete)) throw new Error('Ese tamaño no es de este modelo.');
   const carpetaActual = getSetting(CARPETA) || null;
   if (running && c.carpeta !== undefined && (c.carpeta === null ? carpetaActual !== null : carpetaActual === null || !misma(c.carpeta, carpetaActual))) throw new Error('Apaga Strata para cambiar de carpeta.');
   if (c.enRouter !== undefined) {

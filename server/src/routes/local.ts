@@ -81,7 +81,8 @@ localRouter.put('/strata/ajustes', async (req, res) => {
   const entrada = z.object({
     enRouter: z.boolean().optional(),
     puerto: z.number().int().min(1024).max(65535).optional(),
-    paquete: z.enum(['compact', 'balanced', 'ultra']).optional(),
+    modelo: z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/).optional(),
+    paquete: z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/).optional(),
     carpeta: z.string().max(240).regex(/^[A-Za-z]:\\/).refine(ruta => !ruta.split(/[\\/]/).includes('..')).nullable().optional(),
     razonamiento: z.enum(nivelesRazonamientoStrata).optional(),
   }).strict().safeParse(req.body);

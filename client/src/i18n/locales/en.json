@@ -119,7 +119,7 @@
     "noData": "No data yet",
     "newBadge": "New",
     "strata": {
-      "description": "An optimized engine to run Qwen4-35B-A3B (35B, MoE) on small cards. Once on, the model appears in Labcron and your agents and profiles can use it.",
+      "description": "Engine tuned to run large MoE models (Qwen4-35B-A3B, Ornith, Inkling and others) on small cards: it splits the model across the card, RAM and disk. Once on, the model shows up in Labcron for your agents and profiles.",
       "descriptionShort": "Engine optimized for small graphics cards.",
       "notReady": "Strata still needs to be installed or the model downloaded.",
       "configure": "Set up Strata",
@@ -158,7 +158,13 @@
       "reasoningOff": "Off",
       "reasoningLow": "Low (recommended)",
       "reasoningHigh": "High",
-      "reasoningHint": "Used when the app does not specify a level. More reasoning means more considered responses, but they take much longer."
+      "reasoningHint": "Used when the app does not specify a level. More reasoning means more considered responses, but they take much longer.",
+      "chooseModel": "Model",
+      "modelLocked": "Turn Strata off to change the model",
+      "packageNeedsRam": "Needs {gb} GB of RAM",
+      "packageNeedsTotal": "Needs {gb} GB of card + RAM",
+      "smallModels": "Looking for Qwen3.5 9B, Gemma 4 12B or other small models?",
+      "smallModelsLink": "They are in Local Models"
     }
   },
   "rea": {

@@ -76,14 +76,17 @@ type ListaRecomendados = {
   modelos: ModeloRecomendado[]
 }
 
-export type Paquete = 'compact' | 'balanced' | 'ultra'
+// El `--model` de Strata: compact/balanced/ultra en Qwen4, Q4_K_M, SQ-10... en los otros modelos.
+export type Paquete = string
 
 export type InfoPaquete = {
   id: Paquete
-  nombre: 'Compact' | 'Balanced' | 'Ultra'
+  nombre: string
   tamanoMb: number
   descargaMb: number
-  vramIdealGb: number
+  vramIdealGb: number | null
+  memoriaGb?: number | null
+  memoriaTotal?: boolean
   recomendado: boolean
   encaja: 'si' | 'justo' | 'no'
 }
@@ -94,9 +97,10 @@ export type EstadoStrata = {
   version: string | null
   tarea: { tipo: 'instalar' | 'encender'; registro: string[] } | null
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; puerto: number; error: string | null }
-  modelo: { id: string | null; paquete: Paquete }
+  modelo: { id: string | null; familia?: string; paquete: Paquete }
+  modelos?: { id: string; nombre: string; descripcion: string }[]
   paquetes: InfoPaquete[]
-  ajustes: { enRouter: boolean; puerto: number; paquete: Paquete }
+  ajustes: { enRouter: boolean; puerto: number; modelo?: string; paquete: Paquete }
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete }
   conflictoMotorLocal: boolean
   almacenamiento: {
@@ -390,7 +394,7 @@ export default function LocalModelsPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card id="recomendados">
             <CardHeader><CardTitle role="heading" aria-level={2}>{t('localModels.recommended')}</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <p className="text-xs text-muted-foreground">{t('localModels.recommendedSource')}</p>
