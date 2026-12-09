@@ -310,6 +310,15 @@ describe('/api/local', () => {
     expect((await peticion('/ajustes', 'PUT', { enRouter: false })).body).toMatchObject({ enRouter: false });
     expect((await peticion('/ajustes', 'PUT', { enRouter: 'no' })).status).toBe(400);
     expect((await peticion('/ajustes', 'PUT', { contexto: 131072 })).status).toBe(200);
+    // Carpeta de los modelos: ruta absoluta sin «..»; null vuelve a la de por defecto.
+    for (const carpeta of ['relativa/modelos', '/x/../y', 3]) {
+      expect((await peticion('/ajustes', 'PUT', { carpeta })).status).toBe(400);
+    }
+    const otra = path.join(path.parse(process.cwd()).root, 'Labcron-modelos');
+    expect((await peticion('/ajustes', 'PUT', { carpeta: otra })).status).toBe(200);
+    expect((await peticion('/estado')).body.almacenamiento).toMatchObject({ carpeta: otra, automatica: false });
+    expect((await peticion('/ajustes', 'PUT', { carpeta: null })).status).toBe(200);
+    expect((await peticion('/estado')).body.almacenamiento).toMatchObject({ automatica: true });
     expect(await peticion('/buscar?q=a')).toMatchObject({ status: 400 });
     expect(await peticion('/buscar?q=' + 'a'.repeat(81))).toMatchObject({ status: 400 });
     expect(await peticion('/buscar/archivos?repo=' + encodeURIComponent(id))).toMatchObject({ status: 400 });

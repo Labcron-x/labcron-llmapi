@@ -1,5 +1,6 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
+import path from 'node:path';
 import { isLoopbackRequest } from '../lib/loopback.js';
 import {
   actualizarAjustesLocal,
@@ -31,6 +32,7 @@ const ajustes = z.object({
   autoArranque: z.boolean().optional(),
   contexto: z.number().int().min(2048).max(131072).optional(),
   enRouter: z.boolean().optional(),
+  carpeta: z.string().max(240).refine(ruta => path.isAbsolute(ruta) && !ruta.split(/[\\/]/).includes('..')).nullable().optional(),
 }).strict();
 const idModelo = z.string().regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?::[A-Za-z0-9._-]+)?$/);
 const repoModelo = idModelo.refine(repo => !repo.includes(':') && repo.split('/').every(parte => parte !== '.' && parte !== '..'));

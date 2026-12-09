@@ -28,8 +28,12 @@ const strata: EstadoStrata = {
 }
 
 type Estado = { servidor: { estado: string; error: string | null }; ajustes: { enRouter: boolean }; motor: { instalado: boolean } }
-const estado = (over: Partial<Estado> = {}): Estado => ({
-  servidor: { estado: 'apagado', error: null }, ajustes: { enRouter: true }, motor: { instalado: true }, ...over,
+const almacenamiento = {
+  carpeta: 'C:\\m', porDefecto: 'C:\\m', automatica: true, libresGb: 40,
+  opciones: [{ carpeta: 'C:\\m', libresGb: 40 }, { carpeta: 'D:\\Labcron-modelos', libresGb: 200 }],
+}
+const estado = (over: Partial<Estado> = {}): Estado & { almacenamiento: typeof almacenamiento } => ({
+  servidor: { estado: 'apagado', error: null }, ajustes: { enRouter: true }, motor: { instalado: true }, almacenamiento, ...over,
 })
 const catalogo = [
   { id: 'unsloth/Qwen3.5-9B-GGUF:Q4_K_M', nombre: 'Qwen3.5 9B', tamanoMb: 5632, encaja: 'si', estado: 'descargado' },
@@ -98,7 +102,8 @@ const tab = (name: string) => [...container.querySelectorAll<HTMLButtonElement>(
 const button = (text: string) => [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === text)
 async function click(el: HTMLElement) { act(() => el.click()); await flush() }
 const ruta = () => container.querySelector('[data-testid="ruta"]')?.textContent
-const llamaSelect = () => container.querySelector('select[aria-label="Choose the llama.cpp model"]') as HTMLSelectElement
+const opciones = () => [...container.querySelectorAll<HTMLElement>('[role="option"]')]
+async function abrirLista() { await click(container.querySelector('button[aria-haspopup="listbox"]') as HTMLElement) }
 
 it('shows the Strata and llama.cpp tabs and starts on Strata, embedded without its own card', async () => {
   await mount()
@@ -120,13 +125,17 @@ it('starts on the llama.cpp tab when llama.cpp is on, with turn off', async () =
 it('llama.cpp lists installed and not installed models and turns the engine on', async () => {
   await mount()
   await click(tab('llama.cpp'))
-  expect([...llamaSelect().options].map(o => o.textContent)).toEqual([
-    'Qwen3.5 9B · 5.5 GB · Fits · Installed',
-    'Gemma 4 12B · 7.0 GB · Fits · Not installed',
-    'gpt-oss 20B · 12.0 GB · Tight fit · Not installed',
-    'mio/propio-GGUF:Q4_K_M · Installed',
+  await abrirLista()
+  // Instalados primero, con su texto; después los demás del catálogo.
+  expect(opciones().map(o => o.textContent)).toEqual([
+    'Qwen3.5 9BFitsInstalled5.5 GB',
+    'mio/propio-GGUF:Q4_K_MInstalled',
+    'Gemma 4 12BFitsNot installedRecommended for your PC7.0 GB',
+    'gpt-oss 20BTight fitNot installed12.0 GB',
   ])
-  expect(llamaSelect().value).toBe('unsloth/Qwen3.5-9B-GGUF:Q4_K_M')
+  expect(opciones()[0].getAttribute('aria-selected')).toBe('true')
+  await click(opciones()[1])
+  expect(opciones()).toHaveLength(0)
   await click(button('Turn on')!)
   expect(mocked).toHaveBeenCalledWith('/api/local/servidor/encender', { method: 'POST' })
 })
@@ -134,15 +143,25 @@ it('llama.cpp lists installed and not installed models and turns the engine on',
 it('llama.cpp sends a not installed model to Local Models and remembers the choice', async () => {
   await mount()
   await click(tab('llama.cpp'))
-  act(() => {
-    llamaSelect().value = 'ggml-org/gemma-4-12B-it-GGUF:Q4_0'
-    llamaSelect().dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await flush()
+  await abrirLista()
+  await click(opciones().find(o => o.textContent?.startsWith('Gemma 4 12B'))!)
   expect(localStorage.getItem('labcron.llamacpp.modelo')).toBe('ggml-org/gemma-4-12B-it-GGUF:Q4_0')
   expect(button('Turn on')).toBeUndefined()
   await click(button('Download in Local Models')!)
   expect(ruta()).toBe('/locales#recomendados')
+})
+
+it('llama.cpp lets choose the disk where models are saved', async () => {
+  await mount()
+  await click(tab('llama.cpp'))
+  const select = container.querySelector('select[aria-label="Where models are saved"]') as HTMLSelectElement
+  expect([...select.options].map(o => o.textContent)).toEqual(['Default (C:\\m)', 'D:\\Labcron-modelos · 200 GB free'])
+  act(() => {
+    select.value = 'D:\\Labcron-modelos'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await flush()
+  expect(mocked).toHaveBeenCalledWith('/api/local/ajustes', { method: 'PUT', body: JSON.stringify({ carpeta: 'D:\\Labcron-modelos' }) })
 })
 
 it('llama.cpp without the engine offers to set it up, and the switch saves enRouter', async () => {

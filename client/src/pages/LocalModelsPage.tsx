@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import StrataCard from '@/components/local/strata-card'
+import CarpetaLlamaCpp from '@/components/local/carpeta-llamacpp'
 
 type Settings = { autoArranque: boolean; contexto: number }
 
@@ -399,6 +400,7 @@ export default function LocalModelsPage() {
             <CardHeader><CardTitle role="heading" aria-level={2}>{t('localModels.recommended')}</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <p className="text-xs text-muted-foreground">{t('localModels.recommendedSource')}</p>
+              <CarpetaLlamaCpp puedeGestionar={canManage} />
               {!engineReady && <p id="local-model-engine-required" className="text-muted-foreground">{t('localModels.installFirst')}</p>}
               {catalog.isLoading && <p className="text-muted-foreground">{t('localModels.loading')}</p>}
               {catalog.error && <p role="alert" className="text-destructive">{catalog.error.message}</p>}
