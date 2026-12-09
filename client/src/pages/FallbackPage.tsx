@@ -15,7 +15,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { Boxes, ChevronDown, Search, Settings, X } from 'lucide-react'
+import { Boxes, ChevronDown, Search, Settings, X, AlertTriangle } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
@@ -545,6 +545,16 @@ export default function FallbackPage() {
               ? <>{t('strategies.manualBlurb')} <Link to="/perfiles-modelos" className="underline">{t('nav.modelConfig')}</Link></>
               : t('strategies.modeScoreHint')}
           </p>
+
+          {isManual && (
+            <div role="alert" className="border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 rounded-lg p-2 text-xs mt-2 flex items-start gap-2">
+              <AlertTriangle className="size-4 mt-0.5" />
+              <span>{t('strategies.manualAvailabilityWarning')}</span>
+              <Button size="sm" variant="outline" disabled={strategyMutation.isPending} onClick={() => strategyMutation.mutate({ strategy: 'labcron' })}>
+                {t('strategies.useLabcronAdaptive')}
+              </Button>
+            </div>
+          )}
 
           {!optionsCollapsed && (
             <div className="mt-3 flex flex-col items-start gap-2 border-t pt-3">
