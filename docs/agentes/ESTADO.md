@@ -85,7 +85,7 @@
 | T90 | Filtros de «Tus conversaciones»: seleccionado con degradado | local (Strata, qwen4-35b compact, razonamiento bajo) | — | Integrada. Edición correcta en ~5 min (122k entrada, 1,2k salida); luego se quedó quieto y el vigilante lo cortó a los 15 min (sin lint ni reporte). Lint y pruebas: Claude |
 | INV-T91 | Revisión de dsh-our-free-model para el router | opencode | big-pickle | Hecha: reporte en docs/agentes/reportes/INV-T91.md; propuesta pendiente de aprobación |
 | T92 | Disponibilidad real: clasificar cada prueba (classifyEgress), país de salida en memoria, GET/POST /api/health/egress | labcron | auto | En curso |
-| T93 | Router: guardrail availabilityFactor + filtro que no vacía la cadena | opencode | big-pickle | En curso |
+| T93 | Router: guardrail availabilityFactor + filtro que no vacía la cadena | opencode → labcron (pedido del usuario: usar el router) | auto | En curso |
 | T94 | Techo de tokens según reasoning_effort sin max_tokens | labcron | auto | En curso |
 | T95 | Compresión: reglas pip y maven/gradle, diff sin líneas index | local (Strata) | qwen4-35b compact | En curso |
 | T96 | Velocidad creíble (descartar ventanas sin decodificación real) | — | — | Pendiente, tras T93 (toca router.ts) |
