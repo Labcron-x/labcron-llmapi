@@ -27,6 +27,7 @@ import {
   observedSpeedRank, TIMEOUT_LATENCY_CAP_MS,
   type HeadroomThresholds,
 } from './scoring.js';
+import { availabilityFactor, getEgressVerdict } from './egress-availability.js';
 import { TIMEOUT_ERROR_MARKERS, isProviderMomentFailure } from '../lib/error-classify.js';
 import { checkMonthlyBudget, reserveMonthlyBudget } from './key-budget.js';
 import { cloudflareNeuronsAvailable } from './cloudflare-neurons.js';
@@ -1125,6 +1126,8 @@ interface ScoredEntry {
   axes: { reliability: number; speed: number; intelligence: number };
   headroom: number;
   rateLimit: number;
+  /** Guardrail de disponibilidad real (egress-availability): 1 sin datos, 0 = fuera del enrutado. */
+  availability: number;
   score: number;
 }
 
@@ -1214,11 +1217,14 @@ function scoreChainEntry(
   // Per-model env overrides (#738) scale the final score so a slow or
   // poor-quality model is demoted without being disabled outright — a manual
   // 'priority' chain can still select it.
+  // Disponibilidad real desde la salida de red del usuario (INV-T91): multiplica como headroom/rateLimit.
+  // Sin veredicto fresco vale 1, así que sin pruebas el puntaje queda igual que antes.
+  const availability = availabilityFactor(entry.platform, entry.model_id, entry.key_id ?? null);
   const score = applyModelWeightOverride(
     combineScore({ reliability, speed, intelligence, headroom, rateLimit: rl }, weights),
     entry.model_id,
-  );
-  return { axes: { reliability, speed, intelligence }, headroom, rateLimit: rl, score };
+  ) * availability;
+  return { axes: { reliability, speed, intelligence }, headroom, rateLimit: rl, availability, score };
 }
 
 /**
@@ -1250,6 +1256,20 @@ export function applyReliabilityFloor(chain: ChainRow[]): ChainRow[] {
   }
   // Safety valve: never leave routing with an empty candidate set.
   return kept.length > 0 ? kept : chain;
+}
+
+/**
+ * Saca de la cadena los modelos que la última prueba desde esta salida de red dio por bloqueados por región,
+ * caídos o con el carril gratuito cerrado (availabilityFactor = 0). Igual que el piso de fiabilidad: si eso
+ * vaciara la cadena, no se filtra (mejor intentar que no responder) y se deja el motivo en el log.
+ */
+export function applyAvailabilityGuardrail(chain: ChainRow[]): ChainRow[] {
+  const kept = chain.filter(e => availabilityFactor(e.platform, e.model_id, e.key_id ?? null) > 0);
+  if (kept.length === chain.length) return chain;
+  if (kept.length > 0) return kept;
+  console.warn(`[router] Disponibilidad: todos los candidatos están bloqueados o caídos según la última prueba; se intentan igual: ${
+    chain.slice(0, 5).map(e => `${e.platform}/${e.model_id} (${getEgressVerdict(e.platform, e.model_id, e.key_id ?? null)})`).join(', ')}`);
+  return chain;
 }
 
 /**
@@ -1320,6 +1340,9 @@ function orderChain(chain: ChainRow[], strategy: RoutingStrategy, sampled = true
 
   // Reliability floor: drop chronically-failing models before scoring (#filter).
   chain = applyReliabilityFloor(chain);
+  // Disponibilidad real (INV-T91): fuera los bloqueados/caídos desde esta salida, salvo que no quede ninguno.
+  // Solo en las estrategias automáticas: 'priority' (orden manual) salió arriba y no pasa por aquí.
+  chain = applyAvailabilityGuardrail(chain);
 
   const composites = chain.map(e => intelligenceComposite(e.size_label, e.intelligence_rank));
   const intelMin = composites.length ? Math.min(...composites) : 0;
@@ -2555,6 +2578,7 @@ export interface RoutingScore {
   intelligence: number;
   headroom: number;
   rateLimit: number;
+  availability: number;
   score: number;
   totalRequests: number; // decay-weighted observations
 }
@@ -2610,6 +2634,7 @@ export function getRoutingScores(): { strategy: RoutingStrategy; keySelectionStr
       intelligence: scored.axes.intelligence,
       headroom: scored.headroom,
       rateLimit: scored.rateLimit,
+      availability: scored.availability,
       score: scored.score,
       totalRequests: Math.round((stats?.successes ?? 0) + (stats?.failures ?? 0)),
     };
