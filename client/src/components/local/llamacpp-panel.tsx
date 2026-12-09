@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
+import CarpetaLlamaCpp from '@/components/local/carpeta-llamacpp'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -47,6 +48,21 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [elegido, setElegido] = useState<string | null>(leerElegido)
+  const [abierta, setAbierta] = useState(false)
+  const caja = useRef<HTMLDivElement>(null)
+
+  // La lista se cierra al hacer clic fuera o con Escape.
+  useEffect(() => {
+    if (!abierta) return
+    const fuera = (event: MouseEvent) => { if (!caja.current?.contains(event.target as Node)) setAbierta(false) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setAbierta(false) }
+    document.addEventListener('mousedown', fuera)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', fuera)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [abierta])
 
   const estado = useQuery({ queryKey: estadoKey, queryFn: () => apiFetch<EstadoLocal>('/api/local/estado'), refetchInterval: 15000 })
   const catalogo = useQuery({ queryKey: catalogoKey, queryFn: () => apiFetch<{ modelos: ModeloCatalogo[] }>('/api/local/catalogo') })
@@ -69,12 +85,14 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const delCatalogo = catalogo.data?.modelos ?? []
   const enCatalogo = new Set(delCatalogo.map(m => m.id.toLowerCase()))
-  const opciones: Opcion[] = [
+  const todas: Opcion[] = [
     ...delCatalogo.map(m => ({ id: m.id, nombre: m.nombre, tamanoMb: m.tamanoMb, encaja: m.encaja, instalado: instalado(m.estado) })),
     ...(modelos.data?.modelos ?? [])
       .filter(m => instalado(m.estado) && !enCatalogo.has(m.id.toLowerCase()))
       .map(m => ({ id: m.id, nombre: m.id, tamanoMb: null, encaja: null, instalado: true })),
   ]
+  // Primero los instalados (listos para encender); después el resto, en el orden del catálogo.
+  const opciones = [...todas.filter(o => o.instalado), ...todas.filter(o => !o.instalado)]
   // Recomendado: el más grande que cabe con holgura (el catálogo va de chico a grande).
   const recomendado = [...delCatalogo].reverse().find(m => m.encaja === 'si')?.id ?? null
   const seleccionado = opciones.find(o => o.id === elegido)
@@ -88,11 +106,20 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   function elegir(id: string) {
     setElegido(id)
     guardarElegido(id)
+    setAbierta(false)
   }
 
-  function etiqueta(o: Opcion) {
-    return [o.nombre, o.tamanoMb === null ? null : gb(o.tamanoMb), o.encaja && t(`localModels.fit.${o.encaja}`),
-      t(o.instalado ? 'modeloLocal.installed' : 'modeloLocal.notInstalled')].filter(Boolean).join(' · ')
+  // Chips de una opción: cabe/justo/no cabe, instalado o no y, si toca, recomendado.
+  function chips(o: Opcion) {
+    return (
+      <>
+        {o.encaja && <Badge variant="outline" className={fitColors[o.encaja]}>{t(`localModels.fit.${o.encaja}`)}</Badge>}
+        <Badge variant="outline" className={o.instalado ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+          {t(o.instalado ? 'modeloLocal.installed' : 'modeloLocal.notInstalled')}
+        </Badge>
+        {o.id === recomendado && <Badge variant="secondary">{t('localModels.strata.recommendedBadge')}</Badge>}
+      </>
+    )
   }
 
   function botonPrincipal() {
@@ -123,28 +150,50 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
       <p className="text-sm text-muted-foreground">{t('modeloLocal.llamaTitle', { nombre: seleccionado?.nombre ?? '—' })}</p>
 
       {opciones.length > 0 ? (
-        <div className="relative rounded-lg border p-2 text-sm focus-within:ring-2 focus-within:ring-ring">
-          <span className="flex flex-wrap items-center gap-2 pr-6">
-            <span className="font-medium">{seleccionado?.nombre}</span>
-            {seleccionado?.tamanoMb != null && <span className="text-muted-foreground">{gb(seleccionado.tamanoMb)}</span>}
-            {seleccionado?.encaja && (
-              <Badge variant="outline" className={fitColors[seleccionado.encaja]}>{t(`localModels.fit.${seleccionado.encaja}`)}</Badge>
-            )}
-            {seleccionado && (
-              <Badge variant="outline">{t(seleccionado.instalado ? 'modeloLocal.installed' : 'modeloLocal.notInstalled')}</Badge>
-            )}
-            {seleccionado?.id === recomendado && <Badge variant="secondary">{t('localModels.strata.recommendedBadge')}</Badge>}
-          </span>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          {/* Select nativo e invisible encima de la caja, como el de tamaños de Strata. */}
-          <select
+        <div ref={caja} className="relative">
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={abierta}
             aria-label={t('modeloLocal.chooseLlamaModel')}
-            value={seleccionado?.id ?? ''}
-            onChange={(event) => elegir(event.target.value)}
-            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            onClick={() => setAbierta(valor => !valor)}
+            className="flex w-full items-center gap-2 rounded-lg border p-2 text-left text-sm hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {opciones.map(o => <option key={o.id} value={o.id}>{etiqueta(o)}</option>)}
-          </select>
+            <span className="flex flex-1 flex-wrap items-center gap-2">
+              <span className="font-medium">{seleccionado?.nombre}</span>
+              {seleccionado?.tamanoMb != null && <span className="text-muted-foreground">{gb(seleccionado.tamanoMb)}</span>}
+              {seleccionado && chips(seleccionado)}
+            </span>
+            <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${abierta ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {abierta && (
+            <ul
+              role="listbox"
+              aria-label={t('modeloLocal.chooseLlamaModel')}
+              className="absolute z-20 mt-1 max-h-80 w-full divide-y overflow-y-auto rounded-lg border bg-popover text-popover-foreground shadow-lg"
+            >
+              {opciones.map(o => (
+                <li
+                  key={o.id}
+                  role="option"
+                  aria-selected={o.id === seleccionado?.id}
+                  tabIndex={0}
+                  onClick={() => elegir(o.id)}
+                  onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); elegir(o.id) } }}
+                  className={`flex cursor-pointer items-start gap-2 px-3 py-2 text-sm hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none ${o.id === seleccionado?.id ? 'bg-muted/40' : ''}`}
+                >
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{o.nombre}</span>
+                      {chips(o)}
+                    </span>
+                    {o.tamanoMb != null && <span className="block text-xs text-muted-foreground">{gb(o.tamanoMb)}</span>}
+                  </span>
+                  {o.id === seleccionado?.id && <Check className="mt-0.5 size-4 shrink-0 text-emerald-500" aria-hidden />}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">{t('modeloLocal.noLocalModels')}</p>
@@ -156,6 +205,8 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
       )}
 
       {botonPrincipal()}
+
+      <CarpetaLlamaCpp puedeGestionar={puedeGestionar} />
 
       <div className="flex items-center gap-3">
         <Switch

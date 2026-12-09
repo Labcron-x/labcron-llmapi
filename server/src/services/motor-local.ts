@@ -1,6 +1,6 @@
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream, readFileSync, readdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync, statfsSync, writeFileSync, chmodSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -23,6 +23,7 @@ const MB = 1024 * 1024;
 const VERSION_AJUSTE = 'motor_local_version';
 const BACKEND_AJUSTE = 'motor_local_backend';
 const AUTO_AJUSTE = 'motor_local_auto';
+const CARPETA_AJUSTE = 'motor_local_carpeta';
 const CONTEXTO_AJUSTE = 'motor_local_contexto';
 const PAUSADOS_AJUSTE = 'motor_local_pausados';
 const EN_ROUTER_AJUSTE = 'local_en_router';
@@ -203,6 +204,43 @@ export function getAjustesLocal(): Ajustes {
   };
 }
 
+// Carpeta de los modelos (LLAMA_CACHE de llama-server, una para todos). Por defecto dentro de la carpeta del motor; el
+// usuario puede elegir otro disco (sin espacio o más rápido). Lo ya bajado en la carpeta anterior se queda allí.
+const carpetaModelosPorDefecto = () => path.join(raiz(), 'modelos');
+export function carpetaModelosLocal(): string {
+  return getSetting(CARPETA_AJUSTE) || carpetaModelosPorDefecto();
+}
+function libresGbEn(dir: string): number {
+  try {
+    const s = statfsSync(path.parse(path.resolve(dir)).root);
+    return Math.round((s.bavail * s.bsize) / 1e8) / 10;
+  } catch { return 0; }
+}
+let cacheUnidades: { en: number; raices: string[] } | null = null;
+function unidades(): string[] {
+  if (!esWindows()) return [];
+  if (cacheUnidades && Date.now() - cacheUnidades.en < 30_000) return cacheUnidades.raices;
+  const raices: string[] = [];
+  for (let letra = 67; letra <= 90; letra++) {
+    const unidad = `${String.fromCharCode(letra)}:\\`;
+    if (!existsSync(unidad)) continue;
+    try { const s = statfsSync(unidad); if (s.blocks * s.bsize >= 1e9) raices.push(unidad); } catch { /* unidad sin disco */ }
+  }
+  cacheUnidades = { en: Date.now(), raices };
+  return raices;
+}
+export function almacenamientoLocal() {
+  const carpeta = carpetaModelosLocal();
+  const porDefecto = carpetaModelosPorDefecto();
+  const raizDefecto = path.parse(path.resolve(porDefecto)).root.toLowerCase();
+  const opciones = unidades().map(unidad => {
+    const opcion = unidad.toLowerCase() === raizDefecto ? porDefecto : path.join(unidad, 'Labcron-modelos');
+    return { carpeta: opcion, libresGb: libresGbEn(opcion) };
+  });
+  if (!opciones.some(o => o.carpeta.toLowerCase() === carpeta.toLowerCase())) opciones.push({ carpeta, libresGb: libresGbEn(carpeta) });
+  return { carpeta, porDefecto, automatica: !getSetting(CARPETA_AJUSTE), libresGb: libresGbEn(carpeta), opciones };
+}
+
 export function getServidorLocal() {
   return { estado, puerto: sesion?.puerto ?? puertoLocal(), error: errorServidor };
 }
@@ -241,7 +279,7 @@ export async function getEstadoLocal(puedeGestionar: boolean) {
       backendSugerido: sugerido,
       backends: Object.keys(archivosPorPlataforma[sistema] ?? {}),
     },
-    servidor: getServidorLocal(), ajustes: getAjustesLocal(),
+    servidor: getServidorLocal(), ajustes: getAjustesLocal(), almacenamiento: almacenamientoLocal(),
     proveedor: { registrado: Boolean(registrado), modelos: registrado ? cantidad.cantidad : 0 },
     tarea, puedeGestionar,
   };
@@ -615,7 +653,7 @@ async function encender() {
     estado = 'arrancando';
     errorServidor = null;
     await comprobarPuerto(puerto);
-    const cache = path.join(raiz(), 'modelos');
+    const cache = carpetaModelosLocal();
     await mkdir(cache, { recursive: true, mode: 0o700 });
     if (cerrando) return;
     const archivo = path.join(raiz(), 'api-key');
@@ -702,14 +740,17 @@ export function arrancarMotorLocal() {
   });
 }
 
-export function actualizarAjustesLocal(cambios: Partial<Ajustes>) {
+export function actualizarAjustesLocal(cambios: Partial<Ajustes> & { carpeta?: string | null }) {
   return enCiclo(async () => {
     const anterior = getAjustesLocal();
+    const carpetaAnterior = carpetaModelosLocal();
     getDb().transaction(() => {
       if (cambios.autoArranque !== undefined) setSetting(AUTO_AJUSTE, cambios.autoArranque ? '1' : '0');
       if (cambios.contexto !== undefined) setSetting(CONTEXTO_AJUSTE, String(cambios.contexto));
       if (cambios.enRouter !== undefined) setSetting(EN_ROUTER_AJUSTE, cambios.enRouter ? '1' : '0');
+      if (cambios.carpeta !== undefined) setSetting(CARPETA_AJUSTE, cambios.carpeta === null ? '' : path.normalize(cambios.carpeta));
     })();
+    const otraCarpeta = cambios.carpeta !== undefined && carpetaModelosLocal() !== carpetaAnterior;
     if (sesion && cambios.enRouter !== undefined && cambios.enRouter !== anterior.enRouter) {
       // Encendido: el router empieza o deja de usar los modelos al momento (reanudar = la misma sincronización que al arrancar).
       if (cambios.enRouter) {
@@ -718,7 +759,8 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes>) {
         pausarModelos(sesion.puerto);
       }
     }
-    if (sesion && cambios.contexto !== undefined && cambios.contexto !== anterior.contexto) {
+    // Contexto y carpeta los toma llama-server al arrancar: si está encendido, se reinicia.
+    if (sesion && ((cambios.contexto !== undefined && cambios.contexto !== anterior.contexto) || otraCarpeta)) {
       try {
         await apagar();
         await encender();

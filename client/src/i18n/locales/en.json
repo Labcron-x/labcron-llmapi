@@ -1946,6 +1946,10 @@
     "llamaTitle": "llama.cpp local engine · {nombre}",
     "chooseLlamaModel": "Choose the llama.cpp model",
     "llamaServesAll": "llama.cpp serves every installed model; each one loads on its first request.",
-    "llamaRouterHint": "On: the router uses the llama.cpp models within the active strategy. Off: they stay for the orchestrator only."
+    "llamaRouterHint": "On: the router uses the llama.cpp models within the active strategy. Off: they stay for the orchestrator only.",
+    "storageTitle": "Where models are saved",
+    "storageDefault": "Default ({carpeta})",
+    "storageOption": "{carpeta} · {gb} GB free",
+    "storageFree": "{gb} GB free in {carpeta}. Models already downloaded to another folder are not moved."
   }
 }

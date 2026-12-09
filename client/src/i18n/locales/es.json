@@ -1946,6 +1946,10 @@
     "llamaTitle": "Motor local llama.cpp · {nombre}",
     "chooseLlamaModel": "Elige el modelo de llama.cpp",
     "llamaServesAll": "llama.cpp sirve todos los modelos instalados; cada uno se carga con su primera petición.",
-    "llamaRouterHint": "Activado: el router usa los modelos de llama.cpp dentro de la estrategia activa. Desactivado: quedan solo para el orquestador."
+    "llamaRouterHint": "Activado: el router usa los modelos de llama.cpp dentro de la estrategia activa. Desactivado: quedan solo para el orquestador.",
+    "storageTitle": "Dónde se guardan los modelos",
+    "storageDefault": "Por defecto ({carpeta})",
+    "storageOption": "{carpeta} · {gb} GB libres",
+    "storageFree": "{gb} GB libres en {carpeta}. Los modelos ya descargados en otra carpeta no se mueven."
   }
 }
