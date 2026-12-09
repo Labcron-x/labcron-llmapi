@@ -319,7 +319,8 @@ function Navbar() {
             style={isDesktopApp ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
           >
             {desktopNavItems.map((item) => {
-              const menu = navMenus[item.to]
+              // «Modelos en Nube» sin flechita en escritorio: sus pestañas internas llevan a Chat, Imagen, Video...
+              const menu = item.to === '/models' ? undefined : navMenus[item.to]
               return menu ? (
                 // Split control: the label navigates, the chevron reveals the
                 // pages hiding behind it.
