@@ -1,5 +1,5 @@
-// Monitor de la PC en Arranque: siempre encendido (GPU, VRAM, temperatura, potencia, CPU y RAM). Velocidad y
-// contexto se llenan con Strata encendido; «Peticiones recientes» abre las últimas 10 (también las de antes de apagarlo).
+// Monitor de la PC en Arranque: siempre encendido (GPU, VRAM, temperatura, potencia, CPU y RAM). Velocidad se llena
+// con tráfico; «Salud IA sin API» cuenta los modelos activos y su modal lanza la prueba; «Peticiones recientes» abre las últimas 10.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, Cpu, Gauge, Heart, ListChecks, MemoryStick, Thermometer, X, Zap } from 'lucide-react'
@@ -68,8 +68,11 @@ export default function MonitorPc() {
     { key: 'cpu', icon: Cpu, texto: valor(hw?.cpuUso, '%', 1) },
     { key: 'ram', icon: MemoryStick, texto: par(hw?.ramUsadaMb, hw?.ramTotalMb, ' GB', 1024, 1) },
   ]
+  // Modelos distintos (un modelo con varias keys cuenta una vez) que siguen en el enrutado: disponibles y limitados.
   const activos = egressData
-    ? egressData.verdicts.filter(v => !v.stale && (v.verdict === 'available' || v.verdict === 'throttled')).length
+    ? new Set(egressData.verdicts
+      .filter(v => !v.stale && (v.verdict === 'available' || v.verdict === 'throttled'))
+      .map(v => `${v.platform}/${v.modelId}`)).size
     : falta
   const peticiones = data?.peticiones ?? []
 
