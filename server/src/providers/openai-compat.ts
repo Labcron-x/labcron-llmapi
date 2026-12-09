@@ -1027,7 +1027,11 @@ function normalizeChoices(data: ChatCompletionResponse): void {
     // Field naming varies by provider: Z.ai uses `reasoning_content`, Ollama
     // uses `reasoning`. Prefer `reasoning_content` when both are set.
     const hasToolCalls = Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0;
-    if (!hasToolCalls && (msg.content === '' || msg.content == null)) {
+    // Corte por tokens (finish_reason 'length'): lo que hay en reasoning es razonamiento a medias, no la
+    // respuesta. Copiarlo mostraba «Okay, the user wants…» como si fuera la contestación y, al dejar content no
+    // vacío, desactivaba el salto a otro modelo que inbound-chat hace con una respuesta vacía cortada.
+    const truncated = choice.finish_reason === 'length';
+    if (!hasToolCalls && !truncated && (msg.content === '' || msg.content == null)) {
       const fold = (typeof msg.reasoning_content === 'string' && msg.reasoning_content.length > 0)
         ? msg.reasoning_content
         : (typeof msg.reasoning === 'string' && msg.reasoning.length > 0 ? msg.reasoning : null);

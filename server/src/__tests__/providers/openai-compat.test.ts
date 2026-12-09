@@ -585,6 +585,25 @@ describe('OpenAICompatProvider', () => {
     expect(result.choices[0].message.content).toBe('the actual answer');
   });
 
+  it('no copia el razonamiento a content si el modelo cortó por tokens (finish_reason length)', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        id: 'id', object: 'chat.completion', created: 1, model: 'm',
+        choices: [{
+          index: 0,
+          message: { role: 'assistant', content: '', reasoning_content: 'Okay, the user wants me to' },
+          finish_reason: 'length',
+        }],
+        usage: { prompt_tokens: 1, completion_tokens: 60, total_tokens: 61 },
+      }),
+    } as any);
+
+    const result = await provider.chatCompletion('k', [{ role: 'user', content: 'hi' }], 'm');
+    expect(result.choices[0].message.content).toBe('');
+    expect((result.choices[0].message as { reasoning_content?: string }).reasoning_content).toBe('Okay, the user wants me to');
+  });
+
   it('flattens array content into a string (Mistral magistral style)', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce({
       ok: true,
