@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { initDb, getDb } from '../../db/index.js';
 import {
   classifyEgress,
   detectEgressCountry,
   getEgressCountry,
   resetEgressVerdicts,
   resetEgressCountry,
+  initEgressPersistence,
+  recordEgressVerdict,
+  listEgressVerdicts,
+  EGRESS_VERDICT_TTL_MS,
 } from '../../services/egress-availability.js';
 
 describe('classifyEgress', () => {
@@ -208,5 +213,66 @@ describe('getEgressCountry', () => {
     const result = getEgressCountry();
     expect(result.country).toBeNull();
     expect(result.checkedAtMs).toBeNull();
+  });
+});
+
+describe('persistencia', () => {
+  beforeEach(() => {
+    process.env.ENCRYPTION_KEY = '0'.repeat(64);
+    initDb(':memory:');
+    resetEgressVerdicts();
+  });
+
+  afterEach(() => {
+    resetEgressVerdicts();
+    getDb().close();
+  });
+
+  const countRows = () => (getDb().prepare('SELECT COUNT(*) AS c FROM egress_verdicts').get() as { c: number }).c;
+
+  it('graba los veredictos (key y sin key) y actualiza la fila al repetir modelo/key', () => {
+    const db = getDb();
+    initEgressPersistence(db);
+    recordEgressVerdict({ platform: 'gemini', modelId: 'm1', keyId: 3, verdict: 'available', httpStatus: 200, detail: 'ok', probedAtMs: Date.now() });
+    recordEgressVerdict({ platform: 'gemini', modelId: 'm2', keyId: null, verdict: 'throttled', httpStatus: 429, detail: 'rate', probedAtMs: Date.now() });
+    expect(countRows()).toBe(2);
+
+    recordEgressVerdict({ platform: 'gemini', modelId: 'm1', keyId: 3, verdict: 'unavailable', httpStatus: 404, detail: 'gone', probedAtMs: Date.now() });
+    expect(countRows()).toBe(2);
+  });
+
+  it('recarga los veredictos tras un reinicio (key 0 con keyId null)', () => {
+    const db = getDb();
+    initEgressPersistence(db);
+    recordEgressVerdict({ platform: 'gemini', modelId: 'm1', keyId: 3, verdict: 'available', httpStatus: 200, detail: 'ok', probedAtMs: Date.now() });
+    recordEgressVerdict({ platform: 'gemini', modelId: 'm2', keyId: null, verdict: 'throttled', httpStatus: 429, detail: 'rate', probedAtMs: Date.now() });
+
+    resetEgressVerdicts();
+    initEgressPersistence(db);
+
+    const list = listEgressVerdicts();
+    expect(list).toHaveLength(2);
+    expect(list.find(e => e.modelId === 'm2')?.keyId).toBeNull();
+  });
+
+  it('borra al cargar las filas más viejas que el TTL', () => {
+    const db = getDb();
+    db.prepare(`
+      INSERT INTO egress_verdicts (platform, model_id, key_id, verdict, http_status, detail, probed_at_ms)
+      VALUES ('gemini', 'old', 0, 'available', 200, 'ok', ?)
+    `).run(Date.now() - EGRESS_VERDICT_TTL_MS - 1000);
+
+    initEgressPersistence(db);
+
+    expect(countRows()).toBe(0);
+    expect(listEgressVerdicts()).toHaveLength(0);
+  });
+
+  it('sin initEgressPersistence el veredicto sigue solo en memoria y no lanza', () => {
+    expect(() => {
+      recordEgressVerdict({ platform: 'gemini', modelId: 'm1', keyId: null, verdict: 'available', httpStatus: 200, detail: 'ok', probedAtMs: Date.now() });
+    }).not.toThrow();
+    expect(listEgressVerdicts()).toHaveLength(1);
+    expect(countRows()).toBe(0);
   });
 });
