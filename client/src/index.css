@@ -3,11 +3,12 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/inter-tight";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
+    --font-heading: 'Inter Tight Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
     --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
     --color-sidebar-ring: var(--sidebar-ring);
@@ -59,8 +60,8 @@
     --card-foreground: oklch(0.18 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.18 0 0);
-    --primary: oklch(0.22 0 0);
-    --primary-foreground: oklch(0.98 0 0);
+    --primary: #6a4cf5;
+    --primary-foreground: oklch(0.99 0 0);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.22 0 0);
     --muted: oklch(0.97 0 0);
@@ -70,12 +71,16 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.92 0 0);
     --input: oklch(0.92 0 0);
-    --ring: oklch(0.55 0 0);
-    --chart-1: oklch(0.28 0 0);
-    --chart-2: oklch(0.45 0 0);
-    --chart-3: oklch(0.6 0 0);
-    --chart-4: oklch(0.75 0 0);
-    --chart-5: oklch(0.87 0 0);
+    --ring: #7a5cff;
+    --chart-1: #7a5cff;
+    --chart-2: #ff2e7e;
+    --chart-3: #ff8a3d;
+    --chart-4: #ffc24d;
+    --chart-5: #4fe0cb;
+    /* Marca (colores del logo): violeta → rosa → naranja */
+    --grad: linear-gradient(90deg, #7a5cff 0%, #ff2e7e 55%, #ff8a3d 100%);
+    --grad-soft: linear-gradient(90deg, rgb(122 92 255 / 14%), rgb(255 46 126 / 14%), rgb(255 138 61 / 14%));
+    --vidrio-borde: oklch(0 0 0 / 8%);
     --radius: 0.5rem;
     --sidebar: oklch(0.98 0 0);
     --sidebar-foreground: oklch(0.18 0 0);
@@ -88,37 +93,75 @@
 }
 
 .dark {
-    --background: oklch(0.135 0 0);
-    --foreground: oklch(0.98 0 0);
-    --card: oklch(0.175 0 0);
-    --card-foreground: oklch(0.98 0 0);
-    --popover: oklch(0.175 0 0);
-    --popover-foreground: oklch(0.98 0 0);
-    --primary: oklch(0.93 0 0);
-    --primary-foreground: oklch(0.18 0 0);
-    --secondary: oklch(0.24 0 0);
-    --secondary-foreground: oklch(0.98 0 0);
-    --muted: oklch(0.22 0 0);
-    --muted-foreground: oklch(0.68 0 0);
-    --accent: oklch(0.24 0 0);
+    /* Noche azulada con vidrio translúcido: el fondo con imagen se ve detrás (body::before). */
+    --background: #0b0c12;
+    --foreground: oklch(0.97 0.005 270);
+    --card: rgb(20 22 32 / 62%);
+    --card-foreground: oklch(0.97 0.005 270);
+    --popover: rgb(17 19 28 / 94%);
+    --popover-foreground: oklch(0.97 0.005 270);
+    --primary: #9b85ff;
+    --primary-foreground: #0b0c12;
+    --secondary: rgb(255 255 255 / 7%);
+    --secondary-foreground: oklch(0.97 0.005 270);
+    --muted: rgb(255 255 255 / 6%);
+    --muted-foreground: oklch(0.74 0.015 270);
+    --accent: rgb(255 255 255 / 9%);
     --accent-foreground: oklch(0.98 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 14%);
-    --ring: oklch(0.6 0 0);
-    --chart-1: oklch(0.92 0 0);
-    --chart-2: oklch(0.78 0 0);
-    --chart-3: oklch(0.6 0 0);
-    --chart-4: oklch(0.45 0 0);
-    --chart-5: oklch(0.32 0 0);
-    --sidebar: oklch(0.175 0 0);
-    --sidebar-foreground: oklch(0.98 0 0);
-    --sidebar-primary: oklch(0.93 0 0);
-    --sidebar-primary-foreground: oklch(0.18 0 0);
-    --sidebar-accent: oklch(0.24 0 0);
+    --destructive: #ff5a5f;
+    --border: rgb(255 255 255 / 9%);
+    --input: rgb(255 255 255 / 13%);
+    --ring: #7a5cff;
+    --chart-1: #8f75ff;
+    --chart-2: #ff4f93;
+    --chart-3: #ff9a55;
+    --chart-4: #ffc24d;
+    --chart-5: #4fe0cb;
+    --vidrio-borde: rgb(255 255 255 / 10%);
+    --sidebar: rgb(17 19 28 / 94%);
+    --sidebar-foreground: oklch(0.97 0.005 270);
+    --sidebar-primary: #9b85ff;
+    --sidebar-primary-foreground: #0b0c12;
+    --sidebar-accent: rgb(255 255 255 / 9%);
     --sidebar-accent-foreground: oklch(0.98 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.6 0 0);
+    --sidebar-border: rgb(255 255 255 / 9%);
+    --sidebar-ring: #7a5cff;
+}
+
+/* Piezas del estilo (referencia: tarjetas de vidrio, degradado de marca, etiquetas en mayúsculas). */
+@layer components {
+    .texto-grad {
+        background-image: var(--grad);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+    .vidrio {
+        background-color: var(--card);
+        box-shadow: inset 0 0 0 1px var(--vidrio-borde), 0 24px 60px -30px rgb(0 0 0 / 55%);
+        -webkit-backdrop-filter: blur(16px) saturate(1.5);
+        backdrop-filter: blur(16px) saturate(1.5);
+    }
+    .borde-grad {
+        border: 2px solid transparent;
+        background: linear-gradient(var(--background), var(--background)) padding-box, var(--grad) border-box;
+    }
+    .etiqueta {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+}
+
+/* Tarjetas hechas a mano con bg-card (Arranque, monitor...): mismo vidrio en oscuro. */
+.dark .bg-card {
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    backdrop-filter: blur(16px) saturate(1.5);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .vidrio { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--popover); }
 }
 
 @layer base {
@@ -143,6 +186,30 @@
        background so contrast and legibility are preserved. */
     html.desktop.desktop-mac body {
         background-color: transparent;
+    }
+    /* Fondo: en oscuro, ciudad de noche bajo un velo azul-noche; en claro, dos manchas suaves de la marca.
+       Capa fija detrás de todo; en macOS de escritorio manda la vibrancia nativa. */
+    body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+            radial-gradient(40rem 28rem at 8% 0%, rgb(122 92 255 / 10%), transparent 70%),
+            radial-gradient(36rem 26rem at 100% 100%, rgb(255 138 61 / 9%), transparent 70%);
+    }
+    .dark body::before {
+        background:
+            radial-gradient(50rem 30rem at 0% 0%, rgb(122 92 255 / 18%), transparent 70%),
+            linear-gradient(180deg, rgb(11 12 18 / 72%) 0%, rgb(11 12 18 / 86%) 55%, #0b0c12 100%),
+            url('/fondo/fondo-noche.webp') center / cover no-repeat;
+    }
+    html.desktop.desktop-mac body::before {
+        display: none;
+    }
+    h1, h2, h3 {
+        font-family: var(--font-heading);
     }
     html.desktop.desktop-mac .desktop-backdrop {
         background-color: color-mix(in oklab, var(--background) 55%, transparent);
