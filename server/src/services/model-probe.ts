@@ -37,6 +37,7 @@ import { withKeyProxy } from '../lib/proxy.js';
 import { sanitizeProviderErrorMessage } from '../lib/error-redaction.js';
 import { providerLog } from '../lib/server-logs.js';
 import { inferQuotaPoolKey } from './provider-quota.js';
+import { recordEgressVerdict, classifyEgress } from './egress-availability.js';
 
 // One pass every 30 minutes. Probes are quota-costing real requests; the point
 // is freshness on the scale of "an operator glances at the dashboard", not
@@ -90,6 +91,7 @@ export interface ProbeOutcome {
   status: ModelProbeStatus | 'error';
   latencyMs?: number;
   error?: string;
+  httpStatus?: number;
 }
 
 export interface ProbePassResult {
@@ -180,17 +182,54 @@ async function probeChat(candidate: ProbeCandidate): Promise<void> {
  *
  * Testable: `chat` replaces the wire call.
  */
+function extractHttpStatus(message: string, err: any): number | null {
+  const statusMatch = message.match(/\b(\d{3})\b/);
+  if (statusMatch) {
+    const n = Number(statusMatch[1]);
+    if (n >= 100 && n < 600) return n;
+  }
+  if (err?.status && typeof err.status === 'number') return err.status;
+  if (err?.statusCode && typeof err.statusCode === 'number') return err.statusCode;
+  if (err?.response?.status && typeof err.response.status === 'number') return err.response.status;
+  return null;
+}
+
 export async function probeModel(candidate: ProbeCandidate, deps: ModelProbeRequestDeps = {}): Promise<ProbeOutcome> {
   const started = Date.now();
   const chat = deps.chat ?? probeChat;
   try {
     await chat(candidate);
-    return { status: 'working', latencyMs: Date.now() - started };
+    const latencyMs = Date.now() - started;
+    recordEgressVerdict({
+      platform: candidate.platform,
+      modelId: candidate.modelId,
+      keyId: candidate.keyId,
+      verdict: 'available',
+      httpStatus: null,
+      detail: '',
+      probedAtMs: Date.now(),
+    });
+    return { status: 'working', latencyMs };
   } catch (err: any) {
     const message = sanitizeProviderErrorMessage(err?.message ?? err);
+    const httpStatus = extractHttpStatus(message, err);
     const transport = /(?:fetch failed|network|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|certificate|TLS|timeout)/i.test(message);
-    if (transport || err?.name === 'AbortError') return { status: 'error', error: message };
-    return { status: 'unavailable', error: message };
+    if (transport || err?.name === 'AbortError') {
+      return { status: 'error', error: message, httpStatus: httpStatus ?? undefined };
+    }
+    const verdict = classifyEgress({ ok: false, httpStatus, message });
+    if (verdict) {
+      recordEgressVerdict({
+        platform: candidate.platform,
+        modelId: candidate.modelId,
+        keyId: candidate.keyId,
+        verdict,
+        httpStatus,
+        detail: message.slice(0, 200),
+        probedAtMs: Date.now(),
+      });
+    }
+    return { status: 'unavailable', error: message, httpStatus: httpStatus ?? undefined };
   }
 }
 
