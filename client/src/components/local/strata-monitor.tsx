@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 export type MonitorStrata =
   | { encendido: false }
@@ -70,7 +71,7 @@ export function Sparkline({ values, label, className }: { values: number[]; labe
     }).join(' ')
 
   return (
-    <svg role="img" aria-label={label} viewBox="0 0 100 24" className={`mt-2 h-6 w-full ${className ?? 'text-primary'}`} preserveAspectRatio="none">
+    <svg role="img" aria-label={label} viewBox="0 0 100 24" className={cn('mt-2 h-6 w-full', className ?? 'text-primary')} preserveAspectRatio="none">
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   )

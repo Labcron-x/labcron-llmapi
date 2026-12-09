@@ -78,12 +78,13 @@ export default function MonitorPc() {
 
   return (
     <section aria-label={t('nav.monitor')} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      <div className={tarjeta}>
+      {/* Velocidad ocupa 2×2 (GPU y VRAM quedan apiladas a su derecha); en móvil, el ancho completo. */}
+      <div className={`${tarjeta} col-span-2 sm:row-span-2`}>
         <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
           <Gauge aria-hidden className="size-3.5 shrink-0" />{t('monitor.speed')}
         </span>
         {/* Cada fila: nombre y t/s actuales arriba, su gráfico debajo (Router celeste, Strata naranja). */}
-        <dl className="mt-2 space-y-2 tabular-nums">
+        <dl className="mt-3 flex flex-1 flex-col justify-between gap-4 tabular-nums">
           {[
             { nombre: 'Router', tokS: data?.router.tokS, historial: routerTokS, color: 'text-sky-500' },
             { nombre: 'Strata', tokS: data?.strata.tokS, historial: strataTokS, color: 'text-orange-500' },
@@ -93,7 +94,7 @@ export default function MonitorPc() {
                 <dt className="text-base font-medium">{nombre}</dt>
                 <dd className="whitespace-nowrap text-xs text-muted-foreground">{data ? valor(tokS ?? 0, ' t/s') : falta}</dd>
               </div>
-              <Sparkline values={historial.length > 1 ? historial : [0, 0]} label={`${nombre} · ${t('monitor.history.speed')}`} className={color} />
+              <Sparkline values={historial.length > 1 ? historial : [0, 0]} label={`${nombre} · ${t('monitor.history.speed')}`} className={`mt-3 h-12 ${color}`} />
             </div>
           ))}
         </dl>
@@ -104,7 +105,7 @@ export default function MonitorPc() {
             <Icon aria-hidden className="size-3.5 shrink-0" />{t(`monitor.${key}`)}
           </span>
           <span className="mt-3 text-lg font-semibold tabular-nums">{texto}</span>
-          {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} className={color} />}
+          {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} className={`mt-auto h-8 pt-1 ${color}`} />}
         </div>
       ))}
       <button type="button" onClick={() => setSaludAbierta(true)} className={`${tarjeta} cursor-pointer transition-colors hover:bg-muted`}>
