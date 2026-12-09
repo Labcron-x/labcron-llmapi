@@ -31,7 +31,7 @@ const common = {
 export const BUILTIN_FILTERS: ToolFilterRule[] = [
   { ...common, id: 'git-status', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['^On branch ', '^Changes (?:not staged|to be committed):'] }, dropLines: [{ pattern: '^\\s*\\(use "git .+" to .+\\)\\s*$' }] },
   { ...common, id: 'git-log', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['^(?:commit [0-9a-f]{7,40}|[0-9a-f]{7,40} )'] }, dropLines: [{ pattern: '^Author:\\s' }, { pattern: '^Date:\\s' }] },
-  { ...common, id: 'git-diff', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['^diff --git ', '^@@'] }, dropLines: [] },
+  { ...common, id: 'git-diff', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['^diff --git ', '^@@'] }, dropLines: [{ pattern: '^index [0-9a-f]{7,40}\\.\\.[0-9a-f]{7,40}(?: \\d{6})?$' }] },
   { ...common, id: 'package-install', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['(?:npm|pnpm|yarn) (?:warn|notice|info)', 'packages? (?:added|audited)'] }, dropLines: [{ pattern: '^(?:npm notice|Progress: resolved|Downloading)\\b' }] },
   { ...common, id: 'vitest-jest', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['(?:vitest|jest|Test Files|Tests:)'] }, dropLines: [{ pattern: '^\\s*[✓✔]\\s.*\\([\\d.]+m?s\\)\\s*$' }] },
   { ...common, id: 'pytest', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['(?:pytest|test session starts|short test summary info)'] }, dropLines: [{ pattern: '^collecting \\.+' }] },
@@ -41,6 +41,8 @@ export const BUILTIN_FILTERS: ToolFilterRule[] = [
   { ...common, id: 'lint', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['(?:eslint|biome|problems? \\()'] }, dropLines: [{ pattern: '^\\s*ℹ\\s' }] },
   { ...common, id: 'build', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['(?:vite|webpack|built in|modules transformed)'] }, dropLines: [{ pattern: '^transforming\\.\\.\\.' }, { pattern: '^rendering chunks\\.\\.\\.' }] },
   { ...common, id: 'docker', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['^#\\d+ \\[', '^CONTAINER ID\\s'] }, dropLines: [{ pattern: '^#\\d+ (?:CACHED|DONE)' }] },
+  { ...common, id: 'pip-install', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['^(?:Collecting|Requirement already satisfied|Successfully installed) '] }, dropLines: [{ pattern: '^\\s*(?:Collecting|Downloading|Using cached|Requirement already satisfied)\\b' }] },
+  { ...common, id: 'maven-gradle', detect: { toolNames: ['bash', 'shell', 'run_command'], content: ['^\\[INFO\\] ', '^> Task :'] }, dropLines: [{ pattern: '^\\[INFO\\] (?:Download(?:ing|ed) from|-{20,}\\s*$)' }, { pattern: '^> Task :\\S+ (?:UP-TO-DATE|NO-SOURCE|SKIPPED)$' }] },
   { ...common, id: 'file-list', detect: { toolNames: ['bash', 'shell', 'run_command', 'glob', 'list_files'], content: ['^(?:\\.?\\.?\\/)?[\\w.-]+\\/(?:[\\w.-]+\\/)*[\\w.-]+$'] }, dropLines: [] },
   { ...common, id: 'search', detect: { toolNames: ['grep', 'rg', 'search', 'bash', 'shell', 'run_command'], content: ['^[^\\n:]+:\\d+:'] }, dropLines: [] },
   { ...common, id: 'json-dump', detect: { toolNames: [], content: ['^\\s*[\\[{][\\s\\S]*[\\]}]\\s*$'] }, dropLines: [] },
