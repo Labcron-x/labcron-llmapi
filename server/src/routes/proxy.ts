@@ -35,7 +35,7 @@ import { normalizeIdempotencyKey, hashIdempotencyKey, computeIdempotencyFingerpr
 import { runFallbackLoop, newFallbackState, fallbackRoutingTokens, recordUpstreamSuccess, exhaustedRetryError, setFallbackHeaders, exhaustionErrorPayload, setExhaustionHeaders, type AttemptRecord, REASONING_HOLD_MAX_MS } from '../lib/fallback-loop.js';
 import { routedViaValue, safeHeaderValue } from '../lib/header-value.js';
 import { applyTokenBudget, tokenBudgetMessage } from '../lib/guardrails.js';
-import { samplingParamSchemaFields, pickSamplingParams, supportedParametersForPlatforms } from '../lib/sampling-params.js';
+import { samplingParamSchemaFields, pickSamplingParams, supportedParametersForPlatforms, reasoningCeilingFor, rawReasoningEffort } from '../lib/sampling-params.js';
 import { enforceJsonContent } from '../lib/structured-output.js';
 import type { Platform } from '@freellmapi/shared/types.js';
 import { inferQuotaPoolKey, type QuotaObservationContext } from '../services/provider-quota.js';
@@ -1953,6 +1953,9 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   const requestedMaxTokens = parsed.data.max_tokens ?? parsed.data.max_completion_tokens;
   let max_tokens = requestedMaxTokens != null && requestedMaxTokens > 0
     ? requestedMaxTokens : undefined;
+  // Techo de razonamiento (T94): con esfuerzo y sin max_tokens del cliente; antes del tope de presupuesto, que
+  // puede bajarlo más. Un max_tokens explícito (aunque sea -1 = sin límite) lo desactiva.
+  max_tokens ??= reasoningCeilingFor(rawReasoningEffort(parsed.data), requestedMaxTokens);
   // Extended sampling/output params (seed, penalties, response_format…),
   // spread into every options object below — including fusion fan-out.
   const samplingParams = pickSamplingParams(parsed.data);

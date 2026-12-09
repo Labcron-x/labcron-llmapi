@@ -59,6 +59,33 @@ export function normalizeReasoningEffort(value: unknown): ReasoningEffort | unde
   return EFFORT_ALIASES[key];
 }
 
+// ── Techo de razonamiento (INV-T91, T94) ─────────────────────────────────────
+// Un cliente que pide esfuerzo de razonamiento sin max_tokens deja que el modelo «piense» sin límite: en modelos
+// gratuitos eso agota la cuota o corta por tiempo. Con esfuerzo y sin max_tokens se manda este techo; el max_tokens
+// del cliente siempre manda (también -1/0 = «sin límite»), y 'max'/'xhigh' y equivalentes piden expresamente sin techo.
+export const REASONING_TOKEN_CEILING: Record<'low' | 'medium' | 'high', number> = { low: 4096, medium: 12288, high: 32768 };
+export const MINIMAL_REASONING_TOKEN_CEILING = 2048;
+const UNBOUNDED_EFFORT_WORDS = new Set(['max', 'maximum', 'highest', 'ultra', 'xhigh', 'x-high']);
+
+/**
+ * Techo de max_tokens para un esfuerzo de razonamiento tal como lo mandó el cliente (plano o `reasoning.effort`),
+ * o undefined si no corresponde: hay max_tokens explícito (cualquier número), no hay esfuerzo usable, es 'none' o
+ * pide expresamente el máximo.
+ */
+export function reasoningCeilingFor(effort: unknown, explicitMaxTokens?: number | null): number | undefined {
+  if (explicitMaxTokens != null) return undefined;
+  if (typeof effort === 'string' && UNBOUNDED_EFFORT_WORDS.has(effort.trim().toLowerCase())) return undefined;
+  const normalized = normalizeReasoningEffort(effort);
+  if (normalized === undefined || normalized === 'none') return undefined;
+  if (normalized === 'minimal') return MINIMAL_REASONING_TOKEN_CEILING;
+  return REASONING_TOKEN_CEILING[normalized];
+}
+
+/** El esfuerzo crudo con la misma precedencia que pickSamplingParams: el plano usable gana al de objeto. */
+export function rawReasoningEffort(body: { reasoning_effort?: unknown; reasoning?: { effort?: unknown } | null }): unknown {
+  return normalizeReasoningEffort(body.reasoning_effort) !== undefined ? body.reasoning_effort : body.reasoning?.effort;
+}
+
 /**
  * Clamp an effort to the nearest value a platform actually accepts, walking
  * the ordered scale outward from the requested one (ties go to the stronger

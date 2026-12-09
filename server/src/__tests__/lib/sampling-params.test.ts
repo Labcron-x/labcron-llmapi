@@ -7,6 +7,9 @@ import {
   normalizeReasoningEffort,
   EXTENDED_SAMPLING_KEYS,
   REASONING_EFFORTS,
+  REASONING_TOKEN_CEILING,
+  reasoningCeilingFor,
+  rawReasoningEffort,
 } from '../../lib/sampling-params.js';
 
 describe('pickSamplingParams', () => {
@@ -240,5 +243,33 @@ describe('live-sweep policy findings (2026-07-11 demo-box validation)', () => {
     const { platformDropsResponseFormat } = await import('../../lib/sampling-params.js');
     expect(platformDropsResponseFormat('kilo')).toBe(true);
     expect(platformDropsResponseFormat('reka')).toBe(false);
+  });
+});
+
+describe('techo de razonamiento (T94)', () => {
+  it('con esfuerzo y sin max_tokens → techo por nivel', () => {
+    expect(reasoningCeilingFor('low')).toBe(REASONING_TOKEN_CEILING.low);
+    expect(reasoningCeilingFor('medium')).toBe(12288);
+    expect(reasoningCeilingFor('high')).toBe(32768);
+    expect(reasoningCeilingFor('minimal')).toBe(2048);
+    expect(reasoningCeilingFor('moderate')).toBe(12288); // alias → medium
+  });
+  it('max_tokens explícito (incluso -1 = sin límite) manda', () => {
+    expect(reasoningCeilingFor('low', 100000)).toBeUndefined();
+    expect(reasoningCeilingFor('high', -1)).toBeUndefined();
+  });
+  it("sin esfuerzo, 'none' o pedido de máximo → sin techo", () => {
+    expect(reasoningCeilingFor(undefined)).toBeUndefined();
+    expect(reasoningCeilingFor('none')).toBeUndefined();
+    expect(reasoningCeilingFor('auto')).toBeUndefined();
+    for (const w of ['max', 'xhigh', 'MAX', ' x-high ']) expect(reasoningCeilingFor(w)).toBeUndefined();
+  });
+  it('pickSamplingParams no toca max_tokens (el techo lo aplican las rutas antes del presupuesto)', () => {
+    expect(pickSamplingParams({ reasoning_effort: 'low' })).toEqual({ reasoning_effort: 'low' });
+  });
+  it('rawReasoningEffort sigue la precedencia de pickSamplingParams', () => {
+    expect(rawReasoningEffort({ reasoning_effort: 'low', reasoning: { effort: 'high' } })).toBe('low');
+    expect(rawReasoningEffort({ reasoning_effort: 'bogus', reasoning: { effort: 'max' } })).toBe('max');
+    expect(rawReasoningEffort({ reasoning: { effort: 'medium' } })).toBe('medium');
   });
 });

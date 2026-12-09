@@ -37,7 +37,7 @@ import { runFallbackLoop, newFallbackState, fallbackRoutingTokens, recordUpstrea
 import { routedViaValue, safeHeaderValue } from '../lib/header-value.js';
 import { startStreamKeepalive, streamKeepaliveMs } from '../lib/stream-keepalive.js';
 import { applyTokenBudget, tokenBudgetMessage } from '../lib/guardrails.js';
-import { samplingParamSchemaFields, pickSamplingParams, type ResponseFormat } from '../lib/sampling-params.js';
+import { samplingParamSchemaFields, pickSamplingParams, reasoningCeilingFor, rawReasoningEffort, type ResponseFormat } from '../lib/sampling-params.js';
 import { enforceJsonContent } from '../lib/structured-output.js';
 import { sanitizeProviderErrorMessage } from '../lib/error-redaction.js';
 import { isClientAbortError, newClientAbortError, newHedgeAbortError, isUpstreamClassificationOutput } from '../lib/error-classify.js';
@@ -760,7 +760,8 @@ export async function handleResponses(req: Request, res: Response): Promise<void
 
   const completionOpts = {
     temperature: reqData.temperature ?? undefined,
-    max_tokens: reqData.max_output_tokens ?? undefined,
+    // Techo de razonamiento (T94) solo si el cliente no fijó max_output_tokens.
+    max_tokens: reqData.max_output_tokens ?? reasoningCeilingFor(rawReasoningEffort(reqData), reqData.max_output_tokens),
     top_p: reqData.top_p ?? undefined,
     tools,
     tool_choice,
