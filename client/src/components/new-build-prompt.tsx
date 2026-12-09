@@ -57,7 +57,7 @@ export function NewBuildPrompt() {
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#ff7a2a,#ff5400_55%,#e64200)] px-[19px] py-[15px] text-[13px] font-normal text-white outline-none transition-opacity hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#ff7a2a,#ff5400_55%,#e64200)] px-3 py-1 text-xs font-semibold text-white outline-none transition-opacity hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <RotateCw className="size-3.5" aria-hidden />
         {t('update.reload')}
