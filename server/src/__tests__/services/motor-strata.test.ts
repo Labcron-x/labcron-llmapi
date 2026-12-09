@@ -359,6 +359,28 @@ describe('motor Strata', () => {
     await expect(actualizarAjustesStrata({ modelo: 'qwen4-35b-a3b' })).rejects.toThrow('Apaga Strata para cambiar de modelo');
   });
 
+  it('listos: junta lo marcado como descargado y los Qwen4 con su .done; «Recomendado» solo si cabe', async () => {
+    fakes.gpus = [{ nombre: 'GPU de prueba', tipo: 'nvidia', vramMb: 8192 }];
+    const carpeta = await fsReal.mkdtemp(path.join(os.tmpdir(), 'strata-listos-'));
+    try {
+      const qwen4 = path.join(carpeta, 'models', 'qwen4-35b-a3b');
+      await fsReal.mkdir(qwen4, { recursive: true });
+      await fsReal.writeFile(path.join(qwen4, 'Qwen4-35B-A3B-Compact.strata.done'), '');
+      setSetting('strata_carpeta', carpeta);
+      setSetting('strata_descargados', JSON.stringify(['ornith:Q4_K_M', 'nada:X', 'ornith:no-existe']));
+      const { listos } = await getEstadoStrata();
+      expect(listos).toEqual(expect.arrayContaining([
+        { modelo: 'ornith', nombre: 'Ornith-1.5-35B-A3B', paquete: 'Q4_K_M', encaja: 'si' },
+        { modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', paquete: 'compact', encaja: 'justo' },
+      ]));
+      expect(listos).toHaveLength(2);
+    } finally {
+      await fsReal.rm(carpeta, { recursive: true, force: true });
+    }
+    const sinMemoria = evaluarOtroModelo('qwen36', 16, 6);
+    expect(sinMemoria.paquetes[0]).toMatchObject({ encaja: 'no', recomendado: false });
+  });
+
   it('rechaza encendido cuando la plataforma no está soportada', async () => {
     fakes.platform.mockReturnValue('linux');
     await expect(encenderStrata()).rejects.toThrow('no está instalado o no es compatible');

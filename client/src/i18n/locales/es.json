@@ -1930,5 +1930,24 @@
       "unavailable": "No disponible",
       "lane_locked": "Carril bloqueado"
     }
+  },
+  "modeloLocal": {
+    "title": "Modelo local",
+    "none": "Ninguno encendido",
+    "strataStatus": "Strata · {nombre} {paquete}",
+    "localStatus": "Modelos Locales · {count} modelos",
+    "stop": "Apagar",
+    "change": "Cambiar modelo",
+    "useInRouter": "Usar en el Labcron LLM Router",
+    "modalTitle": "Cambiar modelo",
+    "close": "Cerrar",
+    "strataSection": "Strata · modelos grandes (MoE)",
+    "localSection": "Modelos Locales · modelos chicos",
+    "start": "Encender",
+    "on": "Encendido",
+    "noStrataModels": "Aún no descargaste modelos de Strata",
+    "noLocalModels": "Aún no instalaste modelos chicos",
+    "oneAtATime": "Uno a la vez: al encender uno, el otro se apaga para liberar la tarjeta y la RAM.",
+    "moreModels": "Descargar o configurar más modelos"
   }
 }

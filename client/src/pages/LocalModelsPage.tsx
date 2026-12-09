@@ -100,6 +100,7 @@ export type EstadoStrata = {
   modelo: { id: string | null; familia?: string; paquete: Paquete }
   modelos?: { id: string; nombre: string; descripcion: string }[]
   paquetes: InfoPaquete[]
+  listos?: { modelo: string; nombre: string; paquete: string; encaja: 'si' | 'justo' | 'no' }[]
   ajustes: { enRouter: boolean; puerto: number; modelo?: string; paquete: Paquete }
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete }
   conflictoMotorLocal: boolean

@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/page-header'
 import { InicioActualizaciones } from '@/components/inicio-actualizaciones'
 import { ListaConversaciones } from '@/components/orquestador/lista-conversaciones'
 import { setupCompleted } from '@/components/labcron-setup-wizard'
-import StrataCard from '@/components/local/strata-card'
+import ModeloLocalCard from '@/components/local/modelo-local-card'
 import MonitorPc from '@/components/local/monitor-pc'
 import { TokenUsageBar } from '@/components/token-usage-bar'
 import type { TokenUsageData } from '@/lib/routing'
@@ -36,14 +36,14 @@ function useInstalacion() {
   })
 }
 
-// Strata compacto: se gestiona solo desde la PC donde corre Labcron (lo dice /api/local/estado).
+// Modelo local: enciende un modelo ya listo de Strata o de llama.cpp (uno a la vez). Se gestiona solo desde la PC
+// donde corre Labcron (lo dice /api/local/estado).
 function TarjetaStrata() {
   const estado = useQuery({
     queryKey: ['local-models', 'estado'],
     queryFn: () => apiFetch<{ puedeGestionar?: boolean }>('/api/local/estado'),
   })
-  const navigate = useNavigate()
-  return <StrataCard compacto puedeGestionar={estado.data?.puedeGestionar === true} alConfigurar={() => navigate('/locales#strata')} />
+  return <ModeloLocalCard puedeGestionar={estado.data?.puedeGestionar === true} />
 }
 
 function TarjetaRouter({ instalacion }: { instalacion?: Instalacion }) {

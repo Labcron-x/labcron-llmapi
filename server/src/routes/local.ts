@@ -19,7 +19,7 @@ import {
 import { getRecomendadosLocal } from '../services/recomendados-locales.js';
 import { leerMonitorPc } from '../services/monitor-pc.js';
 import {
-  actualizarAjustesStrata, apagarStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata,
+  actualizarAjustesStrata, apagarStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata, strataActivo,
 } from '../services/motor-strata.js';
 
 const forzarSchema = z.object({ forzar: z.string().optional() });
@@ -30,6 +30,7 @@ const instalacion = z.object({ backend: z.string().optional() }).strict();
 const ajustes = z.object({
   autoArranque: z.boolean().optional(),
   contexto: z.number().int().min(2048).max(131072).optional(),
+  enRouter: z.boolean().optional(),
 }).strict();
 const idModelo = z.string().regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?::[A-Za-z0-9._-]+)?$/);
 const repoModelo = idModelo.refine(repo => !repo.includes(':') && repo.split('/').every(parte => parte !== '.' && parte !== '..'));
@@ -101,6 +102,7 @@ localRouter.post('/motor/instalar', async (req, res) => {
 
 localRouter.post('/servidor/encender', async (_req, res) => {
   try {
+    if (strataActivo()) await apagarStrata();
     await encenderMotorLocal();
     res.json({ servidor: getServidorLocal() });
   } catch (error) {

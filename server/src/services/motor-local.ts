@@ -25,6 +25,7 @@ const BACKEND_AJUSTE = 'motor_local_backend';
 const AUTO_AJUSTE = 'motor_local_auto';
 const CONTEXTO_AJUSTE = 'motor_local_contexto';
 const PAUSADOS_AJUSTE = 'motor_local_pausados';
+const EN_ROUTER_AJUSTE = 'local_en_router';
 const RELEASE = 'https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/' + VERSION;
 const ORIGEN_ASSETS = 'https://github.com/ggml-org/llama.cpp/releases/download/' + VERSION + '/';
 const archivosPorPlataforma: Record<string, Record<string, string>> = {
@@ -67,7 +68,7 @@ type Tarea = {
   progreso: number;
   error: string | null;
 };
-type Ajustes = { autoArranque: boolean; contexto: number };
+type Ajustes = { autoArranque: boolean; contexto: number; enRouter: boolean };
 type Asset = { name: string; browser_download_url: string; digest: string; size: number };
 type EntradaCatalogo = { id: string; ramMinMb: number };
 
@@ -198,6 +199,7 @@ export function getAjustesLocal(): Ajustes {
   return {
     autoArranque: getSetting(AUTO_AJUSTE) !== '0',
     contexto: Number.isInteger(contexto) && contexto >= 2048 && contexto <= 131072 ? contexto : 8192,
+    enRouter: getSetting(EN_ROUTER_AJUSTE) !== '0',
   };
 }
 
@@ -596,6 +598,8 @@ function sincronizarProveedor(actual: Sesion) {
         borrar.run(modelo.id);
       }
     })();
+    // «Usar en el Labcron LLM Router» apagado: los modelos quedan pausados aunque el motor esté encendido.
+    if (!getAjustesLocal().enRouter) pausarModelos(actual.puerto);
   });
   actual.sincronizacion = sincronizacion.catch(() => {});
   return sincronizacion;
@@ -704,7 +708,16 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes>) {
     getDb().transaction(() => {
       if (cambios.autoArranque !== undefined) setSetting(AUTO_AJUSTE, cambios.autoArranque ? '1' : '0');
       if (cambios.contexto !== undefined) setSetting(CONTEXTO_AJUSTE, String(cambios.contexto));
+      if (cambios.enRouter !== undefined) setSetting(EN_ROUTER_AJUSTE, cambios.enRouter ? '1' : '0');
     })();
+    if (sesion && cambios.enRouter !== undefined && cambios.enRouter !== anterior.enRouter) {
+      // Encendido: el router empieza o deja de usar los modelos al momento (reanudar = la misma sincronización que al arrancar).
+      if (cambios.enRouter) {
+        try { await sincronizarProveedor(sesion); } catch (error) { registrarError(error, sesion); }
+      } else {
+        pausarModelos(sesion.puerto);
+      }
+    }
     if (sesion && cambios.contexto !== undefined && cambios.contexto !== anterior.contexto) {
       try {
         await apagar();
