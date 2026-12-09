@@ -187,7 +187,7 @@
     html.desktop.desktop-mac body {
         background-color: transparent;
     }
-    /* Fondo: en oscuro, ciudad de noche bajo un velo azul-noche; en claro, dos manchas suaves de la marca.
+    /* Fondo: dos manchas suaves de la marca (violeta arriba, naranja abajo) sobre el azul-noche o el claro.
        Capa fija detrás de todo; en macOS de escritorio manda la vibrancia nativa. */
     body::before {
         content: '';
@@ -202,8 +202,7 @@
     .dark body::before {
         background:
             radial-gradient(50rem 30rem at 0% 0%, rgb(122 92 255 / 18%), transparent 70%),
-            linear-gradient(180deg, rgb(11 12 18 / 72%) 0%, rgb(11 12 18 / 86%) 55%, #0b0c12 100%),
-            url('/fondo/fondo-noche.webp') center / cover no-repeat;
+            radial-gradient(44rem 30rem at 100% 100%, rgb(255 138 61 / 10%), transparent 70%);
     }
     html.desktop.desktop-mac body::before {
         display: none;
