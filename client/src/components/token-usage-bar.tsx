@@ -135,6 +135,7 @@ export function TokenUsageBar({ data, compacto = false }: { data: TokenUsageData
       {unpublishedCount > 0 && (
         <p className="mt-1.5 text-xs text-muted-foreground" title={t('models.noPublishedQuotaTitle')}>
           {t('models.noPublishedQuota', { count: unpublishedCount })}
+          {(data.unbudgetedUsed ?? 0) > 0 && <> · {t('models.unbudgetedUsed', { used: formatTokens(data.unbudgetedUsed ?? 0) })}</>}
         </p>
       )}
 

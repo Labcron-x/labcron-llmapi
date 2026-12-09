@@ -134,7 +134,10 @@ export type Row = FallbackEntry & Partial<RoutingScore>
 
 export interface TokenUsageData {
   totalBudget: number
+  /** Usado este mes por modelos con cuota publicada (lo que se descuenta de totalBudget). */
   totalUsed: number
+  /** Usado este mes por modelos sin cuota publicada: no se descuenta del presupuesto. */
+  unbudgetedUsed?: number
   /** Served smartest-first (intelligenceRank 1 = smartest); the bar and its
    *  legend keep that order. */
   models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number }[]

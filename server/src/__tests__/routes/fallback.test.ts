@@ -112,6 +112,28 @@ describe('Fallback API', () => {
     expect(afterPrune.body.models.find((m: any) => m.modelDbId === target.id).used).toBe(168);
   });
 
+  it('GET /api/fallback/token-usage: lo usado por modelos sin cuota publicada va en unbudgetedUsed, no en totalUsed', async () => {
+    const db = getDb();
+    const target = db.prepare(`SELECT id, platform, model_id FROM models WHERE platform = 'groq' ORDER BY id LIMIT 1`)
+      .get() as { id: number; platform: string; model_id: string };
+    const secret = encrypt('usage-sin-cuota');
+    db.prepare(`
+      INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
+      VALUES (?, 'usage', ?, ?, ?, 'healthy', 1)
+    `).run(target.platform, secret.encrypted, secret.iv, secret.authTag);
+    db.prepare(`UPDATE models SET monthly_token_budget = '', tpd_limit = NULL WHERE id = ?`).run(target.id);
+    const before = await request(app, 'GET', '/api/fallback/token-usage');
+    db.prepare(`
+      INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms, error, request_type)
+      VALUES (?, ?, NULL, 'success', 300, 200, 10, NULL, 'chat')
+    `).run(target.platform, target.model_id);
+
+    const { body } = await request(app, 'GET', '/api/fallback/token-usage');
+    expect(body.models.find((m: any) => m.modelDbId === target.id)).toMatchObject({ budget: 0 });
+    expect(body.totalUsed).toBe(before.body.totalUsed);
+    expect(body.unbudgetedUsed).toBe(before.body.unbudgetedUsed + 500);
+  });
+
   // The budget bar's legend follows this payload's order. Chain priority is
   // seeded provider by provider, so ordering by it read as "grouped by
   // provider" on the dashboard (#1243); the legend wants smartest first.

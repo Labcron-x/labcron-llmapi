@@ -141,3 +141,25 @@ describe('TokenUsageBar · fila «IA Sin API»', () => {
     expect(fila.textContent).toContain('—')
   })
 })
+
+describe('TokenUsageBar · uso de modelos sin cuota', () => {
+  it('lo muestra junto a «sin cuota publicada» y no lo descuenta del restante', () => {
+    act(() => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <TokenUsageBar data={{
+            totalBudget: 1_000_000,
+            totalUsed: 100_000,
+            unbudgetedUsed: 4_000_000,
+            models: [
+              { modelDbId: 1, displayName: 'Con cuota', platform: 'openai', intelligenceRank: 1, budget: 1_000_000, used: 100_000 },
+              { modelDbId: 2, displayName: 'Sin cuota', platform: 'kilo', intelligenceRank: 2, budget: 0, used: 4_000_000 },
+            ],
+          }} />
+        </I18nProvider>,
+      )
+    })
+    expect(container.textContent).toContain(`${formatTokens(900_000)} Tokens remaining`)
+    expect(container.textContent).toContain(`${formatTokens(4_000_000)} used`)
+  })
+})

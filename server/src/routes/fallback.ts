@@ -654,7 +654,10 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
 
   // Total budget counts all models (both enabled and disabled — they contribute to the pool)
   const totalBudget = modelBudgets.reduce((s, m) => s + m.budget, 0);
-  const totalUsed = modelBudgets.reduce((s, m) => s + m.used, 0);
+  // Lo usado se descuenta del presupuesto solo si el modelo aporta cuota: el consumo de modelos sin cuota publicada
+  // (IA Sin API, endpoints sin tope…) no gasta ese 1.5B, así que va aparte en unbudgetedUsed.
+  const totalUsed = modelBudgets.reduce((s, m) => s + (m.budget > 0 ? m.used : 0), 0);
+  const unbudgetedUsed = modelBudgets.reduce((s, m) => s + (m.budget > 0 ? 0 : m.used), 0);
 
   // «IA Sin API»: estimado aparte (no publican cuota); no entra en totalBudget/totalUsed.
   const keyless = keylessMonthlyEstimate(db, getAllProviders().filter(p => p.keyless).map(p => p.platform));
@@ -662,6 +665,7 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
   res.json({
     totalBudget,
     totalUsed,
+    unbudgetedUsed,
     models: modelBudgets,
     keyless,
   });
