@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
+import { reiniciarPruebaInicial } from './monitor-pc'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -91,4 +92,47 @@ it('shows active AI health count and probes on click', async () => {
   await act(async () => { await new Promise(r => setTimeout(r, 0)) })
 
   expect(mocked).toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
+})
+
+// Prueba automática de Arranque: una sola vez por carga del panel, 5 s después de montar.
+const posts = () => mocked.mock.calls.filter(([url]) => url === '/api/health/egress/probe').length
+async function montar() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><I18nProvider initialLocale="en"><MonitorPc /></I18nProvider></QueryClientProvider>)
+  })
+}
+async function avanzar(ms: number) { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
+
+it('auto-probes once 5 s after opening, not again after coming back', async () => {
+  vi.useFakeTimers()
+  try {
+    reiniciarPruebaInicial()
+    await montar()
+    await avanzar(4900)
+    expect(posts()).toBe(0)
+    await avanzar(200)
+    expect(posts()).toBe(1)
+    act(() => root.unmount())
+    root = createRoot(container)
+    await montar()
+    await avanzar(10_000)
+    expect(posts()).toBe(1)
+  } finally { vi.useRealTimers() }
+})
+
+it('does not auto-probe if Arranque is left before 5 s; probes on the next visit', async () => {
+  vi.useFakeTimers()
+  try {
+    reiniciarPruebaInicial()
+    await montar()
+    await avanzar(3000)
+    act(() => root.unmount())
+    await avanzar(5000)
+    expect(posts()).toBe(0)
+    root = createRoot(container)
+    await montar()
+    await avanzar(5000)
+    expect(posts()).toBe(1)
+  } finally { vi.useRealTimers() }
 })
