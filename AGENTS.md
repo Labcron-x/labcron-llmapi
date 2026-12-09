@@ -14,8 +14,9 @@ Trabajas en un worktree de git, en la rama `agente/<ID>`. Tu tarea está en `doc
 - En Windows, si PowerShell bloquea `npm.ps1`/`npx.ps1` (política de ejecución), usa `npm.cmd` / `npx.cmd`.
 - No hagas commit de `.playwright-mcp/`, `node_modules/` ni archivos de compilación (`*/dist/`).
 - Sigue el estilo del código que ya existe. Nada de abstracciones que la tarea no pida.
-- Textos del panel: viven en `client/src/i18n/locales/*.json` (60 idiomas). Si agregas o quitas una clave, hazlo en
-  todos los idiomas; `npm run test -w client` lo comprueba.
+- Textos del panel: viven en `client/src/i18n/locales/*.json` (60 idiomas). Una clave nueva va **solo en `es.json` y
+  `en.json`** (los demás muestran el inglés); no toques los otros 58. Si quitas una clave, quítala de todos.
+  `npm run test -w client` lo comprueba.
 
 ## Verificación
 

@@ -15,6 +15,10 @@ const expectedLocales = [
   'fi', 'no', 'sk', 'bg', 'hr', 'sr', 'lt', 'zh-TW', 'pt-PT', 'ka',
 ]
 
+// Solo estos idiomas deben tener todas las claves. En los demás, una clave que falta es un aviso: el panel
+// muestra el texto en inglés (fallback de I18nProvider). Claves sobrantes, tipos y {marcadores} siguen siendo error.
+const requiredLocales = new Set(['en', 'es'])
+
 function flatten(value, prefix = '', output = new Map()) {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     for (const [key, child] of Object.entries(value)) {
@@ -38,6 +42,7 @@ const actualLocales = fileNames.map(fileName => fileName.slice(0, -5))
 const missingFiles = expectedLocales.filter(locale => !actualLocales.includes(locale))
 const unexpectedFiles = actualLocales.filter(locale => !expectedLocales.includes(locale))
 const errors = []
+const warnings = []
 
 if (missingFiles.length) errors.push(`Missing locale files: ${missingFiles.join(', ')}`)
 if (unexpectedFiles.length) errors.push(`Unexpected locale files: ${unexpectedFiles.join(', ')}`)
@@ -56,7 +61,8 @@ for (const locale of actualLocales) {
   const extraKeys = [...keys].filter(key => !englishKeys.has(key))
 
   if (missingKeys.length) {
-    errors.push(`${locale}: missing keys: ${missingKeys.join(', ')}`)
+    if (requiredLocales.has(locale)) errors.push(`${locale}: missing keys: ${missingKeys.join(', ')}`)
+    else warnings.push(`${locale}: ${missingKeys.length} clave(s) sin traducir (se muestran en inglés)`)
   }
   if (extraKeys.length) {
     errors.push(`${locale}: extra keys: ${extraKeys.join(', ')}`)
@@ -77,6 +83,11 @@ for (const locale of actualLocales) {
       )
     }
   }
+}
+
+if (warnings.length) {
+  console.warn(`i18n: ${warnings.length} idioma(s) con textos en inglés:`)
+  for (const warning of warnings) console.warn(`- ${warning}`)
 }
 
 if (errors.length) {

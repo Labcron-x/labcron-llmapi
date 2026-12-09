@@ -9,7 +9,9 @@ export default function MonitorPage() {
     <div>
       <PageHeader title={t('nav.monitor')} />
       <StrataMonitor />
-      <EgressAvailability />
+      <div className="mt-4">
+        <EgressAvailability />
+      </div>
     </div>
   )
 }
