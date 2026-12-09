@@ -546,6 +546,8 @@
     "legendRemainingTitle": "Restante / presupuesto mensual de {name} ({platform})",
     "noPublishedQuota": "+{count} sin cuota publicada",
     "noPublishedQuotaTitle": "Estos modelos no tienen un presupuesto mensual de tokens documentado, así que no hay restante que mostrar.",
+    "keylessRow": "IA Sin API",
+    "keylessRowTitle": "{count} modelos sin API key. No publican cuota: el total es un estimado del mes según lo que sirvieron hasta hoy ({used} usados). No se suma al presupuesto.",
     "of": "de",
     "showAllModels": "Mostrar los {count} modelos",
     "showLess": "Mostrar menos",

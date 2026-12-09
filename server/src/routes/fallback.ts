@@ -20,6 +20,8 @@ import { parseModelScope, scopeAllows } from '../lib/model-scope.js';
 import { getQuotaOutlook } from '../services/quota-outlook.js';
 import { getDecisionRoutingStatus, setDecisionRoutingSettings } from '../services/routing-decision.js';
 import { ordenarDefaultPorCapacidad } from '../services/capacidad-modelos.js';
+import { getAllProviders } from '../providers/index.js';
+import { keylessMonthlyEstimate } from '../services/keyless-estimate.js';
 
 export const fallbackRouter = Router();
 
@@ -654,10 +656,14 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
   const totalBudget = modelBudgets.reduce((s, m) => s + m.budget, 0);
   const totalUsed = modelBudgets.reduce((s, m) => s + m.used, 0);
 
+  // «IA Sin API»: estimado aparte (no publican cuota); no entra en totalBudget/totalUsed.
+  const keyless = keylessMonthlyEstimate(db, getAllProviders().filter(p => p.keyless).map(p => p.platform));
+
   res.json({
     totalBudget,
     totalUsed,
     models: modelBudgets,
+    keyless,
   });
 });
 

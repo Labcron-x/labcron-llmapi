@@ -104,3 +104,40 @@ describe('TokenUsageBar remaining meter', () => {
     },
   )
 })
+
+describe('TokenUsageBar · fila «IA Sin API»', () => {
+  function renderData(data: TokenUsageData) {
+    act(() => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <TokenUsageBar data={data} />
+        </I18nProvider>,
+      )
+    })
+  }
+  const base: TokenUsageData = {
+    totalBudget: 1_000_000,
+    totalUsed: 250_000,
+    models: [{ modelDbId: 1, displayName: 'Test Model', platform: 'openai', intelligenceRank: 1, budget: 1_000_000, used: 250_000 }],
+  }
+
+  it('va primero con restante/estimado y no cambia el total publicado', () => {
+    renderData({ ...base, keyless: { used: 58_400_000, estimate: 200_000_000, models: 49 } })
+    const filas = Array.from(container.querySelectorAll('.grid > div'))
+    expect(filas[0].textContent).toContain('AI Without API')
+    expect(filas[0].textContent).toContain(`≈${formatTokens(141_600_000)}/≈${formatTokens(200_000_000)}`)
+    expect(filas[1].textContent).toContain('Test Model')
+    expect(container.textContent).toContain(`${formatTokens(750_000)} Tokens remaining`)
+  })
+
+  it('no aparece sin datos o sin modelos sin key, y muestra — sin estimado', () => {
+    renderData(base)
+    expect(container.textContent).not.toContain('AI Without API')
+    renderData({ ...base, keyless: { used: 0, estimate: 0, models: 0 } })
+    expect(container.textContent).not.toContain('AI Without API')
+    renderData({ ...base, keyless: { used: 0, estimate: 0, models: 3 } })
+    const fila = Array.from(container.querySelectorAll('.grid > div'))[0]
+    expect(fila.textContent).toContain('AI Without API')
+    expect(fila.textContent).toContain('—')
+  })
+})
