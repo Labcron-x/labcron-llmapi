@@ -27,7 +27,8 @@ const fitColors = {
 
 // compacto: versión de Arranque (paquete, razonamiento, encender y router). Lo que falta configurar
 // (instalar, primera descarga, carpeta) se hace en Modelos locales (/locales#strata).
-export default function StrataCard({ puedeGestionar, compacto = false, alConfigurar }: { puedeGestionar: boolean; compacto?: boolean; alConfigurar?: () => void }) {
+// incrustado (con compacto): sin Card propia, dentro de la pestaña Strata de «Modelo local» en Arranque.
+export default function StrataCard({ puedeGestionar, compacto = false, incrustado = false, alConfigurar }: { puedeGestionar: boolean; compacto?: boolean; incrustado?: boolean; alConfigurar?: () => void }) {
   const { locale, t } = useI18n()
   const queryClient = useQueryClient()
 
@@ -391,6 +392,10 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
     return null
   }
 
+  if (incrustado && (strata.isLoading || !data || !data.soportado)) {
+    return <p className="text-sm text-muted-foreground">{t(strata.isLoading ? 'localModels.loading' : 'localModels.strata.unsupported')}</p>
+  }
+
   if (strata.isLoading) {
     return (
       <Card>
@@ -413,11 +418,11 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
     )
   }
 
-  return (
-    <Card id={compacto ? undefined : 'strata'} className={compacto ? 'rounded-3xl' : undefined}>
-      <CardHeader><CardTitle role="heading" aria-level={2}>{titulo}</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{t(compacto ? 'localModels.strata.descriptionShort' : 'localModels.strata.description')}</p>
+  const contenido = (
+    <>
+        {incrustado
+          ? <p className="text-sm text-muted-foreground">{titulo}</p>
+          : <p className="text-sm text-muted-foreground">{t(compacto ? 'localModels.strata.descriptionShort' : 'localModels.strata.description')}</p>}
 
         {modelSelector()}
 
@@ -465,7 +470,15 @@ export default function StrataCard({ puedeGestionar, compacto = false, alConfigu
         <p className="text-xs text-muted-foreground">{t('localModels.strata.useInRouterHint')}</p>
 
         {!compacto && renderDetails()}
-      </CardContent>
+    </>
+  )
+
+  if (incrustado) return <div className="space-y-4">{contenido}</div>
+
+  return (
+    <Card id={compacto ? undefined : 'strata'} className={compacto ? 'rounded-3xl' : undefined}>
+      <CardHeader><CardTitle role="heading" aria-level={2}>{titulo}</CardTitle></CardHeader>
+      <CardContent className="space-y-4">{contenido}</CardContent>
     </Card>
   )
 }

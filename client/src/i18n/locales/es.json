@@ -1933,21 +1933,19 @@
   },
   "modeloLocal": {
     "title": "Modelo local",
-    "none": "Ninguno encendido",
-    "strataStatus": "Strata · {nombre} {paquete}",
-    "localStatus": "Modelos Locales · {count} modelos",
-    "stop": "Apagar",
-    "change": "Cambiar modelo",
+    "oneAtATime": "Solo uno encendido a la vez: al encender uno, el otro se apaga.",
     "useInRouter": "Usar en el Labcron LLM Router",
-    "modalTitle": "Cambiar modelo",
-    "close": "Cerrar",
-    "strataSection": "Strata · modelos grandes (MoE)",
-    "localSection": "Modelos Locales · modelos chicos",
-    "start": "Encender",
     "on": "Encendido",
-    "noStrataModels": "Aún no descargaste modelos de Strata",
-    "noLocalModels": "Aún no instalaste modelos chicos",
-    "oneAtATime": "Uno a la vez: al encender uno, el otro se apaga para liberar la tarjeta y la RAM.",
-    "moreModels": "Descargar o configurar más modelos"
+    "stop": "Apagar",
+    "start": "Encender",
+    "noLocalModels": "Aún no hay modelos en el catálogo de Modelos Locales",
+    "installed": "Instalado",
+    "notInstalled": "Sin instalar",
+    "configureLlama": "Configurar llama.cpp",
+    "download": "Descargar en Modelos Locales",
+    "llamaTitle": "Motor local llama.cpp · {nombre}",
+    "chooseLlamaModel": "Elige el modelo de llama.cpp",
+    "llamaServesAll": "llama.cpp sirve todos los modelos instalados; cada uno se carga con su primera petición.",
+    "llamaRouterHint": "Activado: el router usa los modelos de llama.cpp dentro de la estrategia activa. Desactivado: quedan solo para el orquestador."
   }
 }
