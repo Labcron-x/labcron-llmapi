@@ -131,6 +131,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 - agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
+000000000000000000000000000000. 2026-12-09 (3): sin tareas abiertas. v0.17.15 publicada; se descartó server/src/services/startup-probe.ts (suelto, sin uso). El usuario decidió no lanzar por ahora T14 (tope de gasto) ni revisar los cuelgues de codex. Esperando un pedido nuevo.
 00000000000000000000000000000. 2026-12-09 (2): «Probar ahora» prueba de inmediato hasta 8 modelos (a4f6062a). En esta PC la prueba automática quedó encendida en .env (MODEL_PROBE_ENABLED=1, MODEL_PROBE_MAX_PER_PASS=10: ~480 peticiones/día). Probado en el panel: gemini-2.5-flash-lite → No disponible (404) y availability 0 en /api/fallback/routing. Ojo: la estrategia del usuario está en «Prioridad», donde el filtro no actúa. i18n: solo es/en obligatorios.
 
 0000000000000000000000000000. 2026-12-09: lote INV-T91 (T92–T97) integrado y subido por pedido del usuario: disponibilidad real desde la red del usuario (veredictos en memoria, país sin IP, router excluye bloqueados salvo que vacíe la cadena), techo de razonamiento, velocidad creíble, filtros pip/maven/diff y tarjeta en Monitor (vista: PE). Pendiente/decisión del usuario: exigir solo es/en en i18n (hoy check-i18n exige las 60). Pruebas que fallan solo en esta PC: local.test (2) y timeouts por carga en la tanda completa.
