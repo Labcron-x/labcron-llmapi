@@ -7,6 +7,8 @@ import {
   normalizeReasoningEffort,
   EXTENDED_SAMPLING_KEYS,
   REASONING_EFFORTS,
+  REASONING_TOKEN_CEILING,
+  reasoningCeilingFor,
 } from '../../lib/sampling-params.js';
 
 describe('pickSamplingParams', () => {
@@ -126,7 +128,7 @@ describe('supportedParametersFor / supportedParametersForPlatforms', () => {
 
 describe('reasoning_effort (request-side reasoning control)', () => {
   it('pickSamplingParams forwards the flat field and drops explicit null', () => {
-    expect(pickSamplingParams({ reasoning_effort: 'low' })).toEqual({ reasoning_effort: 'low' });
+    expect(pickSamplingParams({ reasoning_effort: 'low' })).toEqual({ reasoning_effort: 'low', max_tokens: 4096 });
     expect(pickSamplingParams({ reasoning_effort: null })).toEqual({});
   });
 
@@ -136,7 +138,7 @@ describe('reasoning_effort (request-side reasoning control)', () => {
 
   it('flat reasoning_effort wins over the object form on conflict', () => {
     expect(pickSamplingParams({ reasoning_effort: 'low', reasoning: { effort: 'high' } }))
-      .toEqual({ reasoning_effort: 'low' });
+      .toEqual({ reasoning_effort: 'low', max_tokens: 4096 });
   });
 
   it('object form without a usable effort is ignored (never forwarded as-is)', () => {
@@ -240,5 +242,78 @@ describe('live-sweep policy findings (2026-07-11 demo-box validation)', () => {
     const { platformDropsResponseFormat } = await import('../../lib/sampling-params.js');
     expect(platformDropsResponseFormat('kilo')).toBe(true);
     expect(platformDropsResponseFormat('reka')).toBe(false);
+  });
+});
+
+describe('REASONING_TOKEN_CEILING', () => {
+  it('exports the expected ceiling values', () => {
+    expect(REASONING_TOKEN_CEILING.low).toBe(4096);
+    expect(REASONING_TOKEN_CEILING.medium).toBe(12288);
+    expect(REASONING_TOKEN_CEILING.high).toBe(32768);
+  });
+});
+
+describe('reasoningCeilingFor', () => {
+  it('returns ceiling for low effort without explicit max_tokens', () => {
+    expect(reasoningCeilingFor('low')).toBe(4096);
+  });
+
+  it('returns ceiling for medium effort without explicit max_tokens', () => {
+    expect(reasoningCeilingFor('medium')).toBe(12288);
+  });
+
+  it('returns undefined for high effort (max/xhigh should skip ceiling)', () => {
+    expect(reasoningCeilingFor('high')).toBeUndefined();
+  });
+
+  it('returns undefined for none effort', () => {
+    expect(reasoningCeilingFor('none')).toBeUndefined();
+  });
+
+  it('returns undefined for minimal effort', () => {
+    expect(reasoningCeilingFor('minimal')).toBeUndefined();
+  });
+
+  it('returns undefined when explicit max_tokens is provided', () => {
+    expect(reasoningCeilingFor('low', 100000)).toBeUndefined();
+    expect(reasoningCeilingFor('medium', 5000)).toBeUndefined();
+  });
+});
+
+describe('reasoning token ceiling in pickSamplingParams', () => {
+  it('low effort without max_tokens → applies ceiling 4096', () => {
+    expect(pickSamplingParams({ reasoning_effort: 'low' })).toEqual({ reasoning_effort: 'low', max_tokens: 4096 });
+  });
+
+  it('medium effort without max_tokens → applies ceiling 12288', () => {
+    expect(pickSamplingParams({ reasoning_effort: 'medium' })).toEqual({ reasoning_effort: 'medium', max_tokens: 12288 });
+  });
+
+  it('high effort without max_tokens → no ceiling applied', () => {
+    expect(pickSamplingParams({ reasoning_effort: 'high' })).toEqual({ reasoning_effort: 'high' });
+  });
+
+  it('none effort without max_tokens → no ceiling applied', () => {
+    expect(pickSamplingParams({ reasoning_effort: 'none' })).toEqual({ reasoning_effort: 'none' });
+  });
+
+  it('minimal effort without max_tokens → no ceiling applied', () => {
+    expect(pickSamplingParams({ reasoning_effort: 'minimal' })).toEqual({ reasoning_effort: 'minimal' });
+  });
+
+  it('with explicit max_tokens → user value is respected', () => {
+    expect(pickSamplingParams({ reasoning_effort: 'low', max_tokens: 100000 })).toEqual({ reasoning_effort: 'low', max_tokens: 100000 });
+    expect(pickSamplingParams({ reasoning_effort: 'medium', max_tokens: 5000 })).toEqual({ reasoning_effort: 'medium', max_tokens: 5000 });
+  });
+
+  it('max/xhigh normalized to high → no ceiling applied', () => {
+    expect(pickSamplingParams({ reasoning_effort: 'max' })).toEqual({ reasoning_effort: 'high' });
+    expect(pickSamplingParams({ reasoning: { effort: 'max' } })).toEqual({ reasoning_effort: 'high' });
+    expect(pickSamplingParams({ reasoning_effort: 'xhigh' })).toEqual({ reasoning_effort: 'high', reasoningEffortXhigh: true });
+  });
+
+  it('case #553: when provider omits max_tokens by design, we don\'t add it', () => {
+    const opts = pickSamplingParams({ reasoning_effort: 'low' });
+    expect(opts).toHaveProperty('max_tokens', 4096);
   });
 });

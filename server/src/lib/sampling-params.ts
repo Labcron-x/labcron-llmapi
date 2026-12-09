@@ -31,6 +31,18 @@ import { getSetting } from '../db/index.js';
 export const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high'] as const;
 export type ReasoningEffort = typeof REASONING_EFFORTS[number];
 
+export const REASONING_TOKEN_CEILING: Record<'low' | 'medium' | 'high', number> = {
+  low: 4096,
+  medium: 12288,
+  high: 32768,
+};
+
+export function reasoningCeilingFor(effort: ReasoningEffort, explicitMaxTokens?: number): number | undefined {
+  if (explicitMaxTokens !== undefined) return undefined;
+  if (effort === 'none' || effort === 'minimal' || effort === 'high') return undefined;
+  return REASONING_TOKEN_CEILING[effort];
+}
+
 // Effort spellings clients actually send that aren't on OpenAI's scale, mapped
 // to the nearest value we do support (#619: a strict enum turned a client's
 // `reasoning_effort: 'max'` into a 400 from our own edge — a knob nobody asked
@@ -140,6 +152,7 @@ export interface ExtendedSamplingOptions {
   top_logprobs?: number;
   response_format?: ResponseFormat;
   reasoning_effort?: ReasoningEffort;
+  max_tokens?: number;
   // Internal flag for endpoints that support xhigh as a distinct level.
   reasoningEffortXhigh?: true;
 }
@@ -152,8 +165,8 @@ export const EXTENDED_SAMPLING_KEYS = [
 export type ExtendedSamplingKey = typeof EXTENDED_SAMPLING_KEYS[number];
 
 type ParsedSamplingBody = {
-  [K in ExtendedSamplingKey]?: unknown;
-} & {
+  [key: string]: unknown;
+  max_tokens?: number;
   // Object-form reasoning alias (see samplingParamSchemaFields); resolved into
   // reasoning_effort below, never forwarded as-is.
   reasoning?: { effort?: unknown } | null;
@@ -177,12 +190,27 @@ export function pickSamplingParams(body: ParsedSamplingBody): ExtendedSamplingOp
   // A usable flat effort wins over the object form.
   let rawEffort = body.reasoning_effort;
   let effort = normalizeReasoningEffort(rawEffort);
+  let isRawXhigh = false;
   if (effort === undefined) {
     rawEffort = body.reasoning?.effort;
     effort = normalizeReasoningEffort(rawEffort);
   }
   if (effort !== undefined) out.reasoning_effort = effort;
-  if (typeof rawEffort === 'string' && rawEffort.trim().toLowerCase() === 'xhigh') out.reasoningEffortXhigh = true;
+  if (typeof rawEffort === 'string' && rawEffort.trim().toLowerCase() === 'xhigh') {
+    out.reasoningEffortXhigh = true;
+    isRawXhigh = true;
+  }
+  // max_tokens ceiling for reasoning: low → 4096, medium → 12288; others (none, minimal, high/xhigh) no ceiling
+  // skip ceiling when there's an explicit max_tokens or when the raw effort was xhigh (maps to high but means "unlimited")
+  const explicitMaxTokens = body.max_tokens;
+  if (explicitMaxTokens !== undefined) {
+    out.max_tokens = explicitMaxTokens;
+  } else if (isRawXhigh) {
+    // xhigh normalizes to high but should not get a ceiling (means "unlimited")
+  } else {
+    const ceiling = reasoningCeilingFor(effort, explicitMaxTokens);
+    if (ceiling !== undefined) out.max_tokens = ceiling;
+  }
   return out as ExtendedSamplingOptions;
 }
 
