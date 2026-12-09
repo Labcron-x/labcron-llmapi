@@ -106,14 +106,14 @@
 | T80 | Prioridad de agentes: selector de razonamiento del agente local (LOCAL_RAZONAMIENTO, por defecto low) | codex | @high | Integrada (fb43a649). 6 min |
 | T81 | Strata: razonamiento por defecto (Apagado/Bajo/Alto, por defecto Bajo) que el router agrega a peticiones sin nivel propio; select en la tarjeta | codex | @high | Integrada (cb1960de). 13 min |
 | T82 | Menú: "Entorno de pruebas" → "Pruebas" (nav.playground en es.json) | opencode | big-pickle | Integrada (c4883f30), sin subir |
-| T83 | Presupuesto: línea «Usas X de ~Y posibles» (catalogBudget) | agy (sin permisos) → opencode | big-pickle | NO integrada: el catálogo local suma ~1.32B (438 modelos, 46 proveedores), menor que el presupuesto con varias keys; la línea no aparecería. Rama agente/T83 conservada |
+| T83 | Presupuesto: línea «Usas X de ~Y posibles» (catalogBudget) | agy (sin permisos) → opencode | big-pickle | Descartada (2026-12-08, pedido del usuario): el catálogo local suma ~1.32B (438 modelos, 46 proveedores), menor que el presupuesto con varias keys; la línea no aparecería. Rama y worktree borrados |
 | T84 | README sin FreeLLMAPI, cifras reales, keys de equipo, solo es+en | opencode | big-pickle | Hecha. Publicada (PR #3, 263117d6) + About actualizado |
 | T85 | Títulos de tareas T02-T06 para coherencia visual (emoji) | Claude | opus-5.5 | Hecha (integrada) |
 
 Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo).
 
 - `npm run lint -w client` ya fallaba en `main` antes de T01 (38 problemas en otros archivos): compara contra esa base.
-0000000000000000000000000000. 2026-12-08 (noche, 3): v0.17.14 PUBLICADA (2026-12-09 03:23 UTC): 18 archivos (Windows exe/zip, macOS arm64/x64 dmg/zip, Linux AppImage/deb/rpm/tar.xz, latest*.yml) y Docker amd64+arm64. El 1.er CI falló por 2 pruebas de Strata viejas (PC simulada sin GPU vs preselección del paquete que cabe); arregladas en f841e271. main al día con origin. Pendiente: T83 sin integrar (decidir si se descarta), worktree wt-orquestador-labcron-T04, revisar por qué codex se cuelga.
+0000000000000000000000000000. 2026-12-08 (noche, 3): v0.17.14 PUBLICADA (2026-12-09 03:23 UTC): 18 archivos (Windows exe/zip, macOS arm64/x64 dmg/zip, Linux AppImage/deb/rpm/tar.xz, latest*.yml) y Docker amd64+arm64. El 1.er CI falló por 2 pruebas de Strata viejas (PC simulada sin GPU vs preselección del paquete que cabe); arregladas en f841e271. main al día con origin. Pendiente: worktree wt-orquestador-labcron-T04, revisar por qué codex se cuelga.
 - agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
