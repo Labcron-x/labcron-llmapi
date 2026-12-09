@@ -24,6 +24,7 @@ export type EstadoStrata = {
   modelo: { id: string | null; familia: string; paquete: Paquete; descargado: boolean };
   modelos: ModeloStrata[];
   paquetes: InfoPaquete[];
+  listos: { modelo: string; nombre: string; paquete: string; encaja: 'si' | 'justo' | 'no' }[];
   ajustes: { enRouter: boolean; puerto: number; modelo: string; paquete: Paquete; razonamiento: RazonamientoStrata };
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete };
   conflictoMotorLocal: boolean;
@@ -192,6 +193,10 @@ export function getRazonamientoStrata(): RazonamientoStrata {
   return nivel === 'off' || nivel === 'high' ? nivel : 'low';
 }
 
+export function strataActivo(): boolean {
+  return state === 'arrancando' || state === 'encendido';
+}
+
 const QWEN4 = 'qwen4-35b-a3b';
 const validPackages: Paquete[] = ['compact', 'balanced', 'ultra'];
 const packageOf = (value: string | undefined): Paquete => validPackages.includes(value as Paquete) ? value as Paquete : 'compact';
@@ -205,7 +210,7 @@ export function evaluarPaquetes(ramGb: number, vramGb: number | null) {
   const paquetes: InfoPaquete[] = paqueteInfo.map(info => {
     const encaja = vramGb !== null && vramGb >= info.vramIdealGb ? 'si'
       : ramGb - 6 + (vramGb ?? 0) >= (info.tamanoMb + 11520) / 1024 ? 'justo' : 'no';
-    return { ...info, descargaMb: info.tamanoMb + 11520 + 375, memoriaGb: null, memoriaTotal: false, recomendado: info.id === recomendado, encaja };
+    return { ...info, descargaMb: info.tamanoMb + 11520 + 375, memoriaGb: null, memoriaTotal: false, recomendado: info.id === recomendado && encaja !== 'no', encaja };
   });
   return { recomendado, paquetes };
 }
@@ -256,13 +261,32 @@ export function evaluarOtroModelo(familia: string, ramGb: number, vramGb: number
     ?? evaluados.find(e => e.encaja === 'justo')?.t.id ?? tamanos[0]?.id ?? '';
   const paquetes: InfoPaquete[] = evaluados.map(({ t, encaja }) => ({
     id: t.id, nombre: t.id, tamanoMb: Math.round(t.descargaGb * 1024), descargaMb: Math.round(t.descargaGb * 1000),
-    vramIdealGb: t.vramIdealGb, memoriaGb: t.memoriaGb, memoriaTotal: Boolean(t.total), recomendado: t.id === recomendado, encaja,
+    vramIdealGb: t.vramIdealGb, memoriaGb: t.memoriaGb, memoriaTotal: Boolean(t.total), recomendado: t.id === recomendado && encaja !== 'no', encaja,
   }));
   return { recomendado, paquetes };
 }
 function descargados(): string[] {
   try { const lista: unknown = JSON.parse(getSetting(DESCARGADOS) ?? '[]'); return Array.isArray(lista) ? lista.filter((x): x is string => typeof x === 'string') : []; }
   catch { return []; }
+}
+// Tamaños ya bajados para encender desde Arranque: las marcas de `descargados()` y los Qwen4 con su .done en la carpeta.
+function modelosListos(ramGb: number, vramGb: number | null, carpeta: string): EstadoStrata['listos'] {
+  const llaves = new Set(descargados());
+  for (const info of paqueteInfo) {
+    if (existsSync(path.join(carpeta, 'models', QWEN4, `Qwen4-35B-A3B-${info.nombre}.strata.done`))) llaves.add(`${QWEN4}:${info.id}`);
+  }
+  const listos: EstadoStrata['listos'] = [];
+  for (const llave of llaves) {
+    const [familia, paquete] = llave.split(':');
+    if (!familia || !paquete) continue;
+    const modelo = modelosStrata.find(m => m.id === familia);
+    if (!modelo) continue;
+    const { paquetes } = familia === QWEN4 ? evaluarPaquetes(ramGb, vramGb) : evaluarOtroModelo(familia, ramGb, vramGb);
+    const info = paquetes.find(p => p.id === paquete);
+    if (!info) continue;
+    listos.push({ modelo: familia, nombre: modelo.nombre, paquete, encaja: info.encaja });
+  }
+  return listos;
 }
 let task: EstadoStrata['tarea'] = null;
 let state: EstadoStrata['servidor']['estado'] = 'apagado';
@@ -339,7 +363,7 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
     || (familia === QWEN4 && existsSync(path.join(espacio.carpeta, 'models', QWEN4, `Qwen4-35B-A3B-${paqueteModelo.nombre}.strata.done`)));
   const descarga = task?.tipo === 'encender' && enCurso
     ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
-  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, familia: state === 'encendido' && currentFamily ? currentFamily : familia, paquete: paqueteModelo.id, descargado }, modelos: modelosStrata, paquetes, ajustes: { enRouter: enRouter(), puerto: port(), modelo: familia, paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
+  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, familia: state === 'encendido' && currentFamily ? currentFamily : familia, paquete: paqueteModelo.id, descargado }, modelos: modelosStrata, paquetes, listos: modelosListos(ramGb, vramGb, espacio.carpeta), ajustes: { enRouter: enRouter(), puerto: port(), modelo: familia, paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
 }
 
 export class ClaveStrataRechazadaError extends Error {}
@@ -525,7 +549,7 @@ export async function apagarStrata(): Promise<void> {
   } finally { child = undefined; closing = false; }
 }
 export async function actualizarAjustesStrata(c: { enRouter?: boolean; puerto?: number; modelo?: string; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }): Promise<EstadoStrata> {
-  const running = state === 'arrancando' || state === 'encendido';
+  const running = strataActivo();
   const actual = (await getEstadoStrata()).ajustes;
   if (c.modelo !== undefined && !modelosStrata.some(m => m.id === c.modelo)) throw new Error('Strata no tiene ese modelo.');
   if (running && c.modelo !== undefined && c.modelo !== actual.modelo) throw new Error('Apaga Strata para cambiar de modelo.');
