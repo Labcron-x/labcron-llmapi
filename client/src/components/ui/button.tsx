@@ -8,7 +8,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[linear-gradient(135deg,#ff7a2a,#ff5400_55%,#e64200)] text-white hover:brightness-110 [a]:hover:brightness-110",
+        default: "bg-[linear-gradient(135deg,#ff7a2a,#ff5400_55%,#e64200)] text-white hover:brightness-110 [a]:hover:brightness-110 h-auto! px-[19px]! py-[15px]! text-[13px]! font-normal!",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
