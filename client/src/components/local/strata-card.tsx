@@ -101,8 +101,8 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
             {modelos.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
           </select>
         </label>
-        {modeloElegido && <p className="text-xs text-muted-foreground">{modeloElegido.descripcion}</p>}
-        {locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.modelLocked')}</p>}
+        {!incrustado && modeloElegido && <p className="text-xs text-muted-foreground">{modeloElegido.descripcion}</p>}
+        {!incrustado && locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.modelLocked')}</p>}
       </div>
     )
   }
@@ -467,7 +467,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
           />
           <span className="text-sm">{t('localModels.strata.useInRouter')}</span>
         </div>
-        <p className="text-xs text-muted-foreground">{t('localModels.strata.useInRouterHint')}</p>
+        {!incrustado && <p className="text-xs text-muted-foreground">{t('localModels.strata.useInRouterHint')}</p>}
 
         {!compacto && renderDetails()}
     </>

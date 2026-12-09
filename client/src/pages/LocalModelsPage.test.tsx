@@ -157,6 +157,7 @@ it('shows the installation phase and accessible progress', async () => {
   await mount()
   expect(container.textContent).toContain('Verifying…')
   expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('64')
+  expect(container.querySelector('[role="progressbar"]')?.parentElement?.textContent).toBe('64%')
   expect(button('Install engine').disabled).toBe(true)
 })
 

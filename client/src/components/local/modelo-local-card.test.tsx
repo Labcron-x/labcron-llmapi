@@ -111,7 +111,8 @@ it('shows the Strata and llama.cpp tabs and starts on Strata, embedded without i
   expect(tab('llama.cpp').getAttribute('aria-selected')).toBe('false')
   expect(container.querySelectorAll('[role="heading"]')).toHaveLength(1)
   expect(container.textContent).toContain('Motor Local Strata · Qwen4-35B-A3B')
-  expect(container.textContent).toContain('Only one on at a time')
+  expect(container.textContent).not.toContain('On: the router uses Strata')
+  expect(container.textContent).not.toContain('Where models are saved')
 })
 
 it('starts on the llama.cpp tab when llama.cpp is on, with turn off', async () => {
@@ -149,19 +150,6 @@ it('llama.cpp sends a not installed model to Local Models and remembers the choi
   expect(button('Turn on')).toBeUndefined()
   await click(button('Download in Local Models')!)
   expect(ruta()).toBe('/locales#recomendados')
-})
-
-it('llama.cpp lets choose the disk where models are saved', async () => {
-  await mount()
-  await click(tab('llama.cpp'))
-  const select = container.querySelector('select[aria-label="Where models are saved"]') as HTMLSelectElement
-  expect([...select.options].map(o => o.textContent)).toEqual(['Default (C:\\m)', 'D:\\Labcron-modelos · 200 GB free'])
-  act(() => {
-    select.value = 'D:\\Labcron-modelos'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await flush()
-  expect(mocked).toHaveBeenCalledWith('/api/local/ajustes', { method: 'PUT', body: JSON.stringify({ carpeta: 'D:\\Labcron-modelos' }) })
 })
 
 it('llama.cpp without the engine offers to set it up, and the switch saves enRouter', async () => {

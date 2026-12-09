@@ -45,7 +45,6 @@ export default function ModeloLocalCard({ puedeGestionar }: { puedeGestionar: bo
             </button>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">{t('modeloLocal.oneAtATime')}</p>
         <div role="tabpanel" id="modelo-local-panel" aria-labelledby={`modelo-local-${pestana}`}>
           {pestana === 'strata'
             ? <StrataCard compacto incrustado puedeGestionar={puedeGestionar} alConfigurar={() => navigate('/locales#strata')} />

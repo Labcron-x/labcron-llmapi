@@ -1933,7 +1933,6 @@
   },
   "modeloLocal": {
     "title": "Local model",
-    "oneAtATime": "Only one on at a time: turning one on turns the other off.",
     "useInRouter": "Use in the Labcron LLM Router",
     "on": "On",
     "stop": "Turn off",
@@ -1946,7 +1945,6 @@
     "llamaTitle": "llama.cpp local engine · {nombre}",
     "chooseLlamaModel": "Choose the llama.cpp model",
     "llamaServesAll": "llama.cpp serves every installed model; each one loads on its first request.",
-    "llamaRouterHint": "On: the router uses the llama.cpp models within the active strategy. Off: they stay for the orchestrator only.",
     "storageTitle": "Where models are saved",
     "storageDefault": "Default ({carpeta})",
     "storageOption": "{carpeta} · {gb} GB free",

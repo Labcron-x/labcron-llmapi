@@ -131,17 +131,23 @@ const fitColors = {
 }
 
 function Progress({ value, label }: { value: number | null; label: string }) {
+  // Con el porcentaje al lado (sin dato todavía: «…»).
   return (
-    <progress
-      role="progressbar"
-      aria-label={label}
-      aria-valuenow={value ?? undefined}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      max={100}
-      value={value ?? undefined}
-      className="h-2 w-full max-w-64 accent-primary"
-    />
+    <span className="flex w-full max-w-72 items-center gap-2">
+      <progress
+        role="progressbar"
+        aria-label={label}
+        aria-valuenow={value ?? undefined}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        max={100}
+        value={value ?? undefined}
+        className="h-2 min-w-0 flex-1 accent-primary"
+      />
+      <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+        {value === null ? '…' : `${Math.round(value)}%`}
+      </span>
+    </span>
   )
 }
 

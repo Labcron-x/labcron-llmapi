@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown } from 'lucide-react'
-import CarpetaLlamaCpp from '@/components/local/carpeta-llamacpp'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -206,8 +205,6 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
 
       {botonPrincipal()}
 
-      <CarpetaLlamaCpp puedeGestionar={puedeGestionar} />
-
       <div className="flex items-center gap-3">
         <Switch
           checked={local.ajustes.enRouter !== false}
@@ -217,7 +214,6 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
         />
         <span className="text-sm">{t('modeloLocal.useInRouter')}</span>
       </div>
-      <p className="text-xs text-muted-foreground">{t('modeloLocal.llamaRouterHint')}</p>
     </div>
   )
 }
