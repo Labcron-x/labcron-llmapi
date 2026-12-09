@@ -41,7 +41,7 @@ function formatTimeAgo(ms: number) {
   return `< 1m`
 }
 
-function VerdictBadge({ verdict, stale }: { verdict: Verdict; stale: boolean }) {
+function VerdictBadge({ verdict }: { verdict: Verdict }) {
   const { t } = useI18n()
 
   const isThrottled = verdict.verdict === 'throttled'
@@ -55,7 +55,7 @@ function VerdictBadge({ verdict, stale }: { verdict: Verdict; stale: boolean }) 
   const label = t(`egress.verdicts.${VERDICT_LABELS[verdict.verdict]}`)
 
   return (
-    <Badge variant="outline" className={`${badgeClasses} text-xs ${stale ? 'opacity-60' : ''}`}>
+    <Badge variant="outline" className={`${badgeClasses} text-xs`}>
       {label}
     </Badge>
   )
@@ -72,9 +72,9 @@ export default function EgressAvailability() {
   })
 
   const probeMutation = useMutation({
-    mutationFn: () => apiFetch('/api/health/egress/probe', { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['egress'] })
+    mutationFn: () => apiFetch<EgressData>('/api/health/egress/probe', { method: 'POST' }),
+    onSuccess: (fresh: EgressData) => {
+      queryClient.setQueryData(['egress'], fresh)
     },
   })
 
@@ -102,16 +102,12 @@ export default function EgressAvailability() {
           )}
         </CardTitle>
       </CardHeader>
-      {isLoading ? (
-        <CardContent>
+      <CardContent className="space-y-3">
+        {isLoading ? (
           <p className="text-sm text-muted-foreground">{t('egress.loading')}</p>
-        </CardContent>
-      ) : isEmpty ? (
-        <CardContent>
+        ) : isEmpty ? (
           <p className="text-sm text-muted-foreground">{t('egress.empty')}</p>
-        </CardContent>
-      ) : (
-        <CardContent className="space-y-3">
+        ) : (
           <ul role="list" className="space-y-2">
             {verdicts.map((v) => (
               <li key={`${v.platform}-${v.modelId}-${v.keyId ?? 'no-key'}`}>
@@ -127,11 +123,12 @@ export default function EgressAvailability() {
                       {formatTimeAgo(v.probedAtMs)}
                     </p>
                   </div>
-                  <VerdictBadge verdict={v} stale={v.stale} />
+                  <VerdictBadge verdict={v} />
                 </div>
               </li>
             ))}
           </ul>
+        )}
 
           <Button
             variant="default"
@@ -145,8 +142,7 @@ export default function EgressAvailability() {
           <p className="text-xs text-muted-foreground">
             {t('egress.help')}
           </p>
-        </CardContent>
-      )}
+      </CardContent>
     </Card>
   )
 }
