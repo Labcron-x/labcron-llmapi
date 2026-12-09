@@ -1933,21 +1933,19 @@
   },
   "modeloLocal": {
     "title": "Local model",
-    "none": "None running",
-    "strataStatus": "Strata · {nombre} {paquete}",
-    "localStatus": "Local Models · {count} models",
-    "stop": "Stop",
-    "change": "Change model",
+    "oneAtATime": "Only one on at a time: turning one on turns the other off.",
     "useInRouter": "Use in the Labcron LLM Router",
-    "modalTitle": "Change model",
-    "close": "Close",
-    "strataSection": "Strata · large models (MoE)",
-    "localSection": "Local Models · small models",
-    "start": "Start",
     "on": "On",
-    "noStrataModels": "You haven’t downloaded any Strata models yet",
-    "noLocalModels": "You haven’t installed any small models yet",
-    "oneAtATime": "One at a time: turning one on turns the other off to free the card and RAM.",
-    "moreModels": "Download or configure more models"
+    "stop": "Turn off",
+    "start": "Turn on",
+    "noLocalModels": "There are no models in the Local Models catalog yet",
+    "installed": "Installed",
+    "notInstalled": "Not installed",
+    "configureLlama": "Set up llama.cpp",
+    "download": "Download in Local Models",
+    "llamaTitle": "llama.cpp local engine · {nombre}",
+    "chooseLlamaModel": "Choose the llama.cpp model",
+    "llamaServesAll": "llama.cpp serves every installed model; each one loads on its first request.",
+    "llamaRouterHint": "On: the router uses the llama.cpp models within the active strategy. Off: they stay for the orchestrator only."
   }
 }
