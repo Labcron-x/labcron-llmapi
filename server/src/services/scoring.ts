@@ -351,6 +351,13 @@ export function speedScore(tokPerSec: number, ttfbMs: number | null): number {
 // full and only genuine outliers are clipped.
 export const TIMEOUT_LATENCY_CAP_MS = 120_000;
 
+// ── Speed: muestras creíbles (INV-T91, T96) ─────────────────────────────────
+// El rendimiento (tokens/s) solo se calcula con respuestas de al menos estos tokens y esta duración: por debajo, el
+// tiempo es casi todo espera al primer token (ya medida en TTFB) y el número castigaría a modelos rápidos que
+// contestan corto (llamadas a herramientas, pruebas de modelo).
+export const CREDIBLE_SPEED_MIN_OUTPUT_TOKENS = 32;
+export const CREDIBLE_SPEED_MIN_LATENCY_MS = 250;
+
 // ── Observed speed rank ─────────────────────────────────────────────────────
 // `models.speed_rank` is the catalog's hand-assigned "how fast is this model"
 // ordering (1 = fastest; the shipped catalog spans 1..11) and it drives the
