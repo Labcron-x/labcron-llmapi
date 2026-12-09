@@ -37,7 +37,7 @@ import { withKeyProxy } from '../lib/proxy.js';
 import { sanitizeProviderErrorMessage } from '../lib/error-redaction.js';
 import { providerLog } from '../lib/server-logs.js';
 import { inferQuotaPoolKey } from './provider-quota.js';
-import { recordEgressVerdict, classifyEgress } from './egress-availability.js';
+import { recordEgressVerdict, classifyEgress, getEgressVerdictEntry } from './egress-availability.js';
 
 // One pass every 30 minutes. Probes are quota-costing real requests; the point
 // is freshness on the scale of "an operator glances at the dashboard", not
@@ -129,7 +129,9 @@ export function selectProbeCandidates(db: Db, limit: number, now = Date.now()): 
   const out: ProbeCandidateRow[] = [];
   for (const row of rows) {
     if (out.length >= limit) break;
-    if (row.lastProbedAt) {
+    // Solo cuenta como «probado hace poco» si además hay veredicto fresco en memoria: tras reiniciar el router
+    // los veredictos se pierden y, sin esto, el filtro de disponibilidad quedaba vacío hasta 6 h.
+    if (row.lastProbedAt && getEgressVerdictEntry(row.platform, row.modelId, row.keyId, now)) {
       const seen = Date.parse(row.lastProbedAt.includes('T') ? row.lastProbedAt : row.lastProbedAt.replace(' ', 'T') + 'Z');
       if (Number.isFinite(seen) && now - seen < MODEL_PROBE_STALE_MS) continue;
     }

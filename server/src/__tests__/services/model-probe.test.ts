@@ -18,6 +18,7 @@ import {
 import type { ProbeCandidate } from '../../services/model-probe.js';
 import {
   resetEgressVerdicts,
+  recordEgressVerdict,
   getEgressVerdict,
   listEgressVerdicts,
 } from '../../services/egress-availability.js';
@@ -29,6 +30,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetModelProbeState();
+  resetEgressVerdicts();
   const db = getDb();
   db.prepare('DELETE FROM model_probe_status').run();
   db.prepare('DELETE FROM fallback_config').run();
@@ -80,6 +82,7 @@ describe('candidate selection', () => {
       { status: 'working', latencyMs: 5 }, new Date(Date.now() - MODEL_PROBE_STALE_MS - 1000));
     recordProbeResult(db, candidate({ modelId: 'fresh', modelDbId: 2 }),
       { status: 'working', latencyMs: 5 }, new Date());
+    recordEgressVerdict({ platform: 'probe-test', modelId: 'fresh', keyId: 1, verdict: 'available', httpStatus: null, detail: '', probedAtMs: Date.now() });
 
     const picked = selectProbeCandidates(db, 10);
     expect(picked.map(p => p.modelId)).toEqual(['never', 'old']);
@@ -90,7 +93,16 @@ describe('candidate selection', () => {
     addModel(1, 'fresh');
     recordProbeResult(db, candidate({ modelId: 'fresh', modelDbId: 1 }),
       { status: 'working', latencyMs: 5 }, new Date());
+    recordEgressVerdict({ platform: 'probe-test', modelId: 'fresh', keyId: 1, verdict: 'available', httpStatus: null, detail: '', probedAtMs: Date.now() });
     expect(selectProbeCandidates(db, 10)).toEqual([]);
+  });
+
+  it('tras reiniciar (prueba reciente en la base pero sin veredicto en memoria) vuelve a ser candidato', () => {
+    const db = getDb();
+    addModel(1, 'fresh');
+    recordProbeResult(db, candidate({ modelId: 'fresh', modelDbId: 1 }),
+      { status: 'working', latencyMs: 5 }, new Date());
+    expect(selectProbeCandidates(db, 10).map(p => p.modelId)).toEqual(['fresh']);
   });
 
   it('ignores disabled models and disabled/invalid keys', () => {
