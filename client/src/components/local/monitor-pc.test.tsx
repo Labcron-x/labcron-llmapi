@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
+import { reiniciarPruebaInicial } from './monitor-pc'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -90,5 +91,59 @@ it('shows active AI health count and probes on click', async () => {
   await act(async () => { botonSalud.click() })
   await act(async () => { await new Promise(r => setTimeout(r, 0)) })
 
+  expect(mocked).toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
+})
+
+it('prueba automática a los 5 s: antes de 5 s no hay POST /api/health/egress/probe; al avanzar 5 s hay exactamente uno', async () => {
+  reiniciarPruebaInicial()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><I18nProvider initialLocale="en"><MonitorPc /></I18nProvider></QueryClientProvider>)
+  })
+  await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  expect(mocked).not.toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
+  await act(async () => { await new Promise(r => setTimeout(r, 5010)) })
+  expect(mocked).toHaveBeenCalledTimes(1)
+  expect(mocked).toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
+})
+
+it('prueba automática: al desmontar y volver a montar sigue habiendo uno solo', async () => {
+  reiniciarPruebaInicial()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><I18nProvider initialLocale="en"><MonitorPc /></I18nProvider></QueryClientProvider>)
+  })
+  await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  await act(async () => { await new Promise(r => setTimeout(r, 5010)) })
+  expect(mocked).toHaveBeenCalledTimes(1)
+  await act(async () => { root.unmount() })
+  mocked.mockClear()
+  reiniciarPruebaInicial()
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><I18nProvider initialLocale="en"><MonitorPc /></I18nProvider></QueryClientProvider>)
+  })
+  await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  await act(async () => { await new Promise(r => setTimeout(r, 5010)) })
+  expect(mocked).toHaveBeenCalledTimes(1)
+  expect(mocked).toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
+})
+
+it('prueba automática: desmontar antes de 5 s no llama; al montar de nuevo y avanzar 5 s se llama una vez', async () => {
+  reiniciarPruebaInicial()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><I18nProvider initialLocale="en"><MonitorPc /></I18nProvider></QueryClientProvider>)
+  })
+  await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  await act(async () => { root.unmount() })
+  expect(mocked).not.toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
+  mocked.mockClear()
+  reiniciarPruebaInicial()
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><I18nProvider initialLocale="en"><MonitorPc /></I18nProvider></QueryClientProvider>)
+  })
+  await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  await act(async () => { await new Promise(r => setTimeout(r, 5010)) })
+  expect(mocked).toHaveBeenCalledTimes(1)
   expect(mocked).toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
 })
