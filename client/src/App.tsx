@@ -153,7 +153,7 @@ function NavItem({ to, children }: { to: string; children: React.ReactNode }) {
       className={({ isActive }) =>
         `relative text-sm px-1 py-4 transition-colors ${
           isActive
-            ? 'text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-foreground'
+            ? 'text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-[image:var(--grad)]'
             : 'text-muted-foreground hover:text-foreground'
         }`
       }
@@ -304,7 +304,7 @@ function Navbar() {
         // In macOS desktop shell the window carries vibrancy blur, so a lighter wash (45%)
         // lets it read as glass. Everywhere else (Windows/Linux/browser), use solid wash (80%)
         // so text and contrast stay sharp and readable.
-        className={`sticky top-0 z-40 border-b backdrop-blur ${isMacDesktop ? 'bg-background/45' : 'bg-background/80'}`}
+        className={`sticky top-0 z-40 border-b backdrop-blur-md backdrop-saturate-150 ${isMacDesktop ? 'bg-background/45' : 'bg-background/80'}`}
         style={isDesktopApp ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
       >
         <div
@@ -519,7 +519,7 @@ function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation()
   const fullBleed = FULL_BLEED_ROUTES.has(location.pathname)
   return (
-    <div className={`flex flex-col ${fullBleed ? 'h-dvh overflow-hidden' : 'min-h-screen'} ${isMacDesktop ? 'desktop-backdrop' : 'bg-background'}`}>
+    <div className={`flex flex-col ${fullBleed ? 'h-dvh overflow-hidden' : 'min-h-screen'} ${isMacDesktop ? 'desktop-backdrop' : 'bg-background dark:bg-transparent'}`}>
       {children}
     </div>
   )
