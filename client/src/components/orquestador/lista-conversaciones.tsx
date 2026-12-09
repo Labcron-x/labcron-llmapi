@@ -81,7 +81,7 @@ export function ListaConversaciones() {
           key="todas"
           variant="outline"
           size="sm"
-          className={filtro === 'todas' ? 'border-transparent bg-[image:var(--grad)] text-white hover:brightness-110' : undefined}
+          className={filtro === 'todas' ? 'border-emerald-500 text-emerald-400 hover:text-emerald-300 dark:border-emerald-500' : undefined}
           aria-pressed={filtro === 'todas'}
           onClick={() => setFiltro('todas')}
         >
@@ -91,7 +91,7 @@ export function ListaConversaciones() {
           key="claude"
           variant="outline"
           size="sm"
-          className={filtro === 'claude' ? 'border-transparent bg-[image:var(--grad)] text-white hover:brightness-110' : undefined}
+          className={filtro === 'claude' ? 'border-emerald-500 text-emerald-400 hover:text-emerald-300 dark:border-emerald-500' : undefined}
           aria-pressed={filtro === 'claude'}
           onClick={() => setFiltro('claude')}
         >
@@ -101,7 +101,7 @@ export function ListaConversaciones() {
           key="codex"
           variant="outline"
           size="sm"
-          className={filtro === 'codex' ? 'border-transparent bg-[image:var(--grad)] text-white hover:brightness-110' : undefined}
+          className={filtro === 'codex' ? 'border-emerald-500 text-emerald-400 hover:text-emerald-300 dark:border-emerald-500' : undefined}
           aria-pressed={filtro === 'codex'}
           onClick={() => setFiltro('codex')}
         >
