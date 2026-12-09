@@ -32,6 +32,7 @@ const columnas = ['time', 'finish', 'prompt', 'reused', 'output', 'prefill', 'de
 const tarjeta = 'flex min-h-28 flex-col rounded-3xl border bg-card p-3 text-left'
 
 let pruebaInicialHecha = false
+// eslint-disable-next-line react-refresh/only-export-components -- solo para pruebas
 export function reiniciarPruebaInicial() { pruebaInicialHecha = false }
 
 export default function MonitorPc() {
