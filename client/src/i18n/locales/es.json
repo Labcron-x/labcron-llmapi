@@ -719,7 +719,7 @@
     "decisionAddKey": "Add {provider} key",
     "decisionNoModels": "No decision model is turned on yet. Turn one on under Models → Decision.",
     "decisionOpenModels": "Open decision models",
-    "manualAvailabilityWarning": "⚠ En Prioridad no se usa el filtro de disponibilidad: el router puede elegir modelos bloqueados o caídos desde tu red. Selecciona Labcron IA Adaptativo para activarlo.",
+    "manualAvailabilityWarning": "En «Por perfil» no se usa el filtro de disponibilidad: el router puede elegir modelos bloqueados o caídos desde tu red. Selecciona Labcron IA Adaptativo u otra estrategia automática (Equilibrado, El más inteligente, El más rápido, El más fiable o Personalizado) para activarlo.",
     "useLabcronAdaptive": "Usar Labcron IA Adaptativo"
   },
   "penaltyInspector": {

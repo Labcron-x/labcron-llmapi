@@ -548,7 +548,7 @@ export default function FallbackPage() {
 
           {isManual && (
             <div role="alert" className="border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 rounded-lg p-2 text-xs mt-2 flex items-start gap-2">
-              <AlertTriangle className="size-4 mt-0.5" />
+              <AlertTriangle className="size-4 mt-0.5 shrink-0" aria-hidden="true" />
               <span>{t('strategies.manualAvailabilityWarning')}</span>
               <Button size="sm" variant="outline" disabled={strategyMutation.isPending} onClick={() => strategyMutation.mutate({ strategy: 'labcron' })}>
                 {t('strategies.useLabcronAdaptive')}

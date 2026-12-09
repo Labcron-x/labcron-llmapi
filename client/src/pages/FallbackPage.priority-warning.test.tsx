@@ -100,7 +100,7 @@ describe('FallbackPage priority availability warning (T98)', () => {
 
     const alert = container.querySelector('[role="alert"]')
     expect(alert).not.toBeNull()
-    expect(alert?.textContent).toContain('Priority mode skips the availability filter')
+    expect(alert?.textContent).toContain('skips the availability filter')
 
     const button = alert?.querySelector('button')
     expect(button).not.toBeNull()
