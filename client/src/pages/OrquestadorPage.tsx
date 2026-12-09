@@ -41,7 +41,7 @@ function VentanaLimite({ titulo, ventana, semanal }: { titulo: string; ventana?:
   const color = usado === undefined ? '' : usado >= 90 ? 'bg-red-500' : usado >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
   const renueva = ventana?.renueva && new Intl.DateTimeFormat(locale, {
     ...(semanal && { weekday: 'long', month: 'short', day: 'numeric' }),
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    hour: 'numeric', minute: '2-digit', hour12: true,
   }).format(new Date(ventana.renueva))
 
   return (
@@ -70,7 +70,7 @@ function VentanaLimite({ titulo, ventana, semanal }: { titulo: string; ventana?:
 function MedidoresLimites() {
   const { t, locale } = useI18n()
   const hora = (iso: string) => new Intl.DateTimeFormat(locale, {
-    weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
   }).format(new Date(iso))
   const queryClient = useQueryClient()
   const limites = useQuery<Limites>({
