@@ -37,8 +37,6 @@ const historialGpu: number[] = [];
 const historialRouter: number[] = [];
 let peticiones: Peticion[] = [];
 let cpuAnterior: { ocupado: number; total: number } | null = null;
-let routerUltimoId: number | null = null;
-let routerUltimaHora: number | null = null;
 const historialStrataApagado: number[] = [];
 
 function tiemposCpu() {
@@ -60,20 +58,27 @@ async function usoCpu(): Promise<number | null> {
   return uso === null ? null : Math.round(uso * 10) / 10;
 }
 
-// Actividad del router: tokens de salida por segundo desde la muestra anterior (una por consulta del monitor;
-// sin peticiones nuevas, 0). La primera vez solo fija el punto de partida. Sin base de datos, sin muestra.
-function muestraRouter(): number | null {
-  const ahora = Date.now();
+// Velocidad del router: tokens de salida por segundo de las respuestas que terminaron en el último minuto
+// (Σ salida / Σ duración). Es una ventana de tiempo, no «desde la consulta anterior»: antes el número volvía a 0 a los
+// 3 s de cada respuesta (el gráfico guardaba el pico, pero la cifra mostraba la última muestra) y, con varias pestañas
+// abiertas, cada una se llevaba una parte. El historial guarda como mucho una muestra cada 2,5 s, abra quien abra.
+const VENTANA_ROUTER = '-60 seconds';
+const INTERVALO_HISTORIAL_MS = 2_500;
+let routerUltimaMuestra = 0;
+
+function velocidadRouter(ahora: number): number | null {
   try {
-    const { total, ultimo } = getDb().prepare(`
-      SELECT COALESCE(SUM(CASE WHEN id > ? AND output_tokens > 0 THEN output_tokens END), 0) AS total, MAX(id) AS ultimo
-      FROM requests`).get(routerUltimoId ?? Number.MAX_SAFE_INTEGER) as { total: number; ultimo: number | null };
-    const anterior = routerUltimaHora;
-    routerUltimoId = ultimo ?? 0; routerUltimaHora = ahora;
-    if (anterior === null || ahora <= anterior) return null;
-    const tokS = Math.round((total / ((ahora - anterior) / 1000)) * 10) / 10;
-    historialRouter.push(tokS);
-    if (historialRouter.length > MAX_HISTORIAL) historialRouter.shift();
+    const { salida, ms } = getDb().prepare(`
+      SELECT COALESCE(SUM(output_tokens), 0) AS salida, COALESCE(SUM(latency_ms), 0) AS ms
+      FROM requests
+      WHERE status = 'success' AND output_tokens > 0 AND latency_ms > 0 AND created_at >= datetime('now', ?)`)
+      .get(VENTANA_ROUTER) as { salida: number; ms: number };
+    const tokS = ms > 0 ? Math.round(((salida * 1000) / ms) * 10) / 10 : 0;
+    if (ahora - routerUltimaMuestra >= INTERVALO_HISTORIAL_MS) {
+      routerUltimaMuestra = ahora;
+      historialRouter.push(tokS);
+      if (historialRouter.length > MAX_HISTORIAL) historialRouter.shift();
+    }
     return tokS;
   } catch {
     return null;
@@ -132,11 +137,11 @@ export async function leerMonitorPc(): Promise<MonitorPc> {
     historialTokS = [...historialStrataApagado];
   }
   const ramTotalMb = Math.round(os.totalmem() / 1048576);
-  muestraRouter();
+  const routerTokS = velocidadRouter(Date.now());
   return {
     hardware: { ...gpu, cpuUso, ramUsadaMb: ramTotalMb - Math.round(os.freemem() / 1048576), ramTotalMb },
     historial: { gpuUso: [...historialGpu], tokS: historialTokS, routerTokS: [...historialRouter] },
-    router: { tokS: historialRouter.at(-1) ?? null },
+    router: { tokS: routerTokS },
     strata: { encendido: strata.encendido, tokS, contexto },
     peticiones,
   };

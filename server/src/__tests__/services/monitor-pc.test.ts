@@ -47,35 +47,35 @@ describe('monitor de la PC', () => {
     expect(off.peticiones.map(p => p.id)).toEqual(['c', 'a', 'b']);
   });
 
-  it('mide la actividad del router en el tiempo: sin muestra la primera vez, tokens/s después y 0 sin peticiones', async () => {
+  it('velocidad del router: Σ salida / Σ duración del último minuto; el historial guarda una muestra cada 2,5 s', async () => {
     fakes.monitor.mockResolvedValue({ encendido: false });
-    const filas = { total: 0, ultimo: 100 };
-    const consultas: number[] = [];
+    const filas = { salida: 0, ms: 0 };
+    const ventanas: string[] = [];
     fakes.db.prepare.mockImplementation(() => ({
-      get: (desde: number) => { consultas.push(desde); return { ...filas }; },
+      get: (ventana: string) => { ventanas.push(ventana); return { ...filas }; },
       all: () => [],
     }));
     const reloj = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     const { leerMonitorPc } = await import('../../services/monitor-pc.js');
 
+    // Sin respuestas en el último minuto: 0 (y ya hay muestra desde la primera consulta).
     const m1 = await leerMonitorPc();
-    expect(m1.router.tokS).toBeNull();
-    expect(m1.historial.routerTokS).toEqual([]);
+    expect(ventanas.at(-1)).toBe('-60 seconds');
+    expect(m1.router.tokS).toBe(0);
+    expect(m1.historial.routerTokS).toEqual([0]);
 
-    // 3 s después llegaron 150 tokens nuevos (ids 101-103): 50 t/s.
-    reloj.mockReturnValue(1_003_000);
-    Object.assign(filas, { total: 150, ultimo: 103 });
+    // 1 s después, otra pestaña: 300 tokens en 6 s de respuestas → 50 t/s, sin muestra nueva en el historial.
+    reloj.mockReturnValue(1_001_000);
+    Object.assign(filas, { salida: 300, ms: 6_000 });
     const m2 = await leerMonitorPc();
-    expect(consultas.at(-1)).toBe(100);
     expect(m2.router.tokS).toBe(50);
+    expect(m2.historial.routerTokS).toEqual([0]);
 
-    // Sin peticiones nuevas: 0.
-    reloj.mockReturnValue(1_006_000);
-    Object.assign(filas, { total: 0, ultimo: 103 });
+    // 3 s después la cifra se mantiene (sigue dentro del minuto) y entra al historial.
+    reloj.mockReturnValue(1_004_000);
     const m3 = await leerMonitorPc();
-    expect(consultas.at(-1)).toBe(103);
-    expect(m3.router.tokS).toBe(0);
-    expect(m3.historial.routerTokS).toEqual([50, 0]);
+    expect(m3.router.tokS).toBe(50);
+    expect(m3.historial.routerTokS).toEqual([0, 50]);
     // Strata apagado: su línea sigue en 0.
     expect(m3.historial.tokS.length).toBeGreaterThanOrEqual(3);
     expect(m3.historial.tokS.every(v => v === 0)).toBe(true);
