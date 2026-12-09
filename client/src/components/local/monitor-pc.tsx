@@ -2,7 +2,8 @@
 // contexto se llenan con Strata encendido; «Peticiones recientes» abre las últimas 10 (también las de antes de apagarlo).
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, Cpu, Gauge, Layers, ListChecks, MemoryStick, Thermometer, X, Zap } from 'lucide-react'
+import { Activity, Cpu, Gauge, Heart, ListChecks, MemoryStick, Thermometer, X, Zap } from 'lucide-react'
+import EgressAvailability, { type EgressData } from '@/components/egress-availability'
 import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Sparkline } from '@/components/local/strata-monitor'
@@ -32,10 +33,17 @@ const tarjeta = 'flex min-h-28 flex-col rounded-3xl border bg-card p-3 text-left
 export default function MonitorPc() {
   const { locale, t } = useI18n()
   const [abierto, setAbierto] = useState(false)
+  const [saludAbierta, setSaludAbierta] = useState(false)
   const { data } = useQuery({
     queryKey: ['local-models', 'monitor-pc'],
     queryFn: ({ signal }) => apiFetch<MonitorPcDatos>('/api/local/pc', { signal }),
     refetchInterval: 3000,
+    retry: false,
+  })
+  const { data: egressData } = useQuery<EgressData>({
+    queryKey: ['egress'],
+    queryFn: ({ signal }) => apiFetch('/api/health/egress', { signal }),
+    refetchInterval: 60_000,
     retry: false,
   })
 
@@ -59,8 +67,10 @@ export default function MonitorPc() {
     { key: 'power', icon: Zap, texto: par(hw?.gpuW, hw?.gpuWMax, ' W', 1, 1) },
     { key: 'cpu', icon: Cpu, texto: valor(hw?.cpuUso, '%', 1) },
     { key: 'ram', icon: MemoryStick, texto: par(hw?.ramUsadaMb, hw?.ramTotalMb, ' GB', 1024, 1) },
-    { key: 'context', icon: Layers, texto: valor(data?.strata.contexto, '%') },
   ]
+  const activos = egressData
+    ? egressData.verdicts.filter(v => !v.stale && (v.verdict === 'available' || v.verdict === 'throttled')).length
+    : falta
   const peticiones = data?.peticiones ?? []
 
   return (
@@ -94,12 +104,30 @@ export default function MonitorPc() {
           {historial && historial.length > 1 && <Sparkline values={historial} label={t(`monitor.history.${key}`)} className={color} />}
         </div>
       ))}
+      <button type="button" onClick={() => setSaludAbierta(true)} className={`${tarjeta} cursor-pointer transition-colors hover:bg-muted`}>
+        <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
+          <Heart aria-hidden className="size-3.5 shrink-0" />{t('monitor.aiHealth')}
+        </span>
+        <span className="mt-3 text-lg font-semibold tabular-nums">{activos}</span>
+      </button>
       <button type="button" onClick={() => setAbierto(true)} className={`${tarjeta} cursor-pointer transition-colors hover:bg-muted`}>
         <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
           <ListChecks aria-hidden className="size-3.5 shrink-0" />{t('monitor.recent')}
         </span>
         <span className="mt-3 text-lg font-semibold tabular-nums">{peticiones.length}</span>
       </button>
+
+      <Dialog open={saludAbierta} onOpenChange={setSaludAbierta}>
+        <DialogPopup maxWidth="max-w-4xl" className="space-y-4 p-5">
+          <div className="flex items-start justify-between gap-4">
+            <DialogTitle>{t('monitor.aiHealth')}</DialogTitle>
+            <DialogClose aria-label={t('monitor.close')} className="-me-1 rounded-lg p-1 text-muted-foreground hover:text-foreground">
+              <X className="size-4" />
+            </DialogClose>
+          </div>
+          {saludAbierta && <EgressAvailability autoProbe />}
+        </DialogPopup>
+      </Dialog>
 
       <Dialog open={abierto} onOpenChange={setAbierto}>
         <DialogPopup maxWidth="max-w-4xl" className="space-y-4 p-5">

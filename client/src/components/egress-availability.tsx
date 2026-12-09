@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -61,7 +62,7 @@ function VerdictBadge({ verdict }: { verdict: Verdict }) {
   )
 }
 
-export default function EgressAvailability() {
+export default function EgressAvailability({ autoProbe }: { autoProbe?: boolean } = {}) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
 
@@ -77,6 +78,14 @@ export default function EgressAvailability() {
       queryClient.setQueryData(['egress'], fresh)
     },
   })
+
+  const probedRef = useRef(false)
+  useEffect(() => {
+    if (autoProbe && !probedRef.current) {
+      probedRef.current = true
+      probeMutation.mutate()
+    }
+  }, [autoProbe, probeMutation])
 
   if (error) {
     return (

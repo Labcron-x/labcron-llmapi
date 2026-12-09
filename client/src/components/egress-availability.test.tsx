@@ -44,11 +44,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function mount() {
+async function mount(props?: { autoProbe?: boolean }) {
   await act(async () => root.render(
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale="en">
-        <EgressAvailability />
+        <EgressAvailability {...props} />
       </I18nProvider>
     </QueryClientProvider>,
   ))
@@ -116,4 +116,18 @@ it('verifies all verdict types are displayed', async () => {
   expect(container.querySelector('li')?.textContent).toContain('openai / gpt-4')
   expect(container.querySelector('li:nth-child(2)')?.textContent).toContain('anthropic / claude-3')
   expect(container.querySelector('li:nth-child(3)')?.textContent).toContain('google / gemini-pro')
+})
+
+it('probes on mount when autoProbe prop is true', async () => {
+  mocked.mockResolvedValue(egressData)
+  await mount({ autoProbe: true })
+
+  expect(mocked).toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
+})
+
+it('does not probe on mount when autoProbe prop is not passed', async () => {
+  mocked.mockResolvedValue(egressData)
+  await mount()
+
+  expect(mocked).not.toHaveBeenCalledWith('/api/health/egress/probe', { method: 'POST' })
 })

@@ -20,6 +20,7 @@
     "power": "Potencia",
     "cpu": "CPU",
     "ram": "RAM",
+    "aiHealth": "Salud IA sin API",
     "context": "Contexto",
     "history": {
       "speed": "Historial de velocidad",
