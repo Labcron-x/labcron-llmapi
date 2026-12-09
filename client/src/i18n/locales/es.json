@@ -325,7 +325,7 @@
   },
   "nav": {
     "modelConfig": "Perfiles de modelos",
-    "models": "Modelos Nube",
+    "models": "Modelos en Nube",
     "playground": "Pruebas",
     "keys": "API Keys",
     "localModels": "Modelos Locales",
