@@ -21,6 +21,9 @@ const fakes = vi.hoisted(() => ({
   discos: new Map<string, number>(),           // raíz de unidad -> bytes libres
   carpetas: new Map<string, number>(),         // carpeta -> bytes guardados (un solo archivo simulado)
   listados: new Map<string, { name: string; size: number }[]>(),  // carpeta -> archivos con su tamaño
+  // PC simulada: sin GPU por defecto (solo Compact es recomendado). Las pruebas que guardan Balanced ponen una
+  // GPU de 24 GB, porque un paquete guardado que no cabe se cambia por el recomendado.
+  gpus: [] as { nombre: string; tipo: 'nvidia'; vramMb: number }[],
 }));
 const LOCALAPPDATA = 'C:\\fake\\localappdata';
 const CARPETA_C = path.join(LOCALAPPDATA, 'Strata', 'Strata-data');
@@ -65,7 +68,7 @@ vi.mock('node:os', async importar => {
 vi.mock('../../services/motor-local.js', () => ({
   alcanceMotorLocalEncendido: fakes.localEncendido,
   apagarMotorLocal: fakes.apagarLocal,
-  detectarHardware: async () => ({ ramTotalMb: 32768, ramLibreMb: 24576, cpuNucleos: 8, gpus: [] }),
+  detectarHardware: async () => ({ ramTotalMb: 32768, ramLibreMb: 24576, cpuNucleos: 8, gpus: fakes.gpus }),
   puntajesModeloLocal: () => ({ sizeLabel: 'Medium', intelligenceRank: 89, speedRank: 15 }),
 }));
 
@@ -97,7 +100,7 @@ describe('motor Strata', () => {
 
   beforeEach(() => {
     home = path.join(os.tmpdir(), `strata-test-${randomUUID()}`);
-    fakes.files.clear(); fakes.carpetas.clear(); fakes.listados.clear(); reiniciarCachesStrata();
+    fakes.files.clear(); fakes.carpetas.clear(); fakes.listados.clear(); fakes.gpus = []; reiniciarCachesStrata();
     fakes.discos = new Map([['C:\\', 100e9]]);
     fakes.homedir.mockReturnValue(home);
     fakes.platform.mockReturnValue('win32'); fakes.arch.mockReturnValue('x64');
@@ -149,6 +152,7 @@ describe('motor Strata', () => {
 
   it('usa Python embebido, pasa la clave solo por env, espera health y registra el paquete elegido', async () => {
     installTree(home);
+    fakes.gpus = [{ nombre: 'GPU de prueba', tipo: 'nvidia', vramMb: 24576 }];
     setSetting('strata_paquete', 'balanced');
     let finishHealth!: () => void;
     fetchMock.mockImplementation(async input => String(input).endsWith('/health')
@@ -343,6 +347,7 @@ describe('motor Strata', () => {
   });
 
   it('detecta la marca de descarga del paquete en la carpeta elegida con Strata apagado', async () => {
+    fakes.gpus = [{ nombre: 'GPU de prueba', tipo: 'nvidia', vramMb: 24576 }];
     const carpeta = await fsReal.mkdtemp(path.join(os.tmpdir(), 'strata-descarga-'));
     try {
       const modelos = path.join(carpeta, 'models', 'qwen4-35b-a3b');
