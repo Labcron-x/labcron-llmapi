@@ -85,29 +85,31 @@ export interface ClassifyEgressInput {
 
 export function classifyEgress(input: ClassifyEgressInput): Exclude<EgressVerdict, 'unknown'> | null {
   if (input.ok) return 'available';
-
-  const msg = input.message.toLowerCase();
+  const msg = input.message;
   const status = input.httpStatus;
-
+  // Fallo de red/transporte: no dice nada del proveedor desde esta salida → sin veredicto.
+  if (/fetch failed|network|econnrefused|enotfound|etimedout|eai_again|certificate|tls|timeout/i.test(msg)) return null;
   if (status === 429 || /rate\s*limit|quota|too\s*many\s*requests/i.test(msg)) return 'throttled';
-  if (status === 403 || status === 451) {
-    if (/country|region|location|not available in your region|unsupported_country/i.test(msg)) return 'region_blocked';
-    if (/freetiererror|free tier can only be used|client not allowed/i.test(msg)) return 'lane_locked';
-  }
-  if (status === 404 || /model not found|does not exist|decommissioned|deprecated/i.test(msg)) return 'unavailable';
-  if (status !== null && status >= 500) return 'unavailable';
-  if (status !== null && status >= 400) return 'unavailable';
-
-  if (status === null || /fetch failed|network|econnrefused|enotfound|etimedout|eai_again|certificate|tls|timeout/i.test(msg)) return null;
-
+  if (/unsupported_country|not available in your (country|region)|(country|region|location) (is )?not supported|user location is not supported/i.test(msg)) return 'region_blocked';
+  if (status === 451 || (status === 403 && /\b(region|country|location)\b/i.test(msg))) return 'region_blocked';
+  if (/freetiererror|free tier can only be used|client not allowed/i.test(msg)) return 'lane_locked';
+  if (status === 404 || /model not found|model\b.*\bdoes not exist|decommissioned|deprecated/i.test(msg)) return 'unavailable';
+  // 5xx: el proveedor está mal ahora; se baja en el ranking, no se saca por 6 h por un solo error.
+  if (status !== null && status >= 500) return 'throttled';
+  // 400/401/403 genéricos: clave mala o parámetro de la prueba; eso ya lo cubren la salud de claves y la prueba
+  // de modelos. No es un veredicto de disponibilidad desde esta salida.
   return null;
 }
 
 let egressCountry: string | null = null;
 let egressCountryCheckedAt: number | null = null;
+let egressCountryLastAttemptAt = 0;
+const EGRESS_COUNTRY_RETRY_MS = 10 * 60 * 1000;
 const EGRESS_COUNTRY_TTL_MS = 6 * 60 * 60 * 1000;
 
+/** Se lee solo `loc=` (código de país); `ip=` y el resto de la respuesta se descartan y nunca se guardan. */
 export async function detectEgressCountry(fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  egressCountryLastAttemptAt = Date.now();
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
@@ -135,11 +137,15 @@ export function getEgressCountry(): { country: string | null; checkedAtMs: numbe
   return { country: egressCountry, checkedAtMs: egressCountryCheckedAt };
 }
 
-export function resetEgressCountry(): void {
-  egressCountry = null;
-  egressCountryCheckedAt = null;
+/** true si hay que (re)detectar: sin dato o vencido, y sin otro intento en los últimos 10 min. */
+export function egressCountryNeedsRefresh(now = Date.now()): boolean {
+  const { checkedAtMs } = getEgressCountry();
+  if (checkedAtMs !== null && now - checkedAtMs <= EGRESS_COUNTRY_TTL_MS) return false;
+  return now - egressCountryLastAttemptAt >= EGRESS_COUNTRY_RETRY_MS;
 }
 
-export function getEgressVerdicts(): EgressVerdictEntry[] {
-  return listEgressVerdicts() as EgressVerdictEntry[];
+export function resetEgressCountry(): void {
+  egressCountryLastAttemptAt = 0;
+  egressCountry = null;
+  egressCountryCheckedAt = null;
 }

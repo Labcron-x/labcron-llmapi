@@ -206,16 +206,16 @@ export async function probeModel(candidate: ProbeCandidate, deps: ModelProbeRequ
       keyId: candidate.keyId,
       verdict: 'available',
       httpStatus: null,
-      detail: 'Probe successful',
+      detail: '',
       probedAtMs: Date.now(),
-    } as any);
+    });
     return { status: 'working', latencyMs };
   } catch (err: any) {
     const message = sanitizeProviderErrorMessage(err?.message ?? err);
     const httpStatus = extractHttpStatus(message, err);
     const transport = /(?:fetch failed|network|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|certificate|TLS|timeout)/i.test(message);
     if (transport || err?.name === 'AbortError') {
-      return { status: 'error', error: message, httpStatus };
+      return { status: 'error', error: message, httpStatus: httpStatus ?? undefined };
     }
     const verdict = classifyEgress({ ok: false, httpStatus, message });
     if (verdict) {
@@ -227,9 +227,9 @@ export async function probeModel(candidate: ProbeCandidate, deps: ModelProbeRequ
         httpStatus,
         detail: message.slice(0, 200),
         probedAtMs: Date.now(),
-      } as any);
+      });
     }
-    return { status: 'unavailable', error: message, httpStatus };
+    return { status: 'unavailable', error: message, httpStatus: httpStatus ?? undefined };
   }
 }
 

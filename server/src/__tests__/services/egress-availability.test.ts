@@ -74,23 +74,23 @@ describe('classifyEgress', () => {
     it('returns unavailable for deprecated message', () => {
       expect(classifyEgress({ ok: false, httpStatus: null, message: 'This model is deprecated' })).toBe('unavailable');
     });
-    it('returns unavailable for 5xx errors', () => {
-      expect(classifyEgress({ ok: false, httpStatus: 500, message: 'Internal server error' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 502, message: 'Bad gateway' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 503, message: 'Service unavailable' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 550, message: 'Custom error' })).toBe('unavailable');
+    it('5xx baja en el ranking (throttled), no saca', () => {
+      expect(classifyEgress({ ok: false, httpStatus: 500, message: 'Internal server error' })).toBe('throttled');
+      expect(classifyEgress({ ok: false, httpStatus: 502, message: 'Bad gateway' })).toBe('throttled');
+      expect(classifyEgress({ ok: false, httpStatus: 503, message: 'Service unavailable' })).toBe('throttled');
+      expect(classifyEgress({ ok: false, httpStatus: 550, message: 'Custom error' })).toBe('throttled');
     });
-    it('returns unavailable for other 4xx errors', () => {
-      expect(classifyEgress({ ok: false, httpStatus: 400, message: 'Bad request' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 401, message: 'Unauthorized' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 402, message: 'Payment required' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 405, message: 'Method not allowed' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 408, message: 'Request timeout' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 413, message: 'Payload too large' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 414, message: 'URI too long' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 415, message: 'Unsupported media type' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 501, message: 'Not implemented' })).toBe('unavailable');
-      expect(classifyEgress({ ok: false, httpStatus: 504, message: 'Gateway timeout' })).toBe('unavailable');
+    it('otros 4xx no dan veredicto', () => {
+      expect(classifyEgress({ ok: false, httpStatus: 400, message: 'Bad request' })).toBeNull();
+      expect(classifyEgress({ ok: false, httpStatus: 401, message: 'Unauthorized' })).toBeNull();
+      expect(classifyEgress({ ok: false, httpStatus: 402, message: 'Payment required' })).toBeNull();
+      expect(classifyEgress({ ok: false, httpStatus: 405, message: 'Method not allowed' })).toBeNull();
+      expect(classifyEgress({ ok: false, httpStatus: 408, message: 'Request timeout' })).toBeNull();
+      expect(classifyEgress({ ok: false, httpStatus: 413, message: 'Payload too large' })).toBeNull();
+      expect(classifyEgress({ ok: false, httpStatus: 414, message: 'URI too long' })).toBeNull();
+      expect(classifyEgress({ ok: false, httpStatus: 415, message: 'Unsupported media type' })).toBeNull();
+      expect(classifyEgress({ ok: false, httpStatus: 501, message: 'Not implemented' })).toBe('throttled');
+      expect(classifyEgress({ ok: false, httpStatus: 504, message: 'Gateway timeout' })).toBeNull();
     });
   });
 

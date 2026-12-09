@@ -41,6 +41,7 @@ describe('GET /api/health/egress', () => {
   });
 
   it('returns country, checkedAtMs and verdicts', async () => {
+    vi.spyOn(egressModule, 'detectEgressCountry').mockResolvedValue(null);
     vi.spyOn(egressModule, 'getEgressCountry').mockReturnValue({ country: null, checkedAtMs: null });
 
     const res = await get('/egress');
