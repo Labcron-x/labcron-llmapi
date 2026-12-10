@@ -27,7 +27,7 @@ const strata: EstadoStrata = {
   descarga: null,
 }
 
-type Estado = { servidor: { estado: string; error: string | null }; ajustes: { enRouter?: boolean }; motor: { instalado: boolean } }
+type Estado = { servidor: { estado: string; error: string | null }; ajustes: { enRouter?: boolean; modelo?: string | null }; motor: { instalado: boolean } }
 const almacenamiento = {
   carpeta: 'C:\\m', porDefecto: 'C:\\m', automatica: true, libresGb: 40,
   opciones: [{ carpeta: 'C:\\m', libresGb: 40 }, { carpeta: 'D:\\Labcron-modelos', libresGb: 200 }],
@@ -138,6 +138,7 @@ it('llama.cpp lists installed and not installed models and turns the engine on',
   expect(opciones()[0].getAttribute('aria-selected')).toBe('true')
   await click(opciones()[1])
   expect(opciones()).toHaveLength(0)
+  expect(mocked).toHaveBeenCalledWith('/api/local/ajustes', { method: 'PUT', body: JSON.stringify({ modelo: 'mio/propio-GGUF:Q4_K_M' }) })
   await click(button('Turn on')!)
   expect(mocked).toHaveBeenCalledWith('/api/local/servidor/encender', { method: 'POST' })
 })
@@ -160,4 +161,23 @@ it('llama.cpp without the engine offers to set it up, and the switch saves enRou
   expect(mocked).toHaveBeenCalledWith('/api/local/ajustes', { method: 'PUT', body: JSON.stringify({ enRouter: false }) })
   await click(button('Set up llama.cpp')!)
   expect(ruta()).toBe('/locales')
+})
+
+it('llama.cpp prefers server ajustes.modelo over localStorage and migrates localStorage once when missing', async () => {
+  localStorage.setItem('labcron.llamacpp.modelo', 'unsloth/Qwen3.5-9B-GGUF:Q4_K_M')
+  await mount(estado({ ajustes: { enRouter: true, modelo: 'ggml-org/gemma-4-12B-it-GGUF:Q4_0' } }))
+  await click(tab('llama.cpp'))
+  expect(container.textContent).toContain('llama.cpp local engine · Gemma 4 12B')
+  expect(mocked).not.toHaveBeenCalledWith('/api/local/ajustes', expect.anything())
+
+  act(() => root.unmount())
+  root = createRoot(container)
+  client.clear()
+  mocked.mockReset()
+  localStorage.setItem('labcron.llamacpp.modelo', 'mio/propio-GGUF:Q4_K_M')
+  await mount(estado({ ajustes: { enRouter: true, modelo: null } }))
+  await click(tab('llama.cpp'))
+  expect(container.textContent).toContain('llama.cpp local engine · mio/propio-GGUF:Q4_K_M')
+  const puts = mocked.mock.calls.filter(([url, opts]) => url === '/api/local/ajustes' && opts?.method === 'PUT')
+  expect(puts).toEqual([['/api/local/ajustes', { method: 'PUT', body: JSON.stringify({ modelo: 'mio/propio-GGUF:Q4_K_M' }) }]])
 })
