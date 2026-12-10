@@ -152,7 +152,7 @@
       "storageNeeds": "Needs {necesarios} GB; {libres} GB free on {carpeta}.",
       "storageFull": "Not enough space on {carpeta}. Pick another drive or free up {falta} GB.",
       "storageLocked": "Stop Strata to change the folder",
-      "downloading": "Downloading {descargados} of {total} GB",
+      "downloading": "Downloading {descargados} of {total} GB · {porcentaje}%",
       "cancel": "Cancel",
       "reasoningTitle": "Default reasoning",
       "reasoningOff": "Off",

@@ -152,7 +152,7 @@
       "storageNeeds": "Necesita {necesarios} GB; hay {libres} GB libres en {carpeta}.",
       "storageFull": "No hay espacio suficiente en {carpeta}. Elige otro disco o libera {falta} GB.",
       "storageLocked": "Apaga Strata para cambiar de carpeta",
-      "downloading": "Descargando {descargados} de {total} GB",
+      "downloading": "Descargando {descargados} de {total} GB · {porcentaje}%",
       "cancel": "Cancelar",
       "reasoningTitle": "Razonamiento por defecto",
       "reasoningOff": "Apagado",

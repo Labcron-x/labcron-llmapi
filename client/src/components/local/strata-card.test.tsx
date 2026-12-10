@@ -328,8 +328,8 @@ it('shows download progress with a cancel button while starting', async () => {
     tarea: { tipo: 'encender', registro: [] },
     descarga: { descargadosGb: 3.1, totalGb: 23.4 },
   }))
-  expect(container.textContent).toContain('Downloading 3.1 of 23.4 GB')
-  const bar = container.querySelector<HTMLProgressElement>('progress[aria-label="Downloading 3.1 of 23.4 GB"]')!
+  expect(container.textContent).toContain('Downloading 3.1 of 23.4 GB · 13%')
+  const bar = container.querySelector<HTMLProgressElement>('progress[aria-label="Downloading 3.1 of 23.4 GB · 13%"]')!
   expect(bar.value).toBe(3.1)
   expect(bar.max).toBe(23.4)
   expect(container.querySelector<HTMLSelectElement>('select[aria-label="Where the model is saved"]')!.disabled).toBe(true)

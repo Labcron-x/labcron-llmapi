@@ -490,9 +490,13 @@ describe('motor Strata', () => {
     vi.useFakeTimers();
     try {
       let lista = false;
+      const CARPETA_MODELO = path.win32.join(CARPETA_C, 'models', 'qwen4-35b-a3b');
       fetchMock.mockImplementation(async input => {
         if (!String(input).endsWith('/health')) return Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] });
-        fakes.carpetas.set(CARPETA_C, Math.min((fakes.carpetas.get(CARPETA_C) ?? 0) + 20e6, 23.4e9));
+        // La carpeta del modelo crece; el resto de la carpeta de Strata (otros modelos, 30 GB) no cuenta en el avance.
+        const modelo = Math.min((fakes.carpetas.get(CARPETA_MODELO) ?? 0) + 20e6, 23.4e9);
+        fakes.carpetas.set(CARPETA_MODELO, modelo);
+        fakes.carpetas.set(CARPETA_C, 30e9 + modelo);
         return new Response(null, { status: lista ? 200 : 503 });
       });
       await encenderStrata();
@@ -501,6 +505,7 @@ describe('motor Strata', () => {
       expect(estado.servidor.estado).toBe('arrancando');
       expect(estado.descarga?.totalGb).toBe(23.4);
       expect(estado.descarga!.descargadosGb).toBeGreaterThan(15);
+      expect(estado.descarga!.descargadosGb).toBeLessThan(23.4);
       lista = true;
       await vi.advanceTimersByTimeAsync(10_000);
       expect((await getEstadoStrata()).servidor.estado).toBe('encendido');

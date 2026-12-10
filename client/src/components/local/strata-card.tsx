@@ -315,7 +315,10 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
       const descarga = data!.descarga
       const downloading = descarga !== null && descarga.descargadosGb < descarga.totalGb
       const text = downloading
-        ? t('localModels.strata.downloading', { descargados: gb(descarga.descargadosGb), total: gb(descarga.totalGb) })
+        ? t('localModels.strata.downloading', {
+          descargados: gb(descarga.descargadosGb), total: gb(descarga.totalGb),
+          porcentaje: Math.floor((descarga.descargadosGb / descarga.totalGb) * 100),
+        })
         : t(data!.modelo.descargado ? 'localModels.strata.loading' : 'localModels.strata.preparing')
       return (
         <div className="flex flex-col gap-2">

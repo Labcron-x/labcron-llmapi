@@ -297,6 +297,7 @@ let currentFamily: string | null = null;
 let child: ChildProcess | undefined;
 let startedByLabcron = false;
 let closing = false;
+// carpeta: la del modelo que se descarga (<datos>/models/<familia>), no toda la carpeta de Strata (tiene otros modelos).
 let enCurso: { carpeta: string; totalGb: number } | null = null;
 const key = () => { const saved = getSetting(KEY); if (saved) { const sealed = JSON.parse(saved) as { encrypted: string; iv: string; authTag: string }; return decrypt(sealed.encrypted, sealed.iv, sealed.authTag); } const value = randomBytes(32).toString('hex'); setSetting(KEY, JSON.stringify(encrypt(value))); return value; };
 const safeError = (value: unknown) => {
@@ -481,7 +482,7 @@ export async function encenderStrata(): Promise<void> {
   // Fijar la carpeta desde la primera descarga: si después cambia el espacio libre, no se vuelve a bajar en otro disco.
   if (estado.almacenamiento.automatica) setSetting(CARPETA, carpeta);
   task = { tipo: 'encender', registro: [] }; state = 'arrancando'; error = null; startedByLabcron = true;
-  enCurso = { carpeta, totalGb: descargaGbDe(info) };
+  enCurso = { carpeta: path.win32.join(carpeta, 'models', familia), totalGb: descargaGbDe(info) };
   void (async () => { try {
     if (alcanceMotorLocalEncendido()) await apagarMotorLocal();
     if (closing) return;
