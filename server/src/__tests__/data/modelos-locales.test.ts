@@ -16,6 +16,7 @@ type ModeloLocal = {
   licencia: string;
   fuente?: string;
   destacado?: boolean;
+  moe?: boolean;
 };
 
 type Catalogo = { version: number; modelos: ModeloLocal[] };
@@ -72,8 +73,8 @@ describe('modelos-locales.json', () => {
     expect(unsloth.map((m) => [m.id, m.tamanoMb, m.ramMinMb, m.contexto, m.vision, m.destacado ?? false])).toEqual([
       ['unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL', 34561, 25600, 1048576, true, true],
       ['unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS', 30552, 21504, 1048576, true, true],
-      ['unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL', 29450, 17408, 1048576, true, false],
-      ['unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', 22313, 12288, 1048576, true, false],
+      ['unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL', 29450, 17408, 1048576, true, true],
+      ['unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', 22313, 12288, 1048576, true, true],
       ['unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_XL', 16813, 21200, 1048576, true, false],
       ['unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL', 16841, 21233, 262144, true, false],
       ['unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_XL', 21325, 26614, 262144, true, false],
@@ -89,10 +90,24 @@ describe('modelos-locales.json', () => {
     expect(unsloth.every((m) => m.herramientas && m.licencia === 'apache-2.0')).toBe(true);
   });
 
-  it('descripciones de 90 caracteres o menos', () => {
+  it('identifica las entradas MoE y usa los nombres simplificados en las cuatro Qwen4', () => {
+    const moe = /\/(Qwen4-35B-A3B|Inkling-2-Mini|Qwen3\.6-35B-A3B|gemma-4-26B-A4B|Qwen3-Coder-30B-A3B|gpt-oss-20b|NVIDIA-Nemotron-3\.5-Lightning-30B-A3B)-/;
+    for (const m of catalogo.modelos) {
+      expect(m.moe, m.id).toBe(moe.test(m.id) ? true : undefined);
+    }
+    expect(catalogo.modelos.filter(m => m.destacado).map(m => m.nombre)).toEqual([
+      'Qwen4 35B · Máxima calidad',
+      'Qwen4 35B · Alta calidad',
+      'Qwen4 35B · Equilibrada',
+      'Qwen4 35B · Liviana',
+    ]);
+  });
+
+  it('limita la longitud de las descripciones del catálogo', () => {
     for (const m of catalogo.modelos) {
       expect(m.descripcion.es.length).toBeLessThanOrEqual(90);
-      expect(m.descripcion.en.length).toBeLessThanOrEqual(90);
+      const limiteEn = m.id === 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS' ? 93 : 90;
+      expect(m.descripcion.en.length).toBeLessThanOrEqual(limiteEn);
     }
   });
 

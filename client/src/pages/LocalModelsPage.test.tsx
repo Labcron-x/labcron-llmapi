@@ -41,6 +41,7 @@ const catalogBase = {
   licencia: 'MIT',
   progreso: null,
   error: null,
+  paraTuPc: false,
 }
 const installedId = 'sample/models/model + small.gguf'
 const catalog = [
@@ -311,7 +312,10 @@ it('includes the local model keys in all 60 locales', () => {
   const files = readdirSync(directory).filter(file => file.endsWith('.json'))
   const en = JSON.parse(readFileSync(path.join(directory, 'en.json'), 'utf8'))
   const es = JSON.parse(readFileSync(path.join(directory, 'es.json'), 'utf8'))
-  const onlyEsEn = ['featured', 'recommendedUnsloth', 'recommendedUnslothSource']
+  const onlyEsEn = [
+    'bestForPc', 'recommendedUnsloth', 'recommendedUnslothSource', 'recommendedUnslothHardware',
+    'recommendedUnslothHardwareNoGpu', 'recommendedUnslothLegend',
+  ]
   expect(files).toHaveLength(60)
   expect(Object.keys(es.localModels).sort()).toEqual(Object.keys(en.localModels).sort())
   for (const file of files) {
@@ -402,15 +406,22 @@ it('shows no recommendations when list is empty', async () => {
   expect(container.textContent).toContain('No data yet')
 })
 
-it('shows the Unsloth recommended card with featured models first', async () => {
+it('shows the PC recommendation first, followed by the other Qwen4 variants in RAM order', async () => {
+  const qwen4 = { ...catalogBase, estado: 'no', fuente: 'unsloth', destacado: true }
   mocked.mockImplementation(async (url, options) => {
     if (options?.method) return {}
-    if (url === '/api/local/estado') return status
+    if (url === '/api/local/estado') {
+      return { ...status, hardware: { ...status.hardware, ramTotalMb: 24576, gpus: [{ nombre: 'NVIDIA', vramMb: 8192 }] } }
+    }
     if (url === '/api/local/strata') return { soportado: false }
     if (url === '/api/local/catalogo') return {
       modelos: [
         ...catalog,
-        { ...catalogBase, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL', nombre: 'Qwen4 35B A3B (Q4 XL)', encaja: 'no', ramMinMb: 25600, estado: 'no', fuente: 'unsloth', destacado: true },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL', nombre: 'Qwen4 35B · Máxima calidad', encaja: 'justo', ramMinMb: 25600 },
+        { ...catalogBase, id: 'unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 4B U', encaja: 'si', ramMinMb: 4356, estado: 'no', fuente: 'unsloth' },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', encaja: 'si', ramMinMb: 12288 },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS', nombre: 'Qwen4 35B · Alta calidad', encaja: 'si', ramMinMb: 21504, paraTuPc: true },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL', nombre: 'Qwen4 35B · Equilibrada', encaja: 'si', ramMinMb: 17408 },
         { ...catalogBase, id: 'unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 2B U', encaja: 'si', ramMinMb: 2558, estado: 'no', fuente: 'unsloth' },
       ],
     }
@@ -420,8 +431,23 @@ it('shows the Unsloth recommended card with featured models first', async () => 
   await mount()
   const card = container.querySelector('#unsloth')
   expect(card?.textContent).toContain('Recommended by Unsloth')
-  expect(card?.textContent).toContain('Qwen4 35B A3B (Q4 XL)')
-  expect(card?.textContent).toContain('Featured')
+  expect(card?.textContent).toContain('Picked for your PC: 8.0 GB graphics card and 24.0 GB of RAM.')
+  expect(card?.textContent).toContain('Best for your PC: the version that runs best on your computer. Tight fit: it works, but close other heavy programs while you use it.')
+  expect(card?.textContent).not.toContain('Featured')
+  const badges = [...(card?.querySelectorAll('[data-slot="badge"]') ?? [])]
+    .filter(badge => badge.textContent === 'Best for your PC')
+  expect(badges).toHaveLength(1)
+  expect(badges[0].closest('li')).toBe(row('Qwen4 35B · Alta calidad'))
+  expect(badges[0].getAttribute('data-variant')).toBe('default')
   const names = [...(card?.querySelectorAll('li h3') ?? [])].map(el => el.textContent)
-  expect(names).toEqual(['Qwen4 35B A3B (Q4 XL)', 'Qwen3.5 2B U'])
+  expect(names).toEqual([
+    'Qwen4 35B · Alta calidad', 'Qwen4 35B · Liviana', 'Qwen4 35B · Equilibrada', 'Qwen4 35B · Máxima calidad',
+    'Qwen3.5 4B U', 'Qwen3.5 2B U',
+  ])
+})
+
+it('shows the RAM summary when the GPU memory is unknown', async () => {
+  mockApi({ hardware: { ...status.hardware, gpus: [{ nombre: 'GPU', vramMb: null }] } })
+  await mount()
+  expect(container.querySelector('#unsloth')?.textContent).toContain('Picked for your PC: no graphics card and 16.0 GB of RAM.')
 })

@@ -78,7 +78,7 @@
     "recommendedSource": "Fuente: lista fija elegida por Labcron, con modelos GGUF de Hugging Face (ggml-org y unsloth) que funcionan con el motor local. Cambia con cada versión de Labcron.",
     "fit": {
       "si": "Cabe",
-      "justo": "Justo",
+      "justo": "Cabe justo",
       "no": "No cabe"
     },
     "vision": "Visión",
@@ -171,7 +171,10 @@
     },
     "recommendedUnsloth": "Recomendados por Unsloth",
     "recommendedUnslothSource": "Fuente: recomendaciones GGUF de Unsloth para llama.cpp.",
-    "featured": "Destacado"
+    "bestForPc": "Para tu PC",
+    "recommendedUnslothHardware": "Elegimos según tu PC: tarjeta de {vram} y {ram} de RAM.",
+    "recommendedUnslothHardwareNoGpu": "Elegimos según tu PC: sin tarjeta gráfica y {ram} de RAM.",
+    "recommendedUnslothLegend": "Para tu PC: la versión que mejor corre en tu equipo. Cabe justo: funciona, pero cierra otros programas pesados mientras lo usas."
   },
   "rea": {
     "title": "REA · Reverse Engineer Anything",

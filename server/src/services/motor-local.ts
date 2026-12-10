@@ -73,7 +73,7 @@ type Tarea = {
 };
 type Ajustes = { autoArranque: boolean; contexto: number; enRouter: boolean; modelo: string | null };
 type Asset = { name: string; browser_download_url: string; digest: string; size: number };
-type EntradaCatalogo = { id: string; ramMinMb: number };
+type EntradaCatalogo = { id: string; ramMinMb: number; moe?: boolean };
 
 const raiz = () => path.join(os.homedir(), '.labcron', 'motor-local');
 export const plataforma = () => `${os.platform()}-${os.arch()}`;
@@ -1191,15 +1191,15 @@ export function calcularEncaje(ramMinMb: number, memoriaUtilizableMb: number): F
   return ramMinMb <= memoriaUtilizableMb * 0.8 ? 'si' : ramMinMb <= memoriaUtilizableMb ? 'justo' : 'no';
 }
 
-export function memoriaUtilizableLocal(hardware: Pick<Hardware, 'ramTotalMb' | 'gpus'>): number {
+export function memoriaUtilizableLocal(hardware: Pick<Hardware, 'ramTotalMb' | 'gpus'>, moe = false): number {
   const sistema = plataforma();
   const backend = motorInstalado()?.backend ?? backendSugerido(sistema, hardware.gpus);
   const vram = Math.max(0, ...hardware.gpus.filter(gpu => !backend.startsWith('cuda') || gpu.tipo === 'nvidia')
     .map(gpu => gpu.vramMb ?? 0));
-  let util = hardware.ramTotalMb * 0.6;
-  if (sistema === 'darwin-arm64') util = hardware.ramTotalMb * 0.75;
-  else if (vram > 0 && (backend.startsWith('cuda') || backend === 'vulkan')) util = vram + hardware.ramTotalMb * 0.25;
-  return util;
+  const vramContada = sistema !== 'darwin-arm64' && vram > 0 && (backend.startsWith('cuda') || backend === 'vulkan') ? vram : 0;
+  if (moe) return vramContada + Math.max(0, hardware.ramTotalMb - 4096);
+  if (sistema === 'darwin-arm64') return hardware.ramTotalMb * 0.75;
+  return vramContada > 0 ? vramContada + hardware.ramTotalMb * 0.25 : hardware.ramTotalMb * 0.6;
 }
 
 export async function getCatalogoLocal(archivos = [
@@ -1219,17 +1219,34 @@ export async function getCatalogoLocal(archivos = [
   if (!entradas.length) return [];
   const [hardware, modelos] = await Promise.all([detectarHardware(), getModelosLocales()]);
   const util = memoriaUtilizableLocal(hardware);
+  const utilMoe = memoriaUtilizableLocal(hardware, true);
   const locales = new Map(modelos.map(modelo => [modelo.id.toLowerCase(), modelo]));
-  return entradas.map(entrada => {
+  const catalogo = entradas.map(entrada => {
     const modelo = locales.get(entrada.id.toLowerCase());
     return {
       ...entrada,
-      encaja: calcularEncaje(entrada.ramMinMb, util),
+      encaja: calcularEncaje(entrada.ramMinMb, entrada.moe === true ? utilMoe : util),
+      paraTuPc: false,
       estado: modelo?.estado ?? 'no',
       progreso: modelo?.progreso ?? null,
       error: modelo?.error ?? null,
     };
   });
+  const porRepo = new Map<string, typeof catalogo>();
+  for (const entrada of catalogo) {
+    const repo = entrada.id.split(':', 1)[0].toLowerCase();
+    const grupo = porRepo.get(repo);
+    if (grupo) grupo.push(entrada);
+    else porRepo.set(repo, [entrada]);
+  }
+  for (const grupo of porRepo.values()) {
+    if (grupo.length < 2) continue;
+    grupo.sort((a, b) => b.ramMinMb - a.ramMinMb);
+    const elegida = grupo.find(entrada => entrada.encaja === 'si')
+      ?? grupo.reverse().find(entrada => entrada.encaja === 'justo');
+    if (elegida) elegida.paraTuPc = true;
+  }
+  return catalogo;
 }
 
 async function consultarHuggingFace<T>(ruta: string): Promise<T> {
