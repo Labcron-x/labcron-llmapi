@@ -1,7 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
   <head>
     <meta charset="UTF-8" />
+    <!-- El panel ya viene en 60 idiomas: que el navegador no ofrezca traducirlo. -->
+    <meta name="google" content="notranslate" />
+    <script>
+      try {
+        // Idioma guardado por I18nProvider (freellmapi.locale) desde la carga, antes de que React lo ponga.
+        const locale = localStorage.getItem('freellmapi.locale')
+        if (locale) document.documentElement.lang = locale
+      } catch { /* sin almacenamiento */ }
+    </script>
     <link rel="icon" type="image/png" href="/labcron-logo.png" />
     <link rel="apple-touch-icon" href="/labcron-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
