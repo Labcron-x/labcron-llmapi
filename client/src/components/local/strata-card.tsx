@@ -67,7 +67,10 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
 
   const desinstalar = useMutation({
     ...mutationOptions,
-    mutationFn: (familia: string) => apiFetch(`/api/local/strata/modelos/${encodeURIComponent(familia)}`, { method: 'DELETE' }),
+    mutationFn: ({ modelo, tamano }: { modelo: string; tamano: string | null }) => apiFetch(
+      `/api/local/strata/modelos/${encodeURIComponent(modelo)}${tamano ? `?tamano=${encodeURIComponent(tamano)}` : ''}`,
+      { method: 'DELETE' },
+    ),
   })
 
   const data = strata.data
@@ -234,10 +237,15 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
       <div className="space-y-2">
         <p className="text-sm font-medium">{t('localModels.strata.installedTitle')}</p>
         <ul className="divide-y rounded-lg border">
-          {instalados.map(modelo => (
-            <li key={modelo.modelo} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+          {instalados.map(modelo => {
+            // «Qwen4-35B-A3B-Compact» → «Compact»: el tamaño sin el nombre del modelo delante.
+            const tamano = modelo.tamano?.toLowerCase().startsWith(`${modelo.nombre.toLowerCase()}-`)
+              ? modelo.tamano.slice(modelo.nombre.length + 1) : modelo.tamano
+            const etiqueta = tamano ? `${modelo.nombre} ${tamano}` : modelo.nombre
+            return (
+            <li key={`${modelo.modelo}:${modelo.tamano ?? ''}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
               <span className="flex items-center gap-2">
-                <span className="font-medium">{modelo.nombre}</span>
+                <span className="font-medium">{etiqueta}</span>
                 <span className="text-muted-foreground">{gb(modelo.gb)} GB</span>
               </span>
               <Button
@@ -245,13 +253,16 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
                 variant="outline"
                 disabled={!canManage || locked || desinstalar.isPending}
                 onClick={() => {
-                  if (window.confirm(t('localModels.strata.uninstallConfirm', { nombre: modelo.nombre, gb: gb(modelo.gb) }))) desinstalar.mutate(modelo.modelo)
+                  if (window.confirm(t('localModels.strata.uninstallConfirm', { nombre: etiqueta, gb: gb(modelo.gb) }))) {
+                    desinstalar.mutate({ modelo: modelo.modelo, tamano: modelo.tamano })
+                  }
                 }}
               >
                 {t('localModels.strata.uninstall')}
               </Button>
             </li>
-          ))}
+            )
+          })}
         </ul>
         {locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.uninstallLocked')}</p>}
       </div>

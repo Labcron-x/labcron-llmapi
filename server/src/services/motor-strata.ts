@@ -25,8 +25,8 @@ export type EstadoStrata = {
   modelos: ModeloStrata[];
   paquetes: InfoPaquete[];
   listos: { modelo: string; nombre: string; paquete: string; encaja: 'si' | 'justo' | 'no' }[];
-  /** Modelos con archivos en la carpeta de datos (completos o a medias), con lo que ocupan; se pueden desinstalar. */
-  instalados: { modelo: string; nombre: string; gb: number }[];
+  /** Tamaños con archivos en la carpeta de datos (completos o a medias), con lo que ocupan; se desinstalan de a uno. */
+  instalados: { modelo: string; nombre: string; tamano: string | null; gb: number }[];
   ajustes: { enRouter: boolean; puerto: number; modelo: string; paquete: Paquete; razonamiento: RazonamientoStrata };
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete };
   conflictoMotorLocal: boolean;
@@ -280,21 +280,61 @@ function descargados(): string[] {
   catch { return []; }
 }
 // Tamaños ya bajados para encender desde Arranque: las marcas de `descargados()` y los Qwen4 con su .done en la carpeta.
+// Archivos de un tamaño: los .strata/.gguf del modelo (completos o .part), sin los compartidos entre tamaños
+// (visión, PLE, borrador dflash). Su «tamaño» es el nombre sin extensión, p. ej. Qwen4-35B-A3B-Compact.
+const COMPARTIDO = /vision|ple|dflash|mmproj/i;
+function tamanosEn(dir: string): { tamano: string; bytes: number }[] {
+  let nombres: string[];
+  try { nombres = readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name); } catch { return []; }
+  const tamanos = new Map<string, number>();
+  for (const nombre of nombres) {
+    const m = /^(.+)\.(strata|gguf)(\.part)?$/.exec(nombre);
+    if (!m || COMPARTIDO.test(m[1])) continue;
+    let bytes = 0;
+    try { bytes = statSync(path.join(dir, nombre)).size; } catch { /* desapareció */ }
+    tamanos.set(m[1], (tamanos.get(m[1]) ?? 0) + bytes);
+  }
+  return [...tamanos].map(([tamano, bytes]) => ({ tamano, bytes }));
+}
 function modelosInstalados(carpeta: string): EstadoStrata['instalados'] {
   return modelosStrata.flatMap(m => {
-    const bytes = bytesDe(path.win32.join(carpeta, 'models', m.id));
-    return bytes > 0 ? [{ modelo: m.id, nombre: m.nombre, gb: redondear(bytes / 1e9) }] : [];
+    const dir = path.win32.join(carpeta, 'models', m.id);
+    const total = bytesDe(dir);
+    if (total <= 0) return [];
+    const tamanos = tamanosEn(dir);
+    // Un solo tamaño: al quitarlo se va todo (también lo compartido), así que se muestra lo que ocupa la carpeta.
+    if (tamanos.length <= 1) return [{ modelo: m.id, nombre: m.nombre, tamano: tamanos[0]?.tamano ?? null, gb: redondear(total / 1e9) }];
+    return tamanos.map(t => ({ modelo: m.id, nombre: m.nombre, tamano: t.tamano, gb: redondear(t.bytes / 1e9) }));
   });
 }
-// Borra los archivos de un modelo (<datos>/models/<familia>) y su marca de listo. Con Strata apagado.
-export async function desinstalarModeloStrata(familia: string): Promise<EstadoStrata> {
+// Para las marcas de «listo»: «SQ-20» y «Inkling-2-Mini-SQv2-20» comparan igual sin guiones ni «v2».
+const normal = (texto: string) => texto.toLowerCase().replace(/v\d+/g, '').replace(/[^a-z0-9]/g, '');
+// Borra un tamaño de un modelo (sus archivos) o, si es el último o no se indica, toda la carpeta del modelo. Con Strata apagado.
+export async function desinstalarModeloStrata(familia: string, tamano?: string): Promise<EstadoStrata> {
   if (!modelosStrata.some(m => m.id === familia)) throw new Error('Strata no tiene ese modelo.');
   if (task || strataActivo()) throw new Error('Apaga Strata para desinstalar un modelo.');
   const { carpeta } = (await getEstadoStrata()).almacenamiento;
   const dir = path.win32.join(carpeta, 'models', familia);
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  const tamanos = tamanosEn(dir);
+  if (tamano !== undefined && !tamanos.some(t => t.tamano === tamano)) throw new Error('Ese tamaño no está descargado.');
+  const todo = tamano === undefined || tamanos.length <= 1;
+  if (todo) {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } else {
+    let nombres: string[] = [];
+    try { nombres = readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name); } catch { /* carpeta que desapareció */ }
+    const prefijos = [`${tamano}.strata`, `${tamano}.gguf`];
+    for (const nombre of nombres) if (prefijos.some(p => nombre.startsWith(p))) fs.rmSync(path.join(dir, nombre), { force: true, maxRetries: 3 });
+  }
   cacheBytes.delete(dir.toLowerCase());
-  setSetting(DESCARGADOS, JSON.stringify(descargados().filter(llave => !llave.startsWith(`${familia}:`))));
+  const info = modelosStrata.find(m => m.id === familia)!;
+  setSetting(DESCARGADOS, JSON.stringify(descargados().filter(llave => {
+    const [f, p = ''] = llave.split(':');
+    if (f !== familia) return true;
+    if (todo) return false;
+    const paquete = familia === QWEN4 ? paqueteInfo.find(x => x.id === p)?.nombre ?? p : p;
+    return !normal(tamano!).endsWith(normal(paquete)) && !normal(tamano!).endsWith(normal(`${info.nombre}${paquete}`));
+  })));
   return getEstadoStrata();
 }
 function modelosListos(ramGb: number, vramGb: number | null, carpeta: string): EstadoStrata['listos'] {

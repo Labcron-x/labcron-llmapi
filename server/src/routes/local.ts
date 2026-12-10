@@ -83,7 +83,9 @@ localRouter.post('/strata/apagar', async (_req, res) => { await apagarStrata(); 
 localRouter.delete('/strata/modelos/:familia', async (req, res) => {
   const familia = z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/).safeParse(req.params.familia);
   if (!familia.success) return responderError(res, 400, 'Modelo inválido.');
-  try { res.json(await desinstalarModeloStrata(familia.data)); }
+  const tamano = z.string().regex(/^[A-Za-z0-9_.-]{1,120}$/).optional().safeParse(req.query.tamano);
+  if (!tamano.success) return responderError(res, 400, 'Tamaño inválido.');
+  try { res.json(await desinstalarModeloStrata(familia.data, tamano.data)); }
   catch (error) { responderError(res, 409, error instanceof Error ? error.message : String(error)); }
 });
 localRouter.put('/strata/ajustes', async (req, res) => {

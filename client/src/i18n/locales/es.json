@@ -167,7 +167,7 @@
       "smallModelsLink": "Están en Modelos Locales",
       "installedTitle": "Modelos descargados",
       "uninstall": "Desinstalar",
-      "uninstallConfirm": "¿Desinstalar {nombre}? Se borran sus archivos ({gb} GB) y, para usarlo otra vez, se descarga de nuevo.",
+      "uninstallConfirm": "¿Desinstalar {nombre}? Se borran sus archivos ({gb} GB); si es el último tamaño de ese modelo, también lo compartido. Para usarlo otra vez se descarga de nuevo.",
       "uninstallLocked": "Apaga Strata para desinstalar un modelo"
     }
   },

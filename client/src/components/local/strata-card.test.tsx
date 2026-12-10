@@ -191,18 +191,24 @@ it('says it is loading, not preparing, when the files are complete but it never 
 
 it('lists downloaded models and uninstalls one after confirming, only while Strata is off', async () => {
   const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)
-  await mount(strata({ instalados: [{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', gb: 19.4 }] }))
+  await mount(strata({ instalados: [
+    { modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', tamano: 'Qwen4-35B-A3B-Compact', gb: 11.5 },
+    { modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', tamano: 'Inkling-2-Mini-SQv2-20', gb: 19.4 },
+  ] }))
   expect(container.textContent).toContain('Downloaded models')
-  expect(container.textContent).toContain('Inkling-2-Mini19.4 GB')
-  act(() => button('Uninstall').click())
+  expect(container.textContent).toContain('Qwen4-35B-A3B Compact11.5 GB')
+  expect(container.textContent).toContain('Inkling-2-Mini SQv2-2019.4 GB')
+  const botones = [...container.querySelectorAll('button')].filter(b => b.textContent === 'Uninstall')
+  expect(botones).toHaveLength(2)
+  act(() => botones[1].click())
   await flush()
-  expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('Uninstall Inkling-2-Mini?'))
-  expect(mocked).toHaveBeenCalledWith('/api/local/strata/modelos/inkling-2-mini', { method: 'DELETE' })
+  expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('Uninstall Inkling-2-Mini SQv2-20?'))
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/modelos/inkling-2-mini?tamano=Inkling-2-Mini-SQv2-20', { method: 'DELETE' })
   confirmar.mockRestore()
 })
 
 it('locks uninstall while Strata is on and hides it in the compact card', async () => {
-  const instalados = [{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', gb: 19.4 }]
+  const instalados = [{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', tamano: null, gb: 19.4 }]
   await mount(strata({ instalados, servidor: { estado: 'encendido', puerto: 3011, error: null } }))
   expect(button('Uninstall').disabled).toBe(true)
   expect(container.textContent).toContain('Turn Strata off to uninstall a model')

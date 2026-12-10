@@ -362,7 +362,7 @@ describe('motor Strata', () => {
     const inkling = path.win32.join(CARPETA_C, 'models', 'inkling-2-mini');
     fakes.carpetas.set(inkling, 19.4e9);
     setSetting('strata_descargados', JSON.stringify(['inkling-2-mini:SQ-20', 'ornith:Q4_K_M']));
-    expect((await getEstadoStrata()).instalados).toEqual([{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', gb: 19.4 }]);
+    expect((await getEstadoStrata()).instalados).toEqual([{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', tamano: 'modelo', gb: 19.4 }]);
     await expect(desinstalarModeloStrata('../x')).rejects.toThrow('Strata no tiene ese modelo.');
     fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
     await encenderStrata(); await settleTask();
@@ -373,6 +373,36 @@ describe('motor Strata', () => {
     expect(fs.rmSync).toHaveBeenCalledWith(inkling, expect.objectContaining({ recursive: true, force: true }));
     expect(estado.instalados).toEqual([]);
     expect(JSON.parse(getSetting('strata_descargados')!)).toEqual(['ornith:Q4_K_M', 'qwen4-35b-a3b:compact']);
+  });
+
+  it('con dos tamaños bajados desinstala solo uno y deja lo compartido; el último se lleva la carpeta', async () => {
+    installTree();
+    const dir = path.win32.join(CARPETA_C, 'models', 'qwen4-35b-a3b');
+    const archivos = (nombres: [string, number][]) => fakes.listados.set(dir, nombres.map(([name, size]) => ({ name, size })));
+    archivos([
+      ['Qwen4-35B-A3B-Compact.strata', 11.5e9], ['Qwen4-35B-A3B-Compact.strata.done', 71],
+      ['Qwen4-35B-A3B-Balanced.strata', 22e9], ['Qwen4-35B-A3B-Balanced.strata.done', 71],
+      ['Qwen4-35B-A3B-PLE-Q4.gguf', 11.5e9], ['Qwen4-35B-A3B-Vision.strata', 0.9e9],
+    ]);
+    setSetting('strata_descargados', JSON.stringify(['qwen4-35b-a3b:compact', 'qwen4-35b-a3b:balanced']));
+    expect((await getEstadoStrata()).instalados).toEqual([
+      { modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', tamano: 'Qwen4-35B-A3B-Compact', gb: 11.5 },
+      { modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', tamano: 'Qwen4-35B-A3B-Balanced', gb: 22 },
+    ]);
+    await expect(desinstalarModeloStrata('qwen4-35b-a3b', 'Qwen4-35B-A3B-Ultra')).rejects.toThrow('Ese tamaño no está descargado.');
+    vi.mocked(fs.rmSync).mockClear();
+    await desinstalarModeloStrata('qwen4-35b-a3b', 'Qwen4-35B-A3B-Balanced');
+    const borrados = vi.mocked(fs.rmSync).mock.calls.map(c => path.basename(String(c[0])));
+    expect(borrados.sort()).toEqual(['Qwen4-35B-A3B-Balanced.strata', 'Qwen4-35B-A3B-Balanced.strata.done']);
+    expect(JSON.parse(getSetting('strata_descargados')!)).toEqual(['qwen4-35b-a3b:compact']);
+    // Queda solo Compact: quitarlo borra la carpeta entera (también PLE y visión).
+    archivos([['Qwen4-35B-A3B-Compact.strata', 11.5e9], ['Qwen4-35B-A3B-PLE-Q4.gguf', 11.5e9], ['Qwen4-35B-A3B-Vision.strata', 0.9e9]]);
+    reiniciarCachesStrata();
+    expect((await getEstadoStrata()).instalados).toEqual([{ modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', tamano: 'Qwen4-35B-A3B-Compact', gb: 23.9 }]);
+    vi.mocked(fs.rmSync).mockClear();
+    await desinstalarModeloStrata('qwen4-35b-a3b', 'Qwen4-35B-A3B-Compact');
+    expect(fs.rmSync).toHaveBeenCalledWith(dir, expect.objectContaining({ recursive: true }));
+    expect(JSON.parse(getSetting('strata_descargados')!)).toEqual([]);
   });
 
   it('cambia de modelo con el PUT: valida, vuelve al tamaño recomendado y lanza con su --family/--model', async () => {
