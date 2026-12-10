@@ -306,7 +306,7 @@ describe('/api/local', () => {
       expect((await peticion('/ajustes', 'PUT', { contexto })).status).toBe(400);
     }
     expect((await peticion('/ajustes', 'PUT', { autoArranque: false, contexto: 2048 })).body)
-      .toEqual({ autoArranque: false, contexto: 2048, enRouter: true });
+      .toEqual({ autoArranque: false, contexto: 2048, enRouter: false });
     expect((await peticion('/ajustes', 'PUT', { enRouter: false })).body).toMatchObject({ enRouter: false });
     expect((await peticion('/ajustes', 'PUT', { enRouter: 'no' })).status).toBe(400);
     expect((await peticion('/ajustes', 'PUT', { contexto: 131072 })).status).toBe(200);
@@ -524,6 +524,7 @@ describe('/api/local', () => {
 
   it('pausa los modelos activos y reanuda solo los que pausó el motor', async () => {
     prepararMotor();
+    setSetting('local_en_router', '1');
     const propio = `http://127.0.0.1:${puerto}/v1`;
     const otro = 'http://127.0.0.1:9001/v1';
     const ajeno = registerCustomModels(getDb(), otro, 'otra-key', 'Otro', undefined, [{ modelId: id, displayName: null }])
@@ -566,16 +567,82 @@ describe('/api/local', () => {
       return Response.json({ data: [] });
     });
     expect(await peticion('/modelos', 'POST', { id })).toMatchObject({ status: 202 });
-    expect((await peticion('/estado')).body.servidor).toMatchObject({ estado: 'encendido', error: null });
+    expect((await peticion('/estado')).body.servidor).toMatchObject({ estado: 'apagado', error: null });
+    expect(hijo).toBeUndefined();
     expect((await peticion('/modelos')).body.modelos).toEqual([
       { id, estado: 'error', progreso: null, vision: false, error: 'Descarga rechazada. [redactado]' },
     ]);
     expect(await peticion('/modelos?id=' + encodeURIComponent(id), 'DELETE')).toEqual({ status: 200, body: { ok: true } });
+    expect(hijo).toBeUndefined();
     expect((await peticion('/modelos')).body.modelos).toEqual([]);
   });
 
+  it.each(['completada', 'fallida', 'cancelada', 'encendido manual'])(
+    'gestiona la sesión temporal con una descarga %s', async resultado => {
+      prepararMotor();
+      let flujo: ReadableStreamDefaultController<Uint8Array> | undefined;
+      const carpeta = path.join(raiz, 'modelos', 'models--equipo--modelo', 'snapshots', 'sha');
+      const archivo = path.join(carpeta, 'modelo-Q4_K_M.gguf');
+      const enviar = (event: string, data?: unknown) => {
+        flujo!.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ event, model: id, data })}\n\n`));
+      };
+      internet.mockImplementation(async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname === '/models/sse') {
+          return new Response(new ReadableStream({ start(controller) { flujo = controller; } }));
+        }
+        if (init?.method === 'DELETE') {
+          if (resultado === 'cancelada') enviar('download_failed', { stopped: true });
+          if (fs.existsSync(archivo)) rmSync(archivo);
+          return Response.json({ success: true });
+        }
+        if (init?.method === 'POST') return Response.json({ success: true });
+        return Response.json({ data: fs.existsSync(archivo) ? [{ id }] : [] });
+      });
+
+      expect(await peticion('/modelos', 'POST', { id })).toEqual({ status: 202, body: { ok: true } });
+      const temporal = hijo;
+      expect(temporal).toBeDefined();
+      expect((await peticion('/estado')).body.servidor.estado).toBe('apagado');
+      expect((await peticion('/modelos')).body.modelos).toMatchObject([{ id, estado: 'descargando' }]);
+      await vi.waitFor(() => expect(flujo).toBeDefined());
+
+      if (resultado === 'cancelada') {
+        expect(await peticion('/modelos?id=' + encodeURIComponent(id), 'DELETE')).toEqual({ status: 200, body: { ok: true } });
+      } else if (resultado === 'fallida') {
+        enviar('download_failed', { error: 'Descarga interrumpida.' });
+      } else {
+        if (resultado === 'encendido manual') {
+          expect((await peticion('/servidor/encender', 'POST')).body.servidor.estado).toBe('encendido');
+        }
+        mkdirSync(carpeta, { recursive: true });
+        writeFileSync(archivo, 'GGUF');
+        enviar('download_finished');
+      }
+
+      if (resultado === 'encendido manual') {
+        await vi.waitFor(async () => expect((await peticion('/modelos')).body.modelos).toMatchObject([{ id, estado: 'descargado' }]));
+        expect(hijo).toBe(temporal);
+        expect((await peticion('/estado')).body.servidor.estado).toBe('encendido');
+        return;
+      }
+
+      await vi.waitFor(() => expect(hijo).toBeUndefined());
+      expect((await peticion('/estado')).body.servidor.estado).toBe('apagado');
+      if (resultado === 'fallida') {
+        expect((await peticion('/modelos')).body.modelos).toMatchObject([{ id, estado: 'error', error: 'Descarga interrumpida.' }]);
+      } else if (resultado === 'completada') {
+        expect((await peticion('/modelos')).body.modelos).toMatchObject([{ id, estado: 'descargado' }]);
+        expect(await peticion('/modelos?id=' + encodeURIComponent(id), 'DELETE')).toEqual({ status: 200, body: { ok: true } });
+        expect(hijo).toBeUndefined();
+        expect((await peticion('/modelos')).body.modelos).toEqual([]);
+      }
+    },
+  );
+
   it('detecta un puerto ocupado y muestra el stderr reciente si muere el proceso', async () => {
     prepararMotor();
+    setSetting('local_en_router', '1');
     vi.stubEnv('LABCRON_MOTOR_LOCAL_PUERTO', new URL(origen).port);
     const ocupado = registerCustomModels(getDb(), origen + '/v1', 'key-ocupado', etiqueta, undefined, [{ modelId: id, displayName: null }])
       .registered[0].modelDbId;

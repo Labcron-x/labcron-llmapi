@@ -79,13 +79,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function mockApi(statusChanges: Record<string, unknown> = {}) {
+function mockApi(statusChanges: Record<string, unknown> = {}, localModels = installed) {
   mocked.mockImplementation(async (url, options) => {
     if (options?.method) return {}
     if (url === '/api/local/estado') return { ...status, ...statusChanges }
     if (url === '/api/local/strata') return { soportado: false }
     if (url === '/api/local/catalogo') return { modelos: catalog }
-    if (url === '/api/local/modelos') return { modelos: installed }
+    if (url === '/api/local/modelos') return { modelos: localModels }
     if (url === '/api/local/buscar?q=example%20gguf') return { resultados: [{ repo, descargas: 123, likes: 8 }] }
     if (url === '/api/local/buscar/archivos?repo=org%2Fexample-gguf') {
       return { opciones: [{ id: remoteId, quant: 'Q4_K_M', tamanoMb: 3072 }] }
@@ -212,12 +212,12 @@ it('shows a download failure and retries by ID from both model lists', async () 
 })
 
 it('disables downloads and explains how to enable them when the engine is missing', async () => {
-  mockApi(noEngine)
+  mockApi(noEngine, [])
   await mount()
   expect(button('Download', row('Small model')).disabled).toBe(true)
   expect(button('Resume', row('Big model')).disabled).toBe(true)
   expect(container.textContent).toContain('Install the engine first')
-  expect(container.textContent).toContain('Start the server to see and use your models')
+  expect(container.textContent).toContain('No models installed.')
 })
 
 it('confirms deletion before sending the encoded model ID', async () => {
@@ -232,6 +232,16 @@ it('confirms deletion before sending the encoded model ID', async () => {
   confirm.mockReturnValue(true)
   await click(button('Delete', row(installedId)))
   expect(mocked).toHaveBeenCalledWith(...request)
+})
+
+it('lists and deletes installed models while the server is off', async () => {
+  mockApi({ servidor: { ...status.servidor, estado: 'apagado' } }, [{ ...installed[0], estado: 'descargado' }])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await mount()
+  const model = row(installedId)
+  expect(model.textContent).toContain('Installed')
+  await click(button('Delete', model))
+  expect(mocked).toHaveBeenCalledWith(`/api/local/modelos?id=${encodeURIComponent(installedId)}`, { method: 'DELETE' })
 })
 
 it('searches Hugging Face, displays quantization options and downloads the selected file', async () => {
