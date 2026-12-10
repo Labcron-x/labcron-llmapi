@@ -109,7 +109,8 @@ describe('velocidad de llama.cpp', () => {
     vi.stubGlobal('fetch', vi.fn((url: string) => {
       urls.push(url);
       if (url.endsWith('/models')) return json({ data: [{ id: 'qwen', status: { value: 'loaded' } }] });
-      if (url.includes('/slots?')) return json([{ id: 0, id_task: tarea, is_processing: true, next_token: { n_decoded: decodificados } }]);
+      // Forma real de llama-server b13023: `next_token` es una lista de un elemento.
+      if (url.includes('/slots?')) return json([{ id: 0, id_task: tarea, is_processing: true, next_token: [{ n_decoded: decodificados }] }]);
       throw new Error(`URL inesperada: ${url}`);
     }));
     const reloj = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);

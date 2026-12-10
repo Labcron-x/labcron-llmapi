@@ -116,7 +116,9 @@ async function leerGpu(): Promise<Omit<MonitorPc['hardware'], 'cpuUso' | 'ramUsa
 
 // Velocidad de llama.cpp: tokens decodificados por segundo entre dos lecturas de /slots. Se mide solo con el motor
 // encendido y nunca carga un modelo (autoload=false). La clave solo viaja en la cabecera Authorization.
-type SlotLlamacpp = { id: number; id_task: number; is_processing: boolean; next_token?: { n_decoded?: number } };
+// llama-server b13023 devuelve `next_token` como lista de un elemento; versiones anteriores, como objeto.
+type SiguienteToken = { n_decoded?: number };
+type SlotLlamacpp = { id: number; id_task: number; is_processing: boolean; next_token?: SiguienteToken | SiguienteToken[] };
 
 async function medirLlamacpp(): Promise<MonitorPc['llamacpp']> {
   if (getServidorLocal().estado !== 'encendido') return { encendido: false, tokS: null };
@@ -140,7 +142,8 @@ async function medirLlamacpp(): Promise<MonitorPc['llamacpp']> {
         SlotLlamacpp[] | { data?: SlotLlamacpp[] };
       for (const slot of Array.isArray(respuesta) ? respuesta : respuesta.data ?? []) {
         const anterior = llamacppAnterior?.slots.get(`${modelo} + ${slot.id}`);
-        const decodificados = slot.next_token?.n_decoded ?? 0;
+        const siguiente = Array.isArray(slot.next_token) ? slot.next_token[0] : slot.next_token;
+        const decodificados = siguiente?.n_decoded ?? 0;
         // Mismo id_task y sin bajar: solo lo nuevo. Si cambió o bajó (nuevo turno/reinicio): su total.
         nuevos += anterior && anterior.tarea === slot.id_task && decodificados >= anterior.decodificados
           ? decodificados - anterior.decodificados : decodificados;
