@@ -36,9 +36,9 @@ const estado = (over: Partial<Estado> = {}): Estado & { almacenamiento: typeof a
   servidor: { estado: 'apagado', error: null }, ajustes: { enRouter: true }, motor: { instalado: true }, almacenamiento, ...over,
 })
 const catalogo = [
-  { id: 'unsloth/Qwen3.5-9B-GGUF:Q4_K_M', nombre: 'Qwen3.5 9B', tamanoMb: 5632, encaja: 'si', estado: 'descargado' },
-  { id: 'ggml-org/gemma-4-12B-it-GGUF:Q4_0', nombre: 'Gemma 4 12B', tamanoMb: 7168, encaja: 'si', estado: 'no' },
-  { id: 'ggml-org/gpt-oss-20b-GGUF:MXFP4', nombre: 'gpt-oss 20B', tamanoMb: 12288, encaja: 'justo', estado: 'no' },
+  { id: 'unsloth/Qwen3.5-9B-GGUF:Q4_K_M', nombre: 'Qwen3.5 9B', tamanoMb: 5632, ramMinMb: 6160, encaja: 'si', estado: 'descargado' },
+  { id: 'ggml-org/gemma-4-12B-it-GGUF:Q4_0', nombre: 'Gemma 4 12B', tamanoMb: 7168, ramMinMb: 9216, encaja: 'si', estado: 'no' },
+  { id: 'ggml-org/gpt-oss-20b-GGUF:MXFP4', nombre: 'gpt-oss 20B', tamanoMb: 12288, ramMinMb: 14336, encaja: 'justo', estado: 'no' },
 ]
 const instalados = [
   { id: 'unsloth/Qwen3.5-9B-GGUF:Q4_K_M', estado: 'descargado' },
@@ -75,12 +75,12 @@ function Ruta() {
   return <span data-testid="ruta">{location.pathname + location.hash}</span>
 }
 
-async function mount(local: Estado = estado()) {
+async function mount(local: Estado = estado(), cat: unknown = catalogo) {
   mocked.mockImplementation(async (url, options) => {
     if (options?.method) return {}
     if (url === '/api/local/strata') return strata
     if (url === '/api/local/estado') return local
-    if (url === '/api/local/catalogo') return { modelos: catalogo }
+    if (url === '/api/local/catalogo') return { modelos: cat }
     if (url === '/api/local/modelos') return { modelos: instalados }
     throw new Error(`Unexpected request: ${url}`)
   })
@@ -130,10 +130,10 @@ it('llama.cpp lists installed and not installed models and turns the engine on',
   await abrirLista()
   // Instalados primero, con su texto; después los demás del catálogo.
   expect(opciones().map(o => o.textContent)).toEqual([
-    'Qwen3.5 9BFitsInstalled5.5 GB',
-    'mio/propio-GGUF:Q4_K_MInstalled',
-    'Gemma 4 12BFitsNot installedRecommended for your PC7.0 GB',
-    'gpt-oss 20BTight fitNot installed12.0 GB',
+    'Qwen3.5 9B (Q4_K_M)FitsInstalled5.5 GB',
+    'mio/propio-GGUF:Q4_K_M (Q4_K_M)Installed',
+    'Gemma 4 12B (Q4_0)FitsNot installedBest for your PC7.0 GB',
+    'gpt-oss 20B (MXFP4)Tight fitNot installed12.0 GB',
   ])
   expect(opciones()[0].getAttribute('aria-selected')).toBe('true')
   await click(opciones()[1])
@@ -180,4 +180,30 @@ it('llama.cpp prefers server ajustes.modelo over localStorage and migrates local
   expect(container.textContent).toContain('llama.cpp local engine · mio/propio-GGUF:Q4_K_M')
   const puts = mocked.mock.calls.filter(([url, opts]) => url === '/api/local/ajustes' && opts?.method === 'PUT')
   expect(puts).toEqual([['/api/local/ajustes', { method: 'PUT', body: JSON.stringify({ modelo: 'mio/propio-GGUF:Q4_K_M' }) }]])
+})
+
+it('llama.cpp marks the Qwen4 destacado/paraTuPc as best, not the small model at the end, and shows the version', async () => {
+  await mount(estado({ ajustes: {} }), [
+    { id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL', nombre: 'Qwen4 35B', tamanoMb: 20480, ramMinMb: 21504, encaja: 'si', estado: 'no', destacado: true, paraTuPc: true },
+    { id: 'unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 2B', tamanoMb: 1400, ramMinMb: 2558, encaja: 'si', estado: 'no' },
+  ])
+  await click(tab('llama.cpp'))
+  await abrirLista()
+  const qwen4 = opciones().find(o => o.textContent?.startsWith('Qwen4 35B'))!
+  const small = opciones().find(o => o.textContent?.startsWith('Qwen3.5 2B'))!
+  expect(qwen4.textContent).toContain('Best for your PC')
+  expect(qwen4.textContent).toContain('(UD-Q4_K_XL)')
+  expect(small.textContent).not.toContain('Best for your PC')
+})
+
+it('llama.cpp falls back to the model with the most ramMinMb that fits when none is paraTuPc', async () => {
+  await mount(estado({ ajustes: {} }), [
+    { id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', tamanoMb: 12288, ramMinMb: 12288, encaja: 'no', estado: 'no', destacado: true },
+    { id: 'ggml-org/gemma-4-12B-it-GGUF:Q4_0', nombre: 'Gemma 4 12B', tamanoMb: 7168, ramMinMb: 9216, encaja: 'si', estado: 'no' },
+    { id: 'unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 2B', tamanoMb: 1400, ramMinMb: 2558, encaja: 'si', estado: 'no' },
+  ])
+  await click(tab('llama.cpp'))
+  await abrirLista()
+  expect(opciones().find(o => o.textContent?.startsWith('Gemma 4 12B'))!.textContent).toContain('Best for your PC')
+  expect(opciones().find(o => o.textContent?.startsWith('Qwen3.5 2B'))!.textContent).not.toContain('Best for your PC')
 })

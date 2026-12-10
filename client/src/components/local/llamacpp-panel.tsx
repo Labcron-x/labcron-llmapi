@@ -15,7 +15,10 @@ type EstadoLocal = {
   motor: { instalado: boolean }
 }
 type EstadoModelo = 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado' | 'error'
-type ModeloCatalogo = { id: string; nombre: string; tamanoMb: number; encaja: 'si' | 'justo' | 'no'; estado: EstadoModelo }
+type ModeloCatalogo = {
+  id: string; nombre: string; tamanoMb: number; ramMinMb: number; encaja: 'si' | 'justo' | 'no'; estado: EstadoModelo
+  destacado?: boolean; paraTuPc?: boolean
+}
 type ModeloInstalado = { id: string; estado: EstadoModelo }
 type Opcion = { id: string; nombre: string; tamanoMb: number | null; encaja: 'si' | 'justo' | 'no' | null; instalado: boolean }
 
@@ -31,6 +34,7 @@ const fitColors = {
 }
 
 const instalado = (estado: EstadoModelo) => estado === 'descargado' || estado === 'cargado'
+const version = (id: string) => (id.includes(':') ? id.slice(id.indexOf(':') + 1) : null)
 
 function leerElegido(): string | null {
   try { return localStorage.getItem(ELEGIDO) } catch { return null }
@@ -108,8 +112,9 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   ]
   // Primero los instalados (listos para encender); después el resto, en el orden del catálogo.
   const opciones = [...todas.filter(o => o.instalado), ...todas.filter(o => !o.instalado)]
-  // Recomendado: el más grande que cabe con holgura (el catálogo va de chico a grande).
-  const recomendado = [...delCatalogo].reverse().find(m => m.encaja === 'si')?.id ?? null
+  // Recomendado: las 4 de Qwen4 (destacado + paraTuPc); si no, la de mayor RAM que cabe con holgura.
+  const recomendado = (delCatalogo.find(m => m.destacado && m.paraTuPc)
+    ?? delCatalogo.filter(m => m.encaja === 'si').sort((a, b) => b.ramMinMb - a.ramMinMb)[0])?.id ?? null
   const seleccionado = opciones.find(o => o.id === elegidoActual)
     ?? opciones.find(o => o.instalado) ?? opciones.find(o => o.id === recomendado) ?? opciones[0]
 
@@ -133,7 +138,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
         <Badge variant="outline" className={o.instalado ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
           {t(o.instalado ? 'modeloLocal.installed' : 'modeloLocal.notInstalled')}
         </Badge>
-        {o.id === recomendado && <Badge variant="secondary">{t('localModels.strata.recommendedBadge')}</Badge>}
+        {o.id === recomendado && <Badge variant="secondary">{t('localModels.bestForPc')}</Badge>}
       </>
     )
   }
@@ -163,7 +168,9 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">{t('modeloLocal.llamaTitle', { nombre: seleccionado?.nombre ?? '—' })}</p>
+      <p className="text-sm text-muted-foreground">{t('modeloLocal.llamaTitle', {
+        nombre: seleccionado ? `${seleccionado.nombre}${version(seleccionado.id) ? ` (${version(seleccionado.id)})` : ''}` : '—',
+      })}</p>
 
       {opciones.length > 0 ? (
         <div ref={caja} className="relative">
@@ -176,7 +183,10 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
             className="flex w-full items-center gap-2 rounded-lg border p-2 text-left text-sm hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex flex-1 flex-wrap items-center gap-2">
-              <span className="font-medium">{seleccionado?.nombre}</span>
+              <span className="font-medium">
+                {seleccionado?.nombre}
+                {seleccionado && version(seleccionado.id) && <span className="font-normal text-muted-foreground"> ({version(seleccionado.id)})</span>}
+              </span>
               {seleccionado?.tamanoMb != null && <span className="text-muted-foreground">{gb(seleccionado.tamanoMb)}</span>}
               {seleccionado && chips(seleccionado)}
             </span>
@@ -200,7 +210,10 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
                 >
                   <span className="min-w-0 flex-1 space-y-1">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{o.nombre}</span>
+                      <span className="font-medium">
+                        {o.nombre}
+                        {version(o.id) && <span className="font-normal text-muted-foreground"> ({version(o.id)})</span>}
+                      </span>
                       {chips(o)}
                     </span>
                     {o.tamanoMb != null && <span className="block text-xs text-muted-foreground">{gb(o.tamanoMb)}</span>}
