@@ -1,7 +1,7 @@
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync, statSync, statfsSync, writeFileSync, chmodSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -27,6 +27,7 @@ const CARPETA_AJUSTE = 'motor_local_carpeta';
 const CONTEXTO_AJUSTE = 'motor_local_contexto';
 const PAUSADOS_AJUSTE = 'motor_local_pausados';
 const EN_ROUTER_AJUSTE = 'local_en_router';
+const MODELO_AJUSTE = 'motor_local_modelo';
 const RELEASE = 'https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/' + VERSION;
 const ORIGEN_ASSETS = 'https://github.com/ggml-org/llama.cpp/releases/download/' + VERSION + '/';
 const archivosPorPlataforma: Record<string, Record<string, string>> = {
@@ -69,7 +70,7 @@ type Tarea = {
   progreso: number;
   error: string | null;
 };
-type Ajustes = { autoArranque: boolean; contexto: number; enRouter: boolean };
+type Ajustes = { autoArranque: boolean; contexto: number; enRouter: boolean; modelo: string | null };
 type Asset = { name: string; browser_download_url: string; digest: string; size: number };
 type EntradaCatalogo = { id: string; ramMinMb: number };
 
@@ -202,6 +203,7 @@ export function getAjustesLocal(): Ajustes {
     autoArranque: getSetting(AUTO_AJUSTE) === '1',
     contexto: Number.isInteger(contexto) && contexto >= 2048 && contexto <= 131072 ? contexto : 8192,
     enRouter: getSetting(EN_ROUTER_AJUSTE) === '1',
+    modelo: getSetting(MODELO_AJUSTE) || null,
   };
 }
 
@@ -769,7 +771,12 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes> & { carpeta?: s
       if (cambios.contexto !== undefined) setSetting(CONTEXTO_AJUSTE, String(cambios.contexto));
       if (cambios.enRouter !== undefined) setSetting(EN_ROUTER_AJUSTE, cambios.enRouter ? '1' : '0');
       if (cambios.carpeta !== undefined) setSetting(CARPETA_AJUSTE, cambios.carpeta === null ? '' : path.normalize(cambios.carpeta));
+      if (cambios.modelo !== undefined) setSetting(MODELO_AJUSTE, cambios.modelo ?? '');
     })();
+    if (cambios.modelo) {
+      await mkdir(raiz(), { recursive: true });
+      await writeFile(path.join(raiz(), 'modelo-elegido'), `${cambios.modelo}\n`);
+    }
     const otraCarpeta = cambios.carpeta !== undefined && carpetaModelosLocal() !== carpetaAnterior;
     if (otraCarpeta) erroresDescargas.clear();
     if (sesion && !sesion.temporal && cambios.enRouter !== undefined && cambios.enRouter !== anterior.enRouter) {

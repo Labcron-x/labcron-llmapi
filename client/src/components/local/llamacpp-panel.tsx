@@ -11,7 +11,7 @@ import { toast } from '@/lib/toast'
 
 type EstadoLocal = {
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; error: string | null }
-  ajustes: { enRouter?: boolean }
+  ajustes: { enRouter?: boolean; modelo?: string | null }
   motor: { instalado: boolean }
 }
 type EstadoModelo = 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado' | 'error'
@@ -75,8 +75,28 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   const apagar = useMutation({ ...base, mutationFn: () => apiFetch('/api/local/servidor/apagar', { method: 'POST' }) })
   const ajustes = useMutation({
     ...base,
-    mutationFn: (enRouter: boolean) => apiFetch('/api/local/ajustes', { method: 'PUT', body: JSON.stringify({ enRouter }) }),
+    mutationFn: (cambios: { enRouter?: boolean; modelo?: string }) =>
+      apiFetch('/api/local/ajustes', { method: 'PUT', body: JSON.stringify(cambios) }),
   })
+  const { mutate: guardarAjustes } = ajustes
+  const migrado = useRef(false)
+  const modeloServidor = estado.data?.ajustes.modelo
+  const hayEstado = Boolean(estado.data)
+
+  // Al cargar usa el modelo del servidor si existe; si no, migra una vez el de localStorage.
+  useEffect(() => {
+    if (modeloServidor) {
+      setElegido(modeloServidor)
+      guardarElegido(modeloServidor)
+      migrado.current = true
+      return
+    }
+    if (hayEstado && !migrado.current) {
+      migrado.current = true
+      const guardado = leerElegido()
+      if (guardado) guardarAjustes({ modelo: guardado })
+    }
+  }, [modeloServidor, hayEstado, guardarAjustes])
 
   const local = estado.data
   if (!local) return <p className="text-sm text-muted-foreground">{t('localModels.loading')}</p>
@@ -106,6 +126,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
     setElegido(id)
     guardarElegido(id)
     setAbierta(false)
+    guardarAjustes({ modelo: id })
   }
 
   // Chips de una opción: cabe/justo/no cabe, instalado o no y, si toca, recomendado.
@@ -209,7 +230,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
         <Switch
           checked={local.ajustes.enRouter === true}
           disabled={!puedeGestionar || ocupado}
-          onCheckedChange={(valor) => ajustes.mutate(valor)}
+          onCheckedChange={(valor) => guardarAjustes({ enRouter: valor })}
           aria-label={t('modeloLocal.useInRouter')}
         />
         <span className="text-sm">{t('modeloLocal.useInRouter')}</span>

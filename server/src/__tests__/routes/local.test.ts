@@ -306,10 +306,21 @@ describe('/api/local', () => {
       expect((await peticion('/ajustes', 'PUT', { contexto })).status).toBe(400);
     }
     expect((await peticion('/ajustes', 'PUT', { autoArranque: false, contexto: 2048 })).body)
-      .toEqual({ autoArranque: false, contexto: 2048, enRouter: false });
+      .toEqual({ autoArranque: false, contexto: 2048, enRouter: false, modelo: null });
     expect((await peticion('/ajustes', 'PUT', { enRouter: false })).body).toMatchObject({ enRouter: false });
     expect((await peticion('/ajustes', 'PUT', { enRouter: 'no' })).status).toBe(400);
     expect((await peticion('/ajustes', 'PUT', { contexto: 131072 })).status).toBe(200);
+    // Modelo elegido: id válido lo guarda en ajuste y en modelo-elegido; inválido da 400 sin escribir.
+    for (const modelo of ['../path con espacios', 'sin-barra', '', 123]) {
+      expect((await peticion('/ajustes', 'PUT', { modelo })).status).toBe(400);
+    }
+    const archivoElegido = path.join(raiz, 'modelo-elegido');
+    expect(fs.existsSync(archivoElegido)).toBe(false);
+    expect((await peticion('/ajustes', 'PUT', { modelo: id })).body).toMatchObject({ modelo: id });
+    expect((await peticion('/estado')).body.ajustes.modelo).toBe(id);
+    expect(readFileSync(archivoElegido, 'utf8')).toBe(`${id}\n`);
+    expect((await peticion('/ajustes', 'PUT', { modelo: '../path con espacios' })).status).toBe(400);
+    expect(readFileSync(archivoElegido, 'utf8')).toBe(`${id}\n`);
     // Carpeta de los modelos: ruta absoluta sin «..»; null vuelve a la de por defecto.
     for (const carpeta of ['relativa/modelos', '/x/../y', 3]) {
       expect((await peticion('/ajustes', 'PUT', { carpeta })).status).toBe(400);
