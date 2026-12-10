@@ -17,7 +17,7 @@ type Modelos = { modelos: string[]; error?: string }
 const ruta = '/api/labcron/orquestador-prioridad'
 const rutaModelos = (id: string) => `/api/labcron/orquestador-modelos/${encodeURIComponent(id)}`
 const queryKey = ['labcron', 'orquestador-prioridad']
-const NOMBRES = new Map([['labcron', 'Labcron LLM Router'], ['local', 'Strata local (sin router)']])
+const NOMBRES = new Map([['labcron', 'Labcron LLM Router']])
 const PREDETERMINADO = '__predeterminado__'
 const OTRO = '__otro__'
 
@@ -43,7 +43,7 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
     enabled: listaAbierta,
   })
   const posicion = t('orquestador.priorityPosition', { position: new Intl.NumberFormat(locale).format(indice + 1) })
-  const nombre = NOMBRES.get(agente.id) ?? agente.id
+  const nombre = agente.id === 'local' ? t('modeloLocal.title') : NOMBRES.get(agente.id) ?? agente.id
   const opciones = modelos.data?.modelos ?? []
   const guardado = agente.modelo ?? null
   const predeterminado = agente.predeterminado ?? null
