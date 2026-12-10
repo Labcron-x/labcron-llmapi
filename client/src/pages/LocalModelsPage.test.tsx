@@ -418,12 +418,12 @@ it('shows the PC recommendation first, followed by the other Qwen4 variants in R
     if (url === '/api/local/catalogo') return {
       modelos: [
         ...catalog,
-        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL', nombre: 'Qwen4 35B · Máxima calidad', encaja: 'justo', ramMinMb: 25600 },
-        { ...catalogBase, id: 'unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 4B U', encaja: 'si', ramMinMb: 4356, estado: 'no', fuente: 'unsloth' },
-        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', encaja: 'si', ramMinMb: 12288 },
-        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS', nombre: 'Qwen4 35B · Alta calidad', encaja: 'si', ramMinMb: 21504, paraTuPc: true },
-        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL', nombre: 'Qwen4 35B · Equilibrada', encaja: 'si', ramMinMb: 17408 },
-        { ...catalogBase, id: 'unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 2B U', encaja: 'si', ramMinMb: 2558, estado: 'no', fuente: 'unsloth' },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:Q4_K_XL', version: 'UD-Q4_K_XL', nombre: 'Qwen4 35B · Máxima calidad', encaja: 'justo', ramMinMb: 25600 },
+        { ...catalogBase, id: 'unsloth/Qwen3.5-4B-GGUF:Q4_K_XL', version: 'UD-Q4_K_XL', nombre: 'Qwen3.5 4B U', encaja: 'si', ramMinMb: 4356, estado: 'no', fuente: 'unsloth' },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:IQ2_XXS', version: 'UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', encaja: 'si', ramMinMb: 12288 },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS', version: 'UD-IQ4_XS', nombre: 'Qwen4 35B · Alta calidad', encaja: 'si', ramMinMb: 21504, paraTuPc: true },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:Q3_K_XL', version: 'UD-Q3_K_XL', nombre: 'Qwen4 35B · Equilibrada', encaja: 'si', ramMinMb: 17408 },
+        { ...catalogBase, id: 'unsloth/Qwen3.5-2B-GGUF:Q4_K_XL', version: 'UD-Q4_K_XL', nombre: 'Qwen3.5 2B U', encaja: 'si', ramMinMb: 2558, estado: 'no', fuente: 'unsloth' },
       ],
     }
     if (url === '/api/local/modelos') return { modelos: installed }
@@ -462,7 +462,7 @@ it('shows the model version next to the name in catalog rows', async () => {
     if (url === '/api/local/catalogo') return {
       modelos: [
         { ...catalogBase, id: 'ggml-org/gemma-3-4b-GGUF:Q4_K_M', nombre: 'Gemma 3 4B · Equilibrado', encaja: 'si', ramMinMb: 4096, estado: 'no' },
-        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', encaja: 'si', ramMinMb: 12288 },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:IQ2_XXS', version: 'UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', encaja: 'si', ramMinMb: 12288 },
       ],
     }
     if (url === '/api/local/modelos') return { modelos: [] }

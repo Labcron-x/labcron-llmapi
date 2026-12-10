@@ -34,11 +34,11 @@ describe('encaje del catálogo local', () => {
   });
 
   it.each([
-    { vram: 8192, ram: 16384, util: 20480, encajes: ['no', 'no', 'justo', 'si'], elegida: 'UD-IQ2_XXS' },
-    { vram: 6144, ram: 16384, util: 18432, encajes: ['no', 'no', 'justo', 'si'], elegida: 'UD-IQ2_XXS' },
+    { vram: 8192, ram: 16384, util: 20480, encajes: ['no', 'no', 'justo', 'si'], elegida: 'IQ2_XXS' },
+    { vram: 6144, ram: 16384, util: 18432, encajes: ['no', 'no', 'justo', 'si'], elegida: 'IQ2_XXS' },
     { vram: 0, ram: 8192, util: 4096, encajes: ['no', 'no', 'no', 'no'], elegida: null },
-    { vram: 0, ram: 18432, util: 14336, encajes: ['no', 'no', 'no', 'justo'], elegida: 'UD-IQ2_XXS' },
-    { vram: 0, ram: 32768, util: 28672, encajes: ['justo', 'si', 'si', 'si'], elegida: 'UD-IQ4_XS' },
+    { vram: 0, ram: 18432, util: 14336, encajes: ['no', 'no', 'no', 'justo'], elegida: 'IQ2_XXS' },
+    { vram: 0, ram: 32768, util: 28672, encajes: ['justo', 'si', 'si', 'si'], elegida: 'IQ4_XS' },
   ])('recomienda Qwen4 con $vram MB de VRAM y $ram MB de RAM', async ({ vram, ram, util, encajes, elegida }) => {
     vi.spyOn(os, 'totalmem').mockReturnValue(ram * mb);
     execFile.mockImplementation((programa: string, _args: string[], _opciones: unknown, responder: (
@@ -57,7 +57,7 @@ describe('encaje del catálogo local', () => {
     expect(variantes.filter(modelo => modelo.paraTuPc).map(modelo => modelo.id)).toEqual(
       elegida ? [`${qwen}:${elegida}`] : [],
     );
-    expect(catalogo.find(modelo => modelo.id === 'unsloth/gemma-4-31B-it-GGUF:UD-Q4_K_XL')).toMatchObject({
+    expect(catalogo.find(modelo => modelo.id === 'unsloth/gemma-4-31B-it-GGUF:Q4_K_XL')).toMatchObject({
       encaja: 'no', paraTuPc: false,
     });
   });

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import {
   buscarArchivosLocal, getCatalogoLocal, getModelosLocales,
-  detectarHardware, memoriaUtilizableLocal, calcularEncaje,
+  detectarHardware, memoriaUtilizableLocal, calcularEncaje, idLlamaCpp,
 } from './motor-local.js';
 import type { FitLevel } from './motor-local.js';
 
@@ -72,7 +72,7 @@ async function guardarCache(lista: CacheRecomendados): Promise<void> {
 
 function soloDatosRecomendados(modelo: ModeloRecomendadoSinEncaje): ModeloRecomendadoSinEncaje {
   return {
-    id: modelo.id,
+    id: idLlamaCpp(modelo.id),
     nombre: modelo.nombre,
     repo: modelo.repo,
     quant: modelo.quant,
