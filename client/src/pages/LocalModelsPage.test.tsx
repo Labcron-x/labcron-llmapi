@@ -310,11 +310,17 @@ it('includes the local model keys in all 60 locales', () => {
   const directory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../i18n/locales')
   const files = readdirSync(directory).filter(file => file.endsWith('.json'))
   const en = JSON.parse(readFileSync(path.join(directory, 'en.json'), 'utf8'))
+  const es = JSON.parse(readFileSync(path.join(directory, 'es.json'), 'utf8'))
+  const onlyEsEn = ['featured', 'recommendedUnsloth', 'recommendedUnslothSource']
   expect(files).toHaveLength(60)
+  expect(Object.keys(es.localModels).sort()).toEqual(Object.keys(en.localModels).sort())
   for (const file of files) {
     const dictionary = JSON.parse(readFileSync(path.join(directory, file), 'utf8'))
     expect(dictionary.nav.localModels, file).toEqual(expect.any(String))
-    expect(Object.keys(dictionary.localModels).sort(), file).toEqual(Object.keys(en.localModels).sort())
+    const expected = file === 'en.json' || file === 'es.json'
+      ? Object.keys(en.localModels).sort()
+      : Object.keys(en.localModels).filter(k => !onlyEsEn.includes(k)).sort()
+    expect(Object.keys(dictionary.localModels).sort(), file).toEqual(expected)
     expect(dictionary.localModels.modelState.error, file).toBe('Error')
     expect(dictionary.localModels.retry, file).toBe(file === 'es.json' ? 'Reintentar' : 'Retry')
   }
@@ -394,4 +400,28 @@ it('shows no recommendations when list is empty', async () => {
   expect(container.textContent).toContain('Recommended for agents')
   expect(container.textContent).toContain('No recommendations yet')
   expect(container.textContent).toContain('No data yet')
+})
+
+it('shows the Unsloth recommended card with featured models first', async () => {
+  mocked.mockImplementation(async (url, options) => {
+    if (options?.method) return {}
+    if (url === '/api/local/estado') return status
+    if (url === '/api/local/strata') return { soportado: false }
+    if (url === '/api/local/catalogo') return {
+      modelos: [
+        ...catalog,
+        { ...catalogBase, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL', nombre: 'Qwen4 35B A3B (Q4 XL)', encaja: 'no', ramMinMb: 25600, estado: 'no', fuente: 'unsloth', destacado: true },
+        { ...catalogBase, id: 'unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 2B U', encaja: 'si', ramMinMb: 2558, estado: 'no', fuente: 'unsloth' },
+      ],
+    }
+    if (url === '/api/local/modelos') return { modelos: installed }
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  await mount()
+  const card = container.querySelector('#unsloth')
+  expect(card?.textContent).toContain('Recommended by Unsloth')
+  expect(card?.textContent).toContain('Qwen4 35B A3B (Q4 XL)')
+  expect(card?.textContent).toContain('Featured')
+  const names = [...(card?.querySelectorAll('li h3') ?? [])].map(el => el.textContent)
+  expect(names).toEqual(['Qwen4 35B A3B (Q4 XL)', 'Qwen3.5 2B U'])
 })

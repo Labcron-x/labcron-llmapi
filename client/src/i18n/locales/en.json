@@ -168,7 +168,10 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {nombre}? Its files ({gb} GB) are deleted; if it is the last size of that model, the shared files too. It downloads again the next time you use it.",
       "uninstallLocked": "Turn Strata off to uninstall a model"
-    }
+    },
+    "recommendedUnsloth": "Recommended by Unsloth",
+    "recommendedUnslothSource": "Source: Unsloth GGUF recommendations for llama.cpp.",
+    "featured": "Featured"
   },
   "rea": {
     "title": "REA · Reverse Engineer Anything",

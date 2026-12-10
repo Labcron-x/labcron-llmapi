@@ -50,6 +50,8 @@ type CatalogModel = LocalModel & {
   ramMinMb: number
   herramientas: boolean
   encaja: 'si' | 'justo' | 'no'
+  fuente?: string
+  destacado?: boolean
 }
 
 type ModeloRecomendado = {
@@ -251,7 +253,9 @@ export default function LocalModelsPage() {
     value,
     label: value === data.motor.backendSugerido ? t('localModels.recommendedBackend', { backend: value }) : value,
   }))
-  const recommended = [...(catalog.data?.modelos ?? [])].sort((a, b) => a.ramMinMb - b.ramMinMb)
+  const catalogo = catalog.data?.modelos ?? []
+  const recommended = catalogo.filter(model => model.fuente !== 'unsloth').sort((a, b) => a.ramMinMb - b.ramMinMb)
+  const unslothModels = catalogo.filter(model => model.fuente === 'unsloth').sort((a, b) => Number(Boolean(b.destacado)) - Number(Boolean(a.destacado)))
   const modelosRecomendados = recomendados.data?.modelos ?? []
   const localModels = models.data?.modelos
   const downloadDisabled = !canManage || !engineReady || download.isPending
@@ -297,6 +301,38 @@ export default function LocalModelsPage() {
         {t(model.estado === 'error' ? 'localModels.retry'
           : model.estado === 'incompleto' ? 'localModels.resume' : 'localModels.download')}
       </Button>
+    )
+  }
+
+  function catalogRow(model: CatalogModel) {
+    return (
+      <li key={model.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div className="w-full min-w-0 space-y-1 sm:flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-medium">{model.nombre}</h3>
+            {model.destacado && <Badge variant="outline">{t('localModels.featured')}</Badge>}
+            <Badge variant="outline" className={fitColors[model.encaja]}>{t(`localModels.fit.${model.encaja}`)}</Badge>
+            {model.estado === 'error' && <Badge variant="outline">{t('localModels.modelState.error')}</Badge>}
+          </div>
+          <p className="text-muted-foreground">{model.descripcion[locale === 'es' ? 'es' : 'en']}</p>
+          {model.estado === 'error' && <p role="alert" className="text-destructive wrap-anywhere">{model.error}</p>}
+          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span>{gb(model.tamanoMb)}</span>
+            {model.vision && <Badge variant="outline">{t('localModels.vision')}</Badge>}
+            {model.herramientas && <Badge variant="outline">{t('localModels.tools')}</Badge>}
+          </div>
+        </div>
+        {downloadButton(model)}
+        {model.estado === 'descargando' && (
+          <Progress value={model.progreso} label={t('localModels.downloadProgress', { name: model.nombre })} />
+        )}
+        {(model.estado === 'descargado' || model.estado === 'cargado') && (
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary">{t('localModels.installed')}</Badge>
+            {deleteButton(model.id, model.nombre)}
+          </div>
+        )}
+      </li>
     )
   }
 
@@ -412,34 +448,23 @@ export default function LocalModelsPage() {
               {catalog.isLoading && <p className="text-muted-foreground">{t('localModels.loading')}</p>}
               {catalog.error && <p role="alert" className="text-destructive">{catalog.error.message}</p>}
               <ul className="divide-y">
-                {recommended.map(model => (
-                  <li key={model.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <div className="w-full min-w-0 space-y-1 sm:flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-medium">{model.nombre}</h3>
-                        <Badge variant="outline" className={fitColors[model.encaja]}>{t(`localModels.fit.${model.encaja}`)}</Badge>
-                        {model.estado === 'error' && <Badge variant="outline">{t('localModels.modelState.error')}</Badge>}
-                      </div>
-                      <p className="text-muted-foreground">{model.descripcion[locale === 'es' ? 'es' : 'en']}</p>
-                      {model.estado === 'error' && <p role="alert" className="text-destructive wrap-anywhere">{model.error}</p>}
-                      <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                        <span>{gb(model.tamanoMb)}</span>
-                        {model.vision && <Badge variant="outline">{t('localModels.vision')}</Badge>}
-                        {model.herramientas && <Badge variant="outline">{t('localModels.tools')}</Badge>}
-                      </div>
-                    </div>
-                    {downloadButton(model)}
-                    {model.estado === 'descargando' && (
-                      <Progress value={model.progreso} label={t('localModels.downloadProgress', { name: model.nombre })} />
-                    )}
-                    {(model.estado === 'descargado' || model.estado === 'cargado') && (
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">{t('localModels.installed')}</Badge>
-                        {deleteButton(model.id, model.nombre)}
-                      </div>
-                    )}
-                  </li>
-                ))}
+                {recommended.map(catalogRow)}
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card id="unsloth">
+            <CardHeader><CardTitle role="heading" aria-level={2}>{t('localModels.recommendedUnsloth')}</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                {t('localModels.recommendedUnslothSource')}{' '}
+                <a className="underline" href="https://unsloth.ai/docs/models/qwen4" target="_blank" rel="noreferrer">Unsloth</a>
+              </p>
+              {!engineReady && <p className="text-muted-foreground">{t('localModels.installFirst')}</p>}
+              {catalog.isLoading && <p className="text-muted-foreground">{t('localModels.loading')}</p>}
+              {catalog.error && <p role="alert" className="text-destructive">{catalog.error.message}</p>}
+              <ul className="divide-y">
+                {unslothModels.map(catalogRow)}
               </ul>
             </CardContent>
           </Card>
