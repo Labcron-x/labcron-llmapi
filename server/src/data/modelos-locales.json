@@ -277,7 +277,7 @@
       "familia": "qwen",
       "descripcion": {
         "es": "La más liviana, un poco menos precisa. Va bien con tarjeta de 4-6 GB y 16 GB de RAM.",
-        "en": "The lightest, slightly less accurate. Runs well with a 4-6 GB graphics card and 16 GB of RAM."
+        "en": "Lightest, slightly less accurate. Runs well with a 4-6 GB graphics card and 16 GB of RAM."
       },
       "tamanoMb": 22313,
       "ramMinMb": 12288,

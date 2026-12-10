@@ -106,8 +106,7 @@ describe('modelos-locales.json', () => {
   it('limita la longitud de las descripciones del catálogo', () => {
     for (const m of catalogo.modelos) {
       expect(m.descripcion.es.length).toBeLessThanOrEqual(90);
-      const limiteEn = m.id === 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS' ? 93 : 90;
-      expect(m.descripcion.en.length).toBeLessThanOrEqual(limiteEn);
+      expect(m.descripcion.en.length).toBeLessThanOrEqual(90);
     }
   });
 
