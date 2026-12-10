@@ -27,7 +27,7 @@ const strata: EstadoStrata = {
   descarga: null,
 }
 
-type Estado = { servidor: { estado: string; error: string | null }; ajustes: { enRouter: boolean }; motor: { instalado: boolean } }
+type Estado = { servidor: { estado: string; error: string | null }; ajustes: { enRouter?: boolean }; motor: { instalado: boolean } }
 const almacenamiento = {
   carpeta: 'C:\\m', porDefecto: 'C:\\m', automatica: true, libresGb: 40,
   opciones: [{ carpeta: 'C:\\m', libresGb: 40 }, { carpeta: 'D:\\Labcron-modelos', libresGb: 200 }],
@@ -124,8 +124,9 @@ it('starts on the llama.cpp tab when llama.cpp is on, with turn off', async () =
 })
 
 it('llama.cpp lists installed and not installed models and turns the engine on', async () => {
-  await mount()
+  await mount(estado({ ajustes: {} }))
   await click(tab('llama.cpp'))
+  expect(container.querySelector('[aria-label="Use in the Labcron LLM Router"]')?.getAttribute('aria-checked')).toBe('false')
   await abrirLista()
   // Instalados primero, con su texto; después los demás del catálogo.
   expect(opciones().map(o => o.textContent)).toEqual([

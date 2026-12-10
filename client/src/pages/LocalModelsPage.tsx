@@ -575,38 +575,32 @@ export default function LocalModelsPage() {
           <Card>
             <CardHeader><CardTitle role="heading" aria-level={2}>{t('localModels.installedTitle')}</CardTitle></CardHeader>
             <CardContent>
-              {!serverOn ? (
-                <p className="text-muted-foreground">{t('localModels.startToSeeModels')}</p>
-              ) : (
-                <>
-                  {models.isLoading && <p className="text-muted-foreground">{t('localModels.loading')}</p>}
-                  {models.error && <p role="alert" className="text-destructive">{models.error.message}</p>}
-                  {localModels?.length === 0 && <p className="text-muted-foreground">{t('localModels.noModels')}</p>}
-                  <ul className="divide-y">
-                    {localModels?.map(model => (
-                      <li key={model.id} className="flex flex-wrap items-center gap-2 py-2">
-                        <span className="min-w-0 wrap-anywhere font-medium">{model.id}</span>
-                        <Badge variant="outline">{t(`localModels.modelState.${model.estado}`)}</Badge>
-                        {model.estado === 'descargando' && <Progress value={model.progreso} label={t('localModels.downloadProgress', { name: model.id })} />}
-                        {model.estado === 'error' && (
-                          <>
-                            <p role="alert" className="text-destructive wrap-anywhere">{model.error}</p>
-                            <Button
-                              size="sm"
-                              disabled={downloadDisabled}
-                              aria-describedby={engineReady ? undefined : 'local-model-engine-required'}
-                              onClick={() => download.mutate(model.id)}
-                            >
-                              {t('localModels.retry')}
-                            </Button>
-                          </>
-                        )}
-                        {deleteButton(model.id, model.id)}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+              {models.isLoading && <p className="text-muted-foreground">{t('localModels.loading')}</p>}
+              {models.error && <p role="alert" className="text-destructive">{models.error.message}</p>}
+              {localModels?.length === 0 && <p className="text-muted-foreground">{t('localModels.noModels')}</p>}
+              <ul className="divide-y">
+                {localModels?.map(model => (
+                  <li key={model.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <span className="min-w-0 wrap-anywhere font-medium">{model.id}</span>
+                    <Badge variant="outline">{t(model.estado === 'descargado' ? 'localModels.installed' : `localModels.modelState.${model.estado}`)}</Badge>
+                    {model.estado === 'descargando' && <Progress value={model.progreso} label={t('localModels.downloadProgress', { name: model.id })} />}
+                    {model.estado === 'error' && (
+                      <>
+                        <p role="alert" className="text-destructive wrap-anywhere">{model.error}</p>
+                        <Button
+                          size="sm"
+                          disabled={downloadDisabled}
+                          aria-describedby={engineReady ? undefined : 'local-model-engine-required'}
+                          onClick={() => download.mutate(model.id)}
+                        >
+                          {t('localModels.retry')}
+                        </Button>
+                      </>
+                    )}
+                    {deleteButton(model.id, model.id)}
+                  </li>
+                ))}
+              </ul>
             </CardContent>
           </Card>
         </div>

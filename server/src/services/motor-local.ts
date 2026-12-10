@@ -1,6 +1,6 @@
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync, statfsSync, writeFileSync, chmodSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync, statSync, statfsSync, writeFileSync, chmodSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -56,10 +56,10 @@ type Sesion = {
   puerto: number;
   key: string;
   cierre: AbortController;
+  temporal: boolean;
   deteniendo?: boolean;
   stderr: string;
   descargas: Map<string, Descarga>;
-  errores: Map<string, string>;
   seguimiento?: AbortController;
   sincronizacion: Promise<void>;
 };
@@ -82,6 +82,7 @@ let tarea: Tarea | null = null;
 let sesion: Sesion | undefined;
 let estado: EstadoServidor = 'apagado';
 let errorServidor: string | null = null;
+const erroresDescargas = new Map<string, string>();
 let cerrando = false;
 let ciclo = Promise.resolve();
 let gpusEnCache: Promise<Gpu[]> | undefined;
@@ -198,9 +199,9 @@ function motorInstalado() {
 export function getAjustesLocal(): Ajustes {
   const contexto = Number(getSetting(CONTEXTO_AJUSTE));
   return {
-    autoArranque: getSetting(AUTO_AJUSTE) !== '0',
+    autoArranque: getSetting(AUTO_AJUSTE) === '1',
     contexto: Number.isInteger(contexto) && contexto >= 2048 && contexto <= 131072 ? contexto : 8192,
-    enRouter: getSetting(EN_ROUTER_AJUSTE) !== '0',
+    enRouter: getSetting(EN_ROUTER_AJUSTE) === '1',
   };
 }
 
@@ -242,11 +243,11 @@ export function almacenamientoLocal() {
 }
 
 export function getServidorLocal() {
-  return { estado, puerto: sesion?.puerto ?? puertoLocal(), error: errorServidor };
+  return { estado: sesion?.temporal ? 'apagado' : estado, puerto: sesion?.puerto ?? puertoLocal(), error: errorServidor };
 }
 
 export function alcanceMotorLocalEncendido(): string | null {
-  return estado === 'encendido' && sesion && !sesion.cierre.signal.aborted
+  return estado === 'encendido' && sesion && !sesion.temporal && !sesion.cierre.signal.aborted
     ? endpointScopeForBaseUrl(baseMotor(sesion.puerto) + '/v1')
     : null;
 }
@@ -372,8 +373,8 @@ async function instalar(backend: string, nombres: string[], actual: Tarea) {
       const anterior = motorInstalado();
       const destino = path.join(raiz(), `${VERSION}-${backend}`);
       const respaldo = path.join(etapa, 'anterior');
-      const reiniciar = Boolean(sesion);
-      if (reiniciar) await apagar();
+      const reiniciar = sesion && !sesion.temporal;
+      if (sesion) await apagar();
       let respaldado = false;
       let movido = false;
       try {
@@ -637,14 +638,23 @@ function sincronizarProveedor(actual: Sesion) {
       }
     })();
     // «Usar en el Labcron LLM Router» apagado: los modelos quedan pausados aunque el motor esté encendido.
-    if (!getAjustesLocal().enRouter) pausarModelos(actual.puerto);
+    if (actual.temporal || !getAjustesLocal().enRouter) pausarModelos(actual.puerto);
   });
   actual.sincronizacion = sincronizacion.catch(() => {});
   return sincronizacion;
 }
 
-async function encender() {
-  if (cerrando || sesion) return;
+async function encender(temporal = false) {
+  if (cerrando) return;
+  if (sesion) {
+    if (!temporal && sesion.temporal) {
+      sesion.temporal = false;
+      if (getAjustesLocal().enRouter) {
+        try { await sincronizarProveedor(sesion); } catch (error) { registrarError(error, sesion); }
+      }
+    }
+    return;
+  }
   const puerto = puertoLocal();
   let actual: Sesion | undefined;
   try {
@@ -666,8 +676,8 @@ async function encender() {
       windowsHide: true, detached: !esWindows(), stdio: ['ignore', 'ignore', 'pipe'],
     });
     const iniciada: Sesion = {
-      proceso, puerto, key, cierre: new AbortController(), stderr: '',
-      descargas: new Map(), errores: new Map(), sincronizacion: Promise.resolve(),
+      proceso, puerto, key, cierre: new AbortController(), temporal, stderr: '',
+      descargas: new Map(), sincronizacion: Promise.resolve(),
     };
     actual = sesion = iniciada;
     proceso.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
@@ -679,6 +689,7 @@ async function encender() {
       sesion = undefined;
       const salida = iniciada.stderr.trim().split(/\r?\n/).slice(-8).join('\n');
       registrarError(/address already in use|10048/i.test(salida) ? new Error(`El puerto ${puerto} está ocupado.`) : error, iniciada, salida);
+      for (const id of iniciada.descargas.keys()) erroresDescargas.set(id, errorServidor ?? mensaje(error));
     };
     proceso.once('error', fallo);
     proceso.once('exit', () => {
@@ -720,13 +731,22 @@ async function encender() {
 }
 
 export function encenderMotorLocal() {
-  return enCiclo(encender);
+  return enCiclo(() => encender());
 }
 
 export function apagarMotorLocal() {
   return enCiclo(async () => {
-    try { await apagar(); } catch (error) { registrarError(error, sesion); }
+    try {
+      await apagar();
+      erroresDescargas.clear();
+    } catch (error) { registrarError(error, sesion); }
   });
+}
+
+// Se comprueba dentro de enCiclo: «Encender» puede haber tomado la misma sesión.
+async function apagarTemporal(actual: Sesion) {
+  if (sesion !== actual || !actual.temporal || actual.descargas.size) return;
+  try { await apagar(); } catch (error) { registrarError(error, actual); }
 }
 
 export function arrancarMotorLocal() {
@@ -751,7 +771,8 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes> & { carpeta?: s
       if (cambios.carpeta !== undefined) setSetting(CARPETA_AJUSTE, cambios.carpeta === null ? '' : path.normalize(cambios.carpeta));
     })();
     const otraCarpeta = cambios.carpeta !== undefined && carpetaModelosLocal() !== carpetaAnterior;
-    if (sesion && cambios.enRouter !== undefined && cambios.enRouter !== anterior.enRouter) {
+    if (otraCarpeta) erroresDescargas.clear();
+    if (sesion && !sesion.temporal && cambios.enRouter !== undefined && cambios.enRouter !== anterior.enRouter) {
       // Encendido: el router empieza o deja de usar los modelos al momento (reanudar = la misma sincronización que al arrancar).
       if (cambios.enRouter) {
         try { await sincronizarProveedor(sesion); } catch (error) { registrarError(error, sesion); }
@@ -761,9 +782,10 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes> & { carpeta?: s
     }
     // Contexto y carpeta los toma llama-server al arrancar: si está encendido, se reinicia.
     if (sesion && ((cambios.contexto !== undefined && cambios.contexto !== anterior.contexto) || otraCarpeta)) {
+      const reiniciar = !sesion.temporal;
       try {
         await apagar();
-        await encender();
+        if (reiniciar) await encender();
       } catch (error) {
         registrarError(error, sesion);
       }
@@ -793,21 +815,100 @@ function estadoModelo(valor?: string): EstadoModelo {
   }
 }
 
+const shardGguf = /-(\d+)-of-(\d+)\.gguf$/i;
+
+function quantGguf(nombre: string): string | undefined {
+  if (!/\.gguf$/i.test(nombre) || /^(?:mmproj|mtp|dflash|eagle3|dspark)[-_.]/i.test(nombre)) return;
+  const sinShard = nombre.replace(shardGguf, '').replace(/\.gguf$/i, '');
+  return /(?:^|[-.])((?:UD-)?(?:(?:IQ|Q|TQ|MXFP|NVFP)\d[\w]*|BF16|F16|F32))$/i.exec(sinShard)?.[1]?.toUpperCase();
+}
+
+function leerCarpetaCache(carpeta: string, recursive = false) {
+  try {
+    return readdirSync(carpeta, { withFileTypes: true, recursive });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return [];
+  }
+}
+
+function modelosEnDisco(): Map<string, Modelo> {
+  const cache = carpetaModelosLocal();
+  const incompletos = new Set<string>();
+  try {
+    const datos = JSON.parse(readFileSync(path.join(cache, 'unfinished-downloads.json'), 'utf8')) as {
+      downloads?: { model?: string }[];
+    } | null;
+    if (Array.isArray(datos?.downloads)) {
+      for (const descarga of datos.downloads) {
+        if (typeof descarga?.model === 'string') incompletos.add(descarga.model.toLowerCase());
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+
+  const modelos = new Map<string, Modelo>();
+  for (const carpeta of leerCarpetaCache(cache)) {
+    const repo = /^models--([\w.-]+?)--([\w.-]+)$/.exec(carpeta.name);
+    if (!carpeta.isDirectory() || !repo) continue;
+    const nombreRepo = `${repo[1]}/${repo[2]}`;
+    const snapshots = path.join(cache, carpeta.name, 'snapshots');
+    for (const snapshot of leerCarpetaCache(snapshots)) {
+      if (!snapshot.isDirectory()) continue;
+      const archivos = leerCarpetaCache(path.join(snapshots, snapshot.name), true).filter(archivo =>
+        /\.gguf$/i.test(archivo.name) && (archivo.isFile() || (archivo.isSymbolicLink() &&
+          statSync(path.join(archivo.parentPath, archivo.name), { throwIfNoEntry: false })?.isFile())));
+      const rutas = new Set(archivos.map(archivo => path.join(archivo.parentPath, archivo.name).toLowerCase()));
+      const vision = archivos.some(archivo => /^mmproj-/i.test(archivo.name));
+      for (const archivo of archivos) {
+        const quant = quantGguf(archivo.name);
+        if (!quant) continue;
+        const id = `${nombreRepo}:${quant}`;
+        if (incompletos.has(id.toLowerCase()) || incompletos.has(nombreRepo.toLowerCase())) continue;
+        const shard = shardGguf.exec(archivo.name);
+        if (shard) {
+          const total = Number(shard[2]);
+          if (Number(shard[1]) !== 1 || total < 1 || total > rutas.size) continue;
+          let completo = true;
+          for (let parte = 2; parte <= total && completo; parte++) {
+            const siguiente = archivo.name.replace(shardGguf, `-${String(parte).padStart(shard[1].length, '0')}-of-${shard[2]}.gguf`);
+            completo = rutas.has(path.join(archivo.parentPath, siguiente).toLowerCase());
+          }
+          if (!completo) continue;
+        }
+        modelos.set(id, { id, estado: 'descargado', progreso: null, vision: vision || modelos.get(id)?.vision === true, error: null });
+      }
+    }
+  }
+  return modelos;
+}
+
 export async function getModelosLocales(): Promise<Modelo[]> {
   const actual = sesion;
-  if (!actual || actual.cierre.signal.aborted || estado === 'arrancando') return [];
-  const modelos = new Map<string, Modelo>();
-  for (const modelo of await leerModelos(actual)) {
-    modelos.set(modelo.id, {
-      id: modelo.id, estado: estadoModelo(modelo.status?.value),
-      progreso: progresoModelo(modelo.status?.progress), vision: tieneVision(modelo), error: null,
-    });
+  let modelos: Map<string, Modelo> | undefined;
+  if (actual && !actual.cierre.signal.aborted && estado !== 'arrancando') {
+    try {
+      const activos = await leerModelos(actual);
+      if (sesion === actual && !actual.cierre.signal.aborted) {
+        modelos = new Map();
+        for (const modelo of activos) {
+          modelos.set(modelo.id, {
+            id: modelo.id, estado: estadoModelo(modelo.status?.value),
+            progreso: progresoModelo(modelo.status?.progress), vision: tieneVision(modelo), error: null,
+          });
+        }
+        for (const [id, descarga] of actual.descargas) {
+          const modelo = modelos.get(id);
+          modelos.set(id, { id, estado: 'descargando', progreso: descarga.progreso ?? modelo?.progreso ?? null, vision: modelo?.vision ?? false, error: null });
+        }
+      }
+    } catch (error) {
+      if (sesion === actual && !actual.cierre.signal.aborted) throw error;
+    }
   }
-  for (const [id, descarga] of actual.descargas) {
-    const modelo = modelos.get(id);
-    modelos.set(id, { id, estado: 'descargando', progreso: descarga.progreso ?? modelo?.progreso ?? null, vision: modelo?.vision ?? false, error: null });
-  }
-  for (const [id, error] of actual.errores) {
+  modelos ??= modelosEnDisco();
+  for (const [id, error] of erroresDescargas) {
     modelos.set(id, { id, estado: 'error', progreso: null, vision: modelos.get(id)?.vision ?? false, error });
   }
   return [...modelos.values()];
@@ -818,15 +919,19 @@ function finalizarDescarga(actual: Sesion, id: string, descarga: Descarga, fallo
   actual.descargas.delete(id);
   if (!actual.descargas.size) actual.seguimiento?.abort();
   if (actual.cierre.signal.aborted) return;
-  if (fallo !== undefined) {
-    actual.errores.set(id, mensaje(fallo).replaceAll(actual.key, '[redactado]'));
-  } else {
-    void sincronizarProveedor(actual).catch(error => {
+  if (fallo !== undefined) erroresDescargas.set(id, fallo.replaceAll(actual.key, '[redactado]'));
+  void enCiclo(async () => {
+    if (sesion !== actual || actual.cierre.signal.aborted) return;
+    try {
+      if (fallo === undefined) await sincronizarProveedor(actual);
+    } catch (error) {
       if (!actual.cierre.signal.aborted) {
         console.warn('No se pudo sincronizar el proveedor local:', mensaje(error).replaceAll(actual.key, '[redactado]'));
       }
-    });
-  }
+    } finally {
+      await apagarTemporal(actual);
+    }
+  });
 }
 
 async function seguirDescargas(actual: Sesion, seguimiento: AbortController) {
@@ -915,10 +1020,18 @@ async function seguirDescargas(actual: Sesion, seguimiento: AbortController) {
 
 export function descargarModeloLocal(id: string) {
   return enCiclo(async () => {
-    await encender();
+    await encender(true);
     const actual = sesion;
-    if (!actual || actual.cierre.signal.aborted || actual.descargas.has(id)) return;
-    actual.errores.delete(id);
+    if (!actual) {
+      if (errorServidor) {
+        erroresDescargas.set(id, errorServidor);
+        estado = 'apagado';
+        errorServidor = null;
+      }
+      return;
+    }
+    if (actual.cierre.signal.aborted || actual.descargas.has(id)) return;
+    erroresDescargas.delete(id);
     try {
       await fetchMotor(actual, '/models', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: id }),
@@ -931,26 +1044,32 @@ export function descargarModeloLocal(id: string) {
         void seguirDescargas(actual, seguimiento);
       }
     } catch (error) {
-      if (!actual.cierre.signal.aborted) actual.errores.set(id, mensaje(error).replaceAll(actual.key, '[redactado]'));
+      if (!actual.cierre.signal.aborted) erroresDescargas.set(id, mensaje(error).replaceAll(actual.key, '[redactado]'));
+      await apagarTemporal(actual);
     }
   });
 }
 
 export function borrarModeloLocal(id: string) {
   return enCiclo(async () => {
+    await encender(true);
     const actual = sesion;
     if (!actual || actual.cierre.signal.aborted) return false;
     try {
-      await fetchMotor(actual, '/models?' + new URLSearchParams({ model: id }), { method: 'DELETE' });
-    } catch (error) {
-      // llama.cpp may reject the download before it creates a model or any partial files.
-      if (!actual.errores.has(id) || mensaje(error) !== `model name=${id} is not found`) throw error;
+      try {
+        await fetchMotor(actual, '/models?' + new URLSearchParams({ model: id }), { method: 'DELETE' });
+      } catch (error) {
+        // llama.cpp may reject the download before it creates a model or any partial files.
+        if (!erroresDescargas.has(id) || mensaje(error) !== `model name=${id} is not found`) throw error;
+      }
+      erroresDescargas.delete(id);
+      actual.descargas.delete(id);
+      if (!actual.descargas.size) actual.seguimiento?.abort();
+      await sincronizarProveedor(actual);
+      return true;
+    } finally {
+      await apagarTemporal(actual);
     }
-    actual.errores.delete(id);
-    actual.descargas.delete(id);
-    if (!actual.descargas.size) actual.seguimiento?.abort();
-    await sincronizarProveedor(actual);
-    return true;
   });
 }
 
@@ -1021,10 +1140,7 @@ export async function buscarArchivosLocal(repo: string) {
   }>('/' + repo + '?blobs=true');
   const quants = new Map<string, number>();
   for (const archivo of datos.siblings ?? []) {
-    const nombre = archivo.rfilename.split('/').at(-1) ?? '';
-    if (!/\.gguf$/i.test(nombre) || /^(?:mmproj|mtp|dflash|eagle3|dspark)[-_.]/i.test(nombre)) continue;
-    const sinShard = nombre.replace(/(?:-\d+-of-\d+)?\.gguf$/i, '');
-    const quant = /(?:^|[-.])((?:UD-)?(?:(?:IQ|Q|TQ|MXFP|NVFP)\d[\w]*|BF16|F16|F32))$/i.exec(sinShard)?.[1]?.toUpperCase();
+    const quant = quantGguf(archivo.rfilename.split('/').at(-1) ?? '');
     const bytes = archivo.size ?? archivo.lfs?.size ?? 0;
     if (quant) quants.set(quant, (quants.get(quant) ?? 0) + bytes);
   }

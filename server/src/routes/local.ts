@@ -158,9 +158,12 @@ localRouter.delete('/modelos', async (req, res) => {
   const entrada = idModelo.safeParse(req.query.id);
   if (!entrada.success) return responderError(res, 400, 'ID de modelo inválido.');
   try {
-    if (!await borrarModeloLocal(entrada.data)) return responderError(res, 409, 'Enciende el servidor local primero.');
+    if (!await borrarModeloLocal(entrada.data)) {
+      return responderError(res, 409, getServidorLocal().error ?? 'No se pudo iniciar el servidor local.');
+    }
     res.json({ ok: true });
   } catch (error) {
+    if (error instanceof MotorSinInstalarError) return errorMotor(res, error);
     errorExterno(res, error);
   }
 });

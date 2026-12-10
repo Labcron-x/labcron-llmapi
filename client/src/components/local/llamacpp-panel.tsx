@@ -207,7 +207,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
 
       <div className="flex items-center gap-3">
         <Switch
-          checked={local.ajustes.enRouter !== false}
+          checked={local.ajustes.enRouter === true}
           disabled={!puedeGestionar || ocupado}
           onCheckedChange={(valor) => ajustes.mutate(valor)}
           aria-label={t('modeloLocal.useInRouter')}
