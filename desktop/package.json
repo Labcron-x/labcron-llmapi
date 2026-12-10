@@ -1,6 +1,6 @@
 {
   "name": "freellmapi-desktop",
-  "version": "0.17.16",
+  "version": "0.17.17",
   "description": "Labcron menu-bar app — local OpenAI-compatible LLM router",
   "author": {
     "name": "tashfeenahmed",

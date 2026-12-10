@@ -145,6 +145,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 - agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
+- 2026-12-09 (16): release v0.17.17 (T119-T121, desinstalar por tamaño); notas en docs/agentes/release-v0.17.17.md.
 - 2026-12-09 (15): T119-T121 (Claude): Strata se desinstala por tamaño (lo compartido se borra con el último), botón Desinstalar como chip en la fila del tamaño. Subido; v0.17.16 ya publicada (estos cambios irán en la próxima).
 - 2026-12-09 (14): v0.17.16 en publicación (instaladores compilando; se publica sola). Router reiniciado con todo. Sin tareas abiertas. Lección: en release, encadenar con `if esperar-gh.sh ...; then` (no con `| tail`) y revisar `check:i18n`, no solo el resumen de vitest. Al cambiar placeholders de una clave, quitarla de los otros 58 idiomas.
 - 2026-12-09 (13): T113-T118 subidas (Strata: % de descarga, «Cargando», adopción cada 10 s, desinstalar modelos; panel sin aviso de traducir). Release v0.17.16 publicada (notas en docs/agentes/release-v0.17.16.md).
