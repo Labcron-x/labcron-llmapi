@@ -9,9 +9,10 @@ import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
 
+type RazonamientoLocal = 'low' | 'medium' | 'high'
 type EstadoLocal = {
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; error: string | null }
-  ajustes: { enRouter?: boolean; modelo?: string | null }
+  ajustes: { enRouter?: boolean; modelo?: string | null; razonamiento?: RazonamientoLocal }
   motor: { instalado: boolean }
 }
 type EstadoModelo = 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado' | 'error'
@@ -79,7 +80,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   const apagar = useMutation({ ...base, mutationFn: () => apiFetch('/api/local/servidor/apagar', { method: 'POST' }) })
   const ajustes = useMutation({
     ...base,
-    mutationFn: (cambios: { enRouter?: boolean; modelo?: string }) =>
+    mutationFn: (cambios: { enRouter?: boolean; modelo?: string; razonamiento?: RazonamientoLocal }) =>
       apiFetch('/api/local/ajustes', { method: 'PUT', body: JSON.stringify(cambios) }),
   })
   const { mutate: guardarAjustes } = ajustes
@@ -236,6 +237,26 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
       )}
 
       {botonPrincipal()}
+
+      <div className="space-y-1">
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-medium">{t('localModels.strata.reasoningTitle')}</span>
+          <select
+            aria-describedby="llamacpp-reasoning-hint"
+            value={local.ajustes.razonamiento ?? 'low'}
+            disabled={!puedeGestionar || ajustes.isPending}
+            onChange={(event) => guardarAjustes({ razonamiento: event.target.value as RazonamientoLocal })}
+            className="h-9 rounded-md border bg-background px-2 text-sm"
+          >
+            <option value="low">{t('localModels.strata.reasoningLow')}</option>
+            <option value="medium">{t('localModels.strata.reasoningMedium')}</option>
+            <option value="high">{t('localModels.strata.reasoningHigh')}</option>
+          </select>
+        </label>
+        <p id="llamacpp-reasoning-hint" className="text-xs text-muted-foreground">
+          {t('localModels.strata.reasoningHint')}
+        </p>
+      </div>
 
       <div className="flex items-center gap-3">
         <Switch

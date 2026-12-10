@@ -16,6 +16,7 @@ import {
   getServidorLocal,
   instalarMotorLocal,
   MotorSinInstalarError,
+  nivelesRazonamientoLocal,
 } from '../services/motor-local.js';
 import { getRecomendadosLocal } from '../services/recomendados-locales.js';
 import { leerMonitorPc } from '../services/monitor-pc.js';
@@ -35,6 +36,7 @@ const ajustes = z.object({
   enRouter: z.boolean().optional(),
   carpeta: z.string().max(240).refine(ruta => path.isAbsolute(ruta) && !ruta.split(/[\\/]/).includes('..')).nullable().optional(),
   modelo: idModelo.optional(),
+  razonamiento: z.enum(nivelesRazonamientoLocal).optional(),
 }).strict();
 const repoModelo = idModelo.refine(repo => !repo.includes(':') && repo.split('/').every(parte => parte !== '.' && parte !== '..'));
 const textoBusqueda = z.string().trim().min(2).max(80);

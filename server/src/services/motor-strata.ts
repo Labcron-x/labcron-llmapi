@@ -6,6 +6,7 @@ import path from 'node:path';
 import { getDb, getSetting, setSetting } from '../db/index.js';
 import { decrypt, encrypt } from '../lib/crypto.js';
 import { endpointScopeForBaseUrl } from '../lib/endpoint-scope.js';
+import { guardarPrioridad, leerPrioridad } from '../lib/orquestador-prioridad.js';
 import { registerCustomModels } from './custom-model-register.js';
 import { recordCustomModelTombstone } from './custom-model-tombstone.js';
 import { alcanceMotorLocalEncendido, apagarMotorLocal, detectarHardware, puntajesModeloLocal } from './motor-local.js';
@@ -658,7 +659,17 @@ export async function actualizarAjustesStrata(c: { enRouter?: boolean; puerto?: 
   if (c.puerto !== undefined) setSetting(PORT, String(c.puerto));
   if (c.paquete !== undefined) setSetting(PACKAGE, c.paquete);
   if (c.carpeta !== undefined) { if (c.carpeta === null) setSetting(CARPETA, ''); else setSetting(CARPETA, path.win32.normalize(c.carpeta)); }
-  if (c.razonamiento !== undefined) setSetting(RAZONAMIENTO, c.razonamiento);
+  const { razonamiento } = c;
+  if (razonamiento !== undefined) {
+    setSetting(RAZONAMIENTO, razonamiento);
+    try {
+      const home = os.homedir();
+      const agentes = leerPrioridad(home);
+      guardarPrioridad(home, agentes.map(a => a.id === 'local' ? { ...a, razonamiento } : a), true);
+    } catch (error) {
+      console.warn('No se pudo actualizar el razonamiento de Strata en la configuración del orquestador.', error);
+    }
+  }
   return getEstadoStrata();
 }
 export function cerrarStrata(): void { closing = true; if (!startedByLabcron) return; const proc = runStrata(['launch', '--stop'], key()); proc.unref(); }

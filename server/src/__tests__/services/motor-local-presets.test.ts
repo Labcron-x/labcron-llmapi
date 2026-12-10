@@ -36,6 +36,8 @@ const opciones = [
   'temp = 1', 'top-p = 0.95', 'top-k = 20', 'min-p = 0',
   'cache-type-k = q8_0', 'cache-type-v = q8_0', 'spec-type = draft-mtp', 'spec-draft-n-max = 2',
 ];
+const presetGlobal = (nivel: string, presupuesto: number) =>
+  `version = 1\n\n[*]\nreasoning-effort = ${nivel}\nreasoning-budget = ${presupuesto}\n`;
 
 describe('presets de llama.cpp', () => {
   let home: string;
@@ -97,7 +99,7 @@ describe('presets de llama.cpp', () => {
       if (init?.method === 'POST') return Response.json({ success: true });
       if (init?.method === 'DELETE') {
         const id = url.searchParams.get('model')!;
-        if (simulacion.spawn.mock.lastCall?.[1].includes('--models-preset') && id === qwen) {
+        if (readFileSync(ini, 'utf8').includes(`[${id}]\n`)) {
           return Response.json({ error: { message: `model name=${id} is not removable (not from cache)` } }, { status: 500 });
         }
         rmSync(rutaGguf(id));
@@ -130,9 +132,10 @@ describe('presets de llama.cpp', () => {
     const enDisco = await getModelosLocales();
     expect(enDisco.map(modelo => modelo.id)).toEqual(expect.arrayContaining([qwen, otro]));
     expect(enDisco).toHaveLength(2);
+    await actualizarAjustesLocal({ razonamiento: 'medium' });
     await encenderMotorLocal();
 
-    expect(readFileSync(ini, 'utf8')).toBe(['version = 1', '', `[${qwen}]`, ...opciones, ''].join('\n'));
+    expect(readFileSync(ini, 'utf8')).toBe(presetGlobal('medium', 4096) + ['', `[${qwen}]`, ...opciones, ''].join('\n'));
     expect(simulacion.spawn.mock.lastCall?.[1].slice(-2)).toEqual(['--models-preset', ini]);
   });
 
@@ -223,14 +226,32 @@ describe('presets de llama.cpp', () => {
     expect(leerModelos(home).local).toBe(`llamacpp/${qwen}`);
   });
 
-  it('borra el archivo anterior y omite el argumento si no hay modelos con preset', async () => {
+  it('escribe el preset global y pasa su ruta aunque ningún modelo tenga preset', async () => {
     instalarModelo(otro);
     writeFileSync(ini, 'preset anterior');
 
     await encenderMotorLocal();
 
-    expect(existsSync(ini)).toBe(false);
-    expect(simulacion.spawn.mock.lastCall?.[1]).not.toContain('--models-preset');
+    expect(readFileSync(ini, 'utf8')).toBe(presetGlobal('low', 1024));
+    expect(simulacion.spawn.mock.lastCall?.[1].slice(-2)).toEqual(['--models-preset', ini]);
+  });
+
+  it('aplica un cambio de razonamiento al recargar el inventario sin reiniciar el motor', async () => {
+    instalarModelo(qwen);
+    await encenderMotorLocal();
+    expect(readFileSync(ini, 'utf8')).toMatch(/^version = 1\n\n\[\*\]\nreasoning-effort = low\n/);
+    router.mockImplementationOnce(async (_entrada, init) => {
+      expect(init?.method ?? 'GET').toBe('GET');
+      expect(readFileSync(ini, 'utf8')).toBe(presetGlobal('high', -1) + ['', `[${qwen}]`, ...opciones, ''].join('\n'));
+      return Response.json({ data: [] });
+    });
+
+    expect((await actualizarAjustesLocal({ razonamiento: 'high' })).razonamiento).toBe('high');
+
+    expect(getSetting('motor_local_razonamiento')).toBe('high');
+    expect(llamadas('/models?reload=1')).toHaveLength(1);
+    expect(getServidorLocal()).toMatchObject({ estado: 'encendido', error: null });
+    expect(simulacion.spawn).toHaveBeenCalledTimes(1);
   });
 
   it.each([{ 'top-p\n[*]': 0.95 }, { temp: '1\nctx-size = 4096' }, { temp: '[1]' }])(
@@ -242,8 +263,8 @@ describe('presets de llama.cpp', () => {
       await encenderMotorLocal();
 
       expect(getServidorLocal()).toMatchObject({ estado: 'encendido', error: /Clave o valor inválido/ });
-      expect(existsSync(ini)).toBe(false);
-      expect(simulacion.spawn.mock.lastCall?.[1]).not.toContain('--models-preset');
+      expect(readFileSync(ini, 'utf8')).toBe(presetGlobal('low', 1024));
+      expect(simulacion.spawn.mock.lastCall?.[1].slice(-2)).toEqual(['--models-preset', ini]);
     },
   );
 
@@ -260,12 +281,7 @@ describe('presets de llama.cpp', () => {
       await vi.waitFor(() => expect(llamadas('/v1/models')).toHaveLength(2));
       expect(llamadas('/models?reload=1')).toHaveLength(1);
       expect(readFileSync(ini, 'utf8')).toContain(`[${qwen}]`);
-      if (condicion === 'sin descargas') {
-        expect(simulacion.spawn).toHaveBeenCalledTimes(2);
-        expect(simulacion.spawn.mock.lastCall?.[1].slice(-2)).toEqual(['--models-preset', ini]);
-      } else {
-        expect(simulacion.spawn).toHaveBeenCalledTimes(1);
-      }
+      expect(simulacion.spawn).toHaveBeenCalledTimes(1);
     },
   );
 
@@ -279,8 +295,8 @@ describe('presets de llama.cpp', () => {
     expect(await borrarModeloLocal(qwen)).toBe(true);
 
     expect(simulacion.spawn).toHaveBeenCalledTimes(2);
-    expect(simulacion.spawn.mock.lastCall?.[1]).not.toContain('--models-preset');
+    expect(simulacion.spawn.mock.lastCall?.[1].slice(-2)).toEqual(['--models-preset', ini]);
     expect(llamadas('/models?reload=1')).toHaveLength(2);
-    expect(existsSync(ini)).toBe(false);
+    expect(readFileSync(ini, 'utf8')).toBe(presetGlobal('low', 1024));
   });
 });

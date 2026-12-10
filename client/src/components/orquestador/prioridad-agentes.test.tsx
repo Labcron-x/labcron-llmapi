@@ -113,7 +113,7 @@ it('reordena por flechas, teclado y puntero, y recarga el orden y los estados gu
   }
 })
 
-it('guarda el modelo de un agente y el razonamiento de local', async () => {
+it('guarda el modelo de un agente sin enviar el razonamiento de local', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const ids = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local']
   let persistida = {
@@ -152,22 +152,9 @@ it('guarda el modelo de un agente y el razonamiento de local', async () => {
     await esperar(() => expect(filaAgy().textContent).toContain('Model: default (gemini-4-hydrogen-medium)'))
     const guardar = [...container.querySelectorAll('button')]
       .find(el => (el.getAttribute('aria-label') ?? el.textContent) === 'Save')!
-    const labels = [...container.querySelectorAll('label')].filter(label => label.textContent === 'Reasoning')
-    expect(labels).toHaveLength(1)
-    const razonamiento = labels[0].control as HTMLSelectElement
-    expect(razonamiento.closest('li')?.querySelector('code')?.textContent).toBe('local')
-    expect(razonamiento.value).toBe('low')
-    expect([...razonamiento.options].map(option => option.value)).toEqual(['off', 'low', 'high', 'xhigh'])
-    const elegirRazonamiento = (valor: string) => act(() => {
-      razonamiento.value = valor
-      razonamiento.dispatchEvent(new Event('change', { bubbles: true }))
-    })
+    expect(container.textContent).not.toContain('Reasoning')
+    expect(container.textContent).not.toContain('more thoughtful')
     expect(guardar.disabled).toBe(true)
-    elegirRazonamiento('high')
-    expect(guardar.disabled).toBe(false)
-    elegirRazonamiento('low')
-    expect(guardar.disabled).toBe(true)
-    elegirRazonamiento('high')
 
     const selector = filaAgy().querySelector('select')!
     act(() => { selector.focus() })
@@ -184,10 +171,8 @@ it('guarda el modelo de un agente y el razonamiento de local', async () => {
     expect(cuerpos[0]).toEqual({
       agentes: ids.map(id => ({
         id, activo: true, modelo: id === 'agy' ? 'gemini-4-hydrogen-high' : null,
-        ...(id === 'local' ? { razonamiento: 'high' } : {}),
       })),
     })
-    expect(razonamiento.value).toBe('high')
   } finally {
     act(() => root.unmount())
     container.remove()
@@ -195,13 +180,12 @@ it('guarda el modelo de un agente y el razonamiento de local', async () => {
   }
 })
 
-it('tiene los textos del modelo y el razonamiento en todos los idiomas', () => {
+it('tiene los textos del modelo en todos los idiomas', () => {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../i18n/locales')
   const files = readdirSync(dir).filter(file => file.endsWith('.json'))
   expect(files).toHaveLength(60)
   const keys = ['priorityModel', 'priorityModelDefault', 'priorityModelDefaultEmpty', 'priorityModelOther',
-    'priorityModelMissing', 'priorityModelListError', 'priorityModelChoose', 'priorityReasoning',
-    'priorityReasoningOff', 'priorityReasoningLow', 'priorityReasoningHigh', 'priorityReasoningXhigh', 'priorityReasoningHint']
+    'priorityModelMissing', 'priorityModelListError', 'priorityModelChoose']
   for (const file of files) {
     const dictionary = JSON.parse(readFileSync(path.join(dir, file), 'utf8'))
     for (const key of keys) expect(typeof dictionary.orquestador?.[key], `${file} ${key}`).toBe('string')
@@ -252,6 +236,7 @@ it.each([
     })
     const filaLocal = container.querySelectorAll('li')[5]
     expect(filaLocal.querySelector('code')?.textContent).toBe('local')
+    expect(filaLocal.textContent).not.toContain('Razonamiento')
     if (motor) {
       expect(filaLocal.textContent).toContain('Motor: llama.cpp · Qwen4 35B · Máxima calidad (UD-Q4_K_XL)')
     } else {

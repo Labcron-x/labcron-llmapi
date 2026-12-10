@@ -56,10 +56,10 @@ describe('motor local apagado', () => {
   });
 
   it('desactiva autoarranque y router por defecto y respeta ambos ajustes guardados', async () => {
-    expect(getAjustesLocal()).toEqual({ autoArranque: false, contexto: 8192, enRouter: false, modelo: null });
+    expect(getAjustesLocal()).toEqual({ autoArranque: false, contexto: 8192, enRouter: false, modelo: null, razonamiento: 'low' });
     await actualizarAjustesLocal({ autoArranque: true, enRouter: true });
-    expect(getAjustesLocal()).toEqual({ autoArranque: true, contexto: 8192, enRouter: true, modelo: null });
+    expect(getAjustesLocal()).toEqual({ autoArranque: true, contexto: 8192, enRouter: true, modelo: null, razonamiento: 'low' });
     await actualizarAjustesLocal({ autoArranque: false, enRouter: false });
-    expect(getAjustesLocal()).toEqual({ autoArranque: false, contexto: 8192, enRouter: false, modelo: null });
+    expect(getAjustesLocal()).toEqual({ autoArranque: false, contexto: 8192, enRouter: false, modelo: null, razonamiento: 'low' });
   });
 });
