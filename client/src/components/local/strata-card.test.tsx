@@ -126,7 +126,7 @@ it('shows the three packages and marks only the recommended one', async () => {
   for (const name of ['Compact', 'Balanced', 'Ultra']) expect(container.textContent).toContain(name)
   const badges = [...container.querySelectorAll('[data-slot="badge"]')]
   expect(badges.filter(badge => badge.textContent?.trim() === 'Recommended for your PC')).toHaveLength(1)
-  expect(radio('Balanced').classList.contains('border-primary')).toBe(true)
+  expect(radio('Balanced').parentElement!.classList.contains('border-primary')).toBe(true)
   expect(radio('Balanced').getAttribute('aria-checked')).toBe('true')
 })
 
@@ -189,33 +189,32 @@ it('says it is loading, not preparing, when the files are complete but it never 
   expect(container.textContent).not.toContain('Preparing the model')
 })
 
-it('lists downloaded models and uninstalls one after confirming, only while Strata is off', async () => {
+it('marks the downloaded sizes and uninstalls one from its row after confirming', async () => {
   const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)
   await mount(strata({ instalados: [
-    { modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', tamano: 'Qwen4-35B-A3B-Compact', gb: 11.5 },
+    { modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', tamano: 'Qwen4-35B-A3B-Balanced', gb: 23.9 },
     { modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', tamano: 'Inkling-2-Mini-SQv2-20', gb: 19.4 },
   ] }))
-  expect(container.textContent).toContain('Downloaded models')
-  expect(container.textContent).toContain('Qwen4-35B-A3B Compact11.5 GB')
-  expect(container.textContent).toContain('Inkling-2-Mini SQv2-2019.4 GB')
+  expect(container.textContent).toContain('Downloaded · 23.9 GB')
+  expect(container.textContent).not.toContain('Inkling-2-Mini SQv2-20')
   const botones = [...container.querySelectorAll('button')].filter(b => b.textContent === 'Uninstall')
-  expect(botones).toHaveLength(2)
-  act(() => botones[1].click())
+  expect(botones).toHaveLength(1)
+  expect(botones[0].getAttribute('aria-label')).toBe('Uninstall Balanced')
+  act(() => botones[0].click())
   await flush()
-  expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('Uninstall Inkling-2-Mini SQv2-20?'))
-  expect(mocked).toHaveBeenCalledWith('/api/local/strata/modelos/inkling-2-mini?tamano=Inkling-2-Mini-SQv2-20', { method: 'DELETE' })
+  expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('Uninstall Balanced?'))
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/modelos/qwen4-35b-a3b?tamano=Qwen4-35B-A3B-Balanced', { method: 'DELETE' })
   confirmar.mockRestore()
 })
 
 it('locks uninstall while Strata is on and hides it in the compact card', async () => {
-  const instalados = [{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', tamano: null, gb: 19.4 }]
+  const instalados = [{ modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', tamano: 'Qwen4-35B-A3B-Balanced', gb: 23.9 }]
   await mount(strata({ instalados, servidor: { estado: 'encendido', puerto: 3011, error: null } }))
   expect(button('Uninstall').disabled).toBe(true)
-  expect(container.textContent).toContain('Turn Strata off to uninstall a model')
   act(() => root.unmount())
   root = createRoot(container)
   await mount(strata({ instalados }), true, true)
-  expect(container.textContent).not.toContain('Downloaded models')
+  expect(container.textContent).not.toContain('Uninstall')
 })
 
 it('shows the running badge, copy button and stop when on', async () => {

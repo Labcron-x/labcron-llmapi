@@ -160,15 +160,19 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
         <div role="radiogroup" aria-label={t('localModels.strata.choosePackage')} className="grid gap-2">
           {data!.paquetes.map((paquete: InfoPaquete) => {
             const selectedOption = paquete.id === data!.ajustes.paquete
+            const bajado = instaladoDe(paquete)
             return (
-              <button
+              <div
                 key={paquete.id}
+                className={`flex items-center gap-2 rounded-lg border pr-2 text-sm transition-colors ${selectedOption ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
+              >
+              <button
                 type="button"
                 role="radio"
                 aria-checked={selectedOption}
                 disabled={!canManage || locked || paquete.encaja === 'no'}
                 onClick={() => pickPackage(paquete.id)}
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-left text-sm transition-colors ${selectedOption ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
+                className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 p-2 text-left"
               >
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{paquete.nombre}</span>
@@ -179,11 +183,18 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
                   {paquete.recomendado && (
                     <Badge variant="secondary">{t('localModels.strata.recommendedBadge')}</Badge>
                   )}
+                  {bajado && (
+                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                      {t('localModels.strata.downloadedBadge', { gb: gb(bajado.gb) })}
+                    </Badge>
+                  )}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {packageNote(paquete)}
                 </span>
               </button>
+              {bajado && botonDesinstalar(bajado, `${modeloElegido?.nombre ?? ''} ${paquete.nombre}`.trim())}
+              </div>
             )
           })}
         </div>
@@ -228,44 +239,32 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
     )
   }
 
-  // Solo en Modelos locales: los modelos con archivos en el disco, para desinstalarlos (con Strata apagado).
-  function installedModels() {
-    const instalados = data!.instalados ?? []
-    if (!instalados.length) return null
-    const locked = data!.servidor.estado === 'arrancando' || data!.servidor.estado === 'encendido' || data!.tarea !== null
+  type Instalado = NonNullable<EstadoStrata['instalados']>[number]
+  const sinVersion = (texto: string) => texto.toLowerCase().replace(/v\d+/g, '').replace(/[^a-z0-9]/g, '')
+  // El tamaño bajado de un paquete del modelo elegido: «Qwen4-35B-A3B-Compact» es Compact, «Inkling-2-Mini-SQv2-20» es SQ-20.
+  function instaladoDe(paquete: InfoPaquete): Instalado | undefined {
+    return (data!.instalados ?? []).find(i => i.modelo === (data!.ajustes.modelo ?? data!.modelo.familia ?? 'qwen4-35b-a3b') && i.tamano !== null
+      && [paquete.id, paquete.nombre].some(n => sinVersion(i.tamano!).endsWith(sinVersion(n))))
+  }
+  const bloqueadoDesinstalar = () => data!.servidor.estado === 'arrancando' || data!.servidor.estado === 'encendido' || data!.tarea !== null
+
+  function botonDesinstalar(instalado: Instalado, etiqueta: string) {
     return (
-      <div className="space-y-2">
-        <p className="text-sm font-medium">{t('localModels.strata.installedTitle')}</p>
-        <ul className="divide-y rounded-lg border">
-          {instalados.map(modelo => {
-            // «Qwen4-35B-A3B-Compact» → «Compact»: el tamaño sin el nombre del modelo delante.
-            const tamano = modelo.tamano?.toLowerCase().startsWith(`${modelo.nombre.toLowerCase()}-`)
-              ? modelo.tamano.slice(modelo.nombre.length + 1) : modelo.tamano
-            const etiqueta = tamano ? `${modelo.nombre} ${tamano}` : modelo.nombre
-            return (
-            <li key={`${modelo.modelo}:${modelo.tamano ?? ''}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-              <span className="flex items-center gap-2">
-                <span className="font-medium">{etiqueta}</span>
-                <span className="text-muted-foreground">{gb(modelo.gb)} GB</span>
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!canManage || locked || desinstalar.isPending}
-                onClick={() => {
-                  if (window.confirm(t('localModels.strata.uninstallConfirm', { nombre: etiqueta, gb: gb(modelo.gb) }))) {
-                    desinstalar.mutate({ modelo: modelo.modelo, tamano: modelo.tamano })
-                  }
-                }}
-              >
-                {t('localModels.strata.uninstall')}
-              </Button>
-            </li>
-            )
-          })}
-        </ul>
-        {locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.uninstallLocked')}</p>}
-      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        className="shrink-0"
+        aria-label={`${t('localModels.strata.uninstall')} ${etiqueta}`}
+        title={bloqueadoDesinstalar() ? t('localModels.strata.uninstallLocked') : undefined}
+        disabled={!canManage || bloqueadoDesinstalar() || desinstalar.isPending}
+        onClick={() => {
+          if (window.confirm(t('localModels.strata.uninstallConfirm', { nombre: etiqueta, gb: gb(instalado.gb) }))) {
+            desinstalar.mutate({ modelo: instalado.modelo, tamano: instalado.tamano })
+          }
+        }}
+      >
+        {t('localModels.strata.uninstall')}
+      </Button>
     )
   }
 
@@ -483,8 +482,6 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
         {compacto ? packageSelect() : packageSelector()}
 
         {!compacto && storageSelector()}
-
-        {!compacto && installedModels()}
 
         <div className="space-y-1">
           <label className="flex flex-wrap items-center gap-2 text-sm">
