@@ -124,6 +124,7 @@
     {
       "id": "ggml-org/gpt-oss-20b-GGUF:MXFP4",
       "nombre": "gpt-oss 20B",
+      "moe": true,
       "familia": "gpt-oss",
       "descripcion": {
         "es": "Razona y usa herramientas como un modelo grande; pide GPU o 16 GB de RAM",
@@ -139,6 +140,7 @@
     {
       "id": "ggml-org/gemma-4-26B-A4B-it-GGUF:Q4_0",
       "nombre": "Gemma 4 26B A4B",
+      "moe": true,
       "familia": "gemma",
       "descripcion": {
         "es": "MoE potente con visión; gran calidad, requiere 24-32 GB de RAM.",
@@ -154,6 +156,7 @@
     {
       "id": "ggml-org/Inkling-2-Mini-GGUF:IQ4_NL",
       "nombre": "Inkling 2 Mini",
+      "moe": true,
       "familia": "inkling",
       "descripcion": {
         "es": "Modelo 2026 con visión y contexto enorme; requiere 24-32 GB RAM.",
@@ -169,6 +172,7 @@
     {
       "id": "ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q4_K_M",
       "nombre": "Qwen3 Coder 30B A3B",
+      "moe": true,
       "familia": "qwen",
       "descripcion": {
         "es": "Especializado en código y agentes; excelente para devs con 24-32 GB.",
@@ -184,6 +188,7 @@
     {
       "id": "ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF:Q4_0",
       "nombre": "Nemotron 3.5 Lightning 30B A3B",
+      "moe": true,
       "familia": "nemotron",
       "descripcion": {
         "es": "MoE rápido de NVIDIA para razonamiento; requiere 24-32 GB de RAM.",
@@ -213,11 +218,12 @@
     },
     {
       "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL",
-      "nombre": "Qwen4 35B A3B (Q4 XL)",
+      "nombre": "Qwen4 35B · Máxima calidad",
+      "moe": true,
       "familia": "qwen",
       "descripcion": {
-        "es": "Calidad máxima recomendada por Unsloth; 32 GB o Mac.",
-        "en": "Top quality recommended by Unsloth; 32 GB or Mac."
+        "es": "La mejor calidad. Va bien con tarjeta de 8 GB y 32 GB de RAM o más.",
+        "en": "The best quality. Runs well with an 8 GB graphics card and 32 GB of RAM or more."
       },
       "tamanoMb": 34561,
       "ramMinMb": 25600,
@@ -230,11 +236,12 @@
     },
     {
       "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS",
-      "nombre": "Qwen4 35B A3B (IQ4 XS)",
+      "nombre": "Qwen4 35B · Alta calidad",
+      "moe": true,
       "familia": "qwen",
       "descripcion": {
-        "es": "Por dónde empezar según Unsloth; 24 GB.",
-        "en": "Where to start according to Unsloth; 24 GB."
+        "es": "Muy buena calidad. Va bien con tarjeta de 8 GB y 32 GB de RAM.",
+        "en": "Very good quality. Runs well with an 8 GB graphics card and 32 GB of RAM."
       },
       "tamanoMb": 30552,
       "ramMinMb": 21504,
@@ -247,11 +254,12 @@
     },
     {
       "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL",
-      "nombre": "Qwen4 35B A3B (Q3 XL)",
+      "nombre": "Qwen4 35B · Equilibrada",
+      "moe": true,
       "familia": "qwen",
       "descripcion": {
-        "es": "Para 16-18 GB (p. ej. RTX 5080).",
-        "en": "For 16-18 GB (e.g. RTX 5080)."
+        "es": "Buena calidad. Va bien con tarjeta de 6-8 GB y 24 GB de RAM; con 16 GB de RAM, justo.",
+        "en": "Good quality. Runs well with a 6-8 GB graphics card and 24 GB of RAM; tight with 16 GB."
       },
       "tamanoMb": 29450,
       "ramMinMb": 17408,
@@ -259,15 +267,17 @@
       "vision": true,
       "herramientas": true,
       "licencia": "apache-2.0",
-      "fuente": "unsloth"
+      "fuente": "unsloth",
+      "destacado": true
     },
     {
       "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS",
-      "nombre": "Qwen4 35B A3B (IQ2 XXS)",
+      "nombre": "Qwen4 35B · Liviana",
+      "moe": true,
       "familia": "qwen",
       "descripcion": {
-        "es": "Mínimo para 12 GB; menos preciso.",
-        "en": "Minimum for 12 GB; less accurate."
+        "es": "La más liviana, un poco menos precisa. Va bien con tarjeta de 4-6 GB y 16 GB de RAM.",
+        "en": "Lightest, slightly less accurate. Runs well with a 4-6 GB graphics card and 16 GB of RAM."
       },
       "tamanoMb": 22313,
       "ramMinMb": 12288,
@@ -275,11 +285,13 @@
       "vision": true,
       "herramientas": true,
       "licencia": "apache-2.0",
-      "fuente": "unsloth"
+      "fuente": "unsloth",
+      "destacado": true
     },
     {
       "id": "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_XL",
       "nombre": "Inkling 2 Mini",
+      "moe": true,
       "familia": "inkling",
       "descripcion": {
         "es": "MoE 26B con visión y contexto de 1M.",
@@ -312,6 +324,7 @@
     {
       "id": "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_XL",
       "nombre": "Qwen3.6 35B A3B",
+      "moe": true,
       "familia": "qwen",
       "descripcion": {
         "es": "MoE rápido con visión.",
@@ -344,6 +357,7 @@
     {
       "id": "unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_XL",
       "nombre": "Gemma 4 26B A4B",
+      "moe": true,
       "familia": "gemma",
       "descripcion": {
         "es": "MoE con visión, buena calidad.",
@@ -360,6 +374,7 @@
     {
       "id": "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:UD-Q4_K_XL",
       "nombre": "Qwen3 Coder 30B A3B",
+      "moe": true,
       "familia": "qwen",
       "descripcion": {
         "es": "Especializado en código y agentes.",

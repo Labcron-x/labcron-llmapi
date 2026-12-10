@@ -171,7 +171,10 @@
     },
     "recommendedUnsloth": "Recommended by Unsloth",
     "recommendedUnslothSource": "Source: Unsloth GGUF recommendations for llama.cpp.",
-    "featured": "Featured"
+    "bestForPc": "Best for your PC",
+    "recommendedUnslothHardware": "Picked for your PC: {vram} graphics card and {ram} of RAM.",
+    "recommendedUnslothHardwareNoGpu": "Picked for your PC: no graphics card and {ram} of RAM.",
+    "recommendedUnslothLegend": "Best for your PC: the version that runs best on your computer. Tight fit: it works, but close other heavy programs while you use it."
   },
   "rea": {
     "title": "REA · Reverse Engineer Anything",

@@ -50,6 +50,7 @@ type CatalogModel = LocalModel & {
   ramMinMb: number
   herramientas: boolean
   encaja: 'si' | 'justo' | 'no'
+  paraTuPc: boolean
   fuente?: string
   destacado?: boolean
 }
@@ -255,13 +256,18 @@ export default function LocalModelsPage() {
   }))
   const catalogo = catalog.data?.modelos ?? []
   const recommended = catalogo.filter(model => model.fuente !== 'unsloth').sort((a, b) => a.ramMinMb - b.ramMinMb)
-  const unslothModels = catalogo.filter(model => model.fuente === 'unsloth').sort((a, b) => Number(Boolean(b.destacado)) - Number(Boolean(a.destacado)))
+  const unslothModels = catalogo.filter(model => model.fuente === 'unsloth').sort((a, b) => {
+    const destacados = Number(Boolean(b.destacado)) - Number(Boolean(a.destacado))
+    if (destacados || !a.destacado) return destacados
+    return Number(Boolean(b.paraTuPc)) - Number(Boolean(a.paraTuPc)) || a.ramMinMb - b.ramMinMb
+  })
   const modelosRecomendados = recomendados.data?.modelos ?? []
   const localModels = models.data?.modelos
   const downloadDisabled = !canManage || !engineReady || download.isPending
   const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const integer = new Intl.NumberFormat(locale)
   const gb = (mb: number) => t('localModels.gb', { amount: decimal.format(mb / 1024) })
+  const vram = Math.max(0, ...(data?.hardware.gpus.map(gpu => gpu.vramMb ?? 0) ?? []))
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -310,7 +316,7 @@ export default function LocalModelsPage() {
         <div className="w-full min-w-0 space-y-1 sm:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-medium">{model.nombre}</h3>
-            {model.destacado && <Badge variant="outline">{t('localModels.featured')}</Badge>}
+            {model.fuente === 'unsloth' && model.paraTuPc && <Badge>{t('localModels.bestForPc')}</Badge>}
             <Badge variant="outline" className={fitColors[model.encaja]}>{t(`localModels.fit.${model.encaja}`)}</Badge>
             {model.estado === 'error' && <Badge variant="outline">{t('localModels.modelState.error')}</Badge>}
           </div>
@@ -454,7 +460,14 @@ export default function LocalModelsPage() {
           </Card>
 
           <Card id="unsloth">
-            <CardHeader><CardTitle role="heading" aria-level={2}>{t('localModels.recommendedUnsloth')}</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>{t('localModels.recommendedUnsloth')}</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                {vram > 0
+                  ? t('localModels.recommendedUnslothHardware', { vram: gb(vram), ram: gb(data.hardware.ramTotalMb) })
+                  : t('localModels.recommendedUnslothHardwareNoGpu', { ram: gb(data.hardware.ramTotalMb) })}
+              </p>
+            </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-xs text-muted-foreground">
                 {t('localModels.recommendedUnslothSource')}{' '}
@@ -466,6 +479,7 @@ export default function LocalModelsPage() {
               <ul className="divide-y">
                 {unslothModels.map(catalogRow)}
               </ul>
+              <p className="text-xs text-muted-foreground">{t('localModels.recommendedUnslothLegend')}</p>
             </CardContent>
           </Card>
 

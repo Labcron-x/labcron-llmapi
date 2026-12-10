@@ -30,6 +30,7 @@ const otro = 'equipo/otro:Q4_K_M';
 const opciones = [
   'load-mode = mmap', 'lazy-mode = on', 'override-tensor = per_layer_token_embd=CPU',
   'temp = 1', 'top-p = 0.95', 'top-k = 20', 'min-p = 0',
+  'cache-type-k = q8_0', 'cache-type-v = q8_0', 'spec-type = draft-mtp', 'spec-draft-n-max = 2',
 ];
 
 describe('presets de llama.cpp', () => {
@@ -109,7 +110,7 @@ describe('presets de llama.cpp', () => {
     rmSync(home, { recursive: true, force: true });
   });
 
-  it('escribe las siete opciones solo para el Qwen instalado y pasa la ruta al proceso', async () => {
+  it('escribe las once opciones solo para el Qwen instalado y pasa la ruta al proceso', async () => {
     instalarModelo(qwen);
     instalarModelo(otro);
     const pendiente = `${repo}:Q8_0`;
