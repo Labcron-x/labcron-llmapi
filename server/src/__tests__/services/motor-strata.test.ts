@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decrypt } from '../../lib/crypto.js';
 import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
 import {
-  adoptarStrataEnCurso, apagarStrata, actualizarAjustesStrata, encenderStrata,
+  adoptarStrataEnCurso, apagarStrata, actualizarAjustesStrata, desinstalarModeloStrata, encenderStrata,
   evaluarOtroModelo, evaluarPaquetes, getEstadoStrata, instalarStrata, leerMonitorStrata, reiniciarCachesStrata,
 } from '../../services/motor-strata.js';
 
@@ -55,7 +55,7 @@ vi.mock('node:fs', async importar => {
     return actual.readFileSync(file, options as BufferEncoding);
   });
   const mkdirSync = vi.fn();
-  const rmSync = vi.fn((target: string | Buffer | URL) => { const prefix = String(target); for (const file of fakes.files.keys()) if (file.startsWith(prefix)) fakes.files.delete(file); });
+  const rmSync = vi.fn((target: string | Buffer | URL) => { const prefix = String(target); for (const file of fakes.files.keys()) if (file.startsWith(prefix)) fakes.files.delete(file); fakes.carpetas.delete(prefix); });
   return { ...actual, existsSync, writeFileSync, readFileSync, mkdirSync, rmSync, statfsSync, readdirSync, statSync,
     default: { ...actual.default, existsSync, writeFileSync, readFileSync, mkdirSync, rmSync, statfsSync, readdirSync, statSync } };
 });
@@ -355,6 +355,24 @@ describe('motor Strata', () => {
     expect(inkling.recomendado).toBe('GSQ-RCO-IQ3_S');
     expect(evaluarOtroModelo('gyro', 16, 6).paquetes[0].encaja).toBe('no');
     expect(evaluarOtroModelo('ling-3.2-air', 16, 6).paquetes[0].encaja).toBe('justo');
+  });
+
+  it('lista los modelos con archivos y los desinstala con Strata apagado (solo su carpeta y su marca)', async () => {
+    installTree();
+    const inkling = path.win32.join(CARPETA_C, 'models', 'inkling-2-mini');
+    fakes.carpetas.set(inkling, 19.4e9);
+    setSetting('strata_descargados', JSON.stringify(['inkling-2-mini:SQ-20', 'ornith:Q4_K_M']));
+    expect((await getEstadoStrata()).instalados).toEqual([{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', gb: 19.4 }]);
+    await expect(desinstalarModeloStrata('../x')).rejects.toThrow('Strata no tiene ese modelo.');
+    fetchMock.mockImplementation(async input => String(input).endsWith('/health') ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
+    await encenderStrata(); await settleTask();
+    await expect(desinstalarModeloStrata('inkling-2-mini')).rejects.toThrow('Apaga Strata para desinstalar un modelo.');
+    await apagarStrata();
+    reiniciarCachesStrata();
+    const estado = await desinstalarModeloStrata('inkling-2-mini');
+    expect(fs.rmSync).toHaveBeenCalledWith(inkling, expect.objectContaining({ recursive: true, force: true }));
+    expect(estado.instalados).toEqual([]);
+    expect(JSON.parse(getSetting('strata_descargados')!)).toEqual(['ornith:Q4_K_M', 'qwen4-35b-a3b:compact']);
   });
 
   it('cambia de modelo con el PUT: valida, vuelve al tamaño recomendado y lanza con su --family/--model', async () => {

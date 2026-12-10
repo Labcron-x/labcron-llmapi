@@ -189,6 +189,29 @@ it('says it is loading, not preparing, when the files are complete but it never 
   expect(container.textContent).not.toContain('Preparing the model')
 })
 
+it('lists downloaded models and uninstalls one after confirming, only while Strata is off', async () => {
+  const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await mount(strata({ instalados: [{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', gb: 19.4 }] }))
+  expect(container.textContent).toContain('Downloaded models')
+  expect(container.textContent).toContain('Inkling-2-Mini19.4 GB')
+  act(() => button('Uninstall').click())
+  await flush()
+  expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('Uninstall Inkling-2-Mini?'))
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/modelos/inkling-2-mini', { method: 'DELETE' })
+  confirmar.mockRestore()
+})
+
+it('locks uninstall while Strata is on and hides it in the compact card', async () => {
+  const instalados = [{ modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', gb: 19.4 }]
+  await mount(strata({ instalados, servidor: { estado: 'encendido', puerto: 3011, error: null } }))
+  expect(button('Uninstall').disabled).toBe(true)
+  expect(container.textContent).toContain('Turn Strata off to uninstall a model')
+  act(() => root.unmount())
+  root = createRoot(container)
+  await mount(strata({ instalados }), true, true)
+  expect(container.textContent).not.toContain('Downloaded models')
+})
+
 it('shows the running badge, copy button and stop when on', async () => {
   await mount(strata({
     servidor: { estado: 'encendido', puerto: 3011, error: null },

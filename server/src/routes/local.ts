@@ -20,7 +20,7 @@ import {
 import { getRecomendadosLocal } from '../services/recomendados-locales.js';
 import { leerMonitorPc } from '../services/monitor-pc.js';
 import {
-  actualizarAjustesStrata, apagarStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata, strataActivo,
+  actualizarAjustesStrata, apagarStrata, desinstalarModeloStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata, strataActivo,
 } from '../services/motor-strata.js';
 
 const forzarSchema = z.object({ forzar: z.string().optional() });
@@ -80,6 +80,12 @@ localRouter.post('/strata/encender', async (_req, res) => {
   catch (error) { responderError(res, 409, error instanceof Error ? error.message : String(error)); }
 });
 localRouter.post('/strata/apagar', async (_req, res) => { await apagarStrata(); res.json(await getEstadoStrata()); });
+localRouter.delete('/strata/modelos/:familia', async (req, res) => {
+  const familia = z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/).safeParse(req.params.familia);
+  if (!familia.success) return responderError(res, 400, 'Modelo inválido.');
+  try { res.json(await desinstalarModeloStrata(familia.data)); }
+  catch (error) { responderError(res, 409, error instanceof Error ? error.message : String(error)); }
+});
 localRouter.put('/strata/ajustes', async (req, res) => {
   const entrada = z.object({
     enRouter: z.boolean().optional(),

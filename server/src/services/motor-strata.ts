@@ -25,6 +25,8 @@ export type EstadoStrata = {
   modelos: ModeloStrata[];
   paquetes: InfoPaquete[];
   listos: { modelo: string; nombre: string; paquete: string; encaja: 'si' | 'justo' | 'no' }[];
+  /** Modelos con archivos en la carpeta de datos (completos o a medias), con lo que ocupan; se pueden desinstalar. */
+  instalados: { modelo: string; nombre: string; gb: number }[];
   ajustes: { enRouter: boolean; puerto: number; modelo: string; paquete: Paquete; razonamiento: RazonamientoStrata };
   hardware: { ramGb: number; vramGb: number | null; recomendado: Paquete };
   conflictoMotorLocal: boolean;
@@ -270,6 +272,23 @@ function descargados(): string[] {
   catch { return []; }
 }
 // Tamaños ya bajados para encender desde Arranque: las marcas de `descargados()` y los Qwen4 con su .done en la carpeta.
+function modelosInstalados(carpeta: string): EstadoStrata['instalados'] {
+  return modelosStrata.flatMap(m => {
+    const bytes = bytesDe(path.win32.join(carpeta, 'models', m.id));
+    return bytes > 0 ? [{ modelo: m.id, nombre: m.nombre, gb: redondear(bytes / 1e9) }] : [];
+  });
+}
+// Borra los archivos de un modelo (<datos>/models/<familia>) y su marca de listo. Con Strata apagado.
+export async function desinstalarModeloStrata(familia: string): Promise<EstadoStrata> {
+  if (!modelosStrata.some(m => m.id === familia)) throw new Error('Strata no tiene ese modelo.');
+  if (task || strataActivo()) throw new Error('Apaga Strata para desinstalar un modelo.');
+  const { carpeta } = (await getEstadoStrata()).almacenamiento;
+  const dir = path.win32.join(carpeta, 'models', familia);
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  cacheBytes.delete(dir.toLowerCase());
+  setSetting(DESCARGADOS, JSON.stringify(descargados().filter(llave => !llave.startsWith(`${familia}:`))));
+  return getEstadoStrata();
+}
 function modelosListos(ramGb: number, vramGb: number | null, carpeta: string): EstadoStrata['listos'] {
   const llaves = new Set(descargados());
   for (const info of paqueteInfo) {
@@ -367,7 +386,7 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
     || (familia === QWEN4 && existsSync(path.join(espacio.carpeta, 'models', QWEN4, `Qwen4-35B-A3B-${paqueteModelo.nombre}.strata.done`)));
   const descarga = task?.tipo === 'encender' && enCurso
     ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
-  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, familia: state === 'encendido' && currentFamily ? currentFamily : familia, paquete: paqueteModelo.id, descargado }, modelos: modelosStrata, paquetes, listos: modelosListos(ramGb, vramGb, espacio.carpeta), ajustes: { enRouter: enRouter(), puerto: port(), modelo: familia, paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
+  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, familia: state === 'encendido' && currentFamily ? currentFamily : familia, paquete: paqueteModelo.id, descargado }, modelos: modelosStrata, paquetes, listos: modelosListos(ramGb, vramGb, espacio.carpeta), instalados: modelosInstalados(espacio.carpeta), ajustes: { enRouter: enRouter(), puerto: port(), modelo: familia, paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
 }
 
 export class ClaveStrataRechazadaError extends Error {}

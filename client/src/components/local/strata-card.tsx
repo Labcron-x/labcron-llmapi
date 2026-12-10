@@ -65,6 +65,11 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
       apiFetch('/api/local/strata/ajustes', { method: 'PUT', body: JSON.stringify(payload) }),
   })
 
+  const desinstalar = useMutation({
+    ...mutationOptions,
+    mutationFn: (familia: string) => apiFetch(`/api/local/strata/modelos/${encodeURIComponent(familia)}`, { method: 'DELETE' }),
+  })
+
   const data = strata.data
   const canManage = puedeGestionar
   const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -216,6 +221,39 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
             </option>
           ))}
         </select>
+      </div>
+    )
+  }
+
+  // Solo en Modelos locales: los modelos con archivos en el disco, para desinstalarlos (con Strata apagado).
+  function installedModels() {
+    const instalados = data!.instalados ?? []
+    if (!instalados.length) return null
+    const locked = data!.servidor.estado === 'arrancando' || data!.servidor.estado === 'encendido' || data!.tarea !== null
+    return (
+      <div className="space-y-2">
+        <p className="text-sm font-medium">{t('localModels.strata.installedTitle')}</p>
+        <ul className="divide-y rounded-lg border">
+          {instalados.map(modelo => (
+            <li key={modelo.modelo} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+              <span className="flex items-center gap-2">
+                <span className="font-medium">{modelo.nombre}</span>
+                <span className="text-muted-foreground">{gb(modelo.gb)} GB</span>
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!canManage || locked || desinstalar.isPending}
+                onClick={() => {
+                  if (window.confirm(t('localModels.strata.uninstallConfirm', { nombre: modelo.nombre, gb: gb(modelo.gb) }))) desinstalar.mutate(modelo.modelo)
+                }}
+              >
+                {t('localModels.strata.uninstall')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {locked && <p className="text-xs text-muted-foreground">{t('localModels.strata.uninstallLocked')}</p>}
       </div>
     )
   }
@@ -434,6 +472,8 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
         {compacto ? packageSelect() : packageSelector()}
 
         {!compacto && storageSelector()}
+
+        {!compacto && installedModels()}
 
         <div className="space-y-1">
           <label className="flex flex-wrap items-center gap-2 text-sm">

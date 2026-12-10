@@ -164,7 +164,11 @@
       "packageNeedsRam": "Needs {gb} GB of RAM",
       "packageNeedsTotal": "Needs {gb} GB of card + RAM",
       "smallModels": "Looking for Qwen3.5 9B, Gemma 4 12B or other small models?",
-      "smallModelsLink": "They are in Local Models"
+      "smallModelsLink": "They are in Local Models",
+      "installedTitle": "Downloaded models",
+      "uninstall": "Uninstall",
+      "uninstallConfirm": "Uninstall {nombre}? Its files ({gb} GB) are deleted and it downloads again the next time you use it.",
+      "uninstallLocked": "Turn Strata off to uninstall a model"
     }
   },
   "rea": {
