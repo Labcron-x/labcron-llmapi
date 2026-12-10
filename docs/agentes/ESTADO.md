@@ -79,11 +79,18 @@
 | T58 | Importar claves: la vista previa sale sola al elegir el archivo (los `.labcron` cifrados piden antes la contraseña) y el botón «Importar N» queda siempre visible en una barra fija al pie del diálogo | opencode | big-pickle (agy falló: modelo de la config ya no existe y su modo sin interfaz no permite comandos) | Integrada (4c312767). Verificado: keys 136 passed (suite completa 620), build OK; lint sin errores nuevos (los 34 ya estaban en main). Sin subir |
 | T103 | Arranque: «Probar ahora» automático una vez a los 5 s | labcron + Claude | labcron/auto | Subida (38a0c3ee); panel 696/696, build OK |
 | T104 | Salud IA Sin API: veredictos guardados en la base (egress_verdicts) | opencode | big-pickle | Subida (38a0c3ee); egress 38/38, roundtrip 3/3, lint OK |
-| T105 | Orquestador: quitar «Abrir orquestador en terminal nueva» (ya está en Arranque) | opencode | big-pickle | Integrada (be4bf4fc), sin subir; panel 696/696, build OK |
-| T107 | Strata: selector de modelo (Inkling, Ornith, Qwen3.6, Ling, Gyro) + enlace a Modelos Locales | codex (colgado) → Claude | — | Integrada (f284bb00), sin subir; servidor strata 18/18, panel 698/698 |
-| T108 | Arranque: tarjeta «Modelo local» (Strata + Modelos Locales, uno a la vez) con modal | opencode (colgado) + Claude | big-pickle | Integrada (a33425b9), sin subir; panel 708/708, strata 19/19 |
-| T110 | llama.cpp: carpeta de modelos + lista con instalados primero | Claude | — | Integrada; panel 704/704 |
-| T109 | Arranque: «Modelo local» con pestañas Strata | llama.cpp | opencode (colgado) → Claude | — | Integrada; panel 703/703 |
+| T105 | Orquestador: quitar «Abrir orquestador en terminal nueva» (ya está en Arranque) | opencode | big-pickle | Publicada en v0.17.16 |
+| T107 | Strata: selector de modelo (Inkling, Ornith, Qwen3.6, Ling, Gyro) + enlace a Modelos Locales | codex (colgado) → Claude | — | Publicada en v0.17.16 |
+| T108 | Arranque: tarjeta «Modelo local» (Strata + Modelos Locales, uno a la vez) con modal | opencode (colgado) + Claude | big-pickle | Publicada en v0.17.16 |
+| T111 | Router adopta un Strata ya encendido (al arrancar y cada 10 s) | Claude | — | Publicada en v0.17.16 |
+| T112 | Arranque sin textos de ayuda ni carpeta; % en barras de descarga | Claude | — | Publicada en v0.17.16 |
+| T113 | % de descarga de Strata solo con la carpeta del modelo | Claude | — | Publicada en v0.17.16 |
+| T114 | Navegador sin aviso de traducir (lang en el script de arranque, hash CSP) | Claude | — | Publicada en v0.17.16 |
+| T116 | «Cargando el modelo» si los archivos están completos | Claude | — | Publicada en v0.17.16 |
+| T117 | Desinstalar modelos de Strata (Modelos Locales) | Claude | — | Publicada en v0.17.16 |
+| T118 | % de Strata con el tamaño del .part si no hay piezas anotadas | Claude | — | Publicada en v0.17.16 |
+| T110 | llama.cpp: carpeta de modelos + lista con instalados primero | Claude | — | Publicada en v0.17.16 |
+| T109 | Arranque: «Modelo local» con pestañas Strata | llama.cpp | opencode (colgado) → Claude | — | Publicada en v0.17.16 |
 | T59 | Asistente Labcron, paso «¿Cómo se reparten las peticiones?»: Labcron Auto (Recomendado), Inteligente, Más rápida, Equilibrada, Fiable y Manual con «Usar»/«Activada»; enlace al panel completo para Personalizada y Decisión; resumen con el nombre traducido | opencode | big-pickle | Integrada (82b8b2bd). Verificado: asistente 16 passed, tsc OK, lint sin errores nuevos. Sin subir |
 | T85 | Arranque: «Tus conversaciones» (antes en Orquestador) junto a «Abrir un agente» en dos columnas; la lista hace scroll dentro de su tarjeta | agy (sin permisos) → opencode (colgado) → codex (colgado) → Claude | — | Integrada en main, sin push; panel recompilado (se ve en localhost:3001/inicio). Pruebas del panel 673/673, build y lint OK |
 | T87 | Monitor: Velocidad con dos gráficos en el tiempo (Router azul, Strata naranja) + scripts/demo-velocidad.mjs | codex (colgado) → labcron → Claude | auto | Integrada (84f9d016), sin push. Servidor monitor-pc 4/4, panel 678/678, lint y build OK |
@@ -138,6 +145,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 - agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
+- 2026-12-09 (14): v0.17.16 en publicación (instaladores compilando; se publica sola). Router reiniciado con todo. Sin tareas abiertas. Lección: en release, encadenar con `if esperar-gh.sh ...; then` (no con `| tail`) y revisar `check:i18n`, no solo el resumen de vitest. Al cambiar placeholders de una clave, quitarla de los otros 58 idiomas.
 - 2026-12-09 (13): T113-T118 subidas (Strata: % de descarga, «Cargando», adopción cada 10 s, desinstalar modelos; panel sin aviso de traducir). Release v0.17.16 publicada (notas en docs/agentes/release-v0.17.16.md).
 - 2026-12-09 (12): T112 (Claude): Arranque «Modelo local» sin textos de ayuda (uno a la vez, descripción del modelo, aviso de bloqueo, texto del router) ni selector de carpeta (queda solo en Modelos Locales); la barra de descarga muestra el %. Falta subir (el usuario pidió no subir aún).
 - 2026-12-09 (11): T111 (Claude): al arrancar, el router adopta un Strata que ya sirve en su puerto (antes, tras reiniciar el router se veía «Encender» con Strata corriendo). Ojo: `labcron-llm.sh actualizar` resetea main a origin/main si hay commits sin subir (deja rama respaldo-*); con commits locales reiniciar con build manual + detener/iniciar. Falta subir (el usuario pidió no subir aún).
