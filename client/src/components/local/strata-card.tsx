@@ -319,7 +319,9 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
           descargados: gb(descarga.descargadosGb), total: gb(descarga.totalGb),
           porcentaje: Math.floor((descarga.descargadosGb / descarga.totalGb) * 100),
         })
-        : t(data!.modelo.descargado ? 'localModels.strata.loading' : 'localModels.strata.preparing')
+        // Archivos completos (aunque nunca haya encendido): ya no descarga, está cargando en memoria.
+        : t(data!.modelo.descargado || (descarga !== null && descarga.totalGb > 0 && descarga.descargadosGb >= descarga.totalGb)
+          ? 'localModels.strata.loading' : 'localModels.strata.preparing')
       return (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">

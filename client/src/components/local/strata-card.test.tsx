@@ -178,6 +178,17 @@ it.each([
   expect(bar?.hasAttribute('aria-valuenow')).toBe(false)
 })
 
+it('says it is loading, not preparing, when the files are complete but it never started before', async () => {
+  await mount(strata({
+    servidor: { estado: 'arrancando', puerto: 3011, error: null },
+    tarea: { tipo: 'encender', registro: [] },
+    modelo: { id: null, paquete: 'balanced', descargado: false },
+    descarga: { descargadosGb: 19.4, totalGb: 19.4 },
+  }))
+  expect(container.textContent).toContain('Loading the model into memory')
+  expect(container.textContent).not.toContain('Preparing the model')
+})
+
 it('shows the running badge, copy button and stop when on', async () => {
   await mount(strata({
     servidor: { estado: 'encendido', puerto: 3011, error: null },
