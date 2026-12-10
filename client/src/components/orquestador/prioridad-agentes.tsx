@@ -92,26 +92,28 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
             {t('orquestador.localEngine', { motor: agente.motor.nombre, modelo: agente.motor.modelo })}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span>{t('orquestador.priorityModel', { model: textoModelo })}</span>
-          <select value={seleccion} disabled={guardando} onFocus={() => setListaAbierta(true)}
-            onMouseDown={() => setListaAbierta(true)} onChange={event => elegir(event.target.value)}
-            aria-label={t('orquestador.priorityModelChoose', { name: nombre })}
-            className="max-w-full rounded-md border bg-background px-2 py-1 text-xs text-foreground">
-            <option value={PREDETERMINADO}>{t('orquestador.priorityModelDefaultEmpty')}</option>
-            {guardado !== null && !opciones.includes(guardado) && <option value={guardado}>{guardado}</option>}
-            {opciones.map(modelo => <option key={modelo} value={modelo}>{modelo}</option>)}
-            <option value={OTRO}>{t('orquestador.priorityModelOther')}</option>
-          </select>
-          {otro && (
-            <input type="text" value={textoOtro} maxLength={120} disabled={guardando}
-              onChange={event => { setTextoOtro(event.target.value); cambiarModelo(event.target.value) }}
-              aria-label={t('orquestador.priorityModelOther')}
-              className="w-44 rounded-md border bg-background px-2 py-1 text-xs text-foreground" />
-          )}
-          {noAparece && <span className="text-amber-600">{t('orquestador.priorityModelMissing')}</span>}
-          {modelos.data?.error && <span>{t('orquestador.priorityModelListError')}</span>}
-        </div>
+        {agente.id !== 'local' && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span>{t('orquestador.priorityModel', { model: textoModelo })}</span>
+            <select value={seleccion} disabled={guardando} onFocus={() => setListaAbierta(true)}
+              onMouseDown={() => setListaAbierta(true)} onChange={event => elegir(event.target.value)}
+              aria-label={t('orquestador.priorityModelChoose', { name: nombre })}
+              className="max-w-full rounded-md border bg-background px-2 py-1 text-xs text-foreground">
+              <option value={PREDETERMINADO}>{t('orquestador.priorityModelDefaultEmpty')}</option>
+              {guardado !== null && !opciones.includes(guardado) && <option value={guardado}>{guardado}</option>}
+              {opciones.map(modelo => <option key={modelo} value={modelo}>{modelo}</option>)}
+              <option value={OTRO}>{t('orquestador.priorityModelOther')}</option>
+            </select>
+            {otro && (
+              <input type="text" value={textoOtro} maxLength={120} disabled={guardando}
+                onChange={event => { setTextoOtro(event.target.value); cambiarModelo(event.target.value) }}
+                aria-label={t('orquestador.priorityModelOther')}
+                className="w-44 rounded-md border bg-background px-2 py-1 text-xs text-foreground" />
+            )}
+            {noAparece && <span className="text-amber-600">{t('orquestador.priorityModelMissing')}</span>}
+            {modelos.data?.error && <span>{t('orquestador.priorityModelListError')}</span>}
+          </div>
+        )}
       </div>
       <div className="flex shrink-0">
         <Button type="button" variant="ghost" size="icon-xs" aria-label={`${t('embeddings.moveUp')} ${nombre}`}

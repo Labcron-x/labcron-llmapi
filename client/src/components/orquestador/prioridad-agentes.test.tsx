@@ -195,7 +195,7 @@ it('tiene los textos del modelo en todos los idiomas', () => {
 it.each([
   { motor: null, texto: 'sin motor' },
   { motor: { nombre: 'llama.cpp', modelo: 'Qwen4 35B · Máxima calidad (UD-Q4_K_XL)' }, texto: 'con motor' },
-])('muestra Modelo local en español $texto y mantiene un modelo fuera de la lista', async ({ motor }) => {
+])('muestra Modelo local en español $texto sin selector de modelo', async ({ motor }) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const ids = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local']
   const guardado = 'strata/qwen4-35b-a3b-balanced'
@@ -243,12 +243,8 @@ it.each([
       expect(filaLocal.textContent).not.toContain('Motor:')
     }
 
-    const selector = filaLocal.querySelector('select')!
-    expect(selector.value).toBe(guardado)
-    act(() => { selector.focus() })
-    await esperar(() => expect([...selector.options].map(o => o.value)).toContain('llamacpp/org/repo:Q4_K_M'))
-    expect(selector.value).toBe(guardado)
-    expect([...selector.options].some(o => o.value === guardado && o.selected)).toBe(true)
+    expect(filaLocal.querySelector('select')).toBeNull()
+    expect(container.querySelectorAll('li')[0].querySelector('select')).not.toBeNull()
   } finally {
     act(() => root.unmount())
     container.remove()
