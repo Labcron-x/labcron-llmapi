@@ -127,8 +127,13 @@ it('llama.cpp muestra Bajo, Medio y Alto y guarda el nivel elegido', async () =>
   const local = estado({ ajustes: { razonamiento: 'medium' } })
   await mount(local, catalogo, 'es')
   await click(tab('llama.cpp'))
-  const label = [...container.querySelectorAll('label')]
-    .find(el => el.querySelector('span')?.textContent === 'Razonamiento por defecto')!
+  // El diccionario en español se carga aparte: hasta entonces se ve el inglés.
+  const label = await vi.waitFor(() => {
+    const encontrado = [...container.querySelectorAll('label')]
+      .find(el => el.querySelector('span')?.textContent === 'Razonamiento por defecto')
+    if (!encontrado) throw new Error('Todavía no se ve en español.')
+    return encontrado
+  })
   const selector = label.control as HTMLSelectElement
   expect([...selector.options].map(o => [o.value, o.text])).toEqual([
     ['low', 'Bajo (recomendado)'], ['medium', 'Medio'], ['high', 'Alto'],
