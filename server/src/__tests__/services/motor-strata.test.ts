@@ -492,6 +492,16 @@ describe('motor Strata', () => {
     expect((await getEstadoStrata()).almacenamiento.necesariosGb).toBe(Math.round((23.4 - esperado / 1e9 + 8) * 10) / 10);
   });
 
+  it('sin piezas anotadas todavía, cuenta el tamaño del .part que va creciendo', async () => {
+    installTree();
+    fakes.listados.set(CARPETA_C, [
+      { name: 'modelo.strata.part', size: 3.5e9 },
+      { name: 'modelo.strata.part.chunks', size: 61 },
+    ]);
+    fakes.files.set(path.join(CARPETA_C, 'modelo.strata.part.chunks'), JSON.stringify({ v: 1, total: 19.4e9, chunk: 33554432, done: [] }));
+    expect((await getEstadoStrata()).almacenamiento.necesariosGb).toBe(Math.round((23.4 - 3.5 + 8) * 10) / 10);
+  });
+
   it('cambia de carpeta con el PUT, vuelve a automática y lo rechaza con Strata encendido', async () => {
     installTree();
     fakes.discos = new Map([['C:\\', 100e9], ['D:\\', 117e9]]); reiniciarCachesStrata();

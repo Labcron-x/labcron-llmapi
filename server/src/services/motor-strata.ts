@@ -103,14 +103,16 @@ const redondear = (n: number) => Math.round(n * 10) / 10;
 const ultimasPiezas = new Map<string, number>();
 // Strata baja con varias conexiones y cada una escribe en su posición del .part: el tamaño del .part salta casi al
 // final en los primeros minutos. Lo bajado de verdad está en <archivo>.part.chunks ({ v: 1, total, chunk, done: [[desde, hasta]] }).
-function bytesDePiezas(archivo: string): number {
+function bytesDePiezas(archivo: string, tamanoParte = 0): number {
   try {
     const datos = JSON.parse(readFileSync(archivo, 'utf8')) as { v?: unknown; total?: unknown; chunk?: unknown; done?: unknown };
     const { total, chunk, done } = datos;
     if (datos.v !== 1 || typeof total !== 'number' || typeof chunk !== 'number' || !Array.isArray(done)) throw new Error('formato');
     let bytes = 0;
     for (const tramo of done) if (Array.isArray(tramo)) bytes += Math.max(0, Math.min(Number(tramo[1]) * chunk, total) - Number(tramo[0]) * chunk);
-    const valor = Math.min(Number.isFinite(bytes) ? bytes : 0, total);
+    const piezas = Number.isFinite(bytes) ? bytes : 0;
+    // Sin ninguna pieza anotada todavía, el tamaño del .part es la única pista del avance.
+    const valor = Math.min(done.length === 0 && tamanoParte > 0 && tamanoParte < total ? tamanoParte : piezas, total);
     ultimasPiezas.set(archivo, valor);
     return valor;
   } catch { return ultimasPiezas.get(archivo) ?? 0; } // leído a medio escribir: quedarse con lo último que se leyó bien
@@ -124,7 +126,13 @@ function contarBytes(dir: string): number {
     const ruta = path.join(dir, entrada.name);
     if (entrada.isDirectory()) { total += contarBytes(ruta); continue; }
     if (!entrada.isFile() || entrada.name.endsWith('.part.chunks')) continue;
-    if (entrada.name.endsWith('.part') && nombres.has(`${entrada.name}.chunks`)) { total += bytesDePiezas(`${ruta}.chunks`); continue; }
+    if (entrada.name.endsWith('.part') && nombres.has(`${entrada.name}.chunks`)) {
+      // El mapa de piezas puede quedarse vacío mientras Strata baja de corrido: entonces cuenta el tamaño del .part.
+      let tamano = 0;
+      try { tamano = statSync(ruta).size; } catch { /* desapareció mientras se contaba */ }
+      total += bytesDePiezas(`${ruta}.chunks`, tamano);
+      continue;
+    }
     try { total += statSync(ruta).size; } catch { /* archivo que desapareció mientras se contaba */ }
   }
   return total;
