@@ -138,6 +138,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 - agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
+- 2026-12-09 (13): T113-T118 subidas (Strata: % de descarga, «Cargando», adopción cada 10 s, desinstalar modelos; panel sin aviso de traducir). Release v0.17.16 publicada (notas en docs/agentes/release-v0.17.16.md).
 - 2026-12-09 (12): T112 (Claude): Arranque «Modelo local» sin textos de ayuda (uno a la vez, descripción del modelo, aviso de bloqueo, texto del router) ni selector de carpeta (queda solo en Modelos Locales); la barra de descarga muestra el %. Falta subir (el usuario pidió no subir aún).
 - 2026-12-09 (11): T111 (Claude): al arrancar, el router adopta un Strata que ya sirve en su puerto (antes, tras reiniciar el router se veía «Encender» con Strata corriendo). Ojo: `labcron-llm.sh actualizar` resetea main a origin/main si hay commits sin subir (deja rama respaldo-*); con commits locales reiniciar con build manual + detener/iniciar. Falta subir (el usuario pidió no subir aún).
 - 2026-12-09 (10): T110 integrada (hecha por Claude): llama.cpp elige la carpeta/disco de los modelos (ajuste motor_local_carpeta = LLAMA_CACHE; reinicia el motor si está encendido) en Modelos Locales y en la pestaña llama.cpp; la lista de modelos de la pestaña es una lista propia con instalados primero y chips Cabe/Instalado. Falta: reiniciar router y subir.
