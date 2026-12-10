@@ -87,6 +87,7 @@ function mockApi(statusChanges: Record<string, unknown> = {}, localModels = inst
     if (url === '/api/local/strata') return { soportado: false }
     if (url === '/api/local/catalogo') return { modelos: catalog }
     if (url === '/api/local/modelos') return { modelos: localModels }
+    if (url === '/api/local/recomendados') return { fecha: null, modelos: [] }
     if (url === '/api/local/buscar?q=example%20gguf') return { resultados: [{ repo, descargas: 123, likes: 8 }] }
     if (url === '/api/local/buscar/archivos?repo=org%2Fexample-gguf') {
       return { opciones: [{ id: remoteId, quant: 'Q4_K_M', tamanoMb: 3072 }] }
@@ -441,8 +442,8 @@ it('shows the PC recommendation first, followed by the other Qwen4 variants in R
   expect(badges[0].getAttribute('data-variant')).toBe('default')
   const names = [...(card?.querySelectorAll('li h3') ?? [])].map(el => el.textContent)
   expect(names).toEqual([
-    'Qwen4 35B · Alta calidad', 'Qwen4 35B · Liviana', 'Qwen4 35B · Equilibrada', 'Qwen4 35B · Máxima calidad',
-    'Qwen3.5 4B U', 'Qwen3.5 2B U',
+    'Qwen4 35B · Alta calidad (UD-IQ4_XS)', 'Qwen4 35B · Liviana (UD-IQ2_XXS)', 'Qwen4 35B · Equilibrada (UD-Q3_K_XL)', 'Qwen4 35B · Máxima calidad (UD-Q4_K_XL)',
+    'Qwen3.5 4B U (UD-Q4_K_XL)', 'Qwen3.5 2B U (UD-Q4_K_XL)',
   ])
 })
 
@@ -450,4 +451,25 @@ it('shows the RAM summary when the GPU memory is unknown', async () => {
   mockApi({ hardware: { ...status.hardware, gpus: [{ nombre: 'GPU', vramMb: null }] } })
   await mount()
   expect(container.querySelector('#unsloth')?.textContent).toContain('Picked for your PC: no graphics card and 16.0 GB of RAM.')
+})
+
+it('shows the model version next to the name in catalog rows', async () => {
+  const qwen4 = { ...catalogBase, estado: 'no', fuente: 'unsloth', destacado: true }
+  mocked.mockImplementation(async (url, options) => {
+    if (options?.method) return {}
+    if (url === '/api/local/estado') return status
+    if (url === '/api/local/strata') return { soportado: false }
+    if (url === '/api/local/catalogo') return {
+      modelos: [
+        { ...catalogBase, id: 'ggml-org/gemma-3-4b-GGUF:Q4_K_M', nombre: 'Gemma 3 4B · Equilibrado', encaja: 'si', ramMinMb: 4096, estado: 'no' },
+        { ...qwen4, id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', encaja: 'si', ramMinMb: 12288 },
+      ],
+    }
+    if (url === '/api/local/modelos') return { modelos: [] }
+    if (url === '/api/local/recomendados') return { fecha: null, modelos: [] }
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  await mount()
+  expect(row('Qwen4 35B · Liviana').querySelector('h3')?.textContent).toBe('Qwen4 35B · Liviana (UD-IQ2_XXS)')
+  expect(row('Gemma 3 4B · Equilibrado').querySelector('h3')?.textContent).toBe('Gemma 3 4B · Equilibrado (Q4_K_M)')
 })
