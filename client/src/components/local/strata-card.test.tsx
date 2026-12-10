@@ -195,7 +195,6 @@ it('marks the downloaded sizes and uninstalls one from its row after confirming'
     { modelo: 'qwen4-35b-a3b', nombre: 'Qwen4-35B-A3B', tamano: 'Qwen4-35B-A3B-Balanced', gb: 23.9 },
     { modelo: 'inkling-2-mini', nombre: 'Inkling-2-Mini', tamano: 'Inkling-2-Mini-SQv2-20', gb: 19.4 },
   ] }))
-  expect(container.textContent).toContain('Downloaded · 23.9 GB')
   expect(container.textContent).not.toContain('Inkling-2-Mini SQv2-20')
   const botones = [...container.querySelectorAll('button')].filter(b => b.textContent === 'Uninstall')
   expect(botones).toHaveLength(1)
@@ -402,7 +401,7 @@ it('lets you pick another Strata model, shows its sizes with the RAM they need, 
   await mount(strata({ modelos, paquetes: ornith, modelo: { id: null, familia: 'ornith', paquete: 'Q4_K_M', descargado: false }, ajustes: { ...strata().ajustes, modelo: 'ornith', paquete: 'Q4_K_M' } }))
   expect(container.querySelector('[role="heading"]')?.textContent).toBe('Motor Local Strata · Ornith-1.5-35B-A3B')
   expect(container.textContent).toContain('misma base que Qwen3.6')
-  expect(radio('Q4_K_M').textContent).toContain('Needs 21.7 GB of RAM')
+  expect(radio('Q4_K_M').parentElement!.textContent).toContain('Needs 21.7 GB of RAM')
   const link = [...container.querySelectorAll('a')].find(a => a.textContent === 'They are in Local Models')
   expect(link?.getAttribute('href')).toBe('#recomendados')
   const select = container.querySelector('select[aria-label="Model"]') as HTMLSelectElement

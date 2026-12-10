@@ -167,8 +167,7 @@
       "smallModelsLink": "They are in Local Models",
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {nombre}? Its files ({gb} GB) are deleted; if it is the last size of that model, the shared files too. It downloads again the next time you use it.",
-      "uninstallLocked": "Turn Strata off to uninstall a model",
-      "downloadedBadge": "Downloaded · {gb} GB"
+      "uninstallLocked": "Turn Strata off to uninstall a model"
     }
   },
   "rea": {

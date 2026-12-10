@@ -161,20 +161,20 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
           {data!.paquetes.map((paquete: InfoPaquete) => {
             const selectedOption = paquete.id === data!.ajustes.paquete
             const bajado = instaladoDe(paquete)
+            const desactivado = !canManage || locked || paquete.encaja === 'no'
             return (
               <div
                 key={paquete.id}
-                className={`flex items-center gap-2 rounded-lg border pr-2 text-sm transition-colors ${selectedOption ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
+                className={`flex flex-wrap items-center gap-2 rounded-lg border text-sm transition-colors ${selectedOption ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
               >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={selectedOption}
-                disabled={!canManage || locked || paquete.encaja === 'no'}
-                onClick={() => pickPackage(paquete.id)}
-                className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 p-2 text-left"
-              >
-                <span className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedOption}
+                  disabled={desactivado}
+                  onClick={() => pickPackage(paquete.id)}
+                  className="flex flex-wrap items-center gap-2 py-2 pl-2 text-left"
+                >
                   <span className="font-medium">{paquete.nombre}</span>
                   <span className="text-muted-foreground">{mbToGb(paquete.tamanoMb)} GB</span>
                   <Badge variant="outline" className={fitColors[paquete.encaja]}>
@@ -183,17 +183,17 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
                   {paquete.recomendado && (
                     <Badge variant="secondary">{t('localModels.strata.recommendedBadge')}</Badge>
                   )}
-                  {bajado && (
-                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
-                      {t('localModels.strata.downloadedBadge', { gb: gb(bajado.gb) })}
-                    </Badge>
-                  )}
-                </span>
-                <span className="text-xs text-muted-foreground">
+                </button>
+                {/* Solo si este tamaño ya está bajado: junto a sus etiquetas, como un chip más. */}
+                {bajado && botonDesinstalar(bajado, `${modeloElegido?.nombre ?? ''} ${paquete.nombre}`.trim())}
+                {/* El resto de la fila también elige el tamaño (con el teclado se usa la opción de la izquierda). */}
+                <span
+                  aria-hidden
+                  onClick={() => { if (!desactivado) pickPackage(paquete.id) }}
+                  className={`flex min-w-0 flex-1 items-center justify-end self-stretch py-2 pr-2 text-xs text-muted-foreground ${desactivado ? '' : 'cursor-pointer'}`}
+                >
                   {packageNote(paquete)}
                 </span>
-              </button>
-              {bajado && botonDesinstalar(bajado, `${modeloElegido?.nombre ?? ''} ${paquete.nombre}`.trim())}
               </div>
             )
           })}
@@ -253,7 +253,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
       <Button
         size="sm"
         variant="outline"
-        className="shrink-0"
+        className="h-7 shrink-0 rounded-full px-3 text-xs"
         aria-label={`${t('localModels.strata.uninstall')} ${etiqueta}`}
         title={bloqueadoDesinstalar() ? t('localModels.strata.uninstallLocked') : undefined}
         disabled={!canManage || bloqueadoDesinstalar() || desinstalar.isPending}
