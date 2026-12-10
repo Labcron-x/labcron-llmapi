@@ -58,6 +58,7 @@ type Sesion = {
   key: string;
   cierre: AbortController;
   temporal: boolean;
+  conPresets: boolean;
   deteniendo?: boolean;
   stderr: string;
   descargas: Map<string, Descarga>;
@@ -254,8 +255,8 @@ export function alcanceMotorLocalEncendido(): string | null {
     : null;
 }
 
-function registrarError(error: unknown, actual?: Sesion, detalle = '') {
-  if (!sesion || estado === 'arrancando') {
+function registrarError(error: unknown, actual?: Sesion, detalle = '', fatal = true) {
+  if (fatal && (!sesion || estado === 'arrancando')) {
     estado = 'error';
     pausarModelos(actual?.puerto ?? puertoLocal());
   }
@@ -646,7 +647,7 @@ function sincronizarProveedor(actual: Sesion) {
   return sincronizacion;
 }
 
-async function encender(temporal = false) {
+async function encender(temporal = false, omitirPreset?: string) {
   if (cerrando) return;
   if (sesion) {
     if (!temporal && sesion.temporal) {
@@ -667,18 +668,22 @@ async function encender(temporal = false) {
     await comprobarPuerto(puerto);
     const cache = carpetaModelosLocal();
     await mkdir(cache, { recursive: true, mode: 0o700 });
+    const presets = await generarPresets(undefined, omitirPreset).catch(error => {
+      registrarError(error, undefined, '', false);
+    });
     if (cerrando) return;
     const archivo = path.join(raiz(), 'api-key');
     const key = keyLocal(archivo);
     const proceso = spawn(binario, [
       '--host', '127.0.0.1', '--port', String(puerto), '--api-key-file', archivo,
       '--models-max', '1', '--ctx-size', String(getAjustesLocal().contexto), '--no-webui',
+      ...(presets ? ['--models-preset', presets] : []),
     ], {
       cwd: path.dirname(binario), env: { ...process.env, LLAMA_CACHE: cache },
       windowsHide: true, detached: !esWindows(), stdio: ['ignore', 'ignore', 'pipe'],
     });
     const iniciada: Sesion = {
-      proceso, puerto, key, cierre: new AbortController(), temporal, stderr: '',
+      proceso, puerto, key, cierre: new AbortController(), temporal, conPresets: Boolean(presets), stderr: '',
       descargas: new Map(), sincronizacion: Promise.resolve(),
     };
     actual = sesion = iniciada;
@@ -891,6 +896,86 @@ function modelosEnDisco(): Map<string, Modelo> {
   return modelos;
 }
 
+function esObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+}
+
+async function leerPresets(): Promise<Map<string, string[]>> {
+  const rutaPresets = (directorio: string) => fileURLToPath(new URL(`../${directorio}presets-llamacpp.json`, import.meta.url));
+  for (const archivo of [rutaPresets('data/'), rutaPresets('../src/data/')]) {
+    try {
+      // La referencia de tipo incluye el JSON en la salida de tsc.
+      const datos: Partial<Record<keyof typeof import('../data/presets-llamacpp.json'), unknown>> | null =
+        JSON.parse(await readFile(archivo, 'utf8'));
+      if (datos?.version !== 1 || !esObjeto(datos.presets)) throw new Error('El archivo de presets de llama.cpp es inválido.');
+
+      const presets = new Map<string, string[]>();
+      for (const [repo, opciones] of Object.entries(datos.presets)) {
+        if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !esObjeto(opciones)) throw new Error('Repositorio u opciones inválidos en los presets de llama.cpp.');
+        const lineas = Object.entries(opciones).map(([clave, valor]) => {
+          if (!/^[a-z][a-z0-9-]*$/.test(clave) ||
+            !(typeof valor === 'string' || Number.isFinite(valor) || typeof valor === 'boolean') ||
+            /[\r\n\u0085\u2028\u2029[\]]/.test(String(valor))) {
+            throw new Error('Clave o valor inválido en los presets de llama.cpp.');
+          }
+          return `${clave} = ${valor}`;
+        });
+        if (lineas.length) presets.set(repo.toLowerCase(), lineas);
+      }
+      return presets;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  return new Map();
+}
+
+async function generarPresets(actual?: Sesion, omitir?: string) {
+  const presets = await leerPresets().catch(error => {
+    registrarError(error, actual, '', false);
+    return new Map<string, string[]>();
+  });
+  const archivo = path.join(raiz(), 'presets.ini');
+  const secciones: string[] = [];
+  if (presets.size) {
+    for (const id of modelosEnDisco().keys()) {
+      const opciones = presets.get(id.split(':', 1)[0].toLowerCase());
+      if (opciones && id !== omitir) secciones.push(`[${id}]\n${opciones.join('\n')}`);
+    }
+  }
+  // Un router iniciado con el archivo lo sigue leyendo aunque ya no haya secciones.
+  if (!secciones.length && !actual?.conPresets) {
+    await rm(archivo, { force: true });
+    return;
+  }
+  const temporal = `${archivo}.${randomBytes(8).toString('hex')}.tmp`;
+  try {
+    await writeFile(temporal, ['version = 1', ...secciones].join('\n\n') + '\n', { mode: 0o600, flag: 'wx' });
+    await rename(temporal, archivo);
+  } finally {
+    await rm(temporal, { force: true });
+  }
+  return secciones.length ? archivo : undefined;
+}
+
+async function actualizarInventario(actual: Sesion) {
+  let presets: string | undefined;
+  try {
+    presets = await generarPresets(actual);
+    const respuesta = await fetchMotor(actual, '/models?reload=1');
+    await respuesta.body?.cancel();
+  } catch (error) {
+    if (!actual.cierre.signal.aborted) registrarError(error, actual, '', false);
+  }
+  if (sesion !== actual || actual.cierre.signal.aborted) return;
+  if (presets && !actual.conPresets && !actual.temporal && !actual.descargas.size) {
+    await apagar();
+    await encender();
+  } else {
+    await sincronizarProveedor(actual);
+  }
+}
+
 export async function getModelosLocales(): Promise<Modelo[]> {
   const actual = sesion;
   let modelos: Map<string, Modelo> | undefined;
@@ -930,7 +1015,7 @@ function finalizarDescarga(actual: Sesion, id: string, descarga: Descarga, fallo
   void enCiclo(async () => {
     if (sesion !== actual || actual.cierre.signal.aborted) return;
     try {
-      if (fallo === undefined) await sincronizarProveedor(actual);
+      if (fallo === undefined) await actualizarInventario(actual);
     } catch (error) {
       if (!actual.cierre.signal.aborted) {
         console.warn('No se pudo sincronizar el proveedor local:', mensaje(error).replaceAll(actual.key, '[redactado]'));
@@ -1059,20 +1144,38 @@ export function descargarModeloLocal(id: string) {
 
 export function borrarModeloLocal(id: string) {
   return enCiclo(async () => {
-    await encender(true);
-    const actual = sesion;
+    await encender(true, id);
+    let actual = sesion;
     if (!actual || actual.cierre.signal.aborted) return false;
+    const ruta = '/models?' + new URLSearchParams({ model: id });
     try {
       try {
-        await fetchMotor(actual, '/models?' + new URLSearchParams({ model: id }), { method: 'DELETE' });
+        await fetchMotor(actual, ruta, { method: 'DELETE' });
       } catch (error) {
-        // llama.cpp may reject the download before it creates a model or any partial files.
-        if (!erroresDescargas.has(id) || mensaje(error) !== `model name=${id} is not found`) throw error;
+        if (actual.conPresets && mensaje(error) === `model name=${id} is not removable (not from cache)`) {
+          // b13023 conserva el origen al recargar. Arranca sin esta sección para que DELETE use la caché.
+          if (actual.descargas.size) throw new Error('Espera a que terminen las descargas para borrar este modelo.');
+          const temporal = actual.temporal;
+          await apagar();
+          await encender(temporal, id);
+          const reiniciada = sesion;
+          if (!reiniciada || reiniciada.cierre.signal.aborted) return false;
+          actual = reiniciada;
+          try {
+            await fetchMotor(actual, ruta, { method: 'DELETE' });
+          } catch (errorBorrado) {
+            await actualizarInventario(actual).catch(error => registrarError(error, actual, '', false));
+            throw errorBorrado;
+          }
+        } else if (!erroresDescargas.has(id) || mensaje(error) !== `model name=${id} is not found`) {
+          // llama.cpp may reject the download before it creates a model or any partial files.
+          throw error;
+        }
       }
       erroresDescargas.delete(id);
       actual.descargas.delete(id);
       if (!actual.descargas.size) actual.seguimiento?.abort();
-      await sincronizarProveedor(actual);
+      await actualizarInventario(actual);
       return true;
     } finally {
       await apagarTemporal(actual);
