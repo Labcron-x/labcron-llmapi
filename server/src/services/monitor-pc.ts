@@ -2,9 +2,12 @@
 // Velocidad, contexto y peticiones vienen de Strata cuando está encendido; las últimas 10 peticiones se guardan
 // en memoria para seguir viéndolas después de apagarlo.
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import os from 'node:os';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import { getDb } from '../db/index.js';
+import { getServidorLocal } from './motor-local.js';
 import { leerMonitorStrata, type MonitorStrata } from './motor-strata.js';
 
 const ejecutar = promisify(execFile);
@@ -25,10 +28,12 @@ export type MonitorPc = {
     ramTotalMb: number;
   };
   // tokS y routerTokS: series en el tiempo (una muestra por consulta), 0 = sin actividad.
-  historial: { gpuUso: number[]; tokS: number[]; routerTokS: number[] };
+  historial: { gpuUso: number[]; tokS: number[]; routerTokS: number[]; llamacppTokS: number[] };
   // Tokens de salida por segundo del router en la última muestra (incluye Strata si pasa por el router).
   router: { tokS: number | null };
   strata: { encendido: boolean; tokS: number | null; contexto: number | null };
+  // Tokens por segundo que decodifica llama.cpp (motor local) cuando está encendido.
+  llamacpp: { encendido: boolean; tokS: number | null };
   peticiones: Peticion[];
 };
 
@@ -38,6 +43,9 @@ const historialRouter: number[] = [];
 let peticiones: Peticion[] = [];
 let cpuAnterior: { ocupado: number; total: number } | null = null;
 const historialStrataApagado: number[] = [];
+const historialLlamacpp: number[] = [];
+// Última lectura de /slots por «modelo + id de slot»: id_task y tokens decodificados.
+let llamacppAnterior: { en: number; slots: Map<string, { tarea: number; decodificados: number }> } | null = null;
 
 function tiemposCpu() {
   let ocupado = 0; let total = 0;
@@ -106,12 +114,58 @@ async function leerGpu(): Promise<Omit<MonitorPc['hardware'], 'cpuUso' | 'ramUsa
   } catch { return vacio; /* Sin NVIDIA o sin nvidia-smi: solo CPU y RAM. */ }
 }
 
+// Velocidad de llama.cpp: tokens decodificados por segundo entre dos lecturas de /slots. Se mide solo con el motor
+// encendido y nunca carga un modelo (autoload=false). La clave solo viaja en la cabecera Authorization.
+type SlotLlamacpp = { id: number; id_task: number; is_processing: boolean; next_token?: { n_decoded?: number } };
+
+async function medirLlamacpp(): Promise<MonitorPc['llamacpp']> {
+  if (getServidorLocal().estado !== 'encendido') return { encendido: false, tokS: null };
+  try {
+    const clave = (await readFile(path.join(os.homedir(), '.labcron', 'motor-local', 'api-key'), 'utf8')).trim();
+    const base = `http://127.0.0.1:${getServidorLocal().puerto}`;
+    const pedir = async (ruta: string) => {
+      const respuesta = await fetch(base + ruta, {
+        headers: { Authorization: `Bearer ${clave}` }, signal: AbortSignal.timeout(3000), redirect: 'error',
+      });
+      if (!respuesta.ok) throw new Error(`llama.cpp respondió HTTP ${respuesta.status}.`);
+      return respuesta.json();
+    };
+    const { data: modelos } = await pedir('/models') as { data: { id: string; status?: { value?: string } }[] };
+    const cargados = modelos.filter(modelo => modelo.status?.value === 'loaded').map(modelo => modelo.id);
+    const ahora = Date.now();
+    const slots = new Map<string, { tarea: number; decodificados: number }>();
+    let nuevos = 0;
+    for (const modelo of cargados) {
+      const respuesta = await pedir(`/slots?${new URLSearchParams({ model: modelo, autoload: 'false' })}`) as
+        SlotLlamacpp[] | { data?: SlotLlamacpp[] };
+      for (const slot of Array.isArray(respuesta) ? respuesta : respuesta.data ?? []) {
+        const anterior = llamacppAnterior?.slots.get(`${modelo} + ${slot.id}`);
+        const decodificados = slot.next_token?.n_decoded ?? 0;
+        // Mismo id_task y sin bajar: solo lo nuevo. Si cambió o bajó (nuevo turno/reinicio): su total.
+        nuevos += anterior && anterior.tarea === slot.id_task && decodificados >= anterior.decodificados
+          ? decodificados - anterior.decodificados : decodificados;
+        slots.set(`${modelo} + ${slot.id}`, { tarea: slot.id_task, decodificados });
+      }
+    }
+    const anterior = llamacppAnterior;
+    llamacppAnterior = { en: ahora, slots };
+    if (!anterior) return { encendido: true, tokS: 0 };
+    const segundos = (ahora - anterior.en) / 1000;
+    return { encendido: true, tokS: segundos > 0 ? Math.round((nuevos / segundos) * 10) / 10 : 0 };
+  } catch {
+    return { encendido: true, tokS: null };
+  }
+}
+
 export async function leerMonitorPc(): Promise<MonitorPc> {
-  const [gpu, cpuUso, strata] = await Promise.all([
+  const [gpu, cpuUso, strata, llamacpp] = await Promise.all([
     leerGpu(),
     usoCpu(),
     leerMonitorStrata().catch((): MonitorStrata => ({ encendido: false })),
+    medirLlamacpp(),
   ]);
+  historialLlamacpp.push(llamacpp.tokS ?? 0);
+  if (historialLlamacpp.length > MAX_HISTORIAL) historialLlamacpp.shift();
   if (gpu.gpuUso !== null) {
     historialGpu.push(gpu.gpuUso);
     if (historialGpu.length > MAX_HISTORIAL) historialGpu.shift();
@@ -140,9 +194,10 @@ export async function leerMonitorPc(): Promise<MonitorPc> {
   const routerTokS = velocidadRouter(Date.now());
   return {
     hardware: { ...gpu, cpuUso, ramUsadaMb: ramTotalMb - Math.round(os.freemem() / 1048576), ramTotalMb },
-    historial: { gpuUso: [...historialGpu], tokS: historialTokS, routerTokS: [...historialRouter] },
+    historial: { gpuUso: [...historialGpu], tokS: historialTokS, routerTokS: [...historialRouter], llamacppTokS: [...historialLlamacpp] },
     router: { tokS: routerTokS },
     strata: { encendido: strata.encendido, tokS, contexto },
+    llamacpp,
     peticiones,
   };
 }

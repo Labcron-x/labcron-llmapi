@@ -14,9 +14,10 @@ const mocked = vi.mocked(apiFetch)
 
 const datos: MonitorPcDatos = {
   hardware: { gpu: 'RTX', gpuUso: 5, vramUsadaMb: 5530, vramTotalMb: 6144, gpuTempC: 48, gpuW: 5.5, gpuWMax: 170, cpuUso: 19.1, ramUsadaMb: 29491, ramTotalMb: 32666 },
-  historial: { gpuUso: [1, 5, 3], tokS: [0, 0, 0], routerTokS: [20, 40] },
+  historial: { gpuUso: [1, 5, 3], tokS: [0, 0, 0], routerTokS: [20, 40], llamacppTokS: [0, 10] },
   router: { tokS: 40 },
   strata: { encendido: false, tokS: null, contexto: null },
+  llamacpp: { encendido: true, tokS: 12.5 },
   peticiones: [{ id: 'a', hora: 0, fin: 'length', promptTokens: 23, reusados: 0, salida: 1, prefillTokS: 54.1, decodeTokS: null, segundos: 0.4 }],
 }
 
@@ -37,9 +38,9 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   mocked.mockReset()
   mocked.mockImplementation((url: string) => {
-    if (url === '/api/local/pc') return Promise.resolve(datos as any)
-    if (url === '/api/health/egress' || url === '/api/health/egress/probe') return Promise.resolve(egressData as any)
-    return Promise.resolve(null as any)
+    if (url === '/api/local/pc') return Promise.resolve(datos)
+    if (url === '/api/health/egress' || url === '/api/health/egress/probe') return Promise.resolve(egressData)
+    return Promise.resolve(null)
   })
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -61,6 +62,8 @@ it('shows the PC metrics with Strata off and opens the recent requests', async (
   expect(text).toContain('Router')
   expect(text).toContain('40 t/s')
   expect(text).toContain('Strata')
+  expect(text).toContain('llama.cpp')
+  expect(text).toContain('12.5 t/s')
   expect(text).toContain('3')
   const boton = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Recent Requests'))!
   await act(async () => { boton.click() })
@@ -68,14 +71,14 @@ it('shows the PC metrics with Strata off and opens the recent requests', async (
   expect(document.body.textContent).toContain('54.1')
 })
 
-it('shows two Sparklines for Router and Strata in the speed card', async () => {
+it('shows Sparklines for Router, Strata and llama.cpp in the speed card', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await act(async () => {
     root.render(<QueryClientProvider client={client}><I18nProvider initialLocale="en"><MonitorPc /></I18nProvider></QueryClientProvider>)
   })
   await act(async () => { await new Promise(r => setTimeout(r, 0)) })
   const svgs = container.querySelectorAll('svg[role="img"]')
-  expect(svgs.length).toBeGreaterThanOrEqual(2)
+  expect(svgs.length).toBeGreaterThanOrEqual(3)
 })
 
 it('shows active AI health count and probes on click', async () => {

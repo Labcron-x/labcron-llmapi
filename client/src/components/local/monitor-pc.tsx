@@ -21,9 +21,10 @@ export type MonitorPcDatos = {
     gpuTempC: number | null; gpuW: number | null; gpuWMax: number | null
     cpuUso: number | null; ramUsadaMb: number | null; ramTotalMb: number
   }
-  historial: { gpuUso: number[]; tokS: number[]; routerTokS: number[] }
+  historial: { gpuUso: number[]; tokS: number[]; routerTokS: number[]; llamacppTokS: number[] }
   router: { tokS: number | null }
   strata: { encendido: boolean; tokS: number | null; contexto: number | null }
+  llamacpp: { encendido: boolean; tokS: number | null }
   peticiones: Peticion[]
 }
 
@@ -77,6 +78,12 @@ export default function MonitorPc() {
   const hw = data?.hardware
   const routerTokS = data?.historial.routerTokS ?? []
   const strataTokS = data?.historial.tokS ?? []
+  const llamacppTokS = data?.historial.llamacppTokS ?? []
+  const velocidades = [
+    { nombre: 'Router', tokS: data?.router.tokS, historial: routerTokS, color: 'text-sky-500', clase: 'col-span-2' },
+    { nombre: 'Strata', tokS: data?.strata.tokS, historial: strataTokS, color: 'text-orange-500', clase: '' },
+    { nombre: 'llama.cpp', tokS: data?.llamacpp.tokS, historial: llamacppTokS, color: 'text-emerald-500', clase: '' },
+  ]
   const metricas = [
     { key: 'gpu', icon: Activity, texto: valor(hw?.gpuUso, '%'), historial: data?.historial.gpuUso, color: 'text-green-500' },
     { key: 'vram', icon: MemoryStick, texto: par(hw?.vramUsadaMb, hw?.vramTotalMb, ' GB', 1024, 1) },
@@ -100,13 +107,10 @@ export default function MonitorPc() {
         <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight text-muted-foreground">
           <Gauge aria-hidden className="size-3.5 shrink-0" />{t('monitor.speed')}
         </span>
-        {/* Cada fila: nombre y t/s actuales arriba, su gráfico debajo (Router celeste, Strata naranja). */}
-        <dl className="mt-3 flex flex-1 flex-col justify-between gap-4 tabular-nums">
-          {[
-            { nombre: 'Router', tokS: data?.router.tokS, historial: routerTokS, color: 'text-sky-500' },
-            { nombre: 'Strata', tokS: data?.strata.tokS, historial: strataTokS, color: 'text-orange-500' },
-          ].map(({ nombre, tokS, historial, color }) => (
-            <div key={nombre}>
+        {/* Router arriba a lo ancho; debajo, Strata | llama.cpp en dos columnas (solo uno corre a la vez). */}
+        <dl className="mt-3 grid flex-1 grid-cols-2 content-between gap-4 tabular-nums">
+          {velocidades.map(({ nombre, tokS, historial, color, clase }) => (
+            <div key={nombre} className={clase}>
               <div className="flex items-baseline justify-between gap-2">
                 <dt className="text-base font-medium">{nombre}</dt>
                 <dd className="whitespace-nowrap text-xs text-muted-foreground">{data ? valor(tokS ?? 0, ' t/s') : falta}</dd>

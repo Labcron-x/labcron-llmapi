@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const fakes = vi.hoisted(() => ({ execFile: vi.fn(), monitor: vi.fn(), db: { prepare: vi.fn() } }));
+const fakes = vi.hoisted(() => ({ execFile: vi.fn(), monitor: vi.fn(), servidor: vi.fn(), leerArchivo: vi.fn(), db: { prepare: vi.fn() } }));
 vi.mock('../../db/index.js', () => ({ getDb: () => fakes.db }));
 vi.mock('node:child_process', () => ({ execFile: fakes.execFile }));
+vi.mock('node:fs/promises', () => ({ readFile: fakes.leerArchivo }));
 vi.mock('../../services/motor-strata.js', () => ({ leerMonitorStrata: fakes.monitor }));
+vi.mock('../../services/motor-local.js', () => ({ getServidorLocal: fakes.servidor }));
 
 const peticion = (id: string) => ({ id, hora: 1, fin: 'stop', promptTokens: 10, reusados: 0, salida: 5, prefillTokS: 50, decodeTokS: 20, segundos: 1 });
 const strata = (ids: string[]) => ({
@@ -18,7 +20,10 @@ beforeEach(() => {
   fakes.execFile.mockImplementation((_cmd: string, _args: string[], _opts: unknown, cb: (e: Error | null, r?: { stdout: string; stderr: string }) => void) =>
     cb(null, { stdout: 'NVIDIA GeForce RTX 2060, 5, 5530, 6144, 48, 5.53, 170.00\n', stderr: '' }));
   fakes.db.prepare.mockReset();
+  fakes.servidor.mockReturnValue({ estado: 'apagado', puerto: 3011 });
+  fakes.leerArchivo.mockResolvedValue('clave-secreta\n');
 });
+afterEach(() => vi.unstubAllGlobals());
 
 describe('monitor de la PC', () => {
   it('mide GPU, CPU y RAM con Strata apagado, sin peticiones', async () => {
@@ -87,5 +92,64 @@ describe('monitor de la PC', () => {
     fakes.monitor.mockResolvedValue({ encendido: false });
     const { leerMonitorPc } = await import('../../services/monitor-pc.js');
     expect((await leerMonitorPc()).hardware).toMatchObject({ gpu: null, gpuUso: null, vramTotalMb: null });
+  });
+});
+
+describe('velocidad de llama.cpp', () => {
+  const json = (datos: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(datos) });
+  beforeEach(() => {
+    vi.resetModules();
+    fakes.servidor.mockReturnValue({ estado: 'encendido', puerto: 3011 });
+  });
+
+  it('mide t/s entre lecturas de /slots, cuenta el total de un id_task nuevo y pide autoload=false', async () => {
+    let decodificados = 100;
+    let tarea = 7;
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      urls.push(url);
+      if (url.endsWith('/models')) return json({ data: [{ id: 'qwen', status: { value: 'loaded' } }] });
+      if (url.includes('/slots?')) return json([{ id: 0, id_task: tarea, is_processing: true, next_token: { n_decoded: decodificados } }]);
+      throw new Error(`URL inesperada: ${url}`);
+    }));
+    const reloj = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
+
+    // Primera medición: sin referencia previa, 0.
+    expect((await leerMonitorPc()).llamacpp).toEqual({ encendido: true, tokS: 0 });
+
+    // 2 s después, mismo id_task: (160 - 100) / 2 = 30 t/s.
+    reloj.mockReturnValue(1_002_000);
+    decodificados = 160;
+    expect((await leerMonitorPc()).llamacpp.tokS).toBe(30);
+
+    // id_task nuevo: cuenta su n_decoded completo (20) en 1 s.
+    reloj.mockReturnValue(1_003_000);
+    tarea = 8;
+    decodificados = 20;
+    expect((await leerMonitorPc()).llamacpp.tokS).toBe(20);
+
+    expect(urls.filter(url => url.includes('/slots?')).every(url => url.includes('autoload=false'))).toBe(true);
+    reloj.mockRestore();
+  });
+
+  it('con el motor apagado: encendido false, tokS null y el historial suma un 0', async () => {
+    fakes.servidor.mockReturnValue({ estado: 'apagado', puerto: 3011 });
+    const fetchFake = vi.fn();
+    vi.stubGlobal('fetch', fetchFake);
+    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
+    const m = await leerMonitorPc();
+    expect(m.llamacpp).toEqual({ encendido: false, tokS: null });
+    expect(m.historial.llamacppTokS).toEqual([0]);
+    expect(fetchFake).not.toHaveBeenCalled();
+  });
+
+  it('un error de red deja tokS en null sin romper el monitor', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('sin red'))));
+    const { leerMonitorPc } = await import('../../services/monitor-pc.js');
+    const m = await leerMonitorPc();
+    expect(m.llamacpp).toEqual({ encendido: true, tokS: null });
+    expect(m.hardware.gpu).toBe('NVIDIA GeForce RTX 2060');
+    expect(m.historial.llamacppTokS).toEqual([0]);
   });
 });
