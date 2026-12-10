@@ -298,6 +298,7 @@ let child: ChildProcess | undefined;
 let startedByLabcron = false;
 let closing = false;
 // carpeta: la del modelo que se descarga (<datos>/models/<familia>), no toda la carpeta de Strata (tiene otros modelos).
+let ultimaAdopcion = 0;
 let enCurso: { carpeta: string; totalGb: number } | null = null;
 const key = () => { const saved = getSetting(KEY); if (saved) { const sealed = JSON.parse(saved) as { encrypted: string; iv: string; authTag: string }; return decrypt(sealed.encrypted, sealed.iv, sealed.authTag); } const value = randomBytes(32).toString('hex'); setSetting(KEY, JSON.stringify(encrypt(value))); return value; };
 const safeError = (value: unknown) => {
@@ -347,6 +348,8 @@ function version(): string | null {
   } catch { return null; }
 }
 export async function getEstadoStrata(): Promise<EstadoStrata> {
+  // Apagado para este router pero quizá encendido por otro (reinicio a mitad de una carga): revisar cada 10 s.
+  if (process.env.NODE_ENV !== 'test' && state === 'apagado' && !task && Date.now() - ultimaAdopcion > 10_000) { ultimaAdopcion = Date.now(); void adoptarStrataEnCurso(); }
   const detected = await detectarHardware();
   const ramGb = Number((detected.ramTotalMb / 1024).toFixed(1));
   const nvidia = detected.gpus.filter(gpu => gpu.tipo === 'nvidia' && gpu.vramMb !== null);
