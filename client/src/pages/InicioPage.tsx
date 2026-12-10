@@ -298,7 +298,7 @@ export default function InicioPage() {
   const instalacion = useInstalacion()
   return (
     <div className="space-y-6">
-      <PageHeader title={t('inicio.title')} description={<>{t('inicio.description')}<span className="mt-1 block text-xs">{t('inicio.tips')}</span></>} divider={false} actions={<InicioActualizaciones />} />
+      <PageHeader title={t('inicio.title')} description={t('inicio.description')} divider={false} actions={<InicioActualizaciones />} />
       <div className="grid gap-6 lg:grid-cols-3">
         <TarjetaRouter instalacion={instalacion.data} />
         <TarjetaStrata />

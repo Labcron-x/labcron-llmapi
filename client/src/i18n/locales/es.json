@@ -1793,7 +1793,6 @@
   "inicio": {
     "title": "Arranque",
     "description": "Tu centro de control: el router con tus modelos gratis, el motor local Strata, el monitor de tu PC y tus conversaciones con Claude y Codex.",
-    "tips": "Para empezar: 1) completa la Configuración Paso a Paso · 2) enciende Strata si quieres un modelo en tu PC · 3) abre un agente en tu proyecto o retoma una conversación.",
     "router": {
       "title": "Router Labcron LLM",
       "running": "Corriendo en {origin}",
