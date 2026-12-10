@@ -2,6 +2,19 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  strataActivo: vi.fn(() => false),
+  alcanceMotorLocalEncendido: vi.fn<() => string | null>(() => null),
+  getModelosLocales: vi.fn<() => Promise<{ id: string; estado: string }[]>>(async () => []),
+}));
+
+vi.mock('../../services/motor-strata.js', () => ({ strataActivo: mocks.strataActivo }));
+vi.mock('../../services/motor-local.js', () => ({
+  alcanceMotorLocalEncendido: mocks.alcanceMotorLocalEncendido,
+  getModelosLocales: mocks.getModelosLocales,
+}));
+
 import { esIdModelo, leerModeloPredeterminado, listarModelos, olvidarModelos } from '../../lib/orquestador-modelos.js';
 
 let home: string;
@@ -9,6 +22,9 @@ let home: string;
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'orq-modelos-'));
   olvidarModelos();
+  mocks.strataActivo.mockReturnValue(false);
+  mocks.alcanceMotorLocalEncendido.mockReturnValue(null);
+  mocks.getModelosLocales.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -42,10 +58,40 @@ it('devuelve las listas fijas y [] con error cuando el CLI no está en el PATH',
 
   vi.stubEnv('PATH', '');
   expect(esIdModelo('local')).toBe(true);
-  expect(await listarModelos('local')).toEqual({
-    modelos: ['strata/auto', 'strata/qwen4-35b-a3b-compact', 'strata/qwen4-35b-a3b-balanced', 'strata/qwen4-35b-a3b-ultra'],
-  });
   const sinCli = await listarModelos('opencode');
   expect(sinCli.modelos).toEqual([]);
   expect(typeof sinCli.error).toBe('string');
+});
+
+it('lista modelos de local según el motor encendido sin usar caché', async () => {
+  const modelosStrata = [
+    'strata/auto',
+    'strata/qwen4-35b-a3b-compact',
+    'strata/qwen4-35b-a3b-balanced',
+    'strata/qwen4-35b-a3b-ultra',
+  ];
+  mocks.getModelosLocales.mockResolvedValue([
+    { id: 'org/cargado:Q4_K_M', estado: 'cargado' },
+    { id: 'org/descargado:Q8_0', estado: 'descargado' },
+    { id: 'org/no:Q4_K_M', estado: 'no' },
+    { id: 'org/descargando:Q4_K_M', estado: 'descargando' },
+    { id: 'org/incompleto:Q4_K_M', estado: 'incompleto' },
+    { id: 'org/error:Q4_K_M', estado: 'error' },
+  ]);
+
+  mocks.strataActivo.mockReturnValue(true);
+  expect(await listarModelos('local')).toEqual({
+    modelos: ['local/auto', ...modelosStrata],
+  });
+
+  mocks.strataActivo.mockReturnValue(false);
+  mocks.alcanceMotorLocalEncendido.mockReturnValue('local-127.0.0.1:8080');
+  expect(await listarModelos('local')).toEqual({
+    modelos: ['local/auto', 'llamacpp/org/cargado:Q4_K_M', 'llamacpp/org/descargado:Q8_0'],
+  });
+
+  mocks.alcanceMotorLocalEncendido.mockReturnValue(null);
+  expect(await listarModelos('local')).toEqual({
+    modelos: ['local/auto', ...modelosStrata, 'llamacpp/org/cargado:Q4_K_M', 'llamacpp/org/descargado:Q8_0'],
+  });
 });

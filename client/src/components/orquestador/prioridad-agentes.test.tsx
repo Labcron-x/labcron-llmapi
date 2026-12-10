@@ -12,7 +12,7 @@ import { PrioridadAgentes } from './prioridad-agentes'
 it('reordena por flechas, teclado y puntero, y recarga el orden y los estados guardados', async () => {
   const inicial = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local']
   const nombreRouter = 'Labcron LLM Router'
-  const nombreLocal = 'Strata local (sin router)'
+  const nombreLocal = 'Local model'
   let persistida = { agentes: inicial.map(id => ({ id, activo: id !== 'local' })) }
   const guardar = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -205,5 +205,57 @@ it('tiene los textos del modelo y el razonamiento en todos los idiomas', () => {
   for (const file of files) {
     const dictionary = JSON.parse(readFileSync(path.join(dir, file), 'utf8'))
     for (const key of keys) expect(typeof dictionary.orquestador?.[key], `${file} ${key}`).toBe('string')
+  }
+})
+
+it('muestra Modelo local en español y mantiene un modelo guardado fuera de la lista actual', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const ids = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local']
+  const guardado = 'strata/qwen4-35b-a3b-balanced'
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/labcron/orquestador-modelos/local') {
+      return Response.json({ modelos: ['local/auto', 'llamacpp/org/repo:Q4_K_M'] })
+    }
+    expect(url).toBe('/api/labcron/orquestador-prioridad')
+    return Response.json({
+      agentes: ids.map(id => ({
+        id,
+        activo: true,
+        modelo: id === 'local' ? guardado : null,
+        predeterminado: id === 'local' ? 'local/auto' : null,
+        ...(id === 'local' ? { razonamiento: 'low' } : {}),
+      })),
+    })
+  }))
+
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const esperar = (comprobar: () => void) => vi.waitFor(async () => {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    comprobar()
+  })
+
+  try {
+    act(() => root.render(
+      <QueryClientProvider client={client}>
+        <I18nProvider initialLocale="es"><PrioridadAgentes /></I18nProvider>
+      </QueryClientProvider>,
+    ))
+    await esperar(() => expect(container.querySelectorAll('li')).toHaveLength(6))
+    const filaLocal = container.querySelectorAll('li')[5]
+    expect(filaLocal.textContent).toContain('Modelo local')
+    expect(filaLocal.querySelector('code')?.textContent).toBe('local')
+
+    const selector = filaLocal.querySelector('select')!
+    expect(selector.value).toBe(guardado)
+    act(() => { selector.focus() })
+    await esperar(() => expect([...selector.options].map(o => o.value)).toContain('llamacpp/org/repo:Q4_K_M'))
+    expect(selector.value).toBe(guardado)
+    expect([...selector.options].some(o => o.value === guardado && o.selected)).toBe(true)
+  } finally {
+    act(() => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
   }
 })

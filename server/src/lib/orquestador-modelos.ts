@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { IDS, type IdAgente } from './orquestador-prioridad.js';
+import { alcanceMotorLocalEncendido, getModelosLocales } from '../services/motor-local.js';
+import { strataActivo } from '../services/motor-strata.js';
 
 export type ListaModelos = { modelos: string[]; error?: string };
 
@@ -11,11 +13,17 @@ const TOPE_MS = 20_000;
 const CACHE_MS = 10 * 60 * 1000;
 const cache = new Map<IdAgente, { en: number; valor: ListaModelos }>();
 
+const MODELOS_STRATA = [
+  'strata/auto',
+  'strata/qwen4-35b-a3b-compact',
+  'strata/qwen4-35b-a3b-balanced',
+  'strata/qwen4-35b-a3b-ultra',
+];
+
 // Listas fijas: no dependen de un CLI instalado.
 const FIJOS: Partial<Record<IdAgente, string[]>> = {
   codex: ['@low', '@medium', '@high', '@xhigh'],
   labcron: ['labcron/auto', 'labcron/auto:fast', 'labcron/auto:balanced', 'labcron/auto:smart', 'labcron/auto:reliable'],
-  local: ['strata/auto', 'strata/qwen4-35b-a3b-compact', 'strata/qwen4-35b-a3b-balanced', 'strata/qwen4-35b-a3b-ultra'],
   'gemini-cli': [],
 };
 
@@ -72,7 +80,18 @@ function parsear(id: IdAgente, salida: string): string[] {
     .filter(Boolean);
 }
 
+async function listarModelosLocal(): Promise<ListaModelos> {
+  if (strataActivo()) return { modelos: ['local/auto', ...MODELOS_STRATA] };
+  const instalados = (await getModelosLocales())
+    .filter(m => m.estado === 'descargado' || m.estado === 'cargado')
+    .map(m => `llamacpp/${m.id}`);
+  if (alcanceMotorLocalEncendido() !== null) return { modelos: ['local/auto', ...instalados] };
+  return { modelos: ['local/auto', ...MODELOS_STRATA, ...instalados] };
+}
+
 export async function listarModelos(id: IdAgente): Promise<ListaModelos> {
+  if (id === 'local') return listarModelosLocal();
+
   const guardado = cache.get(id);
   if (guardado && Date.now() - guardado.en < CACHE_MS) return guardado.valor;
 
