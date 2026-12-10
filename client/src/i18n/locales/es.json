@@ -227,6 +227,7 @@
   },
   "orquestador": {
     "priorityTitle": "Prioridad de agentes",
+    "localEngine": "Motor: {motor} · {modelo}",
     "priorityHelp": "El orquestador usa primero el de arriba y, si falla o se queda sin cuota, pasa al siguiente activo. Los desactivados no se usan.",
     "priorityPosition": "{position}.º",
     "priorityLoadError": "No se pudo cargar la prioridad de agentes.",

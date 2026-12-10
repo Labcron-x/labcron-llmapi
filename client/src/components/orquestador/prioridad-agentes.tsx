@@ -11,7 +11,14 @@ import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 type Razonamiento = 'off' | 'low' | 'high' | 'xhigh'
-type Agente = { id: string; activo: boolean; modelo?: string | null; predeterminado?: string | null; razonamiento?: Razonamiento }
+type Agente = {
+  id: string
+  activo: boolean
+  modelo?: string | null
+  predeterminado?: string | null
+  razonamiento?: Razonamiento
+  motor?: { nombre: 'llama.cpp'; modelo: string } | null
+}
 type Prioridad = { agentes: Agente[] }
 type Modelos = { modelos: string[]; error?: string }
 const ruta = '/api/labcron/orquestador-prioridad'
@@ -83,6 +90,11 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
             {t(agente.activo ? 'common.active' : 'common.inactive')}
           </span>
         </div>
+        {agente.id === 'local' && agente.motor && (
+          <p className="break-words text-xs text-muted-foreground">
+            {t('orquestador.localEngine', { motor: agente.motor.nombre, modelo: agente.motor.modelo })}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{t('orquestador.priorityModel', { model: textoModelo })}</span>
           <select value={seleccion} disabled={guardando} onFocus={() => setListaAbierta(true)}
@@ -136,7 +148,7 @@ export function PrioridadAgentes() {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [borrador, setBorrador] = useState<Agente[] | null>(null)
-  const consulta = useQuery({ queryKey, queryFn: ({ signal }) => apiFetch<Prioridad>(ruta, { signal }) })
+  const consulta = useQuery({ queryKey, queryFn: ({ signal }) => apiFetch<Prioridad>(ruta, { signal }), staleTime: 0 })
   const guardados = consulta.data?.agentes
   const agentes = borrador ?? guardados ?? []
   const cambios = borrador?.some((a, i) => a.id !== guardados?.[i]?.id || a.activo !== guardados?.[i]?.activo

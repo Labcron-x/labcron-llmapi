@@ -139,7 +139,7 @@ describe('rutas del orquestador', () => {
     expect(iniciales).toEqual([
       ...['codex', 'agy', 'opencode', 'gemini-cli', 'labcron'].map(id =>
         ({ id, activo: true, modelo: null, predeterminado: null })),
-      { id: 'local', activo: false, modelo: null, predeterminado: null, razonamiento: 'low' },
+      { id: 'local', activo: false, modelo: null, predeterminado: null, razonamiento: 'low', motor: null },
     ]);
     const [codex, agy, opencode, gemini, labcron, local] = iniciales;
     const agentes = [gemini, { ...agy, activo: false }, codex, labcron, { ...opencode, activo: false }, local];

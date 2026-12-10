@@ -5,9 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
+import { leerModelos, leerPrioridad } from '../../lib/orquestador-prioridad.js';
 import {
-  actualizarAjustesLocal, apagarMotorLocal, borrarModeloLocal, descargarModeloLocal, encenderMotorLocal,
-  getAjustesLocal, getCatalogoLocal, getModelosLocales, getServidorLocal, quantGguf,
+  actualizarAjustesLocal, apagarMotorLocal, arrancarMotorLocal, borrarModeloLocal, cerrarMotorLocal,
+  descargarModeloLocal, encenderMotorLocal, getAjustesLocal, getCatalogoLocal, getModelosLocales,
+  getMotorPrioridadLocal, getServidorLocal, quantGguf,
 } from '../../services/motor-local.js';
 
 const simulacion = vi.hoisted(() => ({ spawn: vi.fn(), json: vi.fn<() => string | undefined>() }));
@@ -40,6 +42,7 @@ describe('presets de llama.cpp', () => {
   let ini: string;
   let cache: string;
   let flujo: ReadableStreamDefaultController<Uint8Array>;
+  let config: string;
   const instalados = new Set<string>();
   const router = vi.fn<typeof fetch>();
 
@@ -66,6 +69,7 @@ describe('presets de llama.cpp', () => {
     const raiz = path.join(home, '.labcron', 'motor-local');
     ini = path.join(raiz, 'presets.ini');
     cache = path.join(raiz, 'modelos');
+    config = path.join(home, '.config', 'orquestar-agentes', 'config');
     vi.spyOn(os, 'homedir').mockReturnValue(home);
     vi.spyOn(os, 'platform').mockReturnValue('win32');
     vi.spyOn(os, 'arch').mockReturnValue('x64');
@@ -157,6 +161,66 @@ describe('presets de llama.cpp', () => {
     expect((await actualizarAjustesLocal({ modelo: `${repo}:UD-IQ2_XXS` })).modelo).toBe(liviano);
     expect(getSetting('motor_local_modelo')).toBe(liviano);
     expect(readFileSync(archivo, 'utf8')).toBe(`${liviano}\n`);
+  });
+
+  it('activa local con el modelo elegido, sigue sus cambios y restaura la prioridad al apagar', async () => {
+    const otrasLineas = 'LABCRON_KEY="fixture"\r\nAGY_MODELO=gemini-4-hydrogen\r\nLOCAL_RAZONAMIENTO=high\r\n';
+    mkdirSync(path.dirname(config), { recursive: true });
+    writeFileSync(config, otrasLineas
+      + 'ORQ_PRIORIDAD="codex agy gemini-cli labcron" # orq-orden=codex local agy opencode gemini-cli labcron\r\n'
+      + 'ORQ_DESACTIVADOS="local opencode"\r\n');
+    const anterior = leerPrioridad(home);
+    await actualizarAjustesLocal({ modelo: qwen });
+
+    await encenderMotorLocal();
+    expect(leerPrioridad(home)).toEqual(anterior.map(a => a.id === 'local' ? { ...a, activo: true } : a));
+    expect(leerModelos(home).local).toBe(`llamacpp/${qwen}`);
+    expect(JSON.parse(getSetting('orquestador_local_previo')!)).toEqual({ activo: false, modelo: null });
+    expect(await getMotorPrioridadLocal()).toEqual({ nombre: 'llama.cpp', modelo: 'Qwen4 35B · Máxima calidad (UD-Q4_K_XL)' });
+    expect(readFileSync(config, 'utf8')).toContain(otrasLineas);
+
+    await actualizarAjustesLocal({ modelo: otro });
+    expect(leerModelos(home).local).toBe(`llamacpp/${otro}`);
+    expect(await getMotorPrioridadLocal()).toEqual({ nombre: 'llama.cpp', modelo: otro });
+
+    await apagarMotorLocal();
+    expect(leerPrioridad(home)).toEqual(anterior);
+    expect(leerModelos(home).local).toBeNull();
+    expect(getSetting('orquestador_local_previo')).toBeUndefined();
+    expect(await getMotorPrioridadLocal()).toBeNull();
+    expect(readFileSync(config, 'utf8')).toContain(otrasLineas);
+  });
+
+  it('recupera la prioridad pendiente al arrancar el router con el motor apagado', async () => {
+    mkdirSync(path.dirname(config), { recursive: true });
+    writeFileSync(config, `ORQ_PRIORIDAD="codex agy opencode gemini-cli labcron local"\nLOCAL_MODELO="llamacpp/${qwen}"\n`);
+    const previo = { activo: false, modelo: 'strata/qwen4-35b-a3b-balanced' };
+    setSetting('orquestador_local_previo', JSON.stringify(previo));
+
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      arrancarMotorLocal();
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(leerPrioridad(home).find(a => a.id === 'local')?.activo).toBe(previo.activo);
+      expect(leerModelos(home).local).toBe(previo.modelo);
+      expect(getSetting('orquestador_local_previo')).toBeUndefined();
+    } finally {
+      process.removeListener('exit', cerrarMotorLocal);
+    }
+  });
+
+  it('preserva la prioridad al descargar con una sesión temporal hasta que se enciende explícitamente', async () => {
+    await actualizarAjustesLocal({ modelo: qwen });
+    await descargarModeloLocal(qwen);
+    expect(getServidorLocal().estado).toBe('apagado');
+    expect(await getMotorPrioridadLocal()).toBeNull();
+    expect(existsSync(config)).toBe(false);
+    expect(getSetting('orquestador_local_previo')).toBeUndefined();
+
+    await encenderMotorLocal();
+    expect(simulacion.spawn).toHaveBeenCalledTimes(1);
+    expect(leerPrioridad(home).find(a => a.id === 'local')?.activo).toBe(true);
+    expect(leerModelos(home).local).toBe(`llamacpp/${qwen}`);
   });
 
   it('borra el archivo anterior y omite el argumento si no hay modelos con preset', async () => {

@@ -208,7 +208,10 @@ it('tiene los textos del modelo y el razonamiento en todos los idiomas', () => {
   }
 })
 
-it('muestra Modelo local en español y mantiene un modelo guardado fuera de la lista actual', async () => {
+it.each([
+  { motor: null, texto: 'sin motor' },
+  { motor: { nombre: 'llama.cpp', modelo: 'Qwen4 35B · Máxima calidad (UD-Q4_K_XL)' }, texto: 'con motor' },
+])('muestra Modelo local en español $texto y mantiene un modelo fuera de la lista', async ({ motor }) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const ids = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local']
   const guardado = 'strata/qwen4-35b-a3b-balanced'
@@ -223,7 +226,7 @@ it('muestra Modelo local en español y mantiene un modelo guardado fuera de la l
         activo: true,
         modelo: id === 'local' ? guardado : null,
         predeterminado: id === 'local' ? 'local/auto' : null,
-        ...(id === 'local' ? { razonamiento: 'low' } : {}),
+        ...(id === 'local' ? { razonamiento: 'low', motor } : {}),
       })),
     })
   }))
@@ -249,6 +252,11 @@ it('muestra Modelo local en español y mantiene un modelo guardado fuera de la l
     })
     const filaLocal = container.querySelectorAll('li')[5]
     expect(filaLocal.querySelector('code')?.textContent).toBe('local')
+    if (motor) {
+      expect(filaLocal.textContent).toContain('Motor: llama.cpp · Qwen4 35B · Máxima calidad (UD-Q4_K_XL)')
+    } else {
+      expect(filaLocal.textContent).not.toContain('Motor:')
+    }
 
     const selector = filaLocal.querySelector('select')!
     expect(selector.value).toBe(guardado)
