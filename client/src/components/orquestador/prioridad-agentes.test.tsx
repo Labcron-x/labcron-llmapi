@@ -242,9 +242,12 @@ it('muestra Modelo local en español y mantiene un modelo guardado fuera de la l
         <I18nProvider initialLocale="es"><PrioridadAgentes /></I18nProvider>
       </QueryClientProvider>,
     ))
-    await esperar(() => expect(container.querySelectorAll('li')).toHaveLength(6))
+    // El diccionario en español se carga aparte: hasta entonces se ve el inglés.
+    await esperar(() => {
+      expect(container.querySelectorAll('li')).toHaveLength(6)
+      expect(container.querySelectorAll('li')[5].textContent).toContain('Modelo local')
+    })
     const filaLocal = container.querySelectorAll('li')[5]
-    expect(filaLocal.textContent).toContain('Modelo local')
     expect(filaLocal.querySelector('code')?.textContent).toBe('local')
 
     const selector = filaLocal.querySelector('select')!
