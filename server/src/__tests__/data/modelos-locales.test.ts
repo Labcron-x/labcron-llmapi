@@ -14,6 +14,8 @@ type ModeloLocal = {
   vision: boolean;
   herramientas: boolean;
   licencia: string;
+  fuente?: string;
+  destacado?: boolean;
 };
 
 type Catalogo = { version: number; modelos: ModeloLocal[] };
@@ -42,9 +44,12 @@ describe('modelos-locales.json', () => {
     }
   });
 
-  it('tiene entre 12 y 16 modelos', () => {
-    expect(catalogo.modelos.length).toBeGreaterThanOrEqual(12);
-    expect(catalogo.modelos.length).toBeLessThanOrEqual(16);
+  it('tiene entre 12 y 16 modelos base y las 15 entradas de Unsloth', () => {
+    const base = catalogo.modelos.filter((m) => !m.fuente);
+    const unsloth = catalogo.modelos.filter((m) => m.fuente === 'unsloth');
+    expect(base.length).toBeGreaterThanOrEqual(12);
+    expect(base.length).toBeLessThanOrEqual(16);
+    expect(unsloth).toHaveLength(15);
   });
 
   it('ids únicos con formato usuario/repo:QUANT', () => {
@@ -56,10 +61,32 @@ describe('modelos-locales.json', () => {
     }
   });
 
-  it('ramMinMb === Math.ceil(tamanoMb * 1.2) + 1024', () => {
-    for (const m of catalogo.modelos) {
+  it('ramMinMb === Math.ceil(tamanoMb * 1.2) + 1024 en modelos base', () => {
+    for (const m of catalogo.modelos.filter((m) => !m.fuente)) {
       expect(m.ramMinMb).toBe(Math.ceil(m.tamanoMb * 1.2) + 1024);
     }
+  });
+
+  it('incluye las 15 entradas Unsloth exactas en orden', () => {
+    const unsloth = catalogo.modelos.filter((m) => m.fuente === 'unsloth');
+    expect(unsloth.map((m) => [m.id, m.tamanoMb, m.ramMinMb, m.contexto, m.vision, m.destacado ?? false])).toEqual([
+      ['unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL', 34561, 25600, 1048576, true, true],
+      ['unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS', 30552, 21504, 1048576, true, true],
+      ['unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL', 29450, 17408, 1048576, true, false],
+      ['unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', 22313, 12288, 1048576, true, false],
+      ['unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_XL', 16813, 21200, 1048576, true, false],
+      ['unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL', 16841, 21233, 262144, true, false],
+      ['unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_XL', 21325, 26614, 262144, true, false],
+      ['unsloth/gemma-4-31B-it-GGUF:UD-Q4_K_XL', 17951, 20480, 262144, true, false],
+      ['unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_XL', 16223, 18432, 262144, true, false],
+      ['unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:UD-Q4_K_XL', 16847, 21240, 262144, false, false],
+      ['unsloth/gemma-4-12b-it-GGUF:UD-Q4_K_XL', 7025, 8192, 262144, true, false],
+      ['unsloth/Qwen3.5-9B-GGUF:UD-Q4_K_XL', 5690, 7852, 262144, true, false],
+      ['unsloth/gemma-4-E4B-it-GGUF:UD-Q4_K_XL', 4889, 5120, 131072, true, false],
+      ['unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL', 2777, 4356, 262144, true, false],
+      ['unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL', 1278, 2558, 262144, true, false],
+    ]);
+    expect(unsloth.every((m) => m.herramientas && m.licencia === 'apache-2.0')).toBe(true);
   });
 
   it('descripciones de 90 caracteres o menos', () => {

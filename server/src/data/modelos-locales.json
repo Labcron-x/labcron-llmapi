@@ -210,6 +210,248 @@
       "vision": true,
       "herramientas": true,
       "licencia": "apache-2.0"
+    },
+    {
+      "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL",
+      "nombre": "Qwen4 35B A3B (Q4 XL)",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Calidad máxima recomendada por Unsloth; 32 GB o Mac.",
+        "en": "Top quality recommended by Unsloth; 32 GB or Mac."
+      },
+      "tamanoMb": 34561,
+      "ramMinMb": 25600,
+      "contexto": 1048576,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth",
+      "destacado": true
+    },
+    {
+      "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS",
+      "nombre": "Qwen4 35B A3B (IQ4 XS)",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Por dónde empezar según Unsloth; 24 GB.",
+        "en": "Where to start according to Unsloth; 24 GB."
+      },
+      "tamanoMb": 30552,
+      "ramMinMb": 21504,
+      "contexto": 1048576,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth",
+      "destacado": true
+    },
+    {
+      "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL",
+      "nombre": "Qwen4 35B A3B (Q3 XL)",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Para 16-18 GB (p. ej. RTX 5080).",
+        "en": "For 16-18 GB (e.g. RTX 5080)."
+      },
+      "tamanoMb": 29450,
+      "ramMinMb": 17408,
+      "contexto": 1048576,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS",
+      "nombre": "Qwen4 35B A3B (IQ2 XXS)",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Mínimo para 12 GB; menos preciso.",
+        "en": "Minimum for 12 GB; less accurate."
+      },
+      "tamanoMb": 22313,
+      "ramMinMb": 12288,
+      "contexto": 1048576,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_XL",
+      "nombre": "Inkling 2 Mini",
+      "familia": "inkling",
+      "descripcion": {
+        "es": "MoE 26B con visión y contexto de 1M.",
+        "en": "26B MoE with vision and 1M context."
+      },
+      "tamanoMb": 16813,
+      "ramMinMb": 21200,
+      "contexto": 1048576,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL",
+      "nombre": "Qwen3.8 27B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Denso, muy capaz, con visión.",
+        "en": "Dense, very capable, with vision."
+      },
+      "tamanoMb": 16841,
+      "ramMinMb": 21233,
+      "contexto": 262144,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_XL",
+      "nombre": "Qwen3.6 35B A3B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "MoE rápido con visión.",
+        "en": "Fast MoE with vision."
+      },
+      "tamanoMb": 21325,
+      "ramMinMb": 26614,
+      "contexto": 262144,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/gemma-4-31B-it-GGUF:UD-Q4_K_XL",
+      "nombre": "Gemma 4 31B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "El Gemma 4 más capaz.",
+        "en": "The most capable Gemma 4."
+      },
+      "tamanoMb": 17951,
+      "ramMinMb": 20480,
+      "contexto": 262144,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_XL",
+      "nombre": "Gemma 4 26B A4B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "MoE con visión, buena calidad.",
+        "en": "MoE with vision, good quality."
+      },
+      "tamanoMb": 16223,
+      "ramMinMb": 18432,
+      "contexto": 262144,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:UD-Q4_K_XL",
+      "nombre": "Qwen3 Coder 30B A3B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Especializado en código y agentes.",
+        "en": "Specialized for code and agents."
+      },
+      "tamanoMb": 16847,
+      "ramMinMb": 21240,
+      "contexto": 262144,
+      "vision": false,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/gemma-4-12b-it-GGUF:UD-Q4_K_XL",
+      "nombre": "Gemma 4 12B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "Calidad alta en 16 GB.",
+        "en": "High quality on 16 GB."
+      },
+      "tamanoMb": 7025,
+      "ramMinMb": 8192,
+      "contexto": 262144,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/Qwen3.5-9B-GGUF:UD-Q4_K_XL",
+      "nombre": "Qwen3.5 9B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Muy capaz en 16 GB.",
+        "en": "Very capable on 16 GB."
+      },
+      "tamanoMb": 5690,
+      "ramMinMb": 7852,
+      "contexto": 262144,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/gemma-4-E4B-it-GGUF:UD-Q4_K_XL",
+      "nombre": "Gemma 4 E4B",
+      "familia": "gemma",
+      "descripcion": {
+        "es": "Ligero con visión, para 8 GB.",
+        "en": "Light with vision, for 8 GB."
+      },
+      "tamanoMb": 4889,
+      "ramMinMb": 5120,
+      "contexto": 131072,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL",
+      "nombre": "Qwen3.5 4B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Equilibrado para 8 GB.",
+        "en": "Balanced for 8 GB."
+      },
+      "tamanoMb": 2777,
+      "ramMinMb": 4356,
+      "contexto": 262144,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
+    },
+    {
+      "id": "unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL",
+      "nombre": "Qwen3.5 2B",
+      "familia": "qwen",
+      "descripcion": {
+        "es": "Muy ligero para 8 GB.",
+        "en": "Very light for 8 GB."
+      },
+      "tamanoMb": 1278,
+      "ramMinMb": 2558,
+      "contexto": 262144,
+      "vision": true,
+      "herramientas": true,
+      "licencia": "apache-2.0",
+      "fuente": "unsloth"
     }
   ]
 }

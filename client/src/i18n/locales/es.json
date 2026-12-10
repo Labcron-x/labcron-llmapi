@@ -168,7 +168,10 @@
       "uninstall": "Desinstalar",
       "uninstallConfirm": "¿Desinstalar {nombre}? Se borran sus archivos ({gb} GB); si es el último tamaño de ese modelo, también lo compartido. Para usarlo otra vez se descarga de nuevo.",
       "uninstallLocked": "Apaga Strata para desinstalar un modelo"
-    }
+    },
+    "recommendedUnsloth": "Recomendados por Unsloth",
+    "recommendedUnslothSource": "Fuente: recomendaciones GGUF de Unsloth para llama.cpp.",
+    "featured": "Destacado"
   },
   "rea": {
     "title": "REA · Reverse Engineer Anything",
