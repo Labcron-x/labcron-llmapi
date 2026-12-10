@@ -45,6 +45,7 @@ type LocalModel = {
 
 type CatalogModel = LocalModel & {
   nombre: string
+  version?: string
   descripcion: { es: string; en: string }
   tamanoMb: number
   ramMinMb: number
@@ -311,7 +312,7 @@ export default function LocalModelsPage() {
   }
 
   function catalogRow(model: CatalogModel) {
-    const version = model.id.includes(':') ? model.id.slice(model.id.indexOf(':') + 1) : null
+    const version = model.version ?? (model.id.includes(':') ? model.id.slice(model.id.indexOf(':') + 1) : null)
     return (
       <li key={model.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
         <div className="w-full min-w-0 space-y-1 sm:flex-1">

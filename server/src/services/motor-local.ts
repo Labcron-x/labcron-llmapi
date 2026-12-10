@@ -1,6 +1,6 @@
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync, statSync, statfsSync, writeFileSync, chmodSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, statfsSync, writeFileSync, chmodSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -73,7 +73,7 @@ type Tarea = {
 };
 type Ajustes = { autoArranque: boolean; contexto: number; enRouter: boolean; modelo: string | null };
 type Asset = { name: string; browser_download_url: string; digest: string; size: number };
-type EntradaCatalogo = { id: string; ramMinMb: number; moe?: boolean };
+type EntradaCatalogo = { id: string; ramMinMb: number; moe?: boolean; version?: string };
 
 const raiz = () => path.join(os.homedir(), '.labcron', 'motor-local');
 export const plataforma = () => `${os.platform()}-${os.arch()}`;
@@ -198,13 +198,28 @@ function motorInstalado() {
   return { version, backend, carpeta, binario: buscarBinario(carpeta) };
 }
 
+export function idLlamaCpp(id: string): string {
+  return id.replace(/:UD-/i, ':');
+}
+
 export function getAjustesLocal(): Ajustes {
   const contexto = Number(getSetting(CONTEXTO_AJUSTE));
+  const guardado = getSetting(MODELO_AJUSTE) || '';
+  const modelo = idLlamaCpp(guardado);
+  if (modelo !== guardado) {
+    try {
+      mkdirSync(raiz(), { recursive: true });
+      writeFileSync(path.join(raiz(), 'modelo-elegido'), `${modelo}\n`);
+      setSetting(MODELO_AJUSTE, modelo);
+    } catch {
+      // Si falla la persistencia, el valor guardado permite reintentar la migración.
+    }
+  }
   return {
     autoArranque: getSetting(AUTO_AJUSTE) === '1',
     contexto: Number.isInteger(contexto) && contexto >= 2048 && contexto <= 131072 ? contexto : 8192,
     enRouter: getSetting(EN_ROUTER_AJUSTE) === '1',
-    modelo: getSetting(MODELO_AJUSTE) || null,
+    modelo: modelo || null,
   };
 }
 
@@ -771,16 +786,17 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes> & { carpeta?: s
   return enCiclo(async () => {
     const anterior = getAjustesLocal();
     const carpetaAnterior = carpetaModelosLocal();
+    const modelo = idLlamaCpp(cambios.modelo ?? '');
     getDb().transaction(() => {
       if (cambios.autoArranque !== undefined) setSetting(AUTO_AJUSTE, cambios.autoArranque ? '1' : '0');
       if (cambios.contexto !== undefined) setSetting(CONTEXTO_AJUSTE, String(cambios.contexto));
       if (cambios.enRouter !== undefined) setSetting(EN_ROUTER_AJUSTE, cambios.enRouter ? '1' : '0');
       if (cambios.carpeta !== undefined) setSetting(CARPETA_AJUSTE, cambios.carpeta === null ? '' : path.normalize(cambios.carpeta));
-      if (cambios.modelo !== undefined) setSetting(MODELO_AJUSTE, cambios.modelo ?? '');
+      if (cambios.modelo !== undefined) setSetting(MODELO_AJUSTE, modelo);
     })();
-    if (cambios.modelo) {
+    if (modelo) {
       await mkdir(raiz(), { recursive: true });
-      await writeFile(path.join(raiz(), 'modelo-elegido'), `${cambios.modelo}\n`);
+      await writeFile(path.join(raiz(), 'modelo-elegido'), `${modelo}\n`);
     }
     const otraCarpeta = cambios.carpeta !== undefined && carpetaModelosLocal() !== carpetaAnterior;
     if (otraCarpeta) erroresDescargas.clear();
@@ -829,10 +845,10 @@ function estadoModelo(valor?: string): EstadoModelo {
 
 const shardGguf = /-(\d+)-of-(\d+)\.gguf$/i;
 
-function quantGguf(nombre: string): string | undefined {
+export function quantGguf(nombre: string): string | undefined {
   if (!/\.gguf$/i.test(nombre) || /^(?:mmproj|mtp|dflash|eagle3|dspark)[-_.]/i.test(nombre)) return;
   const sinShard = nombre.replace(shardGguf, '').replace(/\.gguf$/i, '');
-  return /(?:^|[-.])((?:UD-)?(?:(?:IQ|Q|TQ|MXFP|NVFP)\d[\w]*|BF16|F16|F32))$/i.exec(sinShard)?.[1]?.toUpperCase();
+  return /(?:^|[-.])((?:IQ|Q|TQ|MXFP|NVFP)\d[\w]*|BF16|F16|F32)$/i.exec(sinShard)?.[1]?.toUpperCase();
 }
 
 function leerCarpetaCache(carpeta: string, recursive = false) {
@@ -853,7 +869,7 @@ function modelosEnDisco(): Map<string, Modelo> {
     } | null;
     if (Array.isArray(datos?.downloads)) {
       for (const descarga of datos.downloads) {
-        if (typeof descarga?.model === 'string') incompletos.add(descarga.model.toLowerCase());
+        if (typeof descarga?.model === 'string') incompletos.add(idLlamaCpp(descarga.model).toLowerCase());
       }
     }
   } catch (error) {

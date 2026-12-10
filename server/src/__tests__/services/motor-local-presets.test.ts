@@ -4,9 +4,10 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDb, initDb, setSetting } from '../../db/index.js';
+import { getDb, getSetting, initDb, setSetting } from '../../db/index.js';
 import {
-  apagarMotorLocal, borrarModeloLocal, descargarModeloLocal, encenderMotorLocal, getServidorLocal,
+  actualizarAjustesLocal, apagarMotorLocal, borrarModeloLocal, descargarModeloLocal, encenderMotorLocal,
+  getAjustesLocal, getCatalogoLocal, getModelosLocales, getServidorLocal, quantGguf,
 } from '../../services/motor-local.js';
 
 const simulacion = vi.hoisted(() => ({ spawn: vi.fn(), json: vi.fn<() => string | undefined>() }));
@@ -25,7 +26,8 @@ vi.mock('node:fs/promises', async importar => {
 });
 
 const repo = 'unsloth/Qwen4-35B-A3B-GGUF';
-const qwen = `${repo}:UD-Q4_K_XL`;
+const qwen = `${repo}:Q4_K_XL`;
+const shardQwen = 'Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf';
 const otro = 'equipo/otro:Q4_K_M';
 const opciones = [
   'load-mode = mmap', 'lazy-mode = on', 'override-tensor = per_layer_token_embd=CPU',
@@ -43,13 +45,15 @@ describe('presets de llama.cpp', () => {
 
   function rutaGguf(id: string) {
     const [repositorio, cuant] = id.split(':');
-    return path.join(cache, `models--${repositorio.replace('/', '--')}`, 'snapshots', 'sha', `modelo-${cuant}.gguf`);
+    const snapshot = path.join(cache, `models--${repositorio.replace('/', '--')}`, 'snapshots', 'sha');
+    return id === qwen ? path.join(snapshot, 'UD-Q4_K_XL', shardQwen) : path.join(snapshot, `modelo-${cuant}.gguf`);
   }
 
   function instalarModelo(id: string) {
     const archivo = rutaGguf(id);
     mkdirSync(path.dirname(archivo), { recursive: true });
     writeFileSync(archivo, 'GGUF');
+    if (id === qwen) writeFileSync(archivo.replace('-00001-of-', '-00002-of-'), 'GGUF');
     instalados.add(id);
   }
 
@@ -93,6 +97,7 @@ describe('presets de llama.cpp', () => {
           return Response.json({ error: { message: `model name=${id} is not removable (not from cache)` } }, { status: 500 });
         }
         rmSync(rutaGguf(id));
+        if (id === qwen) rmSync(rutaGguf(id).replace('-00001-of-', '-00002-of-'));
         instalados.delete(id);
         return Response.json({ success: true });
       }
@@ -111,16 +116,47 @@ describe('presets de llama.cpp', () => {
   });
 
   it('escribe las once opciones solo para el Qwen instalado y pasa la ruta al proceso', async () => {
+    expect(quantGguf(shardQwen)).toBe('Q4_K_XL');
     instalarModelo(qwen);
     instalarModelo(otro);
     const pendiente = `${repo}:Q8_0`;
     instalarModelo(pendiente);
-    writeFileSync(path.join(cache, 'unfinished-downloads.json'), JSON.stringify({ downloads: [{ model: pendiente }] }));
+    writeFileSync(path.join(cache, 'unfinished-downloads.json'), JSON.stringify({ downloads: [{ model: `${repo}:UD-Q8_0` }] }));
 
+    const enDisco = await getModelosLocales();
+    expect(enDisco.map(modelo => modelo.id)).toEqual(expect.arrayContaining([qwen, otro]));
+    expect(enDisco).toHaveLength(2);
     await encenderMotorLocal();
 
     expect(readFileSync(ini, 'utf8')).toBe(['version = 1', '', `[${qwen}]`, ...opciones, ''].join('\n'));
     expect(simulacion.spawn.mock.lastCall?.[1].slice(-2)).toEqual(['--models-preset', ini]);
+  });
+
+  it('reconoce el modelo del catálogo cuando GET /models usa el id de llama.cpp', async () => {
+    instalados.add(qwen);
+    await encenderMotorLocal();
+
+    const consultasAnteriores = llamadas('/models').length;
+    const catalogo = await getCatalogoLocal();
+    expect(llamadas('/models')).toHaveLength(consultasAnteriores + 1);
+    expect(catalogo.find(modelo => modelo.id === qwen)).toMatchObject({
+      estado: 'descargado', version: 'UD-Q4_K_XL',
+    });
+  });
+
+  it('migra el modelo elegido al leerlo y normaliza una selección nueva al escribirla', async () => {
+    const archivo = path.join(path.dirname(ini), 'modelo-elegido');
+    setSetting('motor_local_modelo', `${repo}:ud-Q4_K_XL`);
+    writeFileSync(archivo, `${repo}:ud-Q4_K_XL\n`);
+
+    expect(getAjustesLocal().modelo).toBe(qwen);
+    expect(getSetting('motor_local_modelo')).toBe(qwen);
+    expect(readFileSync(archivo, 'utf8')).toBe(`${qwen}\n`);
+
+    const liviano = `${repo}:IQ2_XXS`;
+    expect((await actualizarAjustesLocal({ modelo: `${repo}:UD-IQ2_XXS` })).modelo).toBe(liviano);
+    expect(getSetting('motor_local_modelo')).toBe(liviano);
+    expect(readFileSync(archivo, 'utf8')).toBe(`${liviano}\n`);
   });
 
   it('borra el archivo anterior y omite el argumento si no hay modelos con preset', async () => {

@@ -183,11 +183,13 @@ it('llama.cpp prefers server ajustes.modelo over localStorage and migrates local
 })
 
 it('llama.cpp marks the Qwen4 destacado/paraTuPc as best, not the small model at the end, and shows the version', async () => {
-  await mount(estado({ ajustes: {} }), [
-    { id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL', nombre: 'Qwen4 35B', tamanoMb: 20480, ramMinMb: 21504, encaja: 'si', estado: 'no', destacado: true, paraTuPc: true },
-    { id: 'unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 2B', tamanoMb: 1400, ramMinMb: 2558, encaja: 'si', estado: 'no' },
+  await mount(estado({ ajustes: { modelo: 'unsloth/Qwen4-35B-A3B-GGUF:Q4_K_XL' } }), [
+    { id: 'unsloth/Qwen4-35B-A3B-GGUF:Q4_K_XL', version: 'UD-Q4_K_XL', nombre: 'Qwen4 35B', tamanoMb: 20480, ramMinMb: 21504, encaja: 'si', estado: 'no', destacado: true, paraTuPc: true },
+    { id: 'unsloth/Qwen3.5-2B-GGUF:Q4_K_XL', version: 'UD-Q4_K_XL', nombre: 'Qwen3.5 2B', tamanoMb: 1400, ramMinMb: 2558, encaja: 'si', estado: 'no' },
   ])
   await click(tab('llama.cpp'))
+  expect(container.textContent).toContain('llama.cpp local engine · Qwen4 35B (UD-Q4_K_XL)')
+  expect(container.querySelector('button[aria-haspopup="listbox"]')?.textContent).toContain('Qwen4 35B (UD-Q4_K_XL)')
   await abrirLista()
   const qwen4 = opciones().find(o => o.textContent?.startsWith('Qwen4 35B'))!
   const small = opciones().find(o => o.textContent?.startsWith('Qwen3.5 2B'))!
@@ -198,9 +200,9 @@ it('llama.cpp marks the Qwen4 destacado/paraTuPc as best, not the small model at
 
 it('llama.cpp falls back to the model with the most ramMinMb that fits when none is paraTuPc', async () => {
   await mount(estado({ ajustes: {} }), [
-    { id: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', tamanoMb: 12288, ramMinMb: 12288, encaja: 'no', estado: 'no', destacado: true },
+    { id: 'unsloth/Qwen4-35B-A3B-GGUF:IQ2_XXS', version: 'UD-IQ2_XXS', nombre: 'Qwen4 35B · Liviana', tamanoMb: 12288, ramMinMb: 12288, encaja: 'no', estado: 'no', destacado: true },
     { id: 'ggml-org/gemma-4-12B-it-GGUF:Q4_0', nombre: 'Gemma 4 12B', tamanoMb: 7168, ramMinMb: 9216, encaja: 'si', estado: 'no' },
-    { id: 'unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL', nombre: 'Qwen3.5 2B', tamanoMb: 1400, ramMinMb: 2558, encaja: 'si', estado: 'no' },
+    { id: 'unsloth/Qwen3.5-2B-GGUF:Q4_K_XL', version: 'UD-Q4_K_XL', nombre: 'Qwen3.5 2B', tamanoMb: 1400, ramMinMb: 2558, encaja: 'si', estado: 'no' },
   ])
   await click(tab('llama.cpp'))
   await abrirLista()

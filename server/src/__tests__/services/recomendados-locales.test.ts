@@ -13,7 +13,8 @@ const mockGetCatalogoLocal = vi.fn();
 const mockGetModelosLocales = vi.fn();
 const mockMemoriaUtilizableLocal = vi.fn();
 
-vi.mock('../../services/motor-local.js', () => ({
+vi.mock('../../services/motor-local.js', async importar => ({
+  idLlamaCpp: (await importar<typeof import('../../services/motor-local.js')>()).idLlamaCpp,
   buscarArchivosLocal: (...args: unknown[]) => mockBuscarArchivosLocal(...args),
   detectarHardware: (...args: unknown[]) => mockDetectarHardware(...args),
   getCatalogoLocal: (...args: unknown[]) => mockGetCatalogoLocal(...args),
@@ -285,5 +286,22 @@ describe('recomendados-locales', () => {
     const result2 = await getRecomendadosLocal();
     expect(internet.mock.calls.length).toBe(callCount);
     expect(result2).toEqual(result1);
+  });
+
+  it('usa el id de llama.cpp para vincular un recomendado de la caché anterior con su instalación', async () => {
+    const { getRecomendadosLocal } = await import('../../services/recomendados-locales.js');
+    const repo = 'unsloth/ModeloCache-GGUF';
+    const id = `${repo}:Q4_K_M`;
+    const publicado = new Date().toISOString();
+    fsMock.readFile.mockResolvedValue(JSON.stringify({
+      fecha: publicado,
+      modelos: [{ id: `${repo}:UD-Q4_K_M`, repo, quant: 'Q4_K_M', ramMinMb: 2048, publicado }],
+    }));
+    mockGetModelosLocales.mockResolvedValue([{ id, estado: 'descargado', progreso: null, error: null }]);
+
+    const lista = await getRecomendadosLocal();
+
+    expect(lista.modelos).toMatchObject([{ id, estado: 'descargado' }]);
+    expect(internet).not.toHaveBeenCalled();
   });
 });

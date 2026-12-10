@@ -17,10 +17,10 @@ type EstadoLocal = {
 type EstadoModelo = 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado' | 'error'
 type ModeloCatalogo = {
   id: string; nombre: string; tamanoMb: number; ramMinMb: number; encaja: 'si' | 'justo' | 'no'; estado: EstadoModelo
-  destacado?: boolean; paraTuPc?: boolean
+  destacado?: boolean; paraTuPc?: boolean; version?: string
 }
 type ModeloInstalado = { id: string; estado: EstadoModelo }
-type Opcion = { id: string; nombre: string; tamanoMb: number | null; encaja: 'si' | 'justo' | 'no' | null; instalado: boolean }
+type Opcion = { id: string; nombre: string; version: string | null; tamanoMb: number | null; encaja: 'si' | 'justo' | 'no' | null; instalado: boolean }
 
 const estadoKey = ['local-models', 'estado'] as const
 const catalogoKey = ['local-models', 'catalogo'] as const
@@ -105,10 +105,12 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   const delCatalogo = catalogo.data?.modelos ?? []
   const enCatalogo = new Set(delCatalogo.map(m => m.id.toLowerCase()))
   const todas: Opcion[] = [
-    ...delCatalogo.map(m => ({ id: m.id, nombre: m.nombre, tamanoMb: m.tamanoMb, encaja: m.encaja, instalado: instalado(m.estado) })),
+    ...delCatalogo.map(m => ({
+      id: m.id, nombre: m.nombre, version: m.version ?? version(m.id), tamanoMb: m.tamanoMb, encaja: m.encaja, instalado: instalado(m.estado),
+    })),
     ...(modelos.data?.modelos ?? [])
       .filter(m => instalado(m.estado) && !enCatalogo.has(m.id.toLowerCase()))
-      .map(m => ({ id: m.id, nombre: m.id, tamanoMb: null, encaja: null, instalado: true })),
+      .map(m => ({ id: m.id, nombre: m.id, version: version(m.id), tamanoMb: null, encaja: null, instalado: true })),
   ]
   // Primero los instalados (listos para encender); después el resto, en el orden del catálogo.
   const opciones = [...todas.filter(o => o.instalado), ...todas.filter(o => !o.instalado)]
@@ -169,7 +171,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">{t('modeloLocal.llamaTitle', {
-        nombre: seleccionado ? `${seleccionado.nombre}${version(seleccionado.id) ? ` (${version(seleccionado.id)})` : ''}` : '—',
+        nombre: seleccionado ? `${seleccionado.nombre}${seleccionado.version ? ` (${seleccionado.version})` : ''}` : '—',
       })}</p>
 
       {opciones.length > 0 ? (
@@ -185,7 +187,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
             <span className="flex flex-1 flex-wrap items-center gap-2">
               <span className="font-medium">
                 {seleccionado?.nombre}
-                {seleccionado && version(seleccionado.id) && <span className="font-normal text-muted-foreground"> ({version(seleccionado.id)})</span>}
+                {seleccionado?.version && <span className="font-normal text-muted-foreground"> ({seleccionado.version})</span>}
               </span>
               {seleccionado?.tamanoMb != null && <span className="text-muted-foreground">{gb(seleccionado.tamanoMb)}</span>}
               {seleccionado && chips(seleccionado)}
@@ -212,7 +214,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">
                         {o.nombre}
-                        {version(o.id) && <span className="font-normal text-muted-foreground"> ({version(o.id)})</span>}
+                        {o.version && <span className="font-normal text-muted-foreground"> ({o.version})</span>}
                       </span>
                       {chips(o)}
                     </span>
