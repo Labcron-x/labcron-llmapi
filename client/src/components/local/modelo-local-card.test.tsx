@@ -27,7 +27,7 @@ const strata: EstadoStrata = {
   descarga: null,
 }
 
-type Estado = { servidor: { estado: string; error: string | null }; ajustes: { enRouter?: boolean; modelo?: string | null }; motor: { instalado: boolean } }
+type Estado = { servidor: { estado: string; error: string | null }; ajustes: { enRouter?: boolean; modelo?: string | null; razonamiento?: 'low' | 'medium' | 'high' }; motor: { instalado: boolean } }
 const almacenamiento = {
   carpeta: 'C:\\m', porDefecto: 'C:\\m', automatica: true, libresGb: 40,
   opciones: [{ carpeta: 'C:\\m', libresGb: 40 }, { carpeta: 'D:\\Labcron-modelos', libresGb: 200 }],
@@ -75,7 +75,7 @@ function Ruta() {
   return <span data-testid="ruta">{location.pathname + location.hash}</span>
 }
 
-async function mount(local: Estado = estado(), cat: unknown = catalogo) {
+async function mount(local: Estado = estado(), cat: unknown = catalogo, locale: 'en' | 'es' = 'en') {
   mocked.mockImplementation(async (url, options) => {
     if (options?.method) return {}
     if (url === '/api/local/strata') return strata
@@ -87,7 +87,7 @@ async function mount(local: Estado = estado(), cat: unknown = catalogo) {
   act(() => root.render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <I18nProvider initialLocale="en">
+        <I18nProvider initialLocale={locale}>
           <MemoryRouter initialEntries={['/inicio']}>
             <Routes><Route path="*" element={<><ModeloLocalCard puedeGestionar /><Ruta /></>} /></Routes>
           </MemoryRouter>
@@ -121,6 +121,35 @@ it('starts on the llama.cpp tab when llama.cpp is on, with turn off', async () =
   expect(container.textContent).toContain('llama.cpp local engine · Qwen3.5 9B')
   await click(button('Turn off')!)
   expect(mocked).toHaveBeenCalledWith('/api/local/servidor/apagar', { method: 'POST' })
+})
+
+it('llama.cpp muestra Bajo, Medio y Alto y guarda el nivel elegido', async () => {
+  const local = estado({ ajustes: { razonamiento: 'medium' } })
+  await mount(local, catalogo, 'es')
+  await click(tab('llama.cpp'))
+  const label = [...container.querySelectorAll('label')]
+    .find(el => el.querySelector('span')?.textContent === 'Razonamiento por defecto')!
+  const selector = label.control as HTMLSelectElement
+  expect([...selector.options].map(o => [o.value, o.text])).toEqual([
+    ['low', 'Bajo (recomendado)'], ['medium', 'Medio'], ['high', 'Alto'],
+  ])
+  expect(selector.value).toBe('medium')
+
+  let completar!: (value: Estado['ajustes']) => void
+  const guardado = new Promise<Estado['ajustes']>(resolve => { completar = resolve })
+  mocked.mockImplementationOnce(() => guardado)
+  act(() => {
+    selector.value = 'high'
+    selector.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await flush()
+  expect(mocked).toHaveBeenCalledWith('/api/local/ajustes', { method: 'PUT', body: JSON.stringify({ razonamiento: 'high' }) })
+  expect(selector.disabled).toBe(true)
+  local.ajustes.razonamiento = 'high'
+  completar(local.ajustes)
+  await flush()
+  expect(selector.disabled).toBe(false)
+  expect(selector.value).toBe('high')
 })
 
 it('llama.cpp lists installed and not installed models and turns the engine on', async () => {

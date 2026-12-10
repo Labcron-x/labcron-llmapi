@@ -29,6 +29,10 @@ const CONTEXTO_AJUSTE = 'motor_local_contexto';
 const PAUSADOS_AJUSTE = 'motor_local_pausados';
 const EN_ROUTER_AJUSTE = 'local_en_router';
 const MODELO_AJUSTE = 'motor_local_modelo';
+const RAZONAMIENTO_AJUSTE = 'motor_local_razonamiento';
+export const nivelesRazonamientoLocal = ['low', 'medium', 'high'] as const;
+type RazonamientoLocal = typeof nivelesRazonamientoLocal[number];
+const presupuestoRazonamiento: Record<RazonamientoLocal, number> = { low: 1024, medium: 4096, high: -1 };
 const ORQUESTADOR_LOCAL_PREVIO = 'orquestador_local_previo';
 const RELEASE = 'https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/' + VERSION;
 const ORIGEN_ASSETS = 'https://github.com/ggml-org/llama.cpp/releases/download/' + VERSION + '/';
@@ -60,7 +64,6 @@ type Sesion = {
   key: string;
   cierre: AbortController;
   temporal: boolean;
-  conPresets: boolean;
   deteniendo?: boolean;
   stderr: string;
   descargas: Map<string, Descarga>;
@@ -73,7 +76,7 @@ type Tarea = {
   progreso: number;
   error: string | null;
 };
-type Ajustes = { autoArranque: boolean; contexto: number; enRouter: boolean; modelo: string | null };
+type Ajustes = { autoArranque: boolean; contexto: number; enRouter: boolean; modelo: string | null; razonamiento: RazonamientoLocal };
 type Asset = { name: string; browser_download_url: string; digest: string; size: number };
 type EntradaCatalogo = { id: string; nombre: string; ramMinMb: number; moe?: boolean; version?: string };
 
@@ -206,6 +209,7 @@ export function idLlamaCpp(id: string): string {
 
 export function getAjustesLocal(): Ajustes {
   const contexto = Number(getSetting(CONTEXTO_AJUSTE));
+  const razonamiento = getSetting(RAZONAMIENTO_AJUSTE);
   const guardado = getSetting(MODELO_AJUSTE) || '';
   const modelo = idLlamaCpp(guardado);
   if (modelo !== guardado) {
@@ -222,6 +226,7 @@ export function getAjustesLocal(): Ajustes {
     contexto: Number.isInteger(contexto) && contexto >= 2048 && contexto <= 131072 ? contexto : 8192,
     enRouter: getSetting(EN_ROUTER_AJUSTE) === '1',
     modelo: modelo || null,
+    razonamiento: nivelesRazonamientoLocal.find(nivel => nivel === razonamiento) ?? 'low',
   };
 }
 
@@ -717,22 +722,20 @@ async function encender(temporal = false, omitirPreset?: string) {
     await comprobarPuerto(puerto);
     const cache = carpetaModelosLocal();
     await mkdir(cache, { recursive: true, mode: 0o700 });
-    const presets = await generarPresets(undefined, omitirPreset).catch(error => {
-      registrarError(error, undefined, '', false);
-    });
+    const presets = await generarPresets(undefined, omitirPreset);
     if (cerrando) return;
     const archivo = path.join(raiz(), 'api-key');
     const key = keyLocal(archivo);
     const proceso = spawn(binario, [
       '--host', '127.0.0.1', '--port', String(puerto), '--api-key-file', archivo,
       '--models-max', '1', '--ctx-size', String(getAjustesLocal().contexto), '--no-webui',
-      ...(presets ? ['--models-preset', presets] : []),
+      '--models-preset', presets,
     ], {
       cwd: path.dirname(binario), env: { ...process.env, LLAMA_CACHE: cache },
       windowsHide: true, detached: !esWindows(), stdio: ['ignore', 'ignore', 'pipe'],
     });
     const iniciada: Sesion = {
-      proceso, puerto, key, cierre: new AbortController(), temporal, conPresets: Boolean(presets), stderr: '',
+      proceso, puerto, key, cierre: new AbortController(), temporal, stderr: '',
       descargas: new Map(), sincronizacion: Promise.resolve(),
     };
     actual = sesion = iniciada;
@@ -831,6 +834,7 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes> & { carpeta?: s
       if (cambios.enRouter !== undefined) setSetting(EN_ROUTER_AJUSTE, cambios.enRouter ? '1' : '0');
       if (cambios.carpeta !== undefined) setSetting(CARPETA_AJUSTE, cambios.carpeta === null ? '' : path.normalize(cambios.carpeta));
       if (cambios.modelo !== undefined) setSetting(MODELO_AJUSTE, modelo);
+      if (cambios.razonamiento !== undefined) setSetting(RAZONAMIENTO_AJUSTE, cambios.razonamiento);
     })();
     if (cambios.modelo !== undefined && modelo !== (anterior.modelo ?? '') && alcanceMotorLocalEncendido()) {
       sincronizarPrioridadLocal('actualizar');
@@ -858,6 +862,8 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes> & { carpeta?: s
       } catch (error) {
         registrarError(error, sesion);
       }
+    } else if (sesion && cambios.razonamiento !== undefined) {
+      await actualizarInventario(sesion);
     }
     return getAjustesLocal();
   });
@@ -993,17 +999,13 @@ async function generarPresets(actual?: Sesion, omitir?: string) {
     return new Map<string, string[]>();
   });
   const archivo = path.join(raiz(), 'presets.ini');
-  const secciones: string[] = [];
+  const { razonamiento } = getAjustesLocal();
+  const secciones = [`[*]\nreasoning-effort = ${razonamiento}\nreasoning-budget = ${presupuestoRazonamiento[razonamiento]}`];
   if (presets.size) {
     for (const id of modelosEnDisco().keys()) {
       const opciones = presets.get(id.split(':', 1)[0].toLowerCase());
       if (opciones && id !== omitir) secciones.push(`[${id}]\n${opciones.join('\n')}`);
     }
-  }
-  // Un router iniciado con el archivo lo sigue leyendo aunque ya no haya secciones.
-  if (!secciones.length && !actual?.conPresets) {
-    await rm(archivo, { force: true });
-    return;
   }
   const temporal = `${archivo}.${randomBytes(8).toString('hex')}.tmp`;
   try {
@@ -1012,25 +1014,19 @@ async function generarPresets(actual?: Sesion, omitir?: string) {
   } finally {
     await rm(temporal, { force: true });
   }
-  return secciones.length ? archivo : undefined;
+  return archivo;
 }
 
 async function actualizarInventario(actual: Sesion) {
-  let presets: string | undefined;
   try {
-    presets = await generarPresets(actual);
+    await generarPresets(actual);
     const respuesta = await fetchMotor(actual, '/models?reload=1');
     await respuesta.body?.cancel();
   } catch (error) {
     if (!actual.cierre.signal.aborted) registrarError(error, actual, '', false);
   }
   if (sesion !== actual || actual.cierre.signal.aborted) return;
-  if (presets && !actual.conPresets && !actual.temporal && !actual.descargas.size) {
-    await apagar();
-    await encender();
-  } else {
-    await sincronizarProveedor(actual);
-  }
+  await sincronizarProveedor(actual);
 }
 
 export async function getModelosLocales(): Promise<Modelo[]> {
@@ -1209,7 +1205,7 @@ export function borrarModeloLocal(id: string) {
       try {
         await fetchMotor(actual, ruta, { method: 'DELETE' });
       } catch (error) {
-        if (actual.conPresets && mensaje(error) === `model name=${id} is not removable (not from cache)`) {
+        if (mensaje(error) === `model name=${id} is not removable (not from cache)`) {
           // b13023 conserva el origen al recargar. Arranca sin esta sección para que DELETE use la caché.
           if (actual.descargas.size) throw new Error('Espera a que terminen las descargas para borrar este modelo.');
           const temporal = actual.temporal;

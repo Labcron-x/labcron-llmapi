@@ -144,7 +144,7 @@ export function leerModelos(home: string): Record<IdAgente, string | null> {
   return modelos;
 }
 
-export function guardarPrioridad(home: string, agentes: Agente[]): void {
+export function guardarPrioridad(home: string, agentes: Agente[], soloRazonamiento = false): void {
   const archivo = rutaConfig(home);
   const config = leerConfig(archivo);
   const bom = config.startsWith('\xef\xbb\xbf') ? config.slice(0, 3) : '';
@@ -156,12 +156,12 @@ export function guardarPrioridad(home: string, agentes: Agente[]): void {
   const orden = agentes.map(a => a.id).join(' ');
   // The two Bash values encode each group's order. A comment retains interleaved positions for the panel.
   const comentarioOrden = orden === [activos, inactivos].filter(Boolean).join(' ') ? '' : ` # orq-orden=${orden}`;
-  const valores = new Map<Variable, string>([
+  const valores = new Map<Variable, string>(soloRazonamiento ? [] : [
     ['ORQ_PRIORIDAD', activos],
     ['ORQ_DESACTIVADOS', inactivos],
   ]);
   for (const agente of agentes) {
-    if (agente.modelo !== undefined) valores.set(VARIABLE_MODELO[agente.id], agente.modelo ?? '');
+    if (!soloRazonamiento && agente.modelo !== undefined) valores.set(VARIABLE_MODELO[agente.id], agente.modelo ?? '');
     if (agente.id === 'local' && agente.razonamiento !== undefined) valores.set('LOCAL_RAZONAMIENTO', agente.razonamiento);
   }
   const nuevas: string[] = [];

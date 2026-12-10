@@ -311,7 +311,7 @@ describe('/api/local', () => {
       expect((await peticion('/ajustes', 'PUT', { contexto })).status).toBe(400);
     }
     expect((await peticion('/ajustes', 'PUT', { autoArranque: false, contexto: 2048 })).body)
-      .toEqual({ autoArranque: false, contexto: 2048, enRouter: false, modelo: null });
+      .toEqual({ autoArranque: false, contexto: 2048, enRouter: false, modelo: null, razonamiento: 'low' });
     expect((await peticion('/ajustes', 'PUT', { enRouter: false })).body).toMatchObject({ enRouter: false });
     expect((await peticion('/ajustes', 'PUT', { enRouter: 'no' })).status).toBe(400);
     expect((await peticion('/ajustes', 'PUT', { contexto: 131072 })).status).toBe(200);
@@ -448,12 +448,16 @@ describe('/api/local', () => {
     const archivoKey = path.join(raiz, 'api-key');
     const key = readFileSync(archivoKey, 'utf8').trim();
     expect(key).toMatch(/^labcron-local-[A-Za-z0-9_-]{43}$/);
-    expect(procesos.spawn).toHaveBeenCalledWith(path.join(carpeta, 'llama-server.exe'), [
+    const [binario, argumentos, opciones] = procesos.spawn.mock.lastCall!;
+    expect(binario).toBe(path.join(carpeta, 'llama-server.exe'));
+    expect(argumentos).toEqual([
       '--host', '127.0.0.1', '--port', puerto, '--api-key-file', archivoKey,
       '--models-max', '1', '--ctx-size', '8192', '--no-webui',
-    ], expect.objectContaining({
-      windowsHide: true, cwd: carpeta, env: expect.objectContaining({ LLAMA_CACHE: path.join(raiz, 'modelos') }),
-    }));
+      '--models-preset', path.join(raiz, 'presets.ini'),
+    ]);
+    expect(opciones.windowsHide).toBe(true);
+    expect(opciones.cwd).toBe(carpeta);
+    expect(opciones.env.LLAMA_CACHE).toBe(path.join(raiz, 'modelos'));
     const credencial = getDb().prepare('SELECT label, encrypted_key, iv, auth_tag FROM api_keys WHERE base_url = ?')
       .get(propio) as { label: string; encrypted_key: string; iv: string; auth_tag: string };
     expect(credencial.label).toBe(etiqueta);
@@ -827,15 +831,45 @@ describe('/api/local', () => {
     expect(automatica.body.almacenamiento.automatica).toBe(true);
   });
 
-  it('devuelve razonamiento bajo por defecto y guarda los niveles válidos de Strata', async () => {
+  it('acepta solo los tres niveles de razonamiento de llama.cpp', async () => {
+    for (const razonamiento of ['low', 'medium', 'high']) {
+      expect(await peticion('/ajustes', 'PUT', { razonamiento })).toMatchObject({ status: 200, body: { razonamiento } });
+    }
+    for (const razonamiento of ['off', 'xhigh', null, 1]) {
+      expect((await peticion('/ajustes', 'PUT', { razonamiento })).status).toBe(400);
+    }
+    expect((await peticion('/estado')).body.ajustes.razonamiento).toBe('high');
+  });
+
+  it('guarda los niveles válidos de Strata y actualiza solo LOCAL_RAZONAMIENTO en el orquestador', async () => {
+    const config = path.join(home, '.config', 'orquestar-agentes', 'config');
+    const otrasLineas = [
+      "export ORQ_PRIORIDAD = 'codex local' # comentario",
+      'ORQ_DESACTIVADOS=agy',
+      "LOCAL_MODELO='strata/qwen4-35b-a3b-balanced'",
+      'LABCRON_KEY="fixture"',
+      '',
+    ].join('\r\n');
+    mkdirSync(path.dirname(config), { recursive: true });
+    writeFileSync(config, otrasLineas + "LOCAL_RAZONAMIENTO='low'\r\n");
     expect(await peticion('/strata')).toMatchObject({ status: 200, body: { ajustes: { razonamiento: 'low' } } });
     for (const razonamiento of ['high', 'off', 'low']) {
       expect(await peticion('/strata/ajustes', 'PUT', { razonamiento }))
         .toMatchObject({ status: 200, body: { ajustes: { razonamiento } } });
       expect((await peticion('/strata')).body.ajustes.razonamiento).toBe(razonamiento);
+      expect(readFileSync(config, 'utf8')).toBe(otrasLineas + `LOCAL_RAZONAMIENTO="${razonamiento}"\r\n`);
     }
     expect((await peticion('/strata/ajustes', 'PUT', { razonamiento: 'xhigh' })).status).toBe(400);
     expect((await peticion('/strata')).body.ajustes.razonamiento).toBe('low');
+  });
+
+  it('guarda el razonamiento de Strata y emite un aviso si falla la escritura en el orquestador', async () => {
+    vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw new Error('No se pudo guardar la configuración'); });
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await peticion('/strata/ajustes', 'PUT', { razonamiento: 'high' }))
+      .toMatchObject({ status: 200, body: { ajustes: { razonamiento: 'high' } } });
+    expect(aviso).toHaveBeenCalledWith(expect.stringContaining('configuración del orquestador'), expect.any(Error));
   });
 
   it('aplica el razonamiento por defecto solo al endpoint de Strata en Chat Completions y Responses', async () => {
