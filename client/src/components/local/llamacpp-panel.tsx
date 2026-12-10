@@ -46,7 +46,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   const { locale, t } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [elegido, setElegido] = useState<string | null>(leerElegido)
+  const [elegido, setElegido] = useState<string | null>(null)
   const [abierta, setAbierta] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
 
@@ -82,20 +82,16 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   const migrado = useRef(false)
   const modeloServidor = estado.data?.ajustes.modelo
   const hayEstado = Boolean(estado.data)
+  // El elegido se deriva: preferencia de esta visita, luego el servidor y, por último, lo viejo de localStorage.
+  const elegidoActual = elegido ?? modeloServidor ?? leerElegido()
 
-  // Al cargar usa el modelo del servidor si existe; si no, migra una vez el de localStorage.
+  // Al cargar migra una sola vez a localStorage; no sincroniza estado.
   useEffect(() => {
-    if (modeloServidor) {
-      setElegido(modeloServidor)
-      guardarElegido(modeloServidor)
-      migrado.current = true
-      return
-    }
-    if (hayEstado && !migrado.current) {
-      migrado.current = true
-      const guardado = leerElegido()
-      if (guardado) guardarAjustes({ modelo: guardado })
-    }
+    if (!hayEstado || migrado.current) return
+    migrado.current = true
+    if (modeloServidor) return
+    const guardado = leerElegido()
+    if (guardado) guardarAjustes({ modelo: guardado })
   }, [modeloServidor, hayEstado, guardarAjustes])
 
   const local = estado.data
@@ -114,7 +110,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   const opciones = [...todas.filter(o => o.instalado), ...todas.filter(o => !o.instalado)]
   // Recomendado: el más grande que cabe con holgura (el catálogo va de chico a grande).
   const recomendado = [...delCatalogo].reverse().find(m => m.encaja === 'si')?.id ?? null
-  const seleccionado = opciones.find(o => o.id === elegido)
+  const seleccionado = opciones.find(o => o.id === elegidoActual)
     ?? opciones.find(o => o.instalado) ?? opciones.find(o => o.id === recomendado) ?? opciones[0]
 
   const encendido = local.servidor.estado === 'encendido'
