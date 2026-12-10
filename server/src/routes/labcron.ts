@@ -17,6 +17,7 @@ import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizac
 import { guardarPrioridad, leerModelos, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
 import { esIdModelo, leerModeloPredeterminado, listarModelos } from '../lib/orquestador-modelos.js';
 import { abrirTerminal, carpetaConsultas, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
+import { getMotorPrioridadLocal } from '../services/motor-local.js';
 
 export const labcronRouter = Router();
 
@@ -125,24 +126,26 @@ function rutaPerfil(req: Request, proveedor: Proveedor) {
   return { url: routerUrl(req), modelo: `auto:${nombrePerfil(id) ?? 'balanced'}`, clave: getUnifiedApiKey() };
 }
 
-function agentesConModelos(home: string) {
+async function agentesConModelos(home: string) {
+  const motor = await getMotorPrioridadLocal();
   const modelos = leerModelos(home);
   return leerPrioridad(home).map(agente => ({
     ...agente,
     modelo: modelos[agente.id] ?? null,
     predeterminado: leerModeloPredeterminado(home, agente.id),
+    ...(agente.id === 'local' ? { motor } : {}),
   }));
 }
 
 labcronRouter.route('/orquestador-prioridad')
-  .get((_req, res) => {
+  .get(async (_req, res) => {
     try {
-      res.json({ agentes: agentesConModelos(os.homedir()) });
+      res.json({ agentes: await agentesConModelos(os.homedir()) });
     } catch {
       res.status(500).json({ error: { message: 'No se pudo leer la prioridad de agentes.' } });
     }
   })
-  .put((req, res) => {
+  .put(async (req, res) => {
     const agentes = validarPrioridad(req.body?.agentes);
     if (!agentes) {
       res.status(400).json({ error: { message: 'Prioridad de agentes inválida.' } });
@@ -151,7 +154,7 @@ labcronRouter.route('/orquestador-prioridad')
     try {
       const home = os.homedir();
       guardarPrioridad(home, agentes);
-      res.json({ agentes: agentesConModelos(home) });
+      res.json({ agentes: await agentesConModelos(home) });
     } catch {
       res.status(500).json({ error: { message: 'No se pudo guardar la prioridad de agentes.' } });
     }

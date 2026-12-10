@@ -227,6 +227,7 @@
   },
   "orquestador": {
     "priorityTitle": "Agent priority",
+    "localEngine": "Engine: {motor} · {modelo}",
     "priorityHelp": "The orchestrator uses the agent at the top first. If it fails or runs out of quota, it moves to the next active agent. Disabled agents are skipped.",
     "priorityPosition": "#{position}",
     "priorityLoadError": "Could not load agent priority.",

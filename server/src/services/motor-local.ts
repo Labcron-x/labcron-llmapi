@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { getDb, getSetting, setSetting } from '../db/index.js';
 import { decrypt, encrypt } from '../lib/crypto.js';
 import { endpointScopeForBaseUrl } from '../lib/endpoint-scope.js';
+import { guardarPrioridad, leerModelos as leerModelosOrquestador, leerPrioridad } from '../lib/orquestador-prioridad.js';
 import { registerCustomModels } from './custom-model-register.js';
 import { recordCustomModelTombstone } from './custom-model-tombstone.js';
 
@@ -28,6 +29,7 @@ const CONTEXTO_AJUSTE = 'motor_local_contexto';
 const PAUSADOS_AJUSTE = 'motor_local_pausados';
 const EN_ROUTER_AJUSTE = 'local_en_router';
 const MODELO_AJUSTE = 'motor_local_modelo';
+const ORQUESTADOR_LOCAL_PREVIO = 'orquestador_local_previo';
 const RELEASE = 'https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/' + VERSION;
 const ORIGEN_ASSETS = 'https://github.com/ggml-org/llama.cpp/releases/download/' + VERSION + '/';
 const archivosPorPlataforma: Record<string, Record<string, string>> = {
@@ -73,7 +75,7 @@ type Tarea = {
 };
 type Ajustes = { autoArranque: boolean; contexto: number; enRouter: boolean; modelo: string | null };
 type Asset = { name: string; browser_download_url: string; digest: string; size: number };
-type EntradaCatalogo = { id: string; ramMinMb: number; moe?: boolean; version?: string };
+type EntradaCatalogo = { id: string; nombre: string; ramMinMb: number; moe?: boolean; version?: string };
 
 const raiz = () => path.join(os.homedir(), '.labcron', 'motor-local');
 export const plataforma = () => `${os.platform()}-${os.arch()}`;
@@ -270,9 +272,37 @@ export function alcanceMotorLocalEncendido(): string | null {
     : null;
 }
 
+function sincronizarPrioridadLocal(accion: 'activar' | 'actualizar' | 'restaurar') {
+  try {
+    const copia = getSetting(ORQUESTADOR_LOCAL_PREVIO);
+    if (copia === undefined && accion !== 'activar') return;
+    const home = os.homedir();
+    const agentes = leerPrioridad(home);
+    const local = agentes.find(a => a.id === 'local')!;
+    const previo: unknown = copia === undefined
+      ? { activo: local.activo, modelo: leerModelosOrquestador(home).local }
+      : JSON.parse(copia);
+    const modeloValido = (valor: unknown): valor is string | null =>
+      valor === null || (typeof valor === 'string' && /^[\w.:/@-]+$/.test(valor));
+    if (!esObjeto(previo) || typeof previo.activo !== 'boolean' || !modeloValido(previo.modelo)) {
+      throw new Error('La prioridad local anterior es inválida.');
+    }
+    const elegido = accion === 'restaurar' ? null : getAjustesLocal().modelo;
+    const modelo = accion === 'restaurar' ? previo.modelo : elegido ? `llamacpp/${elegido}` : 'local/auto';
+    if (!modeloValido(modelo)) throw new Error('El modelo local elegido es inválido.');
+    if (copia === undefined) setSetting(ORQUESTADOR_LOCAL_PREVIO, JSON.stringify(previo));
+    const activo = accion === 'restaurar' ? previo.activo : accion === 'activar' || local.activo;
+    guardarPrioridad(home, agentes.map(a => a === local ? { id: a.id, activo, modelo } : a));
+    if (accion === 'restaurar') getDb().prepare('DELETE FROM settings WHERE key = ?').run(ORQUESTADOR_LOCAL_PREVIO);
+  } catch (error) {
+    console.warn('No se pudo sincronizar la prioridad del modelo local:', mensaje(error));
+  }
+}
+
 function registrarError(error: unknown, actual?: Sesion, detalle = '', fatal = true) {
   if (fatal && (!sesion || estado === 'arrancando')) {
     estado = 'error';
+    sincronizarPrioridadLocal('restaurar');
     pausarModelos(actual?.puerto ?? puertoLocal());
   }
   const texto = [mensaje(error), detalle].filter(Boolean).join('\n');
@@ -531,11 +561,14 @@ async function apagar() {
   }
   estado = 'apagado';
   errorServidor = null;
+  sincronizarPrioridadLocal('restaurar');
   pausarModelos(actual?.puerto ?? puertoLocal());
 }
 
 export function cerrarMotorLocal() {
+  if (cerrando && !sesion) return;
   cerrando = true;
+  sincronizarPrioridadLocal('restaurar');
   const actual = sesion;
   if (!actual) return;
   actual.cierre.abort();
@@ -667,6 +700,7 @@ async function encender(temporal = false, omitirPreset?: string) {
   if (sesion) {
     if (!temporal && sesion.temporal) {
       sesion.temporal = false;
+      if (alcanceMotorLocalEncendido()) sincronizarPrioridadLocal('activar');
       if (getAjustesLocal().enRouter) {
         try { await sincronizarProveedor(sesion); } catch (error) { registrarError(error, sesion); }
       }
@@ -732,7 +766,10 @@ async function encender(temporal = false, omitirPreset?: string) {
     }
     if (limite.aborted) throw new Error('llama-server no respondió a /health en 30 segundos.');
     await sincronizarProveedor(iniciada);
-    if (sesion === iniciada && !iniciada.cierre.signal.aborted) estado = 'encendido';
+    if (sesion === iniciada && !iniciada.cierre.signal.aborted) {
+      estado = 'encendido';
+      if (!iniciada.temporal) sincronizarPrioridadLocal('activar');
+    }
   } catch (error) {
     if (cerrando || (actual && sesion !== actual)) return;
     if (error instanceof MotorSinInstalarError) {
@@ -773,6 +810,7 @@ async function apagarTemporal(actual: Sesion) {
 
 export function arrancarMotorLocal() {
   if (process.env.NODE_ENV === 'test') return;
+  if (!alcanceMotorLocalEncendido()) sincronizarPrioridadLocal('restaurar');
   if (!sesion) pausarModelos(puertoLocal());
   if (!process.listeners('exit').includes(cerrarMotorLocal)) process.once('exit', cerrarMotorLocal);
   setImmediate(() => {
@@ -794,6 +832,9 @@ export function actualizarAjustesLocal(cambios: Partial<Ajustes> & { carpeta?: s
       if (cambios.carpeta !== undefined) setSetting(CARPETA_AJUSTE, cambios.carpeta === null ? '' : path.normalize(cambios.carpeta));
       if (cambios.modelo !== undefined) setSetting(MODELO_AJUSTE, modelo);
     })();
+    if (cambios.modelo !== undefined && modelo !== (anterior.modelo ?? '') && alcanceMotorLocalEncendido()) {
+      sincronizarPrioridadLocal('actualizar');
+    }
     if (modelo) {
       await mkdir(raiz(), { recursive: true });
       await writeFile(path.join(raiz(), 'modelo-elegido'), `${modelo}\n`);
@@ -1218,20 +1259,34 @@ export function memoriaUtilizableLocal(hardware: Pick<Hardware, 'ramTotalMb' | '
   return vramContada > 0 ? vramContada + hardware.ramTotalMb * 0.25 : hardware.ramTotalMb * 0.6;
 }
 
-export async function getCatalogoLocal(archivos = [
+async function leerCatalogoLocal(archivos = [
   rutaCatalogo('data/'), rutaCatalogo('../src/data/'),
 ]) {
-  let entradas: EntradaCatalogo[] = [];
   for (const archivo of archivos) {
     try {
       const catalogo = JSON.parse(await readFile(archivo, 'utf8')) as { version: number; modelos: EntradaCatalogo[] };
       if (catalogo.version !== 1 || !Array.isArray(catalogo.modelos)) throw new Error('El catálogo de modelos locales es inválido.');
-      entradas = catalogo.modelos;
-      break;
+      return catalogo.modelos;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
+  return [];
+}
+
+export async function getMotorPrioridadLocal() {
+  if (!alcanceMotorLocalEncendido()) return null;
+  const catalogo = await leerCatalogoLocal().catch(() => []);
+  if (!alcanceMotorLocalEncendido()) return null;
+  const id = getAjustesLocal().modelo;
+  const entrada = id ? catalogo.find(modelo => modelo.id.toLowerCase() === id.toLowerCase()) : undefined;
+  const version = entrada ? entrada.version || entrada.id.split(':')[1] : undefined;
+  const modelo = entrada?.nombre ? (version ? `${entrada.nombre} (${version})` : entrada.nombre) : id ?? 'local/auto';
+  return { nombre: 'llama.cpp' as const, modelo };
+}
+
+export async function getCatalogoLocal(archivos?: string[]) {
+  const entradas = await leerCatalogoLocal(archivos);
   if (!entradas.length) return [];
   const [hardware, modelos] = await Promise.all([detectarHardware(), getModelosLocales()]);
   const util = memoriaUtilizableLocal(hardware);

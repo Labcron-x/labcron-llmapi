@@ -11,6 +11,7 @@ import { createApp } from '../../app.js';
 import { getDb, getSetting, getUnifiedApiKey, initDb, setSetting } from '../../db/index.js';
 import { decrypt } from '../../lib/crypto.js';
 import { endpointScopeForBaseUrl, qualifiedModelMemberId } from '../../lib/endpoint-scope.js';
+import { leerModelos, leerPrioridad } from '../../lib/orquestador-prioridad.js';
 import {
   apagarMotorLocal, backendSugerido, cerrarMotorLocal, detectarHardware, encenderMotorLocal, getCatalogoLocal, nombresAssets,
 } from '../../services/motor-local.js';
@@ -23,6 +24,10 @@ const procesos = vi.hoisted(() => ({ execFile: vi.fn(), execFileSync: vi.fn(), s
 vi.mock('node:child_process', async importar => ({
   ...(await importar<typeof import('node:child_process')>()),
   ...procesos,
+}));
+vi.mock('../../lib/file-permissions.js', async importar => ({
+  ...(await importar<typeof import('../../lib/file-permissions.js')>()),
+  restrictToOwner: () => true,
 }));
 
 const B = 'b13023';
@@ -654,6 +659,7 @@ describe('/api/local', () => {
   it('detecta un puerto ocupado y muestra el stderr reciente si muere el proceso', async () => {
     prepararMotor();
     setSetting('local_en_router', '1');
+    setSetting('motor_local_modelo', 'unsloth/Qwen4-35B-A3B-GGUF:Q4_K_XL');
     vi.stubEnv('LABCRON_MOTOR_LOCAL_PUERTO', new URL(origen).port);
     const ocupado = registerCustomModels(getDb(), origen + '/v1', 'key-ocupado', etiqueta, undefined, [{ modelId: id, displayName: null }])
       .registered[0].modelDbId;
@@ -667,6 +673,12 @@ describe('/api/local', () => {
     vi.stubEnv('LABCRON_MOTOR_LOCAL_PUERTO', puerto);
     internet.mockResolvedValueOnce(Response.json({ status: 'ok' })).mockResolvedValueOnce(Response.json({ data: [{ id }] }));
     expect((await peticion('/servidor/encender', 'POST')).body.servidor.estado).toBe('encendido');
+    const prioridad = () => fetchHttp(origen + '/api/labcron/orquestador-prioridad', {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then(res => res.json());
+    expect((await prioridad()).agentes.at(-1)).toMatchObject({
+      id: 'local', activo: true, motor: { nombre: 'llama.cpp', modelo: 'Qwen4 35B · Máxima calidad (UD-Q4_K_XL)' },
+    });
     const alcance = endpointScopeForBaseUrl(`http://127.0.0.1:${puerto}/v1`);
     const modelo = getDb().prepare('SELECT id FROM models WHERE endpoint_scope = ?').get(alcance) as { id: number };
     expect(habilitado.get(modelo.id)).toEqual({ enabled: 1 });
@@ -678,6 +690,8 @@ describe('/api/local', () => {
     expect(JSON.stringify(body)).not.toContain(key);
     expect(habilitado.get(modelo.id)).toEqual({ enabled: 0 });
     expect(JSON.parse(getSetting('motor_local_pausados')!)).toEqual([modelo.id]);
+    expect((await prioridad()).agentes.at(-1)).toMatchObject({ id: 'local', activo: false, modelo: null, motor: null });
+    expect(getSetting('orquestador_local_previo')).toBeUndefined();
   });
 
   it('mantiene el servidor encendido si falla el intento de apagarlo', async () => {
@@ -695,11 +709,18 @@ describe('/api/local', () => {
 
   it('termina síncronamente el árbol en el cierre de Labcron', async () => {
     prepararMotor();
+    const config = path.join(home, '.config', 'orquestar-agentes', 'config');
+    mkdirSync(path.dirname(config), { recursive: true });
+    writeFileSync(config, 'ORQ_DESACTIVADOS="local"\nLOCAL_MODELO="strata/qwen4-35b-a3b-balanced"\n');
     internet.mockResolvedValueOnce(Response.json({ status: 'ok' })).mockResolvedValueOnce(Response.json({ data: [] }));
     expect((await peticion('/servidor/encender', 'POST')).body.servidor.estado).toBe('encendido');
+    expect(leerModelos(home).local).toBe('local/auto');
     procesos.execFileSync.mockImplementationOnce(() => terminarProceso(null, 'SIGTERM'));
     cerrarMotorLocal();
     expect(procesos.execFileSync).toHaveBeenCalledWith('taskkill', ['/PID', '8012', '/T', '/F'], expect.any(Object));
+    expect(leerPrioridad(home).at(-1)).toMatchObject({ id: 'local', activo: false });
+    expect(leerModelos(home).local).toBe('strata/qwen4-35b-a3b-balanced');
+    expect(getSetting('orquestador_local_previo')).toBeUndefined();
   });
 
   it('devuelve recomendados vacíos si Hugging Face falla', async () => {
