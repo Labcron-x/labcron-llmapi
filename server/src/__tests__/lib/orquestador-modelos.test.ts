@@ -95,3 +95,26 @@ it('lista modelos de local según el motor encendido sin usar caché', async () 
     modelos: ['local/auto', ...modelosStrata, 'llamacpp/org/cargado:Q4_K_M', 'llamacpp/org/descargado:Q8_0'],
   });
 });
+
+it('devuelve lista sin llamacpp/* y campo error si getModelosLocales falla', async () => {
+  mocks.strataActivo.mockReturnValue(false);
+  mocks.alcanceMotorLocalEncendido.mockReturnValue('local-127.0.0.1:8080');
+  mocks.getModelosLocales.mockRejectedValue(new Error('llama.cpp no responde'));
+
+  expect(await listarModelos('local')).toEqual({
+    modelos: ['local/auto'],
+    error: 'llama.cpp no responde',
+  });
+
+  mocks.alcanceMotorLocalEncendido.mockReturnValue(null);
+  expect(await listarModelos('local')).toEqual({
+    modelos: [
+      'local/auto',
+      'strata/auto',
+      'strata/qwen4-35b-a3b-compact',
+      'strata/qwen4-35b-a3b-balanced',
+      'strata/qwen4-35b-a3b-ultra',
+    ],
+    error: 'llama.cpp no responde',
+  });
+});

@@ -82,11 +82,19 @@ function parsear(id: IdAgente, salida: string): string[] {
 
 async function listarModelosLocal(): Promise<ListaModelos> {
   if (strataActivo()) return { modelos: ['local/auto', ...MODELOS_STRATA] };
-  const instalados = (await getModelosLocales())
-    .filter(m => m.estado === 'descargado' || m.estado === 'cargado')
-    .map(m => `llamacpp/${m.id}`);
-  if (alcanceMotorLocalEncendido() !== null) return { modelos: ['local/auto', ...instalados] };
-  return { modelos: ['local/auto', ...MODELOS_STRATA, ...instalados] };
+  let instalados: string[] = [];
+  let error: string | undefined;
+  try {
+    instalados = (await getModelosLocales())
+      .filter(m => m.estado === 'descargado' || m.estado === 'cargado')
+      .map(m => `llamacpp/${m.id}`);
+  } catch (err) {
+    error = err instanceof Error && err.message ? err.message : 'No se pudieron listar los modelos de llama.cpp.';
+  }
+  const modelos = alcanceMotorLocalEncendido() !== null
+    ? ['local/auto', ...instalados]
+    : ['local/auto', ...MODELOS_STRATA, ...instalados];
+  return error ? { modelos, error } : { modelos };
 }
 
 export async function listarModelos(id: IdAgente): Promise<ListaModelos> {
