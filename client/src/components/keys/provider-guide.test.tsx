@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { ProviderGuide } from './provider-guide'
 
-it('lists Top 10 Free, Free and Pagados in order, ranks by analytics and supports custom paid providers', async () => {
+it('lists Top 10 Free and Free in order, ranks by analytics and supports custom paid providers', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input.toString()
@@ -33,8 +33,9 @@ it('lists Top 10 Free, Free and Pagados in order, ranks by analytics and support
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
 
     const row = (name: string) => [...container.querySelectorAll('tr')].find(tr => tr.textContent?.includes(name))!
-    // Free (incl. Mistral & NVIDIA in Top 10 Free) and Pagados (7 providers) are all there with "Sacar key".
-    for (const name of ['Mistral', 'NVIDIA', 'ChatGPT (OpenAI)', 'Gemini (Google AI Studio)', 'Groq', 'Claude (Anthropic)', 'DeepSeek', 'Grok (xAI)', 'Kimi (Moonshot)']) {
+    const buttons = () => [...container.querySelectorAll('button')].map(b => b.textContent)
+    const groups = () => [...container.querySelectorAll('span.uppercase')].map(el => el.textContent)
+    for (const name of ['Mistral', 'NVIDIA', 'Gemini (Google AI Studio)', 'Groq']) {
       expect(row(name).querySelector('a[href^="https://"]')?.textContent).toContain('Sacar key')
     }
     // Connected providers show green light, metrics text and "Añadir otra key".
@@ -42,21 +43,24 @@ it('lists Top 10 Free, Free and Pagados in order, ranks by analytics and support
     expect(gemini.textContent).toContain('Conectado')
     expect(gemini.textContent).toContain('98 % éxito · 45 tok/s')
     expect(gemini.querySelector('.bg-emerald-500, [class*="emerald"]')).not.toBeNull()
+    expect(buttons().filter(text => text === 'Añadir otra key')).toHaveLength(1)
+    expect(buttons()).toContain('Pegar key')
+    expect(row('Mistral').textContent).toContain('Falta')
+    expect(groups()).toEqual(['Top 10 Free', 'Free'])
+    expect(container.textContent).not.toMatch(/Cerebras|SilvR|Zro \/ MoonMath/)
+    expect(container.querySelectorAll('input[aria-label="Buscar proveedor gratis"]')).toHaveLength(1)
+
+    const filtro = [...container.querySelectorAll('button')].find(b => b.textContent?.startsWith('Proveedores con suscripción'))!
+    await act(async () => { filtro.click() })
+    for (const name of ['ChatGPT (OpenAI)', 'Claude (Anthropic)', 'DeepSeek', 'Grok (xAI)', 'Kimi (Moonshot)']) {
+      expect(row(name).querySelector('a[href^="https://"]')?.textContent).toContain('Sacar key')
+    }
     const claude = row('Claude (Anthropic)')
     expect(claude.textContent).toContain('Conectado')
     expect(claude.textContent).toContain('99 % éxito')
     expect(claude.textContent).not.toContain('tok/s')
-    const buttons = [...container.querySelectorAll('button')].map(b => b.textContent)
-    expect(buttons.filter(text => text === 'Añadir otra key')).toHaveLength(2)
-    // Providers without a key keep "Pegar key" and show they are missing.
-    expect(buttons).toContain('Pegar key')
-    expect(row('Mistral').textContent).toContain('Falta')
-    // Three groups in order: Top 10 Free, Free, Pagados; retired providers are absent.
-    const groups = [...container.querySelectorAll('span.uppercase')].map(el => el.textContent)
-    expect(groups).toEqual(['Top 10 Free', 'Free', 'Pagados'])
-    expect(container.textContent).not.toMatch(/Cerebras|SilvR|Zro \/ MoonMath/)
-    // Single search box above the two free blocks.
-    expect(container.querySelectorAll('input[aria-label="Buscar proveedor gratis"]')).toHaveLength(1)
+    expect(buttons().filter(text => text === 'Añadir otra key')).toHaveLength(1)
+    expect(groups()).toEqual(['Con suscripción'])
   } finally {
     act(() => root.unmount())
     client.clear()
@@ -85,8 +89,13 @@ it('shows catalog order without error if analytics request fails', async () => {
     ))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
 
-    const groups = [...container.querySelectorAll('span.uppercase')].map(el => el.textContent)
-    expect(groups).toEqual(['Top 10 Free', 'Free', 'Pagados'])
+    const groups = () => [...container.querySelectorAll('span.uppercase')].map(el => el.textContent)
+    expect(groups()).toEqual(['Top 10 Free', 'Free'])
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+
+    const filtro = [...container.querySelectorAll('button')].find(b => b.textContent?.startsWith('Proveedores con suscripción'))!
+    await act(async () => { filtro.click() })
+    expect(groups()).toEqual(['Con suscripción'])
     expect(container.querySelector('[role="alert"]')).toBeNull()
   } finally {
     act(() => root.unmount())

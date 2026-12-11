@@ -43,10 +43,6 @@ const PAGADOS: Proveedor[] = [
   { nombre: 'ChatGPT (OpenAI)', url: 'https://platform.openai.com/api-keys', para: 'GPT, el más usado', platform: 'openai',
     pasos: 'Inicia sesión o crea tu cuenta → “Create new secret key” → copia la key (empieza con sk-).',
     nota: 'De pago: la API se cobra aparte de la suscripción ChatGPT Plus.' },
-  { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes', platform: 'google',
-    pasos: 'Entra con tu cuenta de Google → “Create API key” → copia la key.' },
-  { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código', platform: 'groq',
-    pasos: 'Inicia sesión o crea tu cuenta → “Create API Key” → copia la key. Si dice “Access denied”, tu red está bloqueada: usa otro.' },
   { nombre: 'Claude (Anthropic)', url: 'https://console.anthropic.com/settings/keys', para: 'razonamiento y código', platform: 'anthropic',
     pasos: PASOS_PAGO, nota: NOTA_PAGO },
   { nombre: 'DeepSeek', url: 'https://platform.deepseek.com/api_keys', para: 'barato, código', platform: 'deepseek',
@@ -57,14 +53,18 @@ const PAGADOS: Proveedor[] = [
     pasos: PASOS_PAGO, nota: NOTA_PAGO },
 ]
 
-const OPENROUTER: Proveedor = { nombre: 'OpenRouter', url: 'https://openrouter.ai/settings/keys', para: 'decenas de modelos :free', platform: 'openrouter',
-  pasos: 'Sign up o Sign in → “Create Key” → copia la key (empieza con sk-or-).' }
-const MISTRAL: Proveedor = { nombre: 'Mistral', url: 'https://console.mistral.ai/api-keys', para: 'código (Codestral)', platform: 'mistral',
-  pasos: 'Inicia sesión o crea tu cuenta → “New key” → ponle nombre → copia la key (solo se muestra una vez).' }
-const NVIDIA: Proveedor = { nombre: 'NVIDIA', url: 'https://build.nvidia.com/meta/llama-3_1-8b-instruct', para: 'modelos abiertos', platform: 'nvidia',
-  pasos: 'En la página del modelo pulsa “Get API Key” → escribe tu correo → “Next” → crea tu cuenta → “Copy Key”.' }
-// Todos los proveedores gratis del catálogo del panel, menos los ya listados arriba, los que no piden key
-// (ya vienen activados), los de búsqueda web y los que solo sirven para decisiones de enrutamiento.
+const FICHAS_FREE: Proveedor[] = [
+  { nombre: 'OpenRouter', url: 'https://openrouter.ai/settings/keys', para: 'decenas de modelos :free', platform: 'openrouter',
+    pasos: 'Sign up o Sign in → “Create Key” → copia la key (empieza con sk-or-).' },
+  { nombre: 'Mistral', url: 'https://console.mistral.ai/api-keys', para: 'código (Codestral)', platform: 'mistral',
+    pasos: 'Inicia sesión o crea tu cuenta → “New key” → ponle nombre → copia la key (solo se muestra una vez).' },
+  { nombre: 'NVIDIA', url: 'https://build.nvidia.com/meta/llama-3_1-8b-instruct', para: 'modelos abiertos', platform: 'nvidia',
+    pasos: 'En la página del modelo pulsa “Get API Key” → escribe tu correo → “Next” → crea tu cuenta → “Copy Key”.' },
+  { nombre: 'Gemini (Google AI Studio)', url: 'https://aistudio.google.com/apikey', para: 'gratis · textos largos e imágenes', platform: 'google',
+    pasos: 'Entra con tu cuenta de Google → “Create API key” → copia la key.' },
+  { nombre: 'Groq', url: 'https://console.groq.com/keys', para: 'muy rápido, código', platform: 'groq',
+    pasos: 'Inicia sesión o crea tu cuenta → “Create API Key” → copia la key. Si dice “Access denied”, tu red está bloqueada: usa otro.' },
+]
 // Proveedores cuya credencial son dos datos unidos con ":" (el router los separa).
 type DosCampos = { primero: string; patron1?: RegExp; segundo: string; patron2?: RegExp }
 const DOS_CAMPOS: Record<string, DosCampos> = {
@@ -79,9 +79,9 @@ const PASOS_ESPECIALES: Record<string, string> = {
 // los sigue soportando (quien ya los tenga configurados no pierde nada); solo no se ofrecen aquí.
 const RETIRADOS = new Set(['silvr', 'zro', 'kiosapi', 'iteracompute', 'llmtr', 'novai', 'typecast', 'cartesia', 'freeinference', 'freemodel',
   'logfare', 'radeon', 'llm7', 'huggingface', 'reka', 'nara', 'llmkiwi', 'modelscope', 'qianfan', 'volcengine', 'longcat', 'xfyun'])
-const YA_LISTADOS = new Set(['openai', 'google', 'groq', 'cerebras', 'mistral', 'nvidia', 'openrouter'])
-const PROVEEDORES_FREE: Proveedor[] = [OPENROUTER, MISTRAL, NVIDIA, ...LISTED_PLATFORMS
-  .filter(pl => !pl.keyless && !YA_LISTADOS.has(pl.value) && !RETIRADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label)
+const PROVEEDORES_FREE: Proveedor[] = [...FICHAS_FREE, ...LISTED_PLATFORMS
+  .filter(pl => !pl.keyless && pl.value !== 'cerebras' && !Object.hasOwn(CUSTOM_PAGADOS, pl.value) && !FICHAS_FREE.some(p => p.platform === pl.value)
+    && !RETIRADOS.has(pl.value) && !(SEARCH_PLATFORMS as readonly string[]).includes(pl.value) && !/decision|jev/i.test(pl.label)
     // Solo voz, transcripción, embeddings o imágenes: no sirven para chat ni para los agentes.
     && !(/transcri|tts|speech|embedding|clip|image \+ tts/i.test(pl.label) && !/chat/i.test(pl.label)))
   .map(pl => {
@@ -400,6 +400,7 @@ function PegarKey({ p, existentes = 0, onGuardada }: { p: Proveedor; existentes?
 export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
   const queryClient = useQueryClient()
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
+  const [verPagados, setVerPagados] = useState(false)
   const [verTodosFree, setVerTodosFree] = useState(false)
   const [filtroFree, setFiltroFree] = useState('')
   const [recienGuardado, setRecienGuardado] = useState<string | null>(null)
@@ -553,39 +554,56 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
   return (
     <>
       <div className="space-y-3">
-        <input value={filtroFree} onChange={e => setFiltroFree(e.target.value)} placeholder="Buscar proveedor gratis…"
-          aria-label="Buscar proveedor gratis"
-          className="w-full rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />
-        <div className="overflow-hidden rounded-xl border">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
-            <span className="text-xs font-semibold uppercase tracking-wide">Top 10 Free</span>
-            <span className="text-xs text-muted-foreground">Los 10 gratis que mejor funcionan (últimos 7 días)</span>
-          </div>
-          {renderTabla(top10Items)}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" aria-pressed={!verPagados}
+            onClick={() => { setVerPagados(false); setRecienGuardado(null) }}
+            className="aria-pressed:border-emerald-500 aria-pressed:text-emerald-700 dark:aria-pressed:text-emerald-400">
+            Proveedores gratis ({PROVEEDORES_FREE.length})
+          </Button>
+          <Button type="button" variant="outline" size="sm" aria-pressed={verPagados}
+            onClick={() => setVerPagados(true)}
+            className="aria-pressed:border-emerald-500 aria-pressed:text-emerald-700 dark:aria-pressed:text-emerald-400">
+            Proveedores con suscripción ({PAGADOS.length})
+          </Button>
         </div>
-        <div className="overflow-hidden rounded-xl border">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
-            <span className="text-xs font-semibold uppercase tracking-wide">Free</span>
-            <span className="text-xs text-muted-foreground">{restoBase.length} proveedores gratis más</span>
+        {verPagados ? (
+          <div className="overflow-hidden rounded-xl border">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
+              <span className="text-xs font-semibold uppercase tracking-wide">Con suscripción</span>
+              <span className="text-xs text-muted-foreground">Se cobran por uso. Con «Primero las keys de pago» el router las usa antes que las gratis.</span>
+            </div>
+            {renderTabla(pagadosOrdenados)}
           </div>
-          {renderTabla(restoItems)}
-          {!filtroFree && restoFiltrados.length > FREE_VISIBLES && (
-            <button type="button" onClick={() => setVerTodosFree(v => !v)}
-              className="w-full border-t px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
-              {verTodosFree ? 'Mostrar menos' : `Ver todos los gratis (${restoFiltrados.length})`}
-            </button>
-          )}
-        </div>
-        {filtroFree && top10Items.length === 0 && restoFiltrados.length === 0 && (
-          <div className="rounded-xl border px-3 py-2 text-xs text-muted-foreground">Ningún proveedor coincide con “{filtroFree}”.</div>
+        ) : (
+          <>
+            <input value={filtroFree} onChange={e => setFiltroFree(e.target.value)} placeholder="Buscar proveedor gratis…"
+              aria-label="Buscar proveedor gratis"
+              className="w-full rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />
+            <div className="overflow-hidden rounded-xl border">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
+                <span className="text-xs font-semibold uppercase tracking-wide">Top 10 Free</span>
+                <span className="text-xs text-muted-foreground">Los 10 gratis que mejor funcionan (últimos 7 días)</span>
+              </div>
+              {renderTabla(top10Items)}
+            </div>
+            <div className="overflow-hidden rounded-xl border">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
+                <span className="text-xs font-semibold uppercase tracking-wide">Free</span>
+                <span className="text-xs text-muted-foreground">{restoBase.length} proveedores gratis más</span>
+              </div>
+              {renderTabla(restoItems)}
+              {!filtroFree && restoFiltrados.length > FREE_VISIBLES && (
+                <button type="button" onClick={() => setVerTodosFree(v => !v)}
+                  className="w-full border-t px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+                  {verTodosFree ? 'Mostrar menos' : `Ver todos los gratis (${restoFiltrados.length})`}
+                </button>
+              )}
+            </div>
+            {filtroFree && top10Items.length === 0 && restoFiltrados.length === 0 && (
+              <div className="rounded-xl border px-3 py-2 text-xs text-muted-foreground">Ningún proveedor coincide con “{filtroFree}”.</div>
+            )}
+          </>
         )}
-        <div className="overflow-hidden rounded-xl border">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 bg-muted/40 px-3 py-2">
-            <span className="text-xs font-semibold uppercase tracking-wide">Pagados</span>
-            <span className="text-xs text-muted-foreground">Los más conocidos; cada key suma tokens.</span>
-          </div>
-          {renderTabla(pagadosOrdenados)}
-        </div>
       </div>
       <ConfirmarBorrarKey
         open={keyABorrar !== null}
