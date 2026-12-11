@@ -22,6 +22,7 @@ import {
 import { getActiveCooldownsForKeys, clearCooldownsForKey, clearApinexCheckinCooldownsForKey } from '../services/ratelimit.js';
 import { getMonthlyBudgetCaps, getMonthlyUsage, nextMonthResetAt } from '../services/key-budget.js';
 import { visibleHealthError } from '../services/health.js';
+import { esEndpointDePago } from '../services/router.js';
 import { resolveCustomEndpointKey, customEndpointKeyIds, siblingEndpointKeyId, endpointHasCredential, normalizeGroupLabel, setCustomEndpointGroup } from '../services/custom-endpoint.js';
 import { registerCustomModels, registerCustomChatModels } from '../services/custom-model-register.js';
 import { registerCustomMediaModel } from '../services/custom-media-register.js';
@@ -997,11 +998,8 @@ const customProviderSchema = z.object({
   d => d.baseUrl !== undefined || d.keyId !== undefined,
   { message: 'baseUrl or keyId is required' },
 );
-// Naming no model at all is the credential-only add: a second key for an
-// endpoint already registered (#702). It needs the endpoint to exist and a key
-// to actually add, so those two checks live in the handler where the DB is in
-// reach; a submit that is neither that nor a registration still gets the old
-// 'model or models is required'.
+// A credential-only add (#702) needs a key and either an existing endpoint
+// or a known paid endpoint where models can be chosen after verification.
 
 interface CustomEndpointRef {
   baseUrl: string;
@@ -1507,7 +1505,7 @@ keysRouter.post('/custom', async (req: Request, res: Response) => {
       res.status(400).json({ error: { message: 'model or models is required' } });
       return;
     }
-    if (endpoint.keyId === null) {
+    if (endpoint.keyId === null && !esEndpointDePago(baseUrl)) {
       res.status(400).json({ error: { message: 'model or models is required to register a new endpoint' } });
       return;
     }
@@ -1515,7 +1513,7 @@ keysRouter.post('/custom', async (req: Request, res: Response) => {
       res.status(409).json({ error: { message: 'this endpoint already has that key' } });
       return;
     }
-    const added = resolveCustomEndpointKey(db, baseUrl, providedKey, label, endpoint.keyId);
+    const added = resolveCustomEndpointKey(db, baseUrl, providedKey, label, endpoint.keyId ?? undefined);
     if (parsed.data.groupLabel !== undefined) setCustomEndpointGroup(db, added.keyId, normalizeGroupLabel(parsed.data.groupLabel));
     res.status(added.created ? 201 : 200).json({
       success: true,

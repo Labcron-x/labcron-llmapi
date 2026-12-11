@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import dns from 'node:dns';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '../../app.js';
 import { initDb, getDb } from '../../db/index.js';
@@ -269,11 +270,34 @@ describe('multiple keys per custom endpoint (#619)', () => {
       expect(secrets()).toEqual(['first-secret']);
     });
 
-    it('still requires a model for an endpoint that does not exist yet', async () => {
-      const res = await post(app, '/api/keys/custom', { baseUrl: ENDPOINT, apiKey: 'first-secret' });
+    describe('first credential for a new endpoint', () => {
+      beforeEach(() => {
+        vi.spyOn(dns.promises, 'lookup').mockRejectedValue(new Error('DNS unavailable in test'));
+      });
 
-      expect(res.status).toBe(400);
-      expect(customKeys()).toHaveLength(0);
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('creates the first key for Anthropic with no models', async () => {
+        const baseUrl = 'https://api.anthropic.com/v1';
+        const res = await post(app, '/api/keys/custom', { baseUrl, apiKey: 'first-secret', label: 'Claude' });
+
+        expect(res.status).toBe(201);
+        expect(res.body).toMatchObject({ keyId: expect.any(Number), models: [] });
+        expect(customKeys(baseUrl).map(({ id, label }) => ({ id, label }))).toEqual([{ id: res.body.keyId, label: 'Claude' }]);
+        expect(secrets(baseUrl)).toEqual(['first-secret']);
+      });
+
+      it.each([ENDPOINT, 'https://relay.example.com/v1', 'https://api.anthropic.com.evil.test/v1'])(
+        'still requires a model for %s', async baseUrl => {
+          const res = await post(app, '/api/keys/custom', { baseUrl, apiKey: 'first-secret' });
+
+          expect(res.status).toBe(400);
+          expect(res.body).toEqual({ error: { message: 'model or models is required to register a new endpoint' } });
+          expect(customKeys(baseUrl)).toHaveLength(0);
+        },
+      );
     });
 
     it('still requires a model when no key is submitted either', async () => {

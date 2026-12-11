@@ -10,13 +10,15 @@ import { ModelosPagados } from './modelos-pagados'
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/components/keys/discover-models-dialog', () => ({
-  DiscoverModelsDialog: ({ open, endpoint, onRegistered }: {
+  DiscoverModelsDialog: ({ open, endpoint, onRegistered, onOpenChange }: {
     open: boolean
     endpoint: { keyId: number }
     onRegistered: () => void
+    onOpenChange: (open: boolean) => void
   }) => open && (
     <div role="dialog" data-key-id={endpoint.keyId}>
       <button type="button" onClick={onRegistered}>Registrar</button>
+      <button type="button" onClick={() => onOpenChange(false)}>Cerrar</button>
     </div>
   ),
 }))
@@ -60,11 +62,11 @@ async function flush() {
   }
 }
 
-async function mount() {
+async function mount(abrirAlCargar?: boolean) {
   act(() => {
     root.render(
       <QueryClientProvider client={client}>
-        <ModelosPagados baseUrl="https://api.openai.com/v1" keyId={42} nombre="ChatGPT" />
+        <ModelosPagados baseUrl="https://api.openai.com/v1" keyId={42} nombre="ChatGPT" abrirAlCargar={abrirAlCargar} />
       </QueryClientProvider>,
     )
   })
@@ -140,6 +142,20 @@ describe('ModelosPagados', () => {
     await flush()
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['models'] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['fallback'] })
+  })
+
+  it('arranca con el diálogo abierto si se solicita y vuelve a la lista al cerrarlo', async () => {
+    vi.mocked(apiFetch).mockResolvedValue([modelo])
+    await mount(true)
+
+    const dialog = container.querySelector('[role="dialog"]')!
+    expect(dialog.getAttribute('data-key-id')).toBe('42')
+    const cerrar = [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Cerrar')!
+    await act(async () => { cerrar.click() })
+
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(container.textContent).toContain('Elegir modelos')
+    expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true)
   })
 
   it('informa del error de carga y permite abrir el selector', async () => {

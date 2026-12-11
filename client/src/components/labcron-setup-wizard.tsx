@@ -282,53 +282,22 @@ function estadoKey(k: Key): { dot: string; texto: string } {
 }
 
 // Pegar la key de un proveedor sin salir del asistente. Los de pago personalizados se guardan como endpoint custom.
-function PegarKey({ p, existentes = 0 }: { p: Proveedor; existentes?: number }) {
+function PegarKey({ p, existentes = 0, onGuardada }: { p: Proveedor; existentes?: number; onGuardada?: () => void }) {
   const tiene = existentes > 0
   const queryClient = useQueryClient()
   const [abierto, setAbierto] = useState(false)
   const [key, setKey] = useState('')
-  const [modelo, setModelo] = useState('')
   const custom = CUSTOM_PAGADOS[p.platform]
-  const pideModelo = !!custom && !tiene
-  const esOpenai = p.platform === 'openai'
   const dos = DOS_CAMPOS[p.platform]
   const [proyecto, setProyecto] = useState('')
-  // Endpoints personalizados: busca los modelos de chat de la cuenta con la key pegada, para elegir uno.
-  const [modelos, setModelos] = useState<string[]>([])
-  const [buscando, setBuscando] = useState(false)
-  const [errorBusqueda, setErrorBusqueda] = useState('')
-  const [errorGuardar, setErrorGuardar] = useState('')
-  async function buscarModelos() {
-    if (!custom) return
-    setBuscando(true); setErrorBusqueda('')
-    try {
-      const res = await apiFetch<{ models?: { id: string }[] }>('/api/keys/custom/discover-models', {
-        method: 'POST', body: JSON.stringify({ baseUrl: custom.baseUrl, apiKey: key.trim() }) })
-      const ids = (res.models ?? []).map(m => m.id)
-        .filter(id => esOpenai
-          ? /^(gpt|o\d|chatgpt)/i.test(id) && !/(embed|tts|whisper|dall|image|audio|realtime|transcribe|moderation|search)/i.test(id)
-          : !/(embed|tts|whisper|image|audio|moderation)/i.test(id))
-        .sort()
-      setModelos(ids)
-      // Por defecto el "mini" más nuevo sin fecha (barato y capaz), luego cualquier mini, luego el primero.
-      const sinFecha = ids.filter(i => !/\d{4}-\d{2}-\d{2}/.test(i))
-      const mini = sinFecha.filter(i => /-mini$/i.test(i)).sort().reverse()
-      if (ids.length && !modelo) setModelo(mini[0] ?? ids.find(i => /mini/i.test(i)) ?? ids[0]!)
-      if (!ids.length) setErrorBusqueda('Tu cuenta no devolvió modelos de chat. Escribe el nombre del modelo a mano.')
-    } catch (e) {
-      const a = ayudaError('error', e instanceof Error ? e.message : String(e), esOpenai ? 'OpenAI' : custom.label)
-      setErrorBusqueda(`${a.titulo}. ${a.hacer}`)
-    } finally { setBuscando(false) }
-  }
+  const [errorGuardar, setErrorGuardar] = useState<{ texto: string; detalle?: string } | null>(null)
   const guardar = useMutation({
     mutationFn: async () => {
-      setErrorGuardar('')
+      setErrorGuardar(null)
       const res = await (custom
         ? apiFetch<{ keyId?: number }>('/api/keys/custom', {
             method: 'POST',
-            body: JSON.stringify(tiene
-              ? { baseUrl: custom.baseUrl, apiKey: key.trim(), label: custom.label }
-              : { baseUrl: custom.baseUrl, apiKey: key.trim(), model: modelo.trim(), displayName: `${custom.label} ${modelo.trim()}`, label: custom.label, supportsTools: true }),
+            body: JSON.stringify({ baseUrl: custom.baseUrl, apiKey: key.trim(), label: custom.label }),
           })
         : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform,
             key: dos ? `${proyecto.trim()}:${key.trim()}` : key.trim() }) }))
@@ -346,6 +315,7 @@ function PegarKey({ p, existentes = 0 }: { p: Proveedor; existentes?: number }) 
       return checkStatus
     },
     onSuccess: (checkStatus) => {
+      onGuardada?.()
       void queryClient.invalidateQueries({ queryKey: ['keys'] })
       if (checkStatus === 'healthy') {
         toast.success(`${p.nombre}: key verificada`)
@@ -354,31 +324,33 @@ function PegarKey({ p, existentes = 0 }: { p: Proveedor; existentes?: number }) 
       } else {
         toast.info(`${p.nombre}: key guardada, todavía sin verificar`)
       }
-      setKey(''); setModelo(''); setProyecto(''); setErrorGuardar(''); setAbierto(false)
+      setKey(''); setProyecto(''); setErrorGuardar(null); setAbierto(false)
     },
     onError: (e: unknown) => {
       const status = (e as { status?: number } | null)?.status
       const msg = e instanceof Error ? e.message : String(e)
       if (status === 409 || /\b409\b|already has that key/i.test(msg)) {
-        setErrorGuardar(`Esa key ya está guardada en ${p.nombre}.`)
+        setErrorGuardar({ texto: `Esa key ya está guardada en ${p.nombre}.`, detalle: custom ? msg : undefined })
+        return
+      }
+      if (custom) {
+        const a = ayudaError('error', msg, custom.label)
+        setErrorGuardar({ texto: `${a.titulo}. ${a.hacer}`, detalle: msg })
         return
       }
       toast.error(`No se pudo guardar: ${msg}`)
     },
   })
   if (!abierto) {
-    return <Button size="sm" variant="outline" onClick={() => { setErrorGuardar(''); setAbierto(true) }}>{tiene ? 'Añadir otra key' : 'Pegar key'}</Button>
+    return <Button size="sm" variant="outline" onClick={() => { setErrorGuardar(null); setAbierto(true) }}>{tiene ? 'Añadir otra key' : 'Pegar key'}</Button>
   }
   const faltaKey = key.trim().length < 8
-  const faltaModelo = pideModelo && modelo.trim().length === 0
   const malProyecto = !!dos && (proyecto.trim() === '' || (dos.patron1 ? !dos.patron1.test(proyecto.trim()) : false))
   const malPat = !!dos && !faltaKey && (dos.patron2 ? !dos.patron2.test(key.trim()) : false)
-  const listo = !faltaKey && !faltaModelo && !malProyecto && !malPat
-  const etiquetaModelo = esOpenai ? 'OpenAI' : (custom?.label ?? p.nombre)
+  const listo = !faltaKey && !malProyecto && !malPat
   const motivo = dos && malProyecto ? `Revisa el campo: ${dos.primero}.`
     : faltaKey ? (dos ? `Pega: ${dos.segundo}.` : 'Pega la key completa.')
-    : malPat && dos ? `Revisa el campo: ${dos.segundo}.`
-    : faltaModelo ? `Elige o escribe el modelo de ${etiquetaModelo}.` : ''
+    : malPat && dos ? `Revisa el campo: ${dos.segundo}.` : ''
   const avisoSuma = `Nueva key para ${p.nombre}. Se suma ${existentes === 1 ? 'a la que ya tienes' : `a las ${existentes} que ya tienes`}; no reemplaza ninguna.`
   return (
     <form
@@ -398,35 +370,23 @@ function PegarKey({ p, existentes = 0 }: { p: Proveedor; existentes?: number }) 
         />
       )}
       <input
-        type="password" autoComplete="off" autoFocus={!dos} value={key} onChange={e => { setKey(e.target.value); if (errorGuardar) setErrorGuardar('') }}
-        placeholder={esOpenai ? 'sk-...' : dos ? dos.segundo : `Pega aquí tu key de ${p.nombre}`}
+        type="password" autoComplete="off" autoFocus={!dos} value={key} onChange={e => { setKey(e.target.value); if (errorGuardar) setErrorGuardar(null) }}
+        placeholder={p.platform === 'openai' ? 'sk-...' : dos ? dos.segundo : `Pega aquí tu key de ${p.nombre}`}
         aria-label={`Key de ${p.nombre}`}
         className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
-      {pideModelo && (<>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={faltaKey || buscando} onClick={() => void buscarModelos()}>
-            {buscando && <Loader2 className="size-3.5 animate-spin" />} Buscar mis modelos
-          </Button>
-          {modelos.length > 0 && (
-            <select value={modelo} onChange={e => setModelo(e.target.value)} aria-label="Modelos de tu cuenta"
-              className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 font-mono text-xs">
-              {modelos.map(m => <option key={m} value={m}>{m}</option>)}
-            </select>
+      {custom && <p className="text-xs text-muted-foreground">Al guardar se verifica la key. Después eliges los modelos que quieres usar.</p>}
+      {errorGuardar && (
+        <div role="alert" className="text-xs text-red-600 dark:text-red-400">
+          {errorGuardar.texto}
+          {errorGuardar.detalle && (
+            <div className="mt-1 break-all font-mono text-[11px] text-muted-foreground">Detalle: {errorGuardar.detalle.slice(0, 180)}</div>
           )}
         </div>
-        <input
-          value={modelo} onChange={e => setModelo(e.target.value)}
-          placeholder={`o escribe el nombre del modelo de ${etiquetaModelo}`}
-          aria-label={`Modelo de ${etiquetaModelo}`}
-          className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        />
-        {errorBusqueda && <div role="alert" className="text-xs text-red-600 dark:text-red-400">{errorBusqueda}</div>}
-      </>)}
-      {errorGuardar && <div role="alert" className="text-xs text-red-600 dark:text-red-400">{errorGuardar}</div>}
+      )}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {motivo && <span className="mr-auto text-xs text-amber-600 dark:text-amber-400">{motivo}</span>}
-        <Button type="button" size="sm" variant="ghost" onClick={() => { setErrorGuardar(''); setAbierto(false) }}>Cancelar</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => { setErrorGuardar(null); setAbierto(false) }}>Cancelar</Button>
         <Button type="submit" size="sm" disabled={!listo || guardar.isPending}>
           {guardar.isPending && <Loader2 className="size-3.5 animate-spin" />} {tiene ? 'Añadir key' : 'Guardar'}
         </Button>
@@ -442,6 +402,7 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
   const reales = (Array.isArray(keys) ? keys : []).filter(k => !k.keyless)
   const [verTodosFree, setVerTodosFree] = useState(false)
   const [filtroFree, setFiltroFree] = useState('')
+  const [recienGuardado, setRecienGuardado] = useState<string | null>(null)
   const [keyABorrar, setKeyABorrar] = useState<{ id: number; maskedKey: string; proveedor: string } | null>(null)
   const borrarKey = useMutation({
     mutationFn: ({ id }: { id: number; proveedor: string }) => apiFetch(`/api/keys/${id}`, { method: 'DELETE' }),
@@ -573,10 +534,11 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                         baseUrl={custom.baseUrl}
                         keyId={keyActiva.id}
                         nombre={p.nombre.replace(/ \(.*\)$/, '')}
+                        abrirAlCargar={recienGuardado === p.platform}
                       />
                     )}
                     <div className="flex justify-end">
-                      <PegarKey p={p} existentes={ks.length} />
+                      <PegarKey p={p} existentes={ks.length} onGuardada={custom ? () => setRecienGuardado(p.platform) : undefined} />
                     </div>
                   </td>
                 </tr>

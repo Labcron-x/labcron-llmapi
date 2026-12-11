@@ -14,8 +14,8 @@ type Modelo = {
   enabled: boolean
 }
 
-export function ModelosPagados({ baseUrl, keyId, nombre }: { baseUrl: string; keyId: number; nombre: string }) {
-  const [abierto, setAbierto] = useState(false)
+export function ModelosPagados({ baseUrl, keyId, nombre, abrirAlCargar }: { baseUrl: string; keyId: number; nombre: string; abrirAlCargar?: boolean }) {
+  const [abierto, setAbierto] = useState(abrirAlCargar ?? false)
   const queryClient = useQueryClient()
   const { data, isPending, isError } = useQuery<Modelo[]>({
     queryKey: ['models'],
