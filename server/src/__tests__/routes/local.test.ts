@@ -782,6 +782,33 @@ describe('/api/local', () => {
     writeFileSync(path.join(strata, 'strata.py'), '# simulada');
   }
 
+  it('entrega sin caché la clave con la que arranca Strata solo a una sesión local', async () => {
+    const ruta = '/strata/clave';
+    expect((await peticion(ruta, 'GET', undefined, false, false)).status).toBe(401);
+    expect(await peticion(ruta, 'GET', undefined, true)).toEqual({
+      status: 403,
+      body: { error: { message: 'Solo se puede gestionar desde la misma computadora donde corre Labcron.' } },
+    });
+
+    const respuesta = await fetchHttp(origen + '/api/local' + ruta, { headers: { Authorization: `Bearer ${token}` } });
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.headers.get('Cache-Control')).toBe('no-store');
+    const body = await respuesta.json();
+    expect(body).toEqual({ clave: expect.any(String) });
+    expect(body.clave).not.toBe('');
+
+    strataInstalado(200);
+    internet.mockResolvedValueOnce(Response.json({ status: 'ok' }))
+      .mockResolvedValueOnce(Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
+    try {
+      expect((await peticion('/strata/encender', 'POST')).status).toBe(202);
+      await vi.waitFor(async () => expect((await peticion('/strata')).body.servidor.estado).toBe('encendido'));
+      expect(procesos.spawn.mock.lastCall?.[2].env.LABCRON_STRATA_KEY).toBe(body.clave);
+    } finally {
+      await peticion('/strata/apagar', 'POST');
+    }
+  });
+
   it('exige sesión y devuelve el monitor apagado sin consultar a Strata', async () => {
     const ruta = '/strata/monitor';
     expect((await peticion(ruta, 'GET', undefined, false, false)).status).toBe(401);

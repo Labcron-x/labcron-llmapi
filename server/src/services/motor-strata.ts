@@ -369,6 +369,7 @@ let closing = false;
 let ultimaAdopcion = 0;
 let enCurso: { carpeta: string; totalGb: number } | null = null;
 const key = () => { const saved = getSetting(KEY); if (saved) { const sealed = JSON.parse(saved) as { encrypted: string; iv: string; authTag: string }; return decrypt(sealed.encrypted, sealed.iv, sealed.authTag); } const value = randomBytes(32).toString('hex'); setSetting(KEY, JSON.stringify(encrypt(value))); return value; };
+export function claveStrata(): string { return key(); }
 const safeError = (value: unknown) => {
   let message = value instanceof Error ? value.message : String(value);
   const saved = getSetting(KEY);

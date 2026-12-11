@@ -21,7 +21,7 @@ import {
 import { getRecomendadosLocal } from '../services/recomendados-locales.js';
 import { leerMonitorPc } from '../services/monitor-pc.js';
 import {
-  actualizarAjustesStrata, apagarStrata, desinstalarModeloStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata, strataActivo,
+  actualizarAjustesStrata, apagarStrata, claveStrata, desinstalarModeloStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata, strataActivo,
 } from '../services/motor-strata.js';
 
 const forzarSchema = z.object({ forzar: z.string().optional() });
@@ -66,6 +66,12 @@ localRouter.get('/estado', async (req, res) => {
 });
 
 localRouter.get('/strata', async (_req, res) => res.json(await getEstadoStrata()));
+localRouter.get('/strata/clave', (req, res) => {
+  if (!isLoopbackRequest(req)) {
+    return responderError(res, 403, 'Solo se puede gestionar desde la misma computadora donde corre Labcron.');
+  }
+  res.set('Cache-Control', 'no-store').json({ clave: claveStrata() });
+});
 localRouter.get('/pc', async (_req, res) => res.json(await leerMonitorPc()));
 localRouter.get('/strata/monitor', async (_req, res) => {
   try { res.json(await leerMonitorStrata()); }

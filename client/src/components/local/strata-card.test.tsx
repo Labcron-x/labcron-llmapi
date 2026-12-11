@@ -10,7 +10,7 @@ import StrataCard, { type EstadoStrata } from './strata-card'
 import type { InfoPaquete } from '@/pages/LocalModelsPage'
 
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
-vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const mocked = vi.mocked(apiFetch)
 const mockedToast = vi.mocked(toast)
@@ -58,6 +58,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   mocked.mockReset()
   mockedToast.error.mockClear()
+  mockedToast.success.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -148,6 +149,12 @@ it('shows the installing state while an install task is running', async () => {
   expect(button('Installing…').disabled).toBe(true)
 })
 
+it('keeps the panel actions hidden until the install task finishes', async () => {
+  await mount(strata({ tarea: { tipo: 'instalar', registro: [] } }))
+  expect(container.textContent).not.toContain('Open Strata')
+  expect(container.textContent).not.toContain('Copy API key')
+})
+
 it('offers download-and-start when the model was never downloaded', async () => {
   await mount(strata({ modelo: { id: null, paquete: 'balanced', descargado: false } }))
   expect(button('Download and start')).toBeDefined()
@@ -160,6 +167,45 @@ it('shows the start button when the model is already downloaded', async () => {
   expect(button('Start')).toBeDefined()
   expect(container.textContent).not.toContain('Download and start')
   expect(container.textContent).not.toContain('The first time it downloads')
+})
+
+it.each([false, true])('shows the panel actions while off (compact: %s)', async (compacto) => {
+  await mount(strata(), true, compacto)
+  expect(button('Open Strata').disabled).toBe(true)
+  expect(button('Open Strata').title).toBe('Turn Strata on to open its panel')
+  expect(container.querySelector('a[href^="http://127.0.0.1:"]')).toBeNull()
+  expect(button('Copy API key').disabled).toBe(false)
+})
+
+it.each([false, true])('links to the running Strata panel (compact: %s)', async (compacto) => {
+  await mount(strata({ servidor: { estado: 'encendido', puerto: 3019, error: null } }), true, compacto)
+  const link = container.querySelector('a[href="http://127.0.0.1:3019/"]')
+  expect(link?.textContent?.trim()).toBe('Open Strata')
+  expect(link?.getAttribute('target')).toBe('_blank')
+  expect(link?.getAttribute('rel')).toBe('noopener noreferrer')
+  expect(button('Copy API key').disabled).toBe(false)
+})
+
+it('copies the API key and confirms with a toast', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  await mount(strata())
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  mocked.mockResolvedValueOnce({ clave: 'clave-de-prueba' })
+  await click(button('Copy API key'))
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/clave')
+  expect(writeText).toHaveBeenCalledWith('clave-de-prueba')
+  expect(mockedToast.success).toHaveBeenCalledWith('API key copied. Paste it in the API key field of the Strata panel if it asks for one.')
+})
+
+it.each(['request', 'clipboard'])('shows a copy error when the %s fails', async (failure) => {
+  const writeText = vi.fn().mockRejectedValue(new Error('Clipboard failure'))
+  await mount(strata())
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  if (failure === 'request') mocked.mockRejectedValueOnce(new Error('Request failure'))
+  else mocked.mockResolvedValueOnce({ clave: 'clave-de-prueba' })
+  await click(button('Copy API key'))
+  expect(mockedToast.error).toHaveBeenCalledWith("Couldn't copy the API key")
+  expect(mockedToast.success).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -286,9 +332,17 @@ it('sends PUT for the use-in-router switch', async () => {
 it('disables the actions when the dashboard cannot manage the PC', async () => {
   await mount(strata(), false)
   expect(button('Start').disabled).toBe(true)
+  expect(container.textContent).not.toContain('Open Strata')
+  expect(container.textContent).not.toContain('Copy API key')
   for (const name of ['Compact', 'Balanced', 'Ultra']) expect(radio(name).disabled).toBe(true)
   expect((container.querySelector('[role="switch"]') as HTMLElement).matches(':disabled, [aria-disabled="true"]')).toBe(true)
   expect(container.querySelector<HTMLSelectElement>('select[aria-describedby="strata-reasoning-hint"]')!.disabled).toBe(true)
+})
+
+it('hides the running panel actions when the dashboard cannot manage the PC', async () => {
+  await mount(strata({ servidor: { estado: 'encendido', puerto: 3011, error: null } }), false)
+  expect(container.textContent).not.toContain('Open Strata')
+  expect(container.textContent).not.toContain('Copy API key')
 })
 
 it('collapses the task log under “View details”', async () => {
