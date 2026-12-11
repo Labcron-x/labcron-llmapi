@@ -417,29 +417,22 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
       queryClient.invalidateQueries({ queryKey: ['keys-providers'] })
       toast.success(`${proveedor}: key borrada`)
-      setKeyABorrar(null)
+setKeyABorrar(null)
     },
   })
-const setKeyEnabled = useMutation({
-    mutationFn: (vars: { id: number; enabled: boolean }) =>
+  const setKeyEnabled = useMutation({
+    mutationFn: (vars: { id: number; enabled: boolean; proveedor: string }) =>
       apiFetch(`/api/keys/${vars.id}`, { method: 'PATCH', body: JSON.stringify({ enabled: vars.enabled }) }),
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['keys'] })
+      invalidateSearchQueries(queryClient)
+      queryClient.invalidateQueries({ queryKey: ['health'] })
+      queryClient.invalidateQueries({ queryKey: ['fallback'] })
+      queryClient.invalidateQueries({ queryKey: ['keys-providers'] })
+      queryClient.invalidateQueries({ queryKey: ['models'] })
+      toast.success(`${vars.proveedor}: key ${vars.enabled ? 'encendida' : 'apagada'}`)
+    },
   })
-  const setKeyEnabledProvedor = (vars: { id: number; enabled: boolean; proveedor: string }) => {
-    setKeyEnabled.mutate(
-      { id: vars.id, enabled: vars.enabled },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ['keys'] })
-          invalidateSearchQueries(queryClient)
-          queryClient.invalidateQueries({ queryKey: ['health'] })
-          queryClient.invalidateQueries({ queryKey: ['fallback'] })
-          queryClient.invalidateQueries({ queryKey: ['keys-providers'] })
-          queryClient.invalidateQueries({ queryKey: ['models'] })
-          toast.success(`${vars.proveedor}: key ${vars.enabled ? 'encendida' : 'apagada'}`)
-        },
-      },
-    )
-  }
   const analiticasQuery = useQuery<AnaliticaPlataforma[]>({
     queryKey: ['analytics', 'by-platform', '7d'],
     queryFn: () => apiFetch('/api/analytics/by-platform?range=7d'),
@@ -520,20 +513,20 @@ const setKeyEnabled = useMutation({
                           return (
                             <li key={k.id ?? `${p.platform}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-2.5 py-1 text-xs">
                               <div className="flex min-w-0 items-center gap-2">
-                                {k.id != null && (
-                                  <Switch
-                                    size="sm"
-                                    checked={k.enabled !== false}
-                                    onCheckedChange={(checked) => setKeyEnabledProvedor({ id: k.id!, enabled: checked, proveedor: p.nombre })}
-                                    disabled={setKeyEnabled.isPending}
-                                    aria-label={`Usar la key ${k.maskedKey ?? '••••'}`}
-                                  />
-                                )}
                                 <span className="truncate font-mono text-foreground">{k.maskedKey ?? '••••'}</span>
                                 {mostrarEtiqueta && <span className="truncate text-muted-foreground">{etiqueta}</span>}
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+                                  {k.id != null && (
+                                    <Switch
+                                      size="sm"
+                                      checked={k.enabled !== false}
+                                      onCheckedChange={(checked) => setKeyEnabled.mutate({ id: k.id!, enabled: checked, proveedor: p.nombre })}
+                                      disabled={setKeyEnabled.isPending && setKeyEnabled.variables?.id === k.id}
+                                      aria-label={`Usar la key ${k.maskedKey ?? '••••'}`}
+                                    />
+                                  )}
                                   <span aria-hidden="true" className={`inline-block size-2 rounded-full ${st.dot}`} />
                                   {st.texto}
                                 </span>
