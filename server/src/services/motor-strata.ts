@@ -13,7 +13,7 @@ import { alcanceMotorLocalEncendido, apagarMotorLocal, detectarHardware, puntaje
 
 // Paquete = el `--model` de Strata para la familia elegida (Qwen4: compact/balanced/ultra; otras: Q4_K_M, SQ-10, ...).
 export type Paquete = string;
-export const nivelesRazonamientoStrata = ['off', 'low', 'high'] as const;
+export const nivelesRazonamientoStrata = ['off', 'low', 'medium', 'high'] as const;
 type RazonamientoStrata = typeof nivelesRazonamientoStrata[number];
 // memoriaGb: lo que Strata pide para correrlo (RAM, o tarjeta + RAM juntas si memoriaTotal); null en Qwen4 (usa su regla).
 export type InfoPaquete = { id: Paquete; nombre: string; tamanoMb: number; descargaMb: number; vramIdealGb: number | null; memoriaGb: number | null; memoriaTotal: boolean; recomendado: boolean; encaja: 'si' | 'justo' | 'no' };
@@ -201,7 +201,7 @@ export function esEndpointStrata(baseUrl: string): boolean {
 
 export function getRazonamientoStrata(): RazonamientoStrata {
   const nivel = getSetting(RAZONAMIENTO);
-  return nivel === 'off' || nivel === 'high' ? nivel : 'low';
+  return nivel === 'off' || nivel === 'medium' || nivel === 'high' ? nivel : 'low';
 }
 
 export function strataActivo(): boolean {

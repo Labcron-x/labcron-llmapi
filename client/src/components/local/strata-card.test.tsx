@@ -371,7 +371,7 @@ it('shows the labeled default reasoning selector and saves changes while Strata 
   )
   expect(select.value).toBe('low')
   expect([...select.options].map(option => [option.value, option.textContent])).toEqual([
-    ['off', 'Off'], ['low', 'Low (recommended)'], ['high', 'High'],
+    ['off', 'Off'], ['low', 'Low (recommended)'], ['medium', 'Medium'], ['high', 'High'],
   ])
 
   const updated = strata({ ...data, ajustes: { ...data.ajustes, razonamiento: 'high' } })

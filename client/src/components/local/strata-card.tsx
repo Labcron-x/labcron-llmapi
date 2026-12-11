@@ -10,7 +10,7 @@ import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import type { EstadoStrata as EstadoStrataBase, InfoPaquete, Paquete } from '@/pages/LocalModelsPage'
 
-type RazonamientoStrata = 'off' | 'low' | 'high'
+type RazonamientoStrata = 'off' | 'low' | 'medium' | 'high'
 
 export type EstadoStrata = EstadoStrataBase & {
   modelo: { descargado: boolean }
@@ -533,6 +533,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
             >
               <option value="off">{t('localModels.strata.reasoningOff')}</option>
               <option value="low">{t('localModels.strata.reasoningLow')}</option>
+              <option value="medium">{t('localModels.strata.reasoningMedium')}</option>
               <option value="high">{t('localModels.strata.reasoningHigh')}</option>
             </select>
           </label>

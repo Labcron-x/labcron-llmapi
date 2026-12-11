@@ -6,7 +6,7 @@ import { restrictToOwner } from './file-permissions.js';
 
 export const IDS = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local'] as const;
 export type IdAgente = (typeof IDS)[number];
-const RAZONAMIENTOS = ['off', 'low', 'high', 'xhigh'] as const;
+const RAZONAMIENTOS = ['off', 'low', 'medium', 'high', 'xhigh'] as const;
 type Razonamiento = (typeof RAZONAMIENTOS)[number];
 export type Agente = { id: IdAgente; activo: boolean; modelo?: string | null; razonamiento?: Razonamiento };
 type Variable =
