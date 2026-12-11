@@ -1952,6 +1952,7 @@
     "storageTitle": "Where models are saved",
     "storageDefault": "Default ({carpeta})",
     "storageOption": "{carpeta} · {gb} GB free",
-    "storageFree": "{gb} GB free in {carpeta}. Models already downloaded to another folder are not moved."
+    "storageFree": "{gb} GB free in {carpeta}. Models already downloaded to another folder are not moved.",
+    "motorNotConfigured": "llama.cpp engine is not configured. Go to Local Models to set it up."
   }
 }

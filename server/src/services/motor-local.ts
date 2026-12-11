@@ -328,6 +328,7 @@ export async function getEstadoLocal(puedeGestionar: boolean) {
     plataforma: sistema, hardware,
     motor: {
       instalado: Boolean(motor?.binario),
+      configurado: apiKeyLocalValida(),
       version: motor?.binario ? motor.version : null,
       backend: motor?.binario ? motor.backend : null,
       backendSugerido: sugerido,
@@ -492,6 +493,16 @@ function keyLocal(archivo: string): string {
   const key = readFileSync(archivo, 'utf8').trim();
   if (!/^labcron-local-[A-Za-z0-9_-]{43}$/.test(key)) throw new Error('El archivo api-key del motor local es inválido.');
   return key;
+}
+
+// El api-key del motor local existe y tiene el formato correcto.
+export function apiKeyLocalValida(): boolean {
+  const archivo = path.join(raiz(), 'api-key');
+  try {
+    if (!existsSync(archivo)) return false;
+    const key = readFileSync(archivo, 'utf8').trim();
+    return /^labcron-local-[A-Za-z0-9_-]{43}$/.test(key);
+  } catch { return false; }
 }
 
 async function comprobarPuerto(puerto: number) {

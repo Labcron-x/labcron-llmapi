@@ -1952,6 +1952,7 @@
     "storageTitle": "Dónde se guardan los modelos",
     "storageDefault": "Por defecto ({carpeta})",
     "storageOption": "{carpeta} · {gb} GB libres",
-    "storageFree": "{gb} GB libres en {carpeta}. Los modelos ya descargados en otra carpeta no se mueven."
+    "storageFree": "{gb} GB libres en {carpeta}. Los modelos ya descargados en otra carpeta no se mueven.",
+    "motorNotConfigured": "El motor llama.cpp no está configurado. Ve a Modelos Locales para configurarlo."
   }
 }

@@ -13,7 +13,7 @@ type RazonamientoLocal = 'low' | 'medium' | 'high'
 type EstadoLocal = {
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; error: string | null }
   ajustes: { enRouter?: boolean; modelo?: string | null; razonamiento?: RazonamientoLocal }
-  motor: { instalado: boolean }
+  motor: { instalado: boolean; configurado?: boolean }
 }
 type EstadoModelo = 'no' | 'descargando' | 'incompleto' | 'descargado' | 'cargado' | 'error'
 type ModeloCatalogo = {
@@ -101,6 +101,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
 
   const local = estado.data
   if (!local) return <p className="text-sm text-muted-foreground">{t('localModels.loading')}</p>
+  const motorConfigurado = local.motor.configurado !== false
 
   const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const delCatalogo = catalogo.data?.modelos ?? []
@@ -147,7 +148,7 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
   }
 
   function botonPrincipal() {
-    if (!local!.motor.instalado) {
+    if (!local!.motor.instalado || !motorConfigurado) {
       return <Button onClick={() => navigate('/locales')}>{t('modeloLocal.configureLlama')}</Button>
     }
     if (encendido) {
@@ -234,6 +235,11 @@ export default function LlamaCppPanel({ puedeGestionar }: { puedeGestionar: bool
       {encendido && <p className="text-xs text-muted-foreground">{t('modeloLocal.llamaServesAll')}</p>}
       {local.servidor.estado === 'error' && local.servidor.error && (
         <p role="alert" className="text-sm text-destructive">{local.servidor.error}</p>
+      )}
+      {(!local!.motor.instalado || !motorConfigurado) && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          {t('modeloLocal.motorNotConfigured')}
+        </p>
       )}
 
       {botonPrincipal()}

@@ -244,7 +244,6 @@ function TarjetaClaude() {
         gratis del router. Sigues desde donde ibas. Cuando Claude se renueve, vuelve a abrirla con <code className="font-mono">claude --continue</code>.
       </p>
       <SelectorPerfilOrquestador proveedor="claude" />
-      <ModoAutomatico proveedor="claude" />
     </section>
   )
 }
@@ -274,64 +273,9 @@ function TarjetaCodex() {
         </div>
       )}
       <SelectorPerfilOrquestador proveedor="codex" />
-      <ModoAutomatico proveedor="codex" />
     </section>
   )
 }
-
-function ModoAutomatico({ proveedor }: { proveedor: Proveedor }) {
-  const esCodex = proveedor === 'codex'
-  const CADENA = esCodex ? 'codex-primero' : 'claude-primero'
-  const etiqueta = esCodex ? 'OpenAI' : 'Claude'
-  const baseUrl = esCodex ? 'https://api.openai.com/v1' : 'https://api.anthropic.com/v1'
-  const placeholderKey = esCodex ? 'sk-…' : 'sk-ant-…'
-  const placeholderModelos = esCodex
-    ? 'Modelos, separados por coma (como en tu consola de OpenAI)'
-    : 'Modelos, separados por coma (como en tu consola de Anthropic)'
-  const enlace = esCodex ? 'https://platform.openai.com/api-keys' : 'https://console.anthropic.com/settings/keys'
-
-  const queryClient = useQueryClient()
-  const [key, setKey] = useState('')
-  const [modelos, setModelos] = useState('')
-  const { data: perfiles } = useQuery<Perfil[]>({ queryKey: ['profiles'], queryFn: () => apiFetch('/api/profiles') })
-  const cadena = (Array.isArray(perfiles) ? perfiles : []).find(p => p.name === CADENA)
-
-  const activar = useMutation({
-    mutationFn: async () => {
-      const ids = modelos.split(/[\s,]+/).map(m => m.trim()).filter(Boolean)
-      if (!ids.length) throw new Error(esCodex
-        ? 'Escribe al menos un modelo de OpenAI (por ejemplo el que usas en tu cuenta).'
-        : 'Escribe al menos un modelo de Claude (por ejemplo el que usas en tu cuenta).')
-      const reg = await apiFetch<{ models?: { modelDbId: number }[] }>('/api/keys/custom', { method: 'POST', body: JSON.stringify({
-        baseUrl, apiKey: key.trim(), label: `${etiqueta} (API)`, groupLabel: etiqueta,
-        models: ids.map(id => ({ model: id, displayName: `${etiqueta} ${id}`, supportsTools: true, supportsVision: true })),
-      }) })
-      const nuevos = (reg.models ?? []).map(m => m.modelDbId)
-      for (const id of nuevos) {
-        await apiFetch(`/api/models/${id}`, { method: 'PATCH', body: JSON.stringify({ sizeLabel: 'Frontier' }) }).catch(() => undefined)
-      }
-      let perfilId = cadena?.id
-      if (!perfilId) {
-        const activo = await apiFetch<{ activeProfileId?: number | null }>('/api/profiles/active').catch(() => ({ activeProfileId: null }))
-        const creado = await apiFetch<{ id: number }>('/api/profiles', { method: 'POST', body: JSON.stringify({
-          name: CADENA, ...(activo?.activeProfileId ? { sourceProfileId: activo.activeProfileId } : {}) }) })
-        perfilId = creado.id
-      }
-      await apiFetch(`/api/profiles/${perfilId}`, { method: 'PUT', body: JSON.stringify({ routing_strategy: 'priority' }) })
-      const filas = await apiFetch<FilaPerfil[]>(`/api/profiles/${perfilId}/models`)
-      const resto = filas.filter(f => !nuevos.includes(f.model_db_id))
-      const orden = [...nuevos.map(id => ({ modelDbId: id, enabled: true })), ...resto.map(f => ({ modelDbId: f.model_db_id, enabled: f.enabled }))]
-      await apiFetch(`/api/profiles/${perfilId}/reorder`, { method: 'PUT', body: JSON.stringify(orden.map((o, i) => ({ ...o, priority: i + 1 }))) })
-      return nuevos.length
-    },
-    onSuccess: n => {
-      void queryClient.invalidateQueries({ queryKey: ['profiles'] })
-      void queryClient.invalidateQueries({ queryKey: ['keys'] })
-      setKey('')
-      toast.success(`Listo: ${n} modelo(s) de ${etiqueta} primero en la cadena “${CADENA}”`)
-    },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : String(e)),
-  })
 
   return (
     <div className="mt-6 border-t pt-6">
