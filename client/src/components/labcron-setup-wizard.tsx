@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { LISTED_PLATFORMS } from '@/components/keys/shared'
 import { ConfirmarBorrarKey } from '@/components/keys/confirmar-borrar-key'
+import { ModelosPagados } from '@/components/modelos-pagados'
 import { invalidateSearchQueries, SEARCH_PLATFORMS } from '@/lib/search'
 
 // Asistente de configuración de Labcron: guía paso a paso al entrar a Modelos hasta que se termina.
@@ -489,6 +490,8 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
         <tbody>
           {items.map(p => {
             const ks = keysDe(p.platform)
+            const custom = CUSTOM_PAGADOS[p.platform]
+            const keyActiva = ks.find(k => k.id != null && k.enabled !== false && k.status !== 'invalid')
             const estado = estadoProveedor(ks)
             const stat = analiticasPorId.get(providerIdDe(p.platform))
             const metrica = capaRendimiento(estado, stat) === 0 && stat
@@ -564,6 +567,14 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                         Se verifica sola la primera vez que se use (por ejemplo en el paso <b>Probar</b>). Si estaba mal, la luz pasará a rojo.
                       </div>
                     ) : malas.slice(0, 1).map(k => <ErrorKey key={k.id ?? 0} k={k} proveedor={p.nombre.replace(/ \(.*\)$/, '')} />)}
+                    {custom && keyActiva?.id != null && (
+                      <ModelosPagados
+                        key={keyActiva.id}
+                        baseUrl={custom.baseUrl}
+                        keyId={keyActiva.id}
+                        nombre={p.nombre.replace(/ \(.*\)$/, '')}
+                      />
+                    )}
                     <div className="flex justify-end">
                       <PegarKey p={p} existentes={ks.length} />
                     </div>
