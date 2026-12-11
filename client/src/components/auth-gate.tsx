@@ -627,6 +627,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
     })()
   }, [desktopNeedsSession, desktopSession, repairFailed, queryClient, refetch])
 
+  // Sin conexión con el router (p. ej. un corte breve al apagar un motor): recarga sola una vez a los 3 s.
+  // Como mucho una recarga automática por minuto, para no quedar en bucle si el router está caído de verdad.
+  const sinConexion = !isPending && !oidcExchanging && (isError || !data)
+  useEffect(() => {
+    if (!sinConexion) return
+    const clave = 'labcron-recarga-sin-conexion'
+    const ultima = Number(sessionStorage.getItem(clave) ?? 0)
+    if (Date.now() - ultima < 60_000) return
+    const id = setTimeout(() => {
+      sessionStorage.setItem(clave, String(Date.now()))
+      window.location.reload()
+    }, 3000)
+    return () => clearTimeout(id)
+  }, [sinConexion])
+
   function onAuthed() {
     // New session: drop any cached (unauthenticated) data and re-check status.
     queryClient.invalidateQueries()
