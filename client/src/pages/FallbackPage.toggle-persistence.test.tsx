@@ -380,3 +380,38 @@ it('shows "Labcron IA Adaptativo" second as recommended and selects it after sav
   expect(putPayloads).toEqual([{ strategy: 'labcron' }])
   expect(labcron.getAttribute('aria-pressed')).toBe('true')
 })
+
+it.each(['priority', 'balanced'])('persists the paid-first toggle in %s', async strategy => {
+  let pagadosPrimero = true
+  const putPayloads: unknown[] = []
+  apiFetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === '/api/profiles/active') return { activeProfileId: 7 }
+    if (url === '/api/fallback?profile=7') {
+      return [makeEntry({ modelDbId: 101, modelId: 'gemma-4', displayName: 'Gemma 4' })]
+    }
+    if (url === '/api/fallback/routing') {
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body))
+        putPayloads.push(body)
+        pagadosPrimero = body.pagadosPrimero
+      }
+      return { strategy, pagadosPrimero, scores: [] }
+    }
+    if (url === '/api/fallback/token-usage') return { totalBudget: 0, totalUsed: 0, models: [] }
+    if (url === '/api/fallback/rate-limit-usage') return { rows: [] }
+    return {}
+  })
+
+  await mountPage()
+  const moreOptions = Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'More options')!
+  if (moreOptions.getAttribute('aria-expanded') === 'false') act(() => moreOptions.click())
+  const label = Array.from(container.querySelectorAll('label')).find(el => el.textContent?.includes('Paid keys first'))
+  const toggle = label?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+  expect(toggle?.checked).toBe(true)
+
+  act(() => toggle!.click())
+  await flush()
+
+  expect(putPayloads).toEqual([{ strategy, pagadosPrimero: false }])
+  expect(toggle?.checked).toBe(false)
+})

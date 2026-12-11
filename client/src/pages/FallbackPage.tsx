@@ -183,7 +183,7 @@ export default function FallbackPage() {
     refetchInterval: 30_000,
   })
 
-  const { data: routing } = useQuery<Omit<RoutingData, 'strategy'> & { strategy: PanelRoutingStrategy }>({
+  const { data: routing } = useQuery<Omit<RoutingData, 'strategy'> & { strategy: PanelRoutingStrategy; pagadosPrimero: boolean }>({
     queryKey: ['fallback', 'routing'],
     queryFn: () => apiFetch('/api/fallback/routing'),
     refetchInterval: 15_000,
@@ -252,7 +252,7 @@ export default function FallbackPage() {
 
   const strategyMutation = useMutation({
     mutationFn: (payload: {
-      strategy: PanelRoutingStrategy; weights?: RoutingWeights; exploreEnabled?: boolean
+      strategy: PanelRoutingStrategy; weights?: RoutingWeights; exploreEnabled?: boolean; pagadosPrimero?: boolean
       peakHoursAdjust?: boolean; peakStartHour?: number; peakEndHour?: number; peakTimezone?: string
       keySelectionStrategy?: KeySelectionStrategy; cooldownCeilingMs?: number | null
       decisionModel?: string; decisionMinProbability?: number
@@ -640,6 +640,20 @@ export default function FallbackPage() {
                   </Tooltip>
                 </label>
               )}
+
+              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={routing?.pagadosPrimero ?? true}
+                  disabled={!routing || strategyMutation.isPending}
+                  onChange={e => strategyMutation.mutate({ strategy, pagadosPrimero: e.target.checked })}
+                  className="size-3.5 accent-foreground"
+                />
+                <span>{t('strategies.pagadosPrimero')}</span>
+                <Tooltip text={t('strategies.pagadosPrimeroHint')}>
+                  <span className="cursor-help underline decoration-dotted underline-offset-2">?</span>
+                </Tooltip>
+              </label>
 
               {/* Peak-hours adjustment (#760): an opt-in tweak to the preset
                   weights, and off it does nothing at all. Its "(peak hours)"
