@@ -367,6 +367,15 @@ let startedByLabcron = false;
 let closing = false;
 // carpeta: la del modelo que se descarga (<datos>/models/<familia>), no toda la carpeta de Strata (tiene otros modelos).
 let ultimaAdopcion = 0;
+
+/** Para la fila «Modelo local» de la prioridad de agentes: el modelo que sirve Strata, solo si está encendido. */
+export function getMotorPrioridadStrata() {
+  if (state !== 'encendido') return null;
+  const familia = currentFamily ?? modelId;
+  const nombre = modelosStrata.find(m => m.id === familia)?.nombre ?? modelId ?? familia ?? 'Strata';
+  const paquete = paqueteInfo.find(p => p.id === currentPackage)?.nombre;
+  return { nombre: 'Strata' as const, modelo: paquete ? `${nombre} · ${paquete}` : nombre };
+}
 let enCurso: { carpeta: string; totalGb: number } | null = null;
 const key = () => { const saved = getSetting(KEY); if (saved) { const sealed = JSON.parse(saved) as { encrypted: string; iv: string; authTag: string }; return decrypt(sealed.encrypted, sealed.iv, sealed.authTag); } const value = randomBytes(32).toString('hex'); setSetting(KEY, JSON.stringify(encrypt(value))); return value; };
 export function claveStrata(): string { return key(); }

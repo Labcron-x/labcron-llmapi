@@ -18,6 +18,7 @@ import { guardarPrioridad, leerModelos, leerPrioridad, validarPrioridad } from '
 import { esIdModelo, leerModeloPredeterminado, listarModelos } from '../lib/orquestador-modelos.js';
 import { abrirTerminal, carpetaConsultas, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
 import { getMotorPrioridadLocal } from '../services/motor-local.js';
+import { getMotorPrioridadStrata } from '../services/motor-strata.js';
 
 export const labcronRouter = Router();
 
@@ -127,7 +128,8 @@ function rutaPerfil(req: Request, proveedor: Proveedor) {
 }
 
 async function agentesConModelos(home: string) {
-  const motor = await getMotorPrioridadLocal();
+  // El agente local usa el motor que esté encendido: llama.cpp o Strata (nunca los dos a la vez).
+  const motor = await getMotorPrioridadLocal() ?? getMotorPrioridadStrata();
   const modelos = leerModelos(home);
   return leerPrioridad(home).map(agente => ({
     ...agente,

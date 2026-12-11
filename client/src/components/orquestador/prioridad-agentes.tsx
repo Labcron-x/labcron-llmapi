@@ -15,7 +15,7 @@ type Agente = {
   activo: boolean
   modelo?: string | null
   predeterminado?: string | null
-  motor?: { nombre: 'llama.cpp'; modelo: string } | null
+  motor?: { nombre: 'llama.cpp' | 'Strata'; modelo: string } | null
 }
 type Prioridad = { agentes: Agente[] }
 type Modelos = { modelos: string[]; error?: string }
