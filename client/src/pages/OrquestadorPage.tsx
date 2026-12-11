@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, TerminalSquare, Zap } from 'lucide-react'
+import { Loader2, RefreshCw, TerminalSquare } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { useI18n } from '@/i18n'
 import { toast } from '@/lib/toast'
@@ -8,11 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { PageHeader } from '@/components/page-header'
 import { PrioridadAgentes } from '@/components/orquestador/prioridad-agentes'
-import { CopiarBoton, type Perfil, type RespuestaSesiones } from '@/components/orquestador/lista-conversaciones'
+import { type Perfil, type RespuestaSesiones } from '@/components/orquestador/lista-conversaciones'
 import { PERFIL_ORQUESTADOR } from '@/components/orquestador/perfil-orquestador'
 
 type Proveedor = 'claude' | 'codex'
-type FilaPerfil = { model_db_id: number; priority: number; enabled: boolean; platform: string; model_id: string }
 type Ventana = { usado: number; renueva?: string }
 type Medidor = {
   disponible: boolean; motivo?: 'claudeMissing' | 'claudeStale' | 'codexMissing'; actualizado?: string
@@ -22,7 +21,6 @@ type Medidor = {
 type Limites = Record<Proveedor, Medidor>
 type PerfilOrquestador = { perfilId: number | null }
 
-const COMANDO_CODEX = 'codex --profile labcron -m auto:codex-primero --sandbox workspace-write --ask-for-approval on-request'
 const rutaPerfil = (proveedor: Proveedor) => `/api/labcron/orquestador-perfil/${proveedor}`
 
 function usePerfilOrquestador(proveedor: Proveedor) {
@@ -274,78 +272,6 @@ function TarjetaCodex() {
       )}
       <SelectorPerfilOrquestador proveedor="codex" />
     </section>
-  )
-}
-
-  return (
-    <div className="mt-6 border-t pt-6">
-      <div className="flex items-center gap-2">
-        <Zap className="size-5" />
-        <h2 className="text-base font-semibold">Automático con API key de {etiqueta}</h2>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">API key de {esCodex ? 'OpenAI' : 'Anthropic'}</span>
-        {cadena && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"><span className="size-2 rounded-full bg-emerald-500" /> Activo</span>}
-      </div>
-      {esCodex ? (
-        <p className="mt-1 max-w-[65ch] text-sm text-muted-foreground">
-          Si pagas OpenAI por API (<code className="font-mono">sk-…</code>), sus modelos van{' '}
-          <b className="text-foreground">primero</b> y los gratis quedan <b className="text-foreground">de respaldo</b>. Mientras haya
-          saldo responden sus modelos; cuando se acaba, el router salta solo al siguiente en la misma petición, sin perder la
-          conversación. No sirve con la suscripción ChatGPT Plus/Pro (esa no se puede pasar por el router).
-        </p>
-      ) : (
-        <p className="mt-1 max-w-[65ch] text-sm text-muted-foreground">
-          Si pagas Claude por API (<code className="font-mono">sk-ant-…</code>), Claude va <b className="text-foreground">primero</b> y los modelos gratis
-          quedan <b className="text-foreground">de respaldo</b>. Mientras haya saldo responde Claude; cuando se acaba, el router salta solo al siguiente
-          en la misma petición, sin perder la conversación. No sirve con la suscripción Pro/Max (esa no se puede pasar por el router).
-        </p>
-      )}
-
-      <ol className="mt-4 space-y-3 text-sm">
-        <li>
-          <div className="font-medium">1. Pega tu API key de {etiqueta} y los modelos de {etiqueta} que usas</div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder={placeholderKey}
-              aria-label={`API key de ${esCodex ? 'OpenAI' : 'Anthropic'}`} className="rounded-lg border bg-background px-3 py-1.5 font-mono text-xs" />
-            <input value={modelos} onChange={e => setModelos(e.target.value)} placeholder={placeholderModelos}
-              aria-label={`Modelos de ${etiqueta}`} className="rounded-lg border bg-background px-3 py-1.5 font-mono text-xs" />
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={key.trim().length < 20 || !modelos.trim() || activar.isPending} onClick={() => activar.mutate()}>
-              {activar.isPending && <Loader2 className="size-3.5 animate-spin" />} Activar {etiqueta} primero
-            </Button>
-            <a href={enlace} target="_blank" rel="noopener noreferrer" className="text-xs underline underline-offset-2">Sacar API key de {esCodex ? 'OpenAI' : 'Anthropic'}</a>
-          </div>
-        </li>
-        <li>
-          <div className="font-medium">2. Abre {esCodex ? 'Codex' : 'Claude Code'} siempre con este comando</div>
-          {esCodex ? (
-            <>
-              <p className="mt-1 text-muted-foreground">
-                Usa la cadena <code className="font-mono">{CADENA}</code> para poner OpenAI primero y los gratis de respaldo.
-              </p>
-              <div className="mt-2 break-all rounded-lg border bg-background px-3 py-1.5 font-mono text-xs"><code>{COMANDO_CODEX}</code></div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <CopiarBoton texto={COMANDO_CODEX} etiqueta="Comando" />
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Necesita <code className="font-mono">LABCRON_KEY</code> en tu entorno:{' '}
-                <code className="font-mono">setx LABCRON_KEY &lt;clave unificada&gt;</code>
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="mt-1 text-muted-foreground">
-                <code className="font-mono">claude-labcron</code> detecta la cadena <code className="font-mono">{CADENA}</code> y la usa: Claude primero, gratis después.
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <CopiarBoton texto="claude-labcron" etiqueta="claude-labcron" />
-                <CopiarBoton texto="claude-labcron --continue" etiqueta="claude-labcron --continue" />
-              </div>
-            </>
-          )}
-        </li>
-      </ol>
-    </div>
   )
 }
 

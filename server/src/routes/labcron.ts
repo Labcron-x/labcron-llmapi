@@ -231,11 +231,12 @@ labcronRouter.post('/claude-continue', async (req: Request, res: Response) => {
     return;
   }
   try {
-    const ruta = rutaPerfil(req, 'claude');
+    const usarRouter = req.body?.usarRouter !== false;
+    const ruta = usarRouter ? rutaPerfil(req, 'claude') : null;
     if (ruta) {
       await abrirTerminal('claude', true, s.cwd, os.homedir(), false, undefined, sessionId, ruta);
     } else {
-      abrirClaudeAnterior(sessionId, s.cwd, routerUrl(req));
+      abrirClaudeAnterior(sessionId, s.cwd, routerUrl(req), usarRouter);
     }
   } catch (err: any) {
     res.status(500).json({ error: { message: `No pude abrir la terminal: ${err?.message ?? err}. Usa el comando para copiar.` } });
@@ -244,13 +245,17 @@ labcronRouter.post('/claude-continue', async (req: Request, res: Response) => {
   res.json({ ok: true, sessionId, cwd: s.cwd });
 });
 
-function abrirClaudeAnterior(sessionId: string, cwd: string, url: string) {
-  const env = {
-    ...process.env,
-    ANTHROPIC_BASE_URL: url,
-    ANTHROPIC_AUTH_TOKEN: getUnifiedApiKey(),
-    ANTHROPIC_API_KEY: '',
-  };
+function abrirClaudeAnterior(sessionId: string, cwd: string, url: string, usarRouter: boolean) {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  if (usarRouter) {
+    env.ANTHROPIC_BASE_URL = url;
+    env.ANTHROPIC_AUTH_TOKEN = getUnifiedApiKey();
+    env.ANTHROPIC_API_KEY = '';
+  } else {
+    delete env.ANTHROPIC_BASE_URL;
+    delete env.ANTHROPIC_AUTH_TOKEN;
+    delete env.ANTHROPIC_API_KEY;
+  }
   if (process.platform === 'win32') {
     // "start" abre una ventana de consola nueva que hereda env; cmd /k la deja abierta al salir de claude.
     spawn('cmd.exe', ['/c', 'start', '"Labcron Claude"', 'cmd', '/k', `claude --resume ${sessionId}`],
@@ -543,8 +548,12 @@ labcronRouter.post('/codex-continue', async (req: Request, res: Response) => {
     return;
   }
   try {
-    const ruta = rutaPerfil(req, 'codex');
-    if (ruta) {
+    const usarRouter = req.body?.usarRouter !== false;
+    const ruta = usarRouter ? rutaPerfil(req, 'codex') : null;
+    if (!usarRouter) {
+      // Con su propia cuenta de ChatGPT: codex resume sin perfil ni modelos del router.
+      lanzarTerminal('codex', ['resume', sessionId], s.cwd).unref();
+    } else if (ruta) {
       await abrirTerminal('codex', true, s.cwd, os.homedir(), false, undefined, sessionId, { ...ruta, seguir: true });
     } else {
       abrirCodexAnterior(sessionId, s.cwd, cadenaExiste('codex-primero') || req.body?.cadena === true, routerUrl(req));

@@ -50,13 +50,15 @@ export function ListaConversaciones() {
   const hayCadenaCodex = (Array.isArray(perfiles) ? perfiles : []).some(p => p.name === 'codex-primero')
 
   const abrir = useMutation({
-    mutationFn: (s: SesionProveedor) => apiFetch<{ cwd: string }>(
+    mutationFn: ({ s, usarRouter }: { s: SesionProveedor; usarRouter: boolean }) => apiFetch<{ cwd: string }>(
       s.proveedor === 'codex' ? '/api/labcron/codex-continue' : '/api/labcron/claude-continue',
-      { method: 'POST', body: JSON.stringify(s.proveedor === 'codex' && hayCadenaCodex
-        ? { sessionId: s.sessionId, cadena: true }
-        : { sessionId: s.sessionId }) },
+      { method: 'POST', body: JSON.stringify({
+        sessionId: s.sessionId,
+        usarRouter,
+        ...(s.proveedor === 'codex' && hayCadenaCodex ? { cadena: true } : {}),
+      }) },
     ),
-    onSuccess: r => toast.success(`Se abrió una terminal en ${r.cwd} con la conversación y los modelos de Labcron`),
+    onSuccess: (r, variables) => toast.success(`Se abrió una terminal en ${r.cwd} (${variables.usarRouter ? 'con Labcron' : 'con tu cuenta'})`),
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : String(e)),
   })
 
@@ -133,15 +135,24 @@ export function ListaConversaciones() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {(s.proveedor === 'claude' ? claude.data?.puedeAbrir : codex.data?.puedeAbrir) && (
-                  <Button size="sm" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate(s)}>
-                    {abrir.isPending && abrir.variables?.sessionId === s.sessionId && abrir.variables?.proveedor === s.proveedor
-                      ? <Loader2 className="size-3.5 animate-spin" />
-                      : <Play className="size-3.5" />}
-                    Seguir con Labcron
-                  </Button>
+                {(s.proveedor === 'claude' ? claude.data?.puedeAbrir : codex.data?.puedeAbrir) ? (
+                  <>
+                    <Button size="sm" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate({ s, usarRouter: false })}>
+                      {abrir.isPending && abrir.variables?.s.sessionId === s.sessionId && abrir.variables?.s.proveedor === s.proveedor && !abrir.variables?.usarRouter
+                        ? <Loader2 className="size-3.5 animate-spin" />
+                        : <Play className="size-3.5" />}
+                      Seguir con mi cuenta
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate({ s, usarRouter: true })}>
+                      {abrir.isPending && abrir.variables?.s.sessionId === s.sessionId && abrir.variables?.s.proveedor === s.proveedor && abrir.variables?.usarRouter
+                        ? <Loader2 className="size-3.5 animate-spin" />
+                        : <Play className="size-3.5" />}
+                      {s.proveedor === 'claude' ? 'Claude' : 'Codex'} gratis (Labcron)
+                    </Button>
+                  </>
+                ) : (
+                  <CopiarBoton texto={s.comandos.orquestador} etiqueta="Comando" />
                 )}
-                <CopiarBoton texto={s.comandos.orquestador} etiqueta="Comando" />
               </div>
             </div>
           </div>
