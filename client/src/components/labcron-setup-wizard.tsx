@@ -538,26 +538,26 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                           const eq = etiqueta ? norm(etiqueta) : ''
                           const mostrarEtiqueta = !!etiqueta && ![p.nombre, nombreBase, p.platform, primerTermino].some(v => norm(v) === eq)
                           const isEditing = editingKeyId === k.id
-                            return (
+                          return (
                             <li key={k.id ?? `${p.platform}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-2.5 py-1 text-xs">
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className="truncate font-mono text-foreground">{k.maskedKey ?? '••••'}</span>
                                 {mostrarEtiqueta && <span className="truncate text-muted-foreground">{etiqueta}</span>}
                                 {k.account && <span className="truncate text-foreground/80">- {k.account}</span>}
-                              </div>
-                              <div className="flex shrink-0 items-center gap-1.5">
                                 {k.id != null && (
                                   <Button
                                     type="button"
                                     variant="ghost"
                                     size="icon-xs"
-                                    className="text-muted-foreground hover:text-destructive"
+                                    className="text-muted-foreground hover:text-foreground"
                                     aria-label={k.account ? 'Editar cuenta' : 'Agregar cuenta'}
                                     onClick={() => { setEditingKeyId(k.id!); setEditingValue(k.account ?? '') }}
                                   >
                                     <Pencil className="size-3" />
                                   </Button>
                                 )}
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
                                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
                                   {k.id != null && (
                                     <Switch
