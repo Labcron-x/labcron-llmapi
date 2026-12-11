@@ -66,9 +66,10 @@ export function registerCustomModels(
   label: string | undefined,
   pinnedKeyId: number | undefined,
   entries: CustomModelEntry[],
+  account?: string | null,
 ): RegisterCustomModelsResult {
   return db.transaction(() => {
-    const { keyId, storedKey } = resolveCustomEndpointKey(db, baseUrl, providedKey, label, pinnedKeyId);
+    const { keyId, storedKey } = resolveCustomEndpointKey(db, baseUrl, providedKey, label, pinnedKeyId, account);
     const registered = registerCustomChatModels(db, baseUrl, keyId, entries);
     return { keyId, storedKey, registered };
   })();

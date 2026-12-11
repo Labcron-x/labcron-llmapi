@@ -48,9 +48,9 @@ function plaintextOf(row: StoredKeyRow): string | null {
   }
 }
 
-function touch(db: Db, id: number, label: string | undefined): void {
-  db.prepare("UPDATE api_keys SET label = COALESCE(?, label), status = 'unknown', enabled = 1 WHERE id = ?")
-    .run(label ?? null, id);
+function touch(db: Db, id: number, label: string | undefined, account: string | null | undefined): void {
+  db.prepare("UPDATE api_keys SET label = COALESCE(?, label), account = ?, status = 'unknown', enabled = 1 WHERE id = ?")
+    .run(label ?? null, account ?? null, id);
 }
 
 /**
@@ -68,14 +68,14 @@ function defaultCustomEndpointLabel(baseUrl: string): string {
   }
 }
 
-function insertKey(db: Db, baseUrl: string, secret: string, label: string | undefined): ResolvedEndpointKey {
+function insertKey(db: Db, baseUrl: string, secret: string, label: string | undefined, account: string | null | undefined): ResolvedEndpointKey {
   const { encrypted, iv, authTag } = encrypt(secret);
   // A second credential joins the endpoint's group (#1176): the group names the
   // endpoint, not the row, so a new key must not land back in the "Custom" pile.
   const r = db.prepare(`
-    INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, base_url, group_label)
+    INSERT INTO api_keys (platform, label, account, encrypted_key, iv, auth_tag, status, enabled, base_url, group_label)
     VALUES ('custom', ?, ?, ?, ?, 'unknown', 1, ?, ?)
-  `).run(label ?? defaultCustomEndpointLabel(baseUrl), encrypted, iv, authTag, baseUrl, customEndpointGroup(db, baseUrl));
+  `).run(label ?? defaultCustomEndpointLabel(baseUrl), account ?? null, encrypted, iv, authTag, baseUrl, customEndpointGroup(db, baseUrl));
   return { keyId: Number(r.lastInsertRowid), storedKey: secret, created: true };
 }
 
@@ -136,6 +136,7 @@ export function resolveCustomEndpointKey(
   providedKey: string | undefined,
   label: string | undefined,
   pinnedKeyId?: number,
+  account?: string | null,
 ): ResolvedEndpointKey {
   const rows = endpointKeyRows(db, baseUrl);
   const stored = rows.map(row => ({ row, secret: plaintextOf(row) }));
@@ -145,14 +146,14 @@ export function resolveCustomEndpointKey(
       ? undefined
       : stored.find(s => s.row.id === pinnedKeyId);
     const first = pinned ?? stored[0];
-    if (!first) return insertKey(db, baseUrl, NO_KEY, label);
-    touch(db, first.row.id, label);
+    if (!first) return insertKey(db, baseUrl, NO_KEY, label, account);
+    touch(db, first.row.id, label, account);
     return { keyId: first.row.id, storedKey: first.secret ?? NO_KEY, created: false };
   }
 
   const same = stored.find(s => s.secret === providedKey);
   if (same) {
-    touch(db, same.row.id, label);
+    touch(db, same.row.id, label, account);
     return { keyId: same.row.id, storedKey: providedKey, created: false };
   }
 
@@ -163,14 +164,14 @@ export function resolveCustomEndpointKey(
     const { encrypted, iv, authTag } = encrypt(providedKey);
     db.prepare(`
       UPDATE api_keys
-         SET label = COALESCE(?, label), encrypted_key = ?, iv = ?, auth_tag = ?,
+         SET label = COALESCE(?, label), account = ?, encrypted_key = ?, iv = ?, auth_tag = ?,
              status = 'unknown', enabled = 1
        WHERE id = ?
-    `).run(label ?? null, encrypted, iv, authTag, target.id);
+     `).run(label ?? null, account ?? null, encrypted, iv, authTag, target.id);
     return { keyId: target.id, storedKey: providedKey, created: false };
   }
 
-  return insertKey(db, baseUrl, providedKey, label);
+  return insertKey(db, baseUrl, providedKey, label, account);
 }
 
 /** True when this endpoint already stores this exact secret. Lets a caller tell
