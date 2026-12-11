@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ExternalLink } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/i18n'
@@ -308,6 +308,40 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
     )
   }
 
+  function panelActions(encendido: boolean) {
+    if (!canManage || data!.tarea?.tipo === 'instalar') return null
+    const label = t('localModels.strata.openPanel')
+    return (
+      <>
+        {encendido ? (
+          <a
+            href={`http://127.0.0.1:${data!.servidor.puerto}/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            <ExternalLink aria-hidden="true" /> {label}
+          </a>
+        ) : (
+          <Button variant="outline" disabled className="disabled:pointer-events-auto" title={t('localModels.strata.openPanelOff')}>
+            <ExternalLink aria-hidden="true" /> {label}
+          </Button>
+        )}
+        <Button variant="outline" onClick={async () => {
+          try {
+            const { clave } = await apiFetch<{ clave: string }>('/api/local/strata/clave')
+            await navigator.clipboard.writeText(clave)
+            toast.success(t('localModels.strata.keyCopied'))
+          } catch {
+            toast.error(t('localModels.strata.keyCopyFailed'))
+          }
+        }}>
+          {t('localModels.strata.copyKey')}
+        </Button>
+      </>
+    )
+  }
+
   function mainButton() {
     const enCurso = Boolean(data!.tarea) || data!.servidor.estado !== 'apagado'
     if (compacto && !enCurso && (!data!.instalado || !data!.modelo.descargado)) {
@@ -349,6 +383,7 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
             <Button disabled={!canManage || apagar.isPending} onClick={() => apagar.mutate()}>
               {t('localModels.strata.stop')}
             </Button>
+            {panelActions(true)}
             {!compacto && (
               <a href={`${import.meta.env.BASE_URL}monitor`} className="text-sm font-medium text-primary underline underline-offset-4">
                 {t('monitor.view')}
@@ -427,9 +462,12 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
     }
 
     return (
-      <Button disabled={!canManage || encender.isPending || !data!.almacenamiento.alcanza} onClick={handleStart}>
-        {t('localModels.strata.start')}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button disabled={!canManage || encender.isPending || !data!.almacenamiento.alcanza} onClick={handleStart}>
+          {t('localModels.strata.start')}
+        </Button>
+        {panelActions(false)}
+      </div>
     )
   }
 
