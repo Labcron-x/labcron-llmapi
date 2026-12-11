@@ -610,13 +610,16 @@ const PAID_ENDPOINT_HOSTS = new Set([
   'api.openai.com', 'api.anthropic.com', 'api.deepseek.com', 'api.x.ai', 'api.moonshot.ai',
 ]);
 
-function isPaidEntry(entry: ChainRow): boolean {
-  if (entry.platform !== 'custom' || !entry.endpoint_scope) return false;
+export function esEndpointDePago(baseUrl: string): boolean {
   try {
-    return PAID_ENDPOINT_HOSTS.has(new URL(entry.endpoint_scope).hostname);
+    return PAID_ENDPOINT_HOSTS.has(new URL(baseUrl).hostname);
   } catch {
     return false;
   }
+}
+
+function isPaidEntry(entry: ChainRow): boolean {
+  return entry.platform === 'custom' && !!entry.endpoint_scope && esEndpointDePago(entry.endpoint_scope);
 }
 
 // ── Peak-hours adjustment (persisted, off by default) ──────────────────────
