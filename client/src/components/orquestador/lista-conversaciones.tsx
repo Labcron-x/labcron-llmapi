@@ -120,30 +120,27 @@ export function ListaConversaciones() {
           </div>
         )}
         {visibles.map(s => (
-          <div key={`${s.proveedor}-${s.sessionId}`} className="rounded-xl border p-3">
-            <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between md:gap-3">
+          <div key={`${s.proveedor}-${s.sessionId}`} className="rounded-2xl border bg-background/40 px-4 py-3">
+            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{s.proveedor === 'claude' ? 'Claude' : 'Codex'}</span>
-                  <div className="line-clamp-2 text-sm font-medium" title={s.title}>{s.title}</div>
+                <div className="flex items-center gap-3">
+                  <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium">{s.proveedor === 'claude' ? 'Claude' : 'Codex'}</span>
+                  <div className="line-clamp-2 text-[15px] font-semibold leading-snug" title={s.title}>{s.title}</div>
                 </div>
-                {s.ultimo && (
-                  <div className="mt-1 truncate text-xs text-muted-foreground" title={s.ultimo}>Último: {s.ultimo}</div>
-                )}
-                <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={s.cwd}>
+                <div className="mt-1.5 truncate font-mono text-[11px] text-muted-foreground" title={s.cwd}>
                   {s.cwd} · {s.mensajes} mensaje{s.mensajes === 1 ? '' : 's'} · {hace(s.updatedAt)}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {(s.proveedor === 'claude' ? claude.data?.puedeAbrir : codex.data?.puedeAbrir) ? (
                   <>
-                    <Button size="sm" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate({ s, usarRouter: false })}>
+                    <Button size="sm" className="h-9 rounded-full bg-gradient-to-b from-orange-500 to-orange-600 px-4 text-sm font-semibold text-white shadow-md shadow-orange-500/25 hover:from-orange-400 hover:to-orange-500" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate({ s, usarRouter: false })}>
                       {abrir.isPending && abrir.variables?.s.sessionId === s.sessionId && abrir.variables?.s.proveedor === s.proveedor && !abrir.variables?.usarRouter
                         ? <Loader2 className="size-3.5 animate-spin" />
                         : <Play className="size-3.5" />}
                       Seguir con mi cuenta
                     </Button>
-                    <Button size="sm" variant="outline" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate({ s, usarRouter: true })}>
+                    <Button size="sm" variant="outline" className="h-9 rounded-full bg-background/60 px-4 text-sm font-semibold" disabled={abrir.isPending || guardandoPerfil} onClick={() => abrir.mutate({ s, usarRouter: true })}>
                       {abrir.isPending && abrir.variables?.s.sessionId === s.sessionId && abrir.variables?.s.proveedor === s.proveedor && abrir.variables?.usarRouter
                         ? <Loader2 className="size-3.5 animate-spin" />
                         : <Play className="size-3.5" />}
