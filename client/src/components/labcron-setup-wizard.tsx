@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2, Pencil, Trash2 } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { apiFetch } from '@/lib/api'
 import { copyText } from '@/lib/clipboard'
@@ -114,7 +114,7 @@ const TKEY_ESTRATEGIA: Record<string, string> = Object.fromEntries(
   [...ESTRATEGIAS, ...ESTRATEGIAS_AVANZADAS].map(s => [s.key, s.tKey]),
 )
 
-type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; maskedKey?: string; status?: string; enabled?: boolean; lastHealthError?: string | null; autoHealthCheck?: boolean }
+type Key = { id?: number; keyless?: boolean; platform?: string; label?: string; maskedKey?: string; status?: string; enabled?: boolean; lastHealthError?: string | null; autoHealthCheck?: boolean; account?: string | null }
 type Routing = { strategy?: string }
 
 function CopyBox({ value, label, display }: { value: string; label: string; display?: string }) {
@@ -290,6 +290,7 @@ function PegarKey({ p, existentes = 0, onGuardada }: { p: Proveedor; existentes?
   const queryClient = useQueryClient()
   const [abierto, setAbierto] = useState(false)
   const [key, setKey] = useState('')
+  const [cuenta, setCuenta] = useState('')
   const custom = CUSTOM_PAGADOS[p.platform]
   const dos = DOS_CAMPOS[p.platform]
   const [proyecto, setProyecto] = useState('')
@@ -297,13 +298,17 @@ function PegarKey({ p, existentes = 0, onGuardada }: { p: Proveedor; existentes?
   const guardar = useMutation({
     mutationFn: async () => {
       setErrorGuardar(null)
+      const accountTrim = cuenta.trim()
       const res = await (custom
         ? apiFetch<{ keyId?: number }>('/api/keys/custom', {
             method: 'POST',
-            body: JSON.stringify({ baseUrl: custom.baseUrl, apiKey: key.trim(), label: custom.label }),
+            body: JSON.stringify({ baseUrl: custom.baseUrl, apiKey: key.trim(), label: custom.label, ...(accountTrim ? { account: accountTrim } : {}) }),
           })
-        : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({ platform: p.platform,
-            key: dos ? `${proyecto.trim()}:${key.trim()}` : key.trim() }) }))
+        : apiFetch<{ id?: number }>('/api/keys', { method: 'POST', body: JSON.stringify({
+            platform: p.platform,
+            key: dos ? `${proyecto.trim()}:${key.trim()}` : key.trim(),
+            ...(accountTrim ? { account: accountTrim } : {})
+          }) }))
       // Comprobar la key ya mismo, para que la luz pase a verde o rojo sin esperar la revisión periódica.
       const id = (res as { id?: number; keyId?: number })?.id ?? (res as { keyId?: number })?.keyId
       let checkStatus: string | undefined
@@ -327,7 +332,7 @@ function PegarKey({ p, existentes = 0, onGuardada }: { p: Proveedor; existentes?
       } else {
         toast.info(`${p.nombre}: key guardada, todavía sin verificar`)
       }
-      setKey(''); setProyecto(''); setErrorGuardar(null); setAbierto(false)
+      setKey(''); setProyecto(''); setCuenta(''); setErrorGuardar(null); setAbierto(false)
     },
     onError: (e: unknown) => {
       const status = (e as { status?: number } | null)?.status
@@ -377,6 +382,12 @@ function PegarKey({ p, existentes = 0, onGuardada }: { p: Proveedor; existentes?
         placeholder={p.platform === 'openai' ? 'sk-...' : dos ? dos.segundo : `Pega aquí tu key de ${p.nombre}`}
         aria-label={`Key de ${p.nombre}`}
         className="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      />
+      <input
+        type="text" maxLength={120} value={cuenta} onChange={e => setCuenta(e.target.value)}
+        aria-label="Cuenta (opcional)"
+        placeholder="Cuenta: correo o usuario (opcional)"
+        className="w-full rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
       {custom && <p className="text-xs text-muted-foreground">Al guardar se verifica la key. Después eliges los modelos que quieres usar.</p>}
       {errorGuardar && (
@@ -436,6 +447,22 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
   const analiticasQuery = useQuery<AnaliticaPlataforma[]>({
     queryKey: ['analytics', 'by-platform', '7d'],
     queryFn: () => apiFetch('/api/analytics/by-platform?range=7d'),
+  })
+  const [editingKeyId, setEditingKeyId] = useState<number | null>(null)
+  const [editingValue, setEditingValue] = useState('')
+  const editKey = useMutation({
+    mutationFn: (vars: { id: number; account: string; proveedor: string }) =>
+      apiFetch(`/api/keys/${vars.id}`, { method: 'PATCH', body: JSON.stringify({ account: vars.account }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['keys'] })
+      invalidateSearchQueries(queryClient)
+      queryClient.invalidateQueries({ queryKey: ['health'] })
+      queryClient.invalidateQueries({ queryKey: ['fallback'] })
+      queryClient.invalidateQueries({ queryKey: ['keys-providers'] })
+      toast.success('Cuenta guardada')
+      setEditingKeyId(null)
+      setEditingValue('')
+    },
   })
   // El orden se congela una vez cuando llegan keys y analíticas (o falla la consulta) para evitar saltos al pegar keys.
   const [ordenFijo, setOrdenFijo] = useState<{ free: string[]; pagados: string[] } | null>(null)
@@ -510,13 +537,27 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                           const primerTermino = p.nombre.split(/\s+/)[0] ?? ''
                           const eq = etiqueta ? norm(etiqueta) : ''
                           const mostrarEtiqueta = !!etiqueta && ![p.nombre, nombreBase, p.platform, primerTermino].some(v => norm(v) === eq)
-                          return (
+                          const isEditing = editingKeyId === k.id
+                            return (
                             <li key={k.id ?? `${p.platform}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-2.5 py-1 text-xs">
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className="truncate font-mono text-foreground">{k.maskedKey ?? '••••'}</span>
                                 {mostrarEtiqueta && <span className="truncate text-muted-foreground">{etiqueta}</span>}
+                                {k.account && <span className="truncate text-foreground/80">- {k.account}</span>}
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
+                                {k.id != null && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className="text-muted-foreground hover:text-destructive"
+                                    aria-label={k.account ? 'Editar cuenta' : 'Agregar cuenta'}
+                                    onClick={() => { setEditingKeyId(k.id!); setEditingValue(k.account ?? '') }}
+                                  >
+                                    <Pencil className="size-3" />
+                                  </Button>
+                                )}
                                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
                                   {k.id != null && (
                                     <Switch
@@ -530,17 +571,39 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                                   <span aria-hidden="true" className={`inline-block size-2 rounded-full ${st.dot}`} />
                                   {st.texto}
                                 </span>
-                                {k.id != null && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    className="text-muted-foreground hover:text-destructive"
-                                    aria-label="Borrar key"
-                                    onClick={() => setKeyABorrar({ id: k.id!, maskedKey: k.maskedKey ?? '••••', proveedor: p.nombre })}
-                                  >
-                                    <Trash2 className="size-3" />
-                                  </Button>
+                                {isEditing ? (
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="text"
+                                      maxLength={120}
+                                      className="w-48 rounded-lg border bg-background px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                      value={editingValue}
+                                      onChange={e => setEditingValue(e.target.value)}
+                                      aria-label="Cuenta de esta key"
+                                      placeholder="correo o usuario de esta cuenta"
+                                      onKeyDown={e => {
+                                        if (e.key === 'Escape') { setEditingKeyId(null); setEditingValue('') }
+                                        if (e.key === 'Enter') {
+                                          editKey.mutate({ id: k.id!, account: editingValue.trim(), proveedor: p.nombre })
+                                        }
+                                      }}
+                                    />
+                                    <Button size="xs" variant="default" onClick={() => editKey.mutate({ id: k.id!, account: editingValue.trim(), proveedor: p.nombre })}>Guardar</Button>
+                                    <Button size="xs" variant="ghost" onClick={() => { setEditingKeyId(null); setEditingValue('') }}>Cancelar</Button>
+                                  </div>
+                                ) : (
+                                  k.id != null && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      className="text-muted-foreground hover:text-destructive"
+                                      aria-label="Borrar key"
+                                      onClick={() => setKeyABorrar({ id: k.id!, maskedKey: k.maskedKey ?? '••••', proveedor: p.nombre })}
+                                    >
+                                      <Trash2 className="size-3" />
+                                    </Button>
+                                  )
                                 )}
                               </div>
                             </li>

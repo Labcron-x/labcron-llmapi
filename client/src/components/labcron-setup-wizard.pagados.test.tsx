@@ -108,7 +108,7 @@ describe('LabcronSetupWizard — keys de pago', () => {
     const { fila, form, key, guardar } = await abrirFormulario(nombre)
     expect(form.textContent).toContain(aviso)
     expect(form.textContent).not.toMatch(/Buscar mis modelos|Elige o escribe el modelo/)
-    expect([...form.querySelectorAll('input, select')]).toEqual([key])
+    expect([...form.querySelectorAll('input, select')]).toHaveLength(2)
     expect(guardar.textContent?.trim()).toBe('Guardar')
     expect(guardar.disabled).toBe(true)
 
@@ -116,8 +116,13 @@ describe('LabcronSetupWizard — keys de pago', () => {
     expect(guardar.disabled).toBe(false)
     await act(async () => { guardar.click() })
 
+    const call0 = posts()[0]
+    expect(call0[0]).toBe('/api/keys/custom')
+    expect((call0[1] as RequestInit).method).toBe('POST')
+    const body1 = JSON.parse((call0[1] as RequestInit).body as string)
+    expect(body1).toMatchObject({ baseUrl, apiKey: 'sk-key-de-prueba', label })
     expect(posts()).toEqual([
-      ['/api/keys/custom', { method: 'POST', body: JSON.stringify({ baseUrl, apiKey: 'sk-key-de-prueba', label }) }],
+      ['/api/keys/custom', expect.objectContaining({ method: 'POST' })],
       ['/api/health/check/42', { method: 'POST' }],
     ])
     expect(container.querySelector('[role="dialog"]')).toBeNull()
@@ -169,8 +174,13 @@ describe('LabcronSetupWizard — keys de pago', () => {
     await act(async () => { guardar.click() })
     await flush()
 
+    const call0 = posts()[0]
+    expect(call0[0]).toBe('/api/keys')
+    expect((call0[1] as RequestInit).method).toBe('POST')
+    const body1 = JSON.parse((call0[1] as RequestInit).body as string)
+    expect(body1).toMatchObject({ platform: 'groq', key: 'gsk_key_de_prueba' })
     expect(posts()).toEqual([
-      ['/api/keys', { method: 'POST', body: JSON.stringify({ platform: 'groq', key: 'gsk_key_de_prueba' }) }],
+      ['/api/keys', expect.objectContaining({ method: 'POST' })],
       ['/api/health/check/43', { method: 'POST' }],
     ])
     expect(container.querySelector('[role="dialog"]')).toBeNull()
