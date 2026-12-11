@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2, Trash2 } from 'lucide-react'
+import { Switch } from '@/components/ui/switch'
 import { apiFetch } from '@/lib/api'
 import { copyText } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
@@ -205,11 +206,13 @@ export function proveedoresSinKey(keys: Key[] | undefined): number {
 
 export function estadoProveedor(keys: Key[]): Estado {
   if (!keys.length) return { color: 'naranja', texto: 'Falta' }
-  const st = keys.map(k => k.status ?? 'unknown')
+  const enabledKeys = keys.filter(k => k.enabled !== false)
+  if (enabledKeys.length === 0) return { color: 'naranja', texto: 'Apagado' }
+  const st = enabledKeys.map(k => k.status ?? 'unknown')
   if (st.includes('healthy')) return { color: 'verde', texto: 'Conectado' }
   // Algunos proveedores (KiosAPI, etc.) no permiten comprobar la key sin gastar cuota: queda guardada y se
   // verifica con la primera petición real. No es "comprobando": no hay nada en curso.
-  if (keys.some(k => (k.status ?? 'unknown') === 'unknown' && k.autoHealthCheck === false))
+  if (enabledKeys.some(k => (k.status ?? 'unknown') === 'unknown' && k.autoHealthCheck === false))
     return { color: 'naranja', texto: 'Guardada · se verifica al usarla' }
   if (st.includes('unknown')) return { color: 'naranja', texto: 'Comprobando…' }
   if (st.includes('rate_limited')) return { color: 'rojo', texto: 'Límite alcanzado' }
@@ -417,6 +420,26 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
       setKeyABorrar(null)
     },
   })
+const setKeyEnabled = useMutation({
+    mutationFn: (vars: { id: number; enabled: boolean }) =>
+      apiFetch(`/api/keys/${vars.id}`, { method: 'PATCH', body: JSON.stringify({ enabled: vars.enabled }) }),
+  })
+  const setKeyEnabledProvedor = (vars: { id: number; enabled: boolean; proveedor: string }) => {
+    setKeyEnabled.mutate(
+      { id: vars.id, enabled: vars.enabled },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: ['keys'] })
+          invalidateSearchQueries(queryClient)
+          queryClient.invalidateQueries({ queryKey: ['health'] })
+          queryClient.invalidateQueries({ queryKey: ['fallback'] })
+          queryClient.invalidateQueries({ queryKey: ['keys-providers'] })
+          queryClient.invalidateQueries({ queryKey: ['models'] })
+          toast.success(`${vars.proveedor}: key ${vars.enabled ? 'encendida' : 'apagada'}`)
+        },
+      },
+    )
+  }
   const analiticasQuery = useQuery<AnaliticaPlataforma[]>({
     queryKey: ['analytics', 'by-platform', '7d'],
     queryFn: () => apiFetch('/api/analytics/by-platform?range=7d'),
@@ -497,6 +520,15 @@ export function ProveedoresPasoAPaso({ keys }: { keys: Key[] | undefined }) {
                           return (
                             <li key={k.id ?? `${p.platform}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-2.5 py-1 text-xs">
                               <div className="flex min-w-0 items-center gap-2">
+                                {k.id != null && (
+                                  <Switch
+                                    size="sm"
+                                    checked={k.enabled !== false}
+                                    onCheckedChange={(checked) => setKeyEnabledProvedor({ id: k.id!, enabled: checked, proveedor: p.nombre })}
+                                    disabled={setKeyEnabled.isPending}
+                                    aria-label={`Usar la key ${k.maskedKey ?? '••••'}`}
+                                  />
+                                )}
                                 <span className="truncate font-mono text-foreground">{k.maskedKey ?? '••••'}</span>
                                 {mostrarEtiqueta && <span className="truncate text-muted-foreground">{etiqueta}</span>}
                               </div>
