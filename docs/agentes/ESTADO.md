@@ -165,7 +165,7 @@ Estados: Pendiente → En curso → En validación → Hecha / Devuelta (motivo)
 - agy sin cuota individual hasta ~2026-12-09 (429 el 2026-12-04, "Resets in 120h"); mientras tanto, código y UI a `opencode` / `labcron`.
 
 ## Siguiente paso
-- 2026-12-11 (4): release v0.17.24 (T142); notas en docs/agentes/release-v0.17.24.md. Pendiente: que el usuario elija sus modelos de Claude y de ChatGPT (apagar `mo`).
+- 2026-12-11 (4): v0.17.24 publicada (T142; mac arm64 salió al 3.er intento: 2 cancelaciones a los 15 min en cola sin runner); notas en docs/agentes/release-v0.17.24.md. Pendiente: que el usuario elija sus modelos de Claude y de ChatGPT (apagar `mo`).
 - 2026-12-11 (3): v0.17.22 y v0.17.23 publicadas (18 instaladores cada una). Release v0.17.23 (T140 + T141); notas en docs/agentes/release-v0.17.23.md. Datos del usuario: su key activa de OpenAI (id 23) no tiene modelos y la key 83 (apagada, inválida) tiene el modelo inexistente `mo`; con T140 puede elegir modelos y apagar `mo`.
 - 2026-12-11 (2): release v0.17.22 (T138 + T139); notas en docs/agentes/release-v0.17.22.md. Subida a pedido del usuario.
 - 2026-12-11 (1): router al día con GitHub (dbf2e3f4) y T138 integrada en main (ca41f5f8), compilada y corriendo en :3001. SIN subir ni versión nueva. Pendiente: que el usuario pruebe «Abrir Strata» y «Copiar API key» con Strata encendido y decida si va en la próxima versión.
