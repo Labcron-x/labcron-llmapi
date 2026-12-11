@@ -204,6 +204,8 @@ describe('ProveedoresPasoAPaso — T28 añadir otra key', () => {
       { id: 10, platform: 'custom', label: 'ChatGPT', maskedKey: 'sk-…aaaa', status: 'healthy', enabled: true },
     ])
 
+    const filtro = [...container.querySelectorAll('button')].find(b => b.textContent?.startsWith('Proveedores con suscripción'))!
+    await act(async () => { filtro.click() })
     const chatCell = rowForProvider('ChatGPT (OpenAI)')
     const btnAdd = [...chatCell.querySelectorAll('button')].find(b => b.textContent?.includes('Añadir otra key'))!
     await act(async () => { btnAdd.click() })

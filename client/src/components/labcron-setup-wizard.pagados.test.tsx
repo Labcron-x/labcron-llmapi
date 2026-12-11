@@ -46,7 +46,7 @@ async function flush() {
   }
 }
 
-async function abrirFormulario(nombre: string) {
+async function abrirFormulario(nombre: string, conSuscripcion = true) {
   act(() => {
     root.render(
       <QueryClientProvider client={client}>
@@ -60,6 +60,10 @@ async function abrirFormulario(nombre: string) {
   })
   await flush()
 
+  if (conSuscripcion) {
+    const filtro = [...container.querySelectorAll('button')].find(b => b.textContent?.startsWith('Proveedores con suscripción'))!
+    await act(async () => { filtro.click() })
+  }
   const encabezado = [...container.querySelectorAll('tr')].find(fila => fila.cells[0]?.textContent?.startsWith(nombre))!
   const fila = encabezado.nextElementSibling!
   const pegar = [...fila.querySelectorAll('button')].find(button => button.textContent === 'Pegar key')!
@@ -159,7 +163,7 @@ describe('LabcronSetupWizard — keys de pago', () => {
       return []
     })
 
-    const { form, key, guardar } = await abrirFormulario('Groq')
+    const { form, key, guardar } = await abrirFormulario('Groq', false)
     expect(form.textContent).not.toContain(aviso)
     await escribirKey(key, 'gsk_key_de_prueba')
     await act(async () => { guardar.click() })
