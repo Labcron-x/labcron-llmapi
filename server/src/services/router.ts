@@ -378,6 +378,7 @@ export function clearAllPenalties(): number {
 const STRATEGY_KEY = 'routing_strategy';
 const CUSTOM_WEIGHTS_KEY = 'routing_custom_weights';
 const EXPLORE_KEY = 'routing_explore_enabled';
+const PAGADOS_PRIMERO_KEY = 'pagados_primero';
 const PEAK_ADJUST_KEY = 'routing_peak_hours_adjust';
 const PEAK_START_KEY = 'routing_peak_start_hour';
 const PEAK_END_KEY = 'routing_peak_end_hour';
@@ -595,6 +596,27 @@ export function getExploreEnabled(): boolean {
 
 export function setExploreEnabled(enabled: boolean): void {
   setSetting(EXPLORE_KEY, enabled ? '1' : '0');
+}
+
+export function getPagadosPrimero(): boolean {
+  return getSetting(PAGADOS_PRIMERO_KEY) !== '0';
+}
+
+export function setPagadosPrimero(on: boolean): void {
+  setSetting(PAGADOS_PRIMERO_KEY, on ? '1' : '0');
+}
+
+const PAID_ENDPOINT_HOSTS = new Set([
+  'api.openai.com', 'api.anthropic.com', 'api.deepseek.com', 'api.x.ai', 'api.moonshot.ai',
+]);
+
+function isPaidEntry(entry: ChainRow): boolean {
+  if (entry.platform !== 'custom' || !entry.endpoint_scope) return false;
+  try {
+    return PAID_ENDPOINT_HOSTS.has(new URL(entry.endpoint_scope).hostname);
+  } catch {
+    return false;
+  }
 }
 
 // ── Peak-hours adjustment (persisted, off by default) ──────────────────────
@@ -1168,6 +1190,7 @@ function scoreChainEntry(
   sampled: boolean,
   keyCounts: Map<string, number>,
   headroomCfg: HeadroomThresholds,
+  penaltyExempt: boolean,
 ): ScoredEntry {
   const stats = statsCache?.get(modelStatsKey(entry.platform, entry.model_id, entry.endpoint_scope));
   const successes = stats?.successes ?? 0;
@@ -1217,7 +1240,7 @@ function scoreChainEntry(
   // operator configured. Taking the binding constraint keeps the floor meaning
   // what it says — the same rule getKeyQuotaHeadroom applies across metrics.
   const headroom = Math.min(monthlyHeadroom, windowHeadroom);
-  const rl = rateLimitFactor(getPenalty(entry.model_db_id));
+  const rl = rateLimitFactor(penaltyExempt ? 0 : getPenalty(entry.model_db_id));
 
   // Per-model env overrides (#738) scale the final score so a slow or
   // poor-quality model is demoted without being disabled outright — a manual
@@ -1237,7 +1260,7 @@ function scoreChainEntry(
  * floor. Under-observed models (fewer than EXPLORE_MIN_SAMPLES live samples)
  * are kept so cold-start models stay in the exploration pool. If the floor would
  * empty the whole chain, the filter is skipped entirely — better a possibly-flaky
- * model than no model at all. #filter.
+ * model than no model at all. Paid-first candidates are exempt. #filter.
  */
 export function applyReliabilityFloor(chain: ChainRow[]): ChainRow[] {
   const floor = getMinReliabilityFloor();
@@ -1245,7 +1268,12 @@ export function applyReliabilityFloor(chain: ChainRow[]): ChainRow[] {
 
   const kept: ChainRow[] = [];
   const dropped: ChainRow[] = [];
+  const pagadosPrimero = getPagadosPrimero();
   for (const e of chain) {
+    if (pagadosPrimero && isPaidEntry(e)) {
+      kept.push(e);
+      continue;
+    }
     const stats = statsCache?.get(modelStatsKey(e.platform, e.model_id, e.endpoint_scope));
     const total = (stats?.successes ?? 0) + (stats?.failures ?? 0);
     if (total < EXPLORE_MIN_SAMPLES) {
@@ -1279,7 +1307,8 @@ export function applyAvailabilityGuardrail(chain: ChainRow[]): ChainRow[] {
 
 /**
  * Order the enabled fallback chain for routing.
- *  - 'priority' strategy → legacy manual order + 429 penalty (unchanged).
+ * Within each match tier, paid-first candidates precede the rest when enabled.
+ *  - 'priority' strategy → manual order + 429 penalty for non-exempt rows.
  *  - bandit strategy      → convex score, manual priority as the deterministic
  *                           tiebreaker for (near-)equal scores.
  *
@@ -1295,8 +1324,12 @@ function orderChain(chain: ChainRow[], strategy: RoutingStrategy, sampled = true
   // to override (see ChainRow.match_tier). Zero for every chain built anywhere
   // else, so this is a no-op outside slug-fallback resolution.
   const tier = (e: ChainRow) => e.match_tier ?? 0;
+  const paid = new Set(getPagadosPrimero() ? chain.filter(isPaidEntry) : []);
+  const comparePaid = (a: ChainRow, b: ChainRow) => Number(paid.has(b)) - Number(paid.has(a));
   let weights = weightsFor(strategy);
   if (!weights) {
+    // Manual order keeps its existing availability behavior for other rows.
+    const available = paid.size > 0 ? new Set(applyAvailabilityGuardrail(chain)) : undefined;
     // Legacy priority mode: manual chain order + the 429/failure penalty,
     // ascending.
     //
@@ -1327,8 +1360,9 @@ function orderChain(chain: ChainRow[], strategy: RoutingStrategy, sampled = true
     return chain
       .map((e, i) => ({ e, i }))
       .sort((a, b) => a.e.priority - b.e.priority || a.i - b.i)
-      .map(({ e, i }, rank) => ({ e, i, eff: rank + 1 + getPenalty(e.model_db_id) }))
-      .sort((a, b) => tier(a.e) - tier(b.e) || a.eff - b.eff || a.e.priority - b.e.priority || a.i - b.i)
+      .map(({ e, i }, rank) => ({ e, i, eff: rank + 1 + (paid.has(e) ? 0 : getPenalty(e.model_db_id)) }))
+      .filter(({ e }) => !available || !paid.has(e) || available.has(e))
+      .sort((a, b) => tier(a.e) - tier(b.e) || comparePaid(a.e, b.e) || a.eff - b.eff || a.e.priority - b.e.priority || a.i - b.i)
       .map(x => x.e);
   }
 
@@ -1346,7 +1380,6 @@ function orderChain(chain: ChainRow[], strategy: RoutingStrategy, sampled = true
   // Reliability floor: drop chronically-failing models before scoring (#filter).
   chain = applyReliabilityFloor(chain);
   // Disponibilidad real (INV-T91): fuera los bloqueados/caídos desde esta salida, salvo que no quede ninguno.
-  // Solo en las estrategias automáticas: 'priority' (orden manual) salió arriba y no pasa por aquí.
   chain = applyAvailabilityGuardrail(chain);
 
   const composites = chain.map(e => intelligenceComposite(e.size_label, e.intelligence_rank));
@@ -1356,10 +1389,8 @@ function orderChain(chain: ChainRow[], strategy: RoutingStrategy, sampled = true
   const headroomCfg = getHeadroomThresholds();
 
   return chain
-    .map(e => ({ e, s: scoreChainEntry(e, weights, intelMin, intelMax, sampled, keyCounts, headroomCfg).score }))
-    // Higher score first WITHIN a tier; manual priority breaks ties so the chain
-    // still matters.
-    .sort((a, b) => tier(a.e) - tier(b.e) || b.s - a.s || a.e.priority - b.e.priority)
+    .map(e => ({ e, s: scoreChainEntry(e, weights, intelMin, intelMax, sampled, keyCounts, headroomCfg, paid.has(e)).score }))
+    .sort((a, b) => tier(a.e) - tier(b.e) || comparePaid(a.e, b.e) || b.s - a.s || a.e.priority - b.e.priority)
     .map(x => x.e);
 }
 
@@ -2326,6 +2357,7 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
   const chain = rawChain.filter(e => e.enabled);
 
   const sortedChain = orderChain(chain, strategy, true, task);
+  const paid = new Set(getPagadosPrimero() ? sortedChain.filter(isPaidEntry) : []);
   const minLocalContext = labcron?.minLocalContext;
   const localScope = strategy === 'fastest' && minLocalContext != null ? alcanceMotorLocalEncendido() : null;
   const prefersLocal = (e: ChainRow) => localScope !== null && e.platform === 'custom'
@@ -2347,7 +2379,8 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
   // entirely: probing unmeasured models during a fleet-wide outage just burns
   // retry budget on the same dead providers, and the scored order of known
   // survivors is the only thing worth trying.
-  if (strategy !== 'priority' && getExploreEnabled() && !isDegraded() && Math.random() < EXPLORE_CHANCE) {
+  // Paid-first chains also skip the probe so it cannot bypass their ordering.
+  if (paid.size === 0 && strategy !== 'priority' && getExploreEnabled() && !isDegraded() && Math.random() < EXPLORE_CHANCE) {
     // A model the operator zeroed out via MODEL_ROUTING_OVERRIDES never wins a
     // bandit draw, so it would stay under EXPLORE_MIN_SAMPLES forever and become
     // a perpetual probe target — the explicit ban outranks exploration.
@@ -2471,8 +2504,18 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
     }
     (fitsContextWindow(e.platform, e.context_window, estimatedTokens, exactOutputReserve) ? servingChain : marginDeferred).push(e);
   }
+  if (paid.size > 0) {
+    // Respect the soft deferrals and keep the client's pin in place within its group.
+    const preference = (e: ChainRow) => paid.has(e) ? 2 : Number(prefersLocal(e));
+    for (const group of [servingChain, marginDeferred, toolDeferred]) {
+      const pinnedIndex = preferredModelDbId ? group.findIndex(e => e.model_db_id === preferredModelDbId) : -1;
+      const [pinned] = pinnedIndex >= 0 ? group.splice(pinnedIndex, 1) : [];
+      group.sort((a, b) => (a.match_tier ?? 0) - (b.match_tier ?? 0) || preference(b) - preference(a));
+      if (pinned) group.splice(pinnedIndex, 0, pinned);
+    }
+  }
   servingChain.push(...marginDeferred, ...toolDeferred);
-  if (localScope !== null) {
+  if (paid.size === 0 && localScope !== null) {
     servingChain.sort((a, b) => Number(prefersLocal(b)) - Number(prefersLocal(a)));
   }
 
@@ -2624,9 +2667,10 @@ export function getRoutingScores(): { strategy: RoutingStrategy; keySelectionStr
   const intelMax = composites.length ? Math.max(...composites) : 0;
   const keyCounts = usableKeyCountsByPlatform(db);
   const headroomCfg = getHeadroomThresholds();
+  const pagadosPrimero = getPagadosPrimero();
 
   const scores: RoutingScore[] = chain.map(entry => {
-    const scored = scoreChainEntry(entry, weights, intelMin, intelMax, false, keyCounts, headroomCfg);
+    const scored = scoreChainEntry(entry, weights, intelMin, intelMax, false, keyCounts, headroomCfg, pagadosPrimero && isPaidEntry(entry));
     const stats = statsCache?.get(modelStatsKey(entry.platform, entry.model_id, entry.endpoint_scope));
     return {
       modelDbId: entry.model_db_id,

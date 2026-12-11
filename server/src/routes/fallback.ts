@@ -7,7 +7,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { getDb } from '../db/index.js';
-import { getAllPenalties, getRoutingScores, getRoutingStrategy, setRoutingStrategy, setCustomWeights, getExploreEnabled, setExploreEnabled, getPeakHoursConfig, setPeakHoursConfig, getActiveRoutingWeights, getKeySelectionStrategy, setKeySelectionStrategy } from '../services/router.js';
+import { getAllPenalties, getRoutingScores, getRoutingStrategy, setRoutingStrategy, setCustomWeights, getExploreEnabled, setExploreEnabled, getPagadosPrimero, setPagadosPrimero, getPeakHoursConfig, setPeakHoursConfig, getActiveRoutingWeights, getKeySelectionStrategy, setKeySelectionStrategy } from '../services/router.js';
 import { BANDIT_PRESETS, isValidTimezone, type RoutingStrategy } from '../services/scoring.js';
 import { effectiveMonthlyBudget, monthlyBudgetScore, parseBudget } from '../lib/budget.js';
 import { getModelGroups } from '../services/model-groups.js';
@@ -38,6 +38,7 @@ fallbackRouter.get('/routing', (_req: Request, res: Response) => {
   const { peakHours, ...rest } = getRoutingScores();
   res.json({
     ...rest,
+    pagadosPrimero: getPagadosPrimero(),
     peakHoursAdjust: peakHours.enabled,
     peakStartHour: peakHours.startHour,
     peakEndHour: peakHours.endHour,
@@ -71,6 +72,7 @@ const routingSchema = z.object({
   }).optional(),
   // Exploration toggle: give unmeasured models a guaranteed chance to be tried.
   exploreEnabled: z.boolean().optional(),
+  pagadosPrimero: z.boolean().optional(),
   // Peak-hours adjustment (#760), off by default. Hours are whole numbers in
   // 0-23 and are read in `peakTimezone`, never the server's local clock, so the
   // window means the same thing on a UTC container as on the operator's laptop.
@@ -136,6 +138,9 @@ fallbackRouter.put('/routing', (req: Request, res: Response) => {
     res.status(400).json({ error: { message: err?.message ?? 'Invalid peak-hours settings' } });
     return;
   }
+  if (parsed.data.pagadosPrimero !== undefined) {
+    setPagadosPrimero(parsed.data.pagadosPrimero);
+  }
   // `presets` is the raw preset table (unchanged); `weights` is what the router
   // will actually use right now, which differs from the preset while the
   // peak-hours adjustment is firing. Returning both keeps the echo honest
@@ -145,6 +150,7 @@ fallbackRouter.put('/routing', (req: Request, res: Response) => {
   res.json({
     strategy: getRoutingStrategy(),
     exploreEnabled: getExploreEnabled(),
+    pagadosPrimero: getPagadosPrimero(),
     keySelectionStrategy: getKeySelectionStrategy(),
     decision: getDecisionRoutingStatus(),
     presets: BANDIT_PRESETS,

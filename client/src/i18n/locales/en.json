@@ -663,6 +663,8 @@
     "recommended": "Recommended",
     "explore": "Explore unmeasured models",
     "exploreHint": "Give models with no reliability or speed data a 10% chance to go first so they build a track record. Your real request is what gets sent, so it may be answered by an untested model. For a custom endpoint, use Probe endpoint on the Keys page to test it without live traffic.",
+    "pagadosPrimero": "Paid keys first",
+    "pagadosPrimeroHint": "If you have active ChatGPT, Claude, DeepSeek, Grok or Kimi keys, the router tries them before the rest. Out of quota, they step down until they recover. Without paid keys, the strategy works as usual.",
     "keySelection": "Key selection",
     "keySelectionAuto": "Auto",
     "keySelectionLeastRemaining": "Least remaining",

@@ -294,6 +294,25 @@ describe('Fallback API', () => {
     expect(get2.body.exploreEnabled).toBe(false);
   });
 
+  it('persists the paid-first toggle and reports it on GET and PUT', async () => {
+    const initial = await request(app, 'GET', '/api/fallback/routing');
+    expect(initial.body.pagadosPrimero).toBe(true);
+
+    const put = await request(app, 'PUT', '/api/fallback/routing', { strategy: 'priority', pagadosPrimero: false });
+    expect(put.status).toBe(200);
+    expect(put.body.pagadosPrimero).toBe(false);
+    const get = await request(app, 'GET', '/api/fallback/routing');
+    expect(get.body.pagadosPrimero).toBe(false);
+
+    const strategyOnly = await request(app, 'PUT', '/api/fallback/routing', { strategy: 'balanced' });
+    expect(strategyOnly.body.pagadosPrimero).toBe(false);
+    const invalid = await request(app, 'PUT', '/api/fallback/routing', { strategy: 'balanced', pagadosPrimero: 'true' });
+    expect(invalid.status).toBe(400);
+
+    const restored = await request(app, 'PUT', '/api/fallback/routing', { strategy: 'balanced', pagadosPrimero: true });
+    expect(restored.body.pagadosPrimero).toBe(true);
+  });
+
   // Peak-hours adjustment (#760): opt-in, so the stock payload must report it
   // off with the documented window, and the router must still be on the raw
   // preset weights no matter what hour the suite runs at.

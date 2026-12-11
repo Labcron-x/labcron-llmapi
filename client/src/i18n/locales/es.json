@@ -663,6 +663,8 @@
     "recommended": "Recomendado",
     "explore": "Explorar modelos sin mediciones",
     "exploreHint": "Da a los modelos sin datos de fiabilidad ni de velocidad un 10 % de probabilidad de ir primero, para que acumulen historial. Lo que se envía es tu solicitud real, así que puede responderla un modelo sin probar. Para un endpoint personalizado, usa «Probar el endpoint» en la página Claves y evita el tráfico real.",
+    "pagadosPrimero": "Primero las keys de pago",
+    "pagadosPrimeroHint": "Si tienes keys activas de ChatGPT, Claude, DeepSeek, Grok o Kimi, el router las prueba antes que las demás. Sin cuota bajan hasta reactivarse. Sin keys de pago, la estrategia sigue igual.",
     "keySelection": "Selección de clave",
     "keySelectionAuto": "Automática",
     "keySelectionLeastRemaining": "Menos restante",
