@@ -49,7 +49,7 @@ function plaintextOf(row: StoredKeyRow): string | null {
 }
 
 function touch(db: Db, id: number, label: string | undefined, account: string | null | undefined): void {
-  db.prepare("UPDATE api_keys SET label = COALESCE(?, label), account = ?, status = 'unknown', enabled = 1 WHERE id = ?")
+  db.prepare("UPDATE api_keys SET label = COALESCE(?, label), account = COALESCE(?, account), status = 'unknown', enabled = 1 WHERE id = ?")
     .run(label ?? null, account ?? null, id);
 }
 
@@ -74,7 +74,7 @@ function insertKey(db: Db, baseUrl: string, secret: string, label: string | unde
   // endpoint, not the row, so a new key must not land back in the "Custom" pile.
   const r = db.prepare(`
     INSERT INTO api_keys (platform, label, account, encrypted_key, iv, auth_tag, status, enabled, base_url, group_label)
-    VALUES ('custom', ?, ?, ?, ?, 'unknown', 1, ?, ?)
+    VALUES ('custom', ?, ?, ?, ?, ?, 'unknown', 1, ?, ?)
   `).run(label ?? defaultCustomEndpointLabel(baseUrl), account ?? null, encrypted, iv, authTag, baseUrl, customEndpointGroup(db, baseUrl));
   return { keyId: Number(r.lastInsertRowid), storedKey: secret, created: true };
 }
@@ -164,10 +164,10 @@ export function resolveCustomEndpointKey(
     const { encrypted, iv, authTag } = encrypt(providedKey);
     db.prepare(`
       UPDATE api_keys
-         SET label = COALESCE(?, label), account = ?, encrypted_key = ?, iv = ?, auth_tag = ?,
+         SET label = COALESCE(?, label), account = COALESCE(?, account), encrypted_key = ?, iv = ?, auth_tag = ?,
              status = 'unknown', enabled = 1
        WHERE id = ?
-     `).run(label ?? null, account ?? null, encrypted, iv, authTag, target.id);
+    `).run(label ?? null, account ?? null, encrypted, iv, authTag, target.id);
     return { keyId: target.id, storedKey: providedKey, created: false };
   }
 

@@ -62,6 +62,7 @@ const OIDC_IDENTITIES_FILENAME = '20261124_000001_oidc_identities.ts';
 const MEDIA_SOURCE_PROVENANCE_FILENAME = '20261125_000001_media_source_provenance.ts';
 const EVALUACIONES_MODELOS_FILENAME = '20261206_000001_evaluaciones_modelos.ts';
 const EGRESS_VERDICTS_FILENAME = '20261209_000001_egress_verdicts.ts';
+const API_KEY_ACCOUNT_FILENAME = '20261211_000001_api_key_account.ts';
 
 interface SchemaRow {
   type: string;
@@ -171,6 +172,7 @@ describe('migration round trip', () => {
         MEDIA_SOURCE_PROVENANCE_FILENAME,
         EVALUACIONES_MODELOS_FILENAME,
         EGRESS_VERDICTS_FILENAME,
+        API_KEY_ACCOUNT_FILENAME,
       ]);
     } finally {
       db.close();

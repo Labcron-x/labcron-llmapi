@@ -916,7 +916,7 @@ keysRouter.post('/', (req: Request, res: Response) => {
       const updates = ['encrypted_key = ?', 'iv = ?', 'auth_tag = ?', 'enabled = 1', "status = 'unknown'", 'last_checked_at = NULL', 'last_health_error = NULL'];
       const values: (string | number | null)[] = [encrypted, iv, authTag];
       if (label !== undefined) { updates.push('label = ?'); values.push(label); }
-      if (account !== undefined) { updates.push('account = ?'); values.push(account); }
+      if (account != null) { updates.push('account = ?'); values.push(account); }
       if (parsed.data.proxyUrl !== undefined) {
         const proxy = encryptProxyUrl(proxyUrl);
         updates.push('proxy_encrypted = ?', 'proxy_iv = ?', 'proxy_auth_tag = ?');
@@ -935,8 +935,8 @@ keysRouter.post('/', (req: Request, res: Response) => {
   const proxy = encryptProxyUrl(proxyUrl);
   const result = db.prepare(`
     INSERT INTO api_keys (platform, label, account, encrypted_key, iv, auth_tag, status, enabled, proxy_encrypted, proxy_iv, proxy_auth_tag)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(platform, label ?? '', account, encrypted, iv, authTag, 'unknown', 1, proxy.encrypted, proxy.iv, proxy.authTag);
+    VALUES (?, ?, ?, ?, ?, ?, 'unknown', 1, ?, ?, ?)
+  `).run(platform, label ?? '', account ?? null, encrypted, iv, authTag, proxy.encrypted, proxy.iv, proxy.authTag);
 
   // #1348: fetch the provider's models in the background when the catalog
   // carries none for it. No-op for every other platform.
@@ -946,7 +946,6 @@ keysRouter.post('/', (req: Request, res: Response) => {
     id: result.lastInsertRowid,
     platform,
     label: label ?? '',
-    account: account ?? '',
     // Echoed back masked, never in the clear — the response body ends up in
     // logs and dev tools.
     maskedProxyUrl: maskProxyUrl(proxyUrl),

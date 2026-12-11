@@ -49,6 +49,7 @@ describe('Keys API — account field (#146)', () => {
     });
 
     expect(status).toBe(201);
+    expect(body).not.toHaveProperty('account');
     const list = await request(app, 'GET', '/api/keys');
     expect(list.body.find((k: any) => k.id === body.id).account).toBe('a@b.com');
   });
@@ -108,5 +109,65 @@ describe('Keys API — account field (#146)', () => {
     const list = await request(app, 'GET', '/api/keys');
     expect(list.body.find((k: any) => k.id === body.id).account).toHaveLength(120);
     expect(list.body.find((k: any) => k.id === body.id).account).toBe('a'.repeat(120));
+  });
+
+  it('POST /api/keys/custom stores account and preserves it when registering a model by keyId', async () => {
+    const created = await request(app, 'POST', '/api/keys/custom', {
+      baseUrl: 'http://127.0.0.1:18080/v1',
+      apiKey: 'first-secret',
+      model: 'first-model',
+      account: '  relay@example.com \n',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).not.toHaveProperty('account');
+    const { keyId } = created.body;
+    const before = await request(app, 'GET', '/api/keys');
+    expect(before.body).toContainEqual(expect.objectContaining({ id: keyId, account: 'relay@example.com' }));
+
+    const registered = await request(app, 'POST', '/api/keys/custom', { keyId, models: ['second-model'] });
+    expect(registered.status).toBe(201);
+    expect(registered.body).toMatchObject({ keyId, model: 'second-model' });
+
+    const after = await request(app, 'GET', '/api/keys');
+    expect(after.body).toContainEqual(expect.objectContaining({ id: keyId, account: 'relay@example.com' }));
+  });
+
+  it('POST /api/keys/custom stores the account on a credential added without models', async () => {
+    const created = await request(app, 'POST', '/api/keys/custom', {
+      baseUrl: 'http://127.0.0.1:18081/v1',
+      apiKey: 'first-secret',
+      model: 'first-model',
+      account: 'first@example.com',
+    });
+    expect(created.status).toBe(201);
+
+    const added = await request(app, 'POST', '/api/keys/custom', {
+      keyId: created.body.keyId,
+      apiKey: 'second-secret',
+      account: '  second@example.com  ',
+    });
+    expect(added.status).toBe(201);
+    expect(added.body.keyId).not.toBe(created.body.keyId);
+
+    const list = await request(app, 'GET', '/api/keys');
+    expect(list.body).toContainEqual(expect.objectContaining({ id: created.body.keyId, account: 'first@example.com' }));
+    expect(list.body).toContainEqual(expect.objectContaining({ id: added.body.keyId, account: 'second@example.com' }));
+  });
+
+  it('POST /api/keys/custom preserves account when replacing a placeholder credential', async () => {
+    const created = await request(app, 'POST', '/api/keys/custom', {
+      baseUrl: 'http://127.0.0.1:18082/v1',
+      model: 'first-model',
+      account: 'local@example.com',
+    });
+    expect(created.status).toBe(201);
+    const { keyId } = created.body;
+
+    const upgraded = await request(app, 'POST', '/api/keys/custom', { keyId, apiKey: 'real-secret', account: '  ' });
+    expect(upgraded.status).toBe(200);
+    expect(upgraded.body.keyId).toBe(keyId);
+
+    const list = await request(app, 'GET', '/api/keys');
+    expect(list.body).toContainEqual(expect.objectContaining({ id: keyId, account: 'local@example.com' }));
   });
 });
