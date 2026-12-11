@@ -11,6 +11,15 @@ describe('estadoProveedor (luz del asistente)', () => {
     expect(estadoProveedor([{ status: 'error' }]).texto).toBe('Error')
     expect(estadoProveedor([{ status: 'unknown', autoHealthCheck: false }]).texto).toBe('Guardada · se verifica al usarla')
   })
+  it('naranja Apagado si todas las keys tienen enabled: false', () => {
+    expect(estadoProveedor([{ status: 'healthy', enabled: false }])).toEqual({ color: 'naranja', texto: 'Apagado' })
+  })
+  it('rojo Key inválida si hay enabled: false y una inválida', () => {
+    expect(estadoProveedor([{ status: 'healthy', enabled: false }, { status: 'invalid' }])).toEqual({ color: 'rojo', texto: 'Key inválida' })
+  })
+  it('verde si hay keys enabled (enabled: false no cuenta)', () => {
+    expect(estadoProveedor([{ status: 'healthy' }, { status: 'healthy', enabled: false }])).toEqual({ color: 'verde', texto: 'Conectado' })
+  })
 })
 
 describe('ayudaError (qué le falta al cliente)', () => {
