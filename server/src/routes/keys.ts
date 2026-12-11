@@ -157,11 +157,20 @@ function sanitizeLabel(label: string): string {
 const labelForExport = (label: string | null | undefined): string =>
   label == null ? '' : sanitizeLabel(label);
 
+// Account field: shows which account owns a key (e.g., email). Same sanitization
+// as label, but max 120 characters and returns null when empty.
+function sanitizeAccount(account: string): string | null {
+  // eslint-disable-next-line no-control-regex -- collapsing control chars is the point.
+  const cleaned = account.replace(/[\r\n\t\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 120);
+  return cleaned || null;
+}
+
 const addKeySchema = z.object({
   platform: z.enum(PLATFORMS),
   key: z.string().optional(),
   label: z.string().optional(),
   proxyUrl: proxyUrlSchema.optional(),
+  account: z.string().max(500).optional(),
 });
 
 // `modelScope` (#657): the model_id list this key may serve — relay stations
@@ -181,8 +190,10 @@ const updateKeySchema = z.object({
   groupLabel: z.string().trim().max(80).optional(),
   // An absent credential leaves the encrypted key untouched.
   key: z.string().trim().min(1).optional(),
-}).refine(data => data.enabled !== undefined || data.label !== undefined || data.modelScope !== undefined || data.proxyUrl !== undefined || data.key !== undefined || data.monthlyRequestCap !== undefined || data.monthlyTokenCap !== undefined || data.groupLabel !== undefined, {
-  message: 'At least one of enabled, label, modelScope, proxyUrl, key, monthlyRequestCap, monthlyTokenCap or groupLabel must be provided',
+  // Account field: which account this key belongs to.
+  account: z.string().max(500).optional(),
+}).refine(data => data.enabled !== undefined || data.label !== undefined || data.modelScope !== undefined || data.proxyUrl !== undefined || data.key !== undefined || data.monthlyRequestCap !== undefined || data.monthlyTokenCap !== undefined || data.groupLabel !== undefined || data.account !== undefined, {
+  message: 'At least one of enabled, label, modelScope, proxyUrl, key, monthlyRequestCap, monthlyTokenCap, groupLabel or account must be provided',
 });
 
 const importKeySchema = z.object({
@@ -513,6 +524,8 @@ keysRouter.get('/', (_req: Request, res: Response) => {
       // Optional custom-endpoint group label (#1176); null = legacy single
       // "Custom" group.
       groupLabel: row.group_label ?? null,
+      // Account field: which account this key belongs to.
+      account: row.account ?? null,
       monthlyRequestCap: budgetCaps.requestCap,
       monthlyTokenCap: budgetCaps.tokenCap,
       monthlyUsage: {
@@ -847,6 +860,7 @@ keysRouter.post('/', (req: Request, res: Response) => {
 
   const { platform } = parsed.data;
   const label = parsed.data.label === undefined ? undefined : sanitizeLabel(parsed.data.label);
+  const account = parsed.data.account === undefined ? undefined : sanitizeAccount(parsed.data.account);
   const isKeyless = resolveProvider(platform)?.keyless === true;
   const rawKey = parsed.data.key?.trim() ?? '';
 
@@ -902,6 +916,7 @@ keysRouter.post('/', (req: Request, res: Response) => {
       const updates = ['encrypted_key = ?', 'iv = ?', 'auth_tag = ?', 'enabled = 1', "status = 'unknown'", 'last_checked_at = NULL', 'last_health_error = NULL'];
       const values: (string | number | null)[] = [encrypted, iv, authTag];
       if (label !== undefined) { updates.push('label = ?'); values.push(label); }
+      if (account != null) { updates.push('account = ?'); values.push(account); }
       if (parsed.data.proxyUrl !== undefined) {
         const proxy = encryptProxyUrl(proxyUrl);
         updates.push('proxy_encrypted = ?', 'proxy_iv = ?', 'proxy_auth_tag = ?');
@@ -919,9 +934,9 @@ keysRouter.post('/', (req: Request, res: Response) => {
   // `user:pass@` credentials. Absent/'' stores NULLs = no override.
   const proxy = encryptProxyUrl(proxyUrl);
   const result = db.prepare(`
-    INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, proxy_encrypted, proxy_iv, proxy_auth_tag)
-    VALUES (?, ?, ?, ?, ?, 'unknown', 1, ?, ?, ?)
-  `).run(platform, label ?? '', encrypted, iv, authTag, proxy.encrypted, proxy.iv, proxy.authTag);
+    INSERT INTO api_keys (platform, label, account, encrypted_key, iv, auth_tag, status, enabled, proxy_encrypted, proxy_iv, proxy_auth_tag)
+    VALUES (?, ?, ?, ?, ?, ?, 'unknown', 1, ?, ?, ?)
+  `).run(platform, label ?? '', account ?? null, encrypted, iv, authTag, proxy.encrypted, proxy.iv, proxy.authTag);
 
   // #1348: fetch the provider's models in the background when the catalog
   // carries none for it. No-op for every other platform.
@@ -994,6 +1009,8 @@ const customProviderSchema = z.object({
   // Endpoint group (#1176). Absent keeps the endpoint's current group; '' moves
   // it back to the single "Custom" group.
   groupLabel: z.string().trim().max(80).optional(),
+  // Account field: which account this key belongs to.
+  account: z.string().max(500).optional(),
 }).refine(
   d => d.baseUrl !== undefined || d.keyId !== undefined,
   { message: 'baseUrl or keyId is required' },
@@ -1449,6 +1466,7 @@ keysRouter.post('/custom', async (req: Request, res: Response) => {
   // Local servers often need no key; keep a sentinel so there's always a bearer.
   const providedKey = parsed.data.apiKey?.trim() || undefined;
   const label = parsed.data.label?.trim() || undefined;
+  const account = parsed.data.account === undefined ? undefined : sanitizeAccount(parsed.data.account);
 
   // Flatten singular + plural inputs into one list, dedupe by model id, drop
   // blanks. Capability flags resolve per-entry first, then fall back to the
@@ -1513,7 +1531,7 @@ keysRouter.post('/custom', async (req: Request, res: Response) => {
       res.status(409).json({ error: { message: 'this endpoint already has that key' } });
       return;
     }
-    const added = resolveCustomEndpointKey(db, baseUrl, providedKey, label, endpoint.keyId ?? undefined);
+    const added = resolveCustomEndpointKey(db, baseUrl, providedKey, label, endpoint.keyId ?? undefined, account);
     if (parsed.data.groupLabel !== undefined) setCustomEndpointGroup(db, added.keyId, normalizeGroupLabel(parsed.data.groupLabel));
     res.status(added.created ? 201 : 200).json({
       success: true,
@@ -1552,7 +1570,7 @@ keysRouter.post('/custom', async (req: Request, res: Response) => {
   const videoEntries = entries.filter(e => kindOf(e) === 'video');
 
   const { keyId, storedKey, registered } = registerCustomModels(
-    db, baseUrl, providedKey, label, endpoint.keyId ?? undefined, pureChatEntries,
+    db, baseUrl, providedKey, label, endpoint.keyId ?? undefined, pureChatEntries, account,
   );
   if (parsed.data.groupLabel !== undefined) setCustomEndpointGroup(db, keyId, normalizeGroupLabel(parsed.data.groupLabel));
 
@@ -1997,7 +2015,7 @@ keysRouter.patch('/:id', (req: Request, res: Response) => {
     return;
   }
 
-  const { enabled, label, modelScope, proxyUrl, key, monthlyRequestCap, monthlyTokenCap, groupLabel } = parsed.data;
+  const { enabled, label, modelScope, proxyUrl, key, monthlyRequestCap, monthlyTokenCap, groupLabel, account } = parsed.data;
   const updates: string[] = [];
   const values: (string | number | null)[] = [];
   let changedKey: string | undefined;
@@ -2049,6 +2067,11 @@ keysRouter.patch('/:id', (req: Request, res: Response) => {
   if (label !== undefined) {
     updates.push('label = ?');
     values.push(sanitizeLabel(label));
+  }
+  if (account !== undefined) {
+    const sanitized = sanitizeAccount(account);
+    updates.push('account = ?');
+    values.push(sanitized);
   }
   // #590: stored encrypted (credentials), so a change rewrites all three
   // columns; '' clears them to NULL.
@@ -2113,5 +2136,6 @@ keysRouter.patch('/:id', (req: Request, res: Response) => {
   if (key !== undefined) response.maskedKey = maskKey(key);
   if (modelScope !== undefined) response.modelScope = scopeIds.length > 0 ? scopeIds : null;
   if (groupLabel !== undefined) response.groupLabel = normalizeGroupLabel(groupLabel);
+  if (account !== undefined) response.account = sanitizeAccount(account);
   res.json(response);
 });
