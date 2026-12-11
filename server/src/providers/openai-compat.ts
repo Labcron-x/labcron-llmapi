@@ -754,6 +754,16 @@ export class OpenAICompatProvider extends BaseProvider {
    * consecutive-failure counter — only confirmed 401/403 disables a key.
    */
   protected fetchCatalogEndpoint(url: string, apiKey: string, quotaContext?: QuotaObservationContext): Promise<Response> {
+    const headers = { ...this.authHeader(apiKey), ...this.extraHeaders };
+    let hostname: string | undefined;
+    try {
+      hostname = new URL(url).hostname;
+    } catch {
+      // Let fetch report invalid URLs as before.
+    }
+    if (hostname === 'api.anthropic.com' && !Object.keys(headers).some(name => name.toLowerCase() === 'anthropic-version')) {
+      headers['anthropic-version'] = '2023-06-01';
+    }
     // 30s (not 10s): some upstreams return a large /v1/models catalog that
     // takes >10s from high-latency regions (e.g. NVIDIA NIM measured ~11.2s
     // from India). A 10s cap aborted those calls and health.ts marked a
@@ -761,10 +771,7 @@ export class OpenAICompatProvider extends BaseProvider {
     // own slow-upstream allowance and costs nothing for fast providers.
     return this.fetchWithTimeout(url, {
       method: 'GET',
-      headers: {
-        ...this.authHeader(apiKey),
-        ...this.extraHeaders,
-      },
+      headers,
       // 'request' bounds: a catalog body that hangs mid-transfer must not
       // stall the health cycle past the deadline.
     }, 30000, { timeoutBounds: 'request' }).then(res => {
