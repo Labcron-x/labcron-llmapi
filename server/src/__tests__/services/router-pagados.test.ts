@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import { getDb, initDb } from '../../db/index.js';
 import { clientContextMiddleware, setRequestRoutingStrategy } from '../../lib/client-context.js';
+import { benchForTools, resetToolCapability, toolCapabilityKey } from '../../lib/tool-capability.js';
 import { recordEgressVerdict, resetEgressVerdicts } from '../../services/egress-availability.js';
 import * as motorLocal from '../../services/motor-local.js';
 import { clearCooldownEarly, setCooldown } from '../../services/ratelimit.js';
@@ -20,7 +21,7 @@ vi.mock('../../lib/crypto.js', async importOriginal => ({
 const OPENAI = 'https://api.openai.com/v1';
 const ANTHROPIC = 'https://api.anthropic.com/v1';
 
-function addModel(platform: string, modelId: string, priority: number, scope = '') {
+function addModel(platform: string, modelId: string, priority: number, scope = '', contextWindow = 100_000) {
   const db = getDb();
   const keyId = Number(db.prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, base_url)
@@ -31,8 +32,8 @@ function addModel(platform: string, modelId: string, priority: number, scope = '
       platform, model_id, display_name, intelligence_rank, speed_rank, size_label, monthly_token_budget,
       enabled, supports_vision, supports_tools, context_window, key_id, endpoint_scope
     )
-    VALUES (?, ?, ?, 3, 1, 'Large', '~50M', 1, 0, 1, 100000, ?, ?)
-  `).run(platform, modelId, modelId, scope ? keyId : null, scope).lastInsertRowid);
+    VALUES (?, ?, ?, 3, 1, 'Large', '~50M', 1, 0, 1, ?, ?, ?)
+  `).run(platform, modelId, modelId, contextWindow, scope ? keyId : null, scope).lastInsertRowid);
   db.prepare('INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, ?, 1)').run(id, priority);
   addToActiveChain(id, priority);
   return { id, platform, modelId, keyId };
@@ -48,8 +49,8 @@ function addHistory(model: ReturnType<typeof addModel>, status: 'success' | 'err
   }
 }
 
-function pick(preferred?: number, chain?: ChainRow[]) {
-  const route = routeRequest(100, undefined, preferred, false, false, undefined, chain);
+function pick(preferred?: number, chain?: ChainRow[], { estimatedTokens = 100, requireTools = false } = {}) {
+  const route = routeRequest(estimatedTokens, undefined, preferred, false, requireTools, undefined, chain);
   route.release?.();
   return route.modelId;
 }
@@ -65,6 +66,7 @@ describe('paid keys first', () => {
   afterEach(() => {
     clearAllPenalties();
     resetEgressVerdicts();
+    resetToolCapability();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
@@ -176,6 +178,26 @@ describe('paid keys first', () => {
     const chain = resolveModelGroupCandidates([paid.id, free.id], new Set([paid.id]));
     expect(chain.map(row => row.model_db_id)).toEqual([free.id, paid.id]);
     expect(pick(undefined, chain)).toBe('free');
+  });
+
+  it('defers a paid model behind one that fits the context margin', () => {
+    addModel('google', 'free', 1);
+    addModel('custom', 'paid', 2, OPENAI, 64_000);
+    setRoutingStrategy('priority');
+
+    // 60k fits the advertised 64k window, but needs 75k with the safety margin.
+    expect(pick(undefined, undefined, { estimatedTokens: 65_000 })).toBe('free');
+    expect(pick(undefined, undefined, { estimatedTokens: 60_000 })).toBe('free');
+  });
+
+  it('defers a paid model benched for tools behind one that accepts tools', () => {
+    addModel('google', 'free', 1);
+    addModel('custom', 'paid', 2, OPENAI);
+    setRoutingStrategy('priority');
+    benchForTools(toolCapabilityKey('custom', 'paid', OPENAI));
+
+    expect(pick()).toBe('paid');
+    expect(pick(undefined, undefined, { requireTools: true })).toBe('free');
   });
 
   it('applies Labcron local preference after paid rows', () => {

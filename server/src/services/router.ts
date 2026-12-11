@@ -2504,16 +2504,18 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
     }
     (fitsContextWindow(e.platform, e.context_window, estimatedTokens, exactOutputReserve) ? servingChain : marginDeferred).push(e);
   }
-  servingChain.push(...marginDeferred, ...toolDeferred);
   if (paid.size > 0) {
-    // Keep tier and paid ordering across the soft deferrals and local preference.
-    // Preserve the client's pin at the position it held after those deferrals.
-    const pinnedIndex = preferredModelDbId ? servingChain.findIndex(e => e.model_db_id === preferredModelDbId) : -1;
-    const [pinned] = pinnedIndex >= 0 ? servingChain.splice(pinnedIndex, 1) : [];
+    // Respect the soft deferrals and keep the client's pin in place within its group.
     const preference = (e: ChainRow) => paid.has(e) ? 2 : Number(prefersLocal(e));
-    servingChain.sort((a, b) => (a.match_tier ?? 0) - (b.match_tier ?? 0) || preference(b) - preference(a));
-    if (pinned) servingChain.splice(pinnedIndex, 0, pinned);
-  } else if (localScope !== null) {
+    for (const group of [servingChain, marginDeferred, toolDeferred]) {
+      const pinnedIndex = preferredModelDbId ? group.findIndex(e => e.model_db_id === preferredModelDbId) : -1;
+      const [pinned] = pinnedIndex >= 0 ? group.splice(pinnedIndex, 1) : [];
+      group.sort((a, b) => (a.match_tier ?? 0) - (b.match_tier ?? 0) || preference(b) - preference(a));
+      if (pinned) group.splice(pinnedIndex, 0, pinned);
+    }
+  }
+  servingChain.push(...marginDeferred, ...toolDeferred);
+  if (paid.size === 0 && localScope !== null) {
     servingChain.sort((a, b) => Number(prefersLocal(b)) - Number(prefersLocal(a)));
   }
 
