@@ -8,7 +8,7 @@ export const IDS = ['codex', 'agy', 'opencode', 'gemini-cli', 'labcron', 'local'
 export type IdAgente = (typeof IDS)[number];
 const RAZONAMIENTOS = ['off', 'low', 'medium', 'high', 'xhigh'] as const;
 type Razonamiento = (typeof RAZONAMIENTOS)[number];
-export type Agente = { id: IdAgente; activo: boolean; modelo?: string | null; razonamiento?: Razonamiento };
+export type Agente = { id: IdAgente; activo: boolean; modelo?: string | null; razonamiento?: Razonamiento; predeterminado?: string | null };
 type Variable =
   | 'ORQ_PRIORIDAD' | 'ORQ_DESACTIVADOS' | 'LOCAL_RAZONAMIENTO'
   | 'CODEX_MODELO' | 'AGY_MODELO' | 'OPENCODE_MODELO' | 'GEMINI_CLI_MODELO' | 'LABCRON_MODELO' | 'LOCAL_MODELO';
@@ -59,6 +59,9 @@ export function validarPrioridad(valor: unknown): Agente[] | null {
     if (fila.razonamiento !== undefined) {
       if (fila.id !== 'local' || !esRazonamiento(fila.razonamiento)) return null;
       agente.razonamiento = fila.razonamiento;
+    }
+    if (fila.predeterminado !== undefined) {
+      if (typeof fila.predeterminado === 'string') agente.predeterminado = fila.predeterminado;
     }
     agentes.push(agente);
   }

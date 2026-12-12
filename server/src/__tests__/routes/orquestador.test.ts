@@ -32,6 +32,25 @@ function guardar(relativa: string, datos: string) {
   return file;
 }
 
+function crearCodexCache(modelos: string[] = ['gpt-6.2-sol', 'gpt-6.1-terra'], modeloDefecto = 'gpt-6.2-sol') {
+  const codexDir = path.join(home, '.codex');
+  fs.mkdirSync(codexDir, { recursive: true });
+  const cacheData = {
+    models: modelos.map((slug) => ({
+      slug,
+      display_name: `Model ${slug}`,
+      visibility: 'list',
+      supported_reasoning_levels: [
+        { effort: 'low' },
+        { effort: 'medium' },
+        { effort: 'high' },
+      ],
+    })),
+  };
+  fs.writeFileSync(path.join(codexDir, 'models_cache.json'), JSON.stringify(cacheData, null, 2));
+  fs.writeFileSync(path.join(codexDir, 'config.toml'), `model = "${modeloDefecto}"\n`);
+}
+
 function iniciar(data: unknown, externa = false) {
   return fetch(base + '/iniciar-orquestador', {
     method: 'POST',
@@ -244,13 +263,31 @@ describe('rutas del orquestador', () => {
     const url = (id: string) => base + '/orquestador-modelos/' + id;
     expect((await fetch(url('agy'), { headers: { 'X-Test-Remote': '1' } })).status).toBe(403);
     expect((await fetch(url('otro'))).status).toBe(404);
-    expect(await (await fetch(url('codex'))).json()).toEqual({ modelos: ['@low', '@medium', '@high', '@xhigh'] });
+    // Codex lee modelos desde models_cache.json; si no existe, devuelve error
+    expect(await (await fetch(url('codex'))).json()).toEqual({
+      modelos: [],
+      error: expect.any(String),
+    });
     expect(await (await fetch(url('labcron'))).json()).toEqual({
       modelos: ['labcron/auto', 'labcron/auto:fast', 'labcron/auto:balanced', 'labcron/auto:smart', 'labcron/auto:reliable'],
     });
     expect(await (await fetch(url('gemini-cli'))).json()).toEqual({ modelos: [] });
     vi.stubEnv('PATH', '');
     expect(await (await fetch(url('agy'))).json()).toEqual({ modelos: [], error: expect.any(String) });
+  });
+
+  it('lee modelos de codex desde models_cache.json cuando existe', async () => {
+    olvidarModelos();
+    const url = (id: string) => base + '/orquestador-modelos/' + id;
+    crearCodexCache(['gpt-6.2-sol', 'gpt-6.1-terra'], 'gpt-6.2-sol');
+    expect(await (await fetch(url('codex'))).json()).toEqual({
+      modelos: ['gpt-6.2-sol', 'gpt-6.1-terra'],
+      predeterminadoCli: 'gpt-6.2-sol',
+      razonamientos: {
+        'gpt-6.2-sol': ['low', 'medium', 'high'],
+        'gpt-6.1-terra': ['low', 'medium', 'high'],
+      },
+    });
   });
 
   it('guarda perfiles independientes y los aplica al abrir y reanudar una terminal', async () => {

@@ -131,12 +131,23 @@ async function agentesConModelos(home: string) {
   // El agente local usa el motor que esté encendido: llama.cpp o Strata (nunca los dos a la vez).
   const motor = await getMotorPrioridadLocal() ?? getMotorPrioridadStrata();
   const modelos = leerModelos(home);
-  return leerPrioridad(home).map(agente => ({
-    ...agente,
-    modelo: modelos[agente.id] ?? null,
-    predeterminado: leerModeloPredeterminado(home, agente.id),
-    ...(agente.id === 'local' ? { motor } : {}),
-  }));
+  const listaModelosCodex = await listarModelos('codex');
+  const modeloPredeterminadoCodex = listaModelosCodex.predeterminadoCli
+    ? `${listaModelosCodex.predeterminadoCli} @${listaModelosCodex.razonamientos?.[listaModelosCodex.predeterminadoCli]?.[0] ?? 'high'}`
+    : null;
+  return leerPrioridad(home).map(agente => {
+    const predeterminado = leerModeloPredeterminado(home, agente.id);
+    const codexRazonamiento = agente.id === 'codex' && listaModelosCodex.predeterminadoCli
+      ? { predeterminado: modeloPredeterminadoCodex }
+      : {};
+    return {
+      ...agente,
+      modelo: modelos[agente.id] ?? null,
+      predeterminado: predeterminado ?? (agente.id === 'codex' ? modeloPredeterminadoCodex : null),
+      ...(agente.id === 'local' ? { motor } : {}),
+      ...codexRazonamiento,
+    };
+  });
 }
 
 labcronRouter.route('/orquestador-prioridad')
