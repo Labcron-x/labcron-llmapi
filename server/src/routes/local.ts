@@ -21,7 +21,7 @@ import {
 import { getRecomendadosLocal } from '../services/recomendados-locales.js';
 import { leerMonitorPc } from '../services/monitor-pc.js';
 import {
-  actualizarAjustesStrata, apagarStrata, claveStrata, desinstalarModeloStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata, strataActivo,
+  actualizarAjustesStrata, actualizarStrata, apagarStrata, claveStrata, desinstalarModeloStrata, ClaveStrataRechazadaError, encenderStrata, getEstadoStrata, instalarStrata, leerMonitorStrata, nivelesRazonamientoStrata, revisarActualizacionesStrata, strataActivo,
 } from '../services/motor-strata.js';
 
 const forzarSchema = z.object({ forzar: z.string().optional() });
@@ -66,6 +66,14 @@ localRouter.get('/estado', async (req, res) => {
 });
 
 localRouter.get('/strata', async (_req, res) => res.json(await getEstadoStrata()));
+localRouter.get('/strata/actualizaciones', async (_req, res) => {
+  try { res.json(await revisarActualizacionesStrata()); }
+  catch (error) { errorExterno(res, error); }
+});
+localRouter.post('/strata/actualizar', async (_req, res) => {
+  try { actualizarStrata(); res.status(202).json(await getEstadoStrata()); }
+  catch (error) { responderError(res, 409, error instanceof Error ? error.message : String(error)); }
+});
 localRouter.get('/strata/clave', (req, res) => {
   if (!isLoopbackRequest(req)) {
     return responderError(res, 403, 'Solo se puede gestionar desde la misma computadora donde corre Labcron.');

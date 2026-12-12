@@ -12,9 +12,25 @@ import type { EstadoStrata as EstadoStrataBase, InfoPaquete, Paquete } from '@/p
 
 type RazonamientoStrata = 'off' | 'low' | 'medium' | 'high'
 
-export type EstadoStrata = EstadoStrataBase & {
+export type ActualizacionesStrata = {
+  revisado: string
+  hayActualizacion: boolean
+  descargaBytes: number
+  componentes: {
+    id: string
+    nombre: string
+    instalado: string | null
+    disponible: string | null
+    estado: 'al-dia' | 'disponible' | 'otro'
+    descargaBytes: number
+  }[]
+}
+
+export type EstadoStrata = Omit<EstadoStrataBase, 'tarea'> & {
+  tarea: { tipo: 'instalar' | 'encender' | 'actualizar'; registro: string[] } | null
   modelo: { descargado: boolean }
   ajustes: { razonamiento: RazonamientoStrata }
+  actualizaciones?: ActualizacionesStrata | null
 }
 
 const strataKey = ['local-models', 'strata'] as const
@@ -73,7 +89,17 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
     ),
   })
 
+  const revisar = useMutation({
+    mutationFn: () => apiFetch<ActualizacionesStrata>('/api/local/strata/actualizaciones'),
+    onError: () => toast.error(t('localModels.strata.checkUpdatesError')),
+  })
+  const actualizar = useMutation({
+    ...mutationOptions,
+    mutationFn: () => apiFetch('/api/local/strata/actualizar', { method: 'POST' }),
+  })
+
   const data = strata.data
+  const actualizaciones = revisar.data ?? data?.actualizaciones ?? null
   const canManage = puedeGestionar
   const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const mbToGb = (mb: number) => decimal.format(mb / 1024)
@@ -338,7 +364,54 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
         }}>
           {t('localModels.strata.copyKey')}
         </Button>
+        {!compacto && (
+          <Button variant="outline" size="sm" disabled={revisar.isPending} onClick={() => revisar.mutate()}>
+            {t('localModels.strata.checkUpdates')}
+          </Button>
+        )}
       </>
+    )
+  }
+
+  function updatesSection() {
+    if (!actualizaciones) return null
+    const actualizando = data!.tarea?.tipo === 'actualizar'
+    const hora = new Date(actualizaciones.revisado).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">{t('localModels.strata.checkedAt', { hora })}</span>
+          {actualizando ? (
+            <Button size="sm" variant="outline" disabled>{t('localModels.strata.updating')}</Button>
+          ) : actualizaciones.hayActualizacion ? (
+            <Button size="sm" disabled={!canManage || actualizar.isPending} onClick={() => actualizar.mutate()}>
+              {t('localModels.strata.updateNow', { mb: Math.round(actualizaciones.descargaBytes / 1048576) })}
+            </Button>
+          ) : (
+            <span className="text-sm text-muted-foreground">{t('localModels.strata.upToDate')}</span>
+          )}
+        </div>
+        <ul className="space-y-1">
+          {actualizaciones.componentes.map(componente => (
+            <li key={componente.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">{componente.nombre}</span>
+              <span className="text-muted-foreground">
+                {componente.instalado ?? '—'} → {componente.disponible ?? '—'}
+              </span>
+              {componente.estado === 'al-dia' && (
+                <Badge variant="outline" className="bg-green-500/15 text-green-700 dark:text-green-300">
+                  {t('localModels.strata.current')}
+                </Badge>
+              )}
+              {componente.estado === 'disponible' && (
+                <Badge variant="outline" className="bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                  {t('localModels.strata.updateAvailable')}
+                </Badge>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     )
   }
 
@@ -549,6 +622,8 @@ export default function StrataCard({ puedeGestionar, compacto = false, incrustad
         )}
 
         {mainButton()}
+
+        {!compacto && updatesSection()}
 
         <div className="flex items-center gap-3">
           <Switch

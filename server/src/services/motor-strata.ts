@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs, { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -18,9 +18,18 @@ type RazonamientoStrata = typeof nivelesRazonamientoStrata[number];
 // memoriaGb: lo que Strata pide para correrlo (RAM, o tarjeta + RAM juntas si memoriaTotal); null en Qwen4 (usa su regla).
 export type InfoPaquete = { id: Paquete; nombre: string; tamanoMb: number; descargaMb: number; vramIdealGb: number | null; memoriaGb: number | null; memoriaTotal: boolean; recomendado: boolean; encaja: 'si' | 'justo' | 'no' };
 export type ModeloStrata = { id: string; nombre: string; descripcion: string };
+export type ActualizacionesStrata = {
+  revisado: string;
+  hayActualizacion: boolean;
+  descargaBytes: number;
+  componentes: {
+    id: string; nombre: string; instalado: string | null; disponible: string | null;
+    estado: 'al-dia' | 'disponible' | 'otro'; descargaBytes: number;
+  }[];
+};
 export type EstadoStrata = {
   soportado: boolean; instalado: boolean; version: string | null;
-  tarea: { tipo: 'instalar' | 'encender'; registro: string[] } | null;
+  tarea: { tipo: 'instalar' | 'encender' | 'actualizar'; registro: string[] } | null;
   servidor: { estado: 'apagado' | 'arrancando' | 'encendido' | 'error'; puerto: number; error: string | null };
   modelo: { id: string | null; familia: string; paquete: Paquete; descargado: boolean };
   modelos: ModeloStrata[];
@@ -33,6 +42,7 @@ export type EstadoStrata = {
   conflictoMotorLocal: boolean;
   almacenamiento: { carpeta: string; automatica: boolean; libresGb: number; necesariosGb: number; alcanza: boolean; opciones: OpcionCarpeta[] };
   descarga: { descargadosGb: number; totalGb: number } | null;
+  actualizaciones: ActualizacionesStrata | null;
 };
 export type MonitorStrata =
   | { encendido: false }
@@ -365,6 +375,9 @@ let currentFamily: string | null = null;
 let child: ChildProcess | undefined;
 let startedByLabcron = false;
 let closing = false;
+// Última revisión de actualizaciones (manual o diaria), para mostrarla al abrir el panel.
+let actualizaciones: ActualizacionesStrata | null = null;
+let timersRevision: NodeJS.Timeout[] = [];
 // carpeta: la del modelo que se descarga (<datos>/models/<familia>), no toda la carpeta de Strata (tiene otros modelos).
 let ultimaAdopcion = 0;
 
@@ -445,7 +458,7 @@ export async function getEstadoStrata(): Promise<EstadoStrata> {
     || (familia === QWEN4 && existsSync(path.join(espacio.carpeta, 'models', QWEN4, `Qwen4-35B-A3B-${paqueteModelo.nombre}.strata.done`)));
   const descarga = task?.tipo === 'encender' && enCurso
     ? { descargadosGb: Math.min(redondear(bytesDe(enCurso.carpeta) / 1e9), enCurso.totalGb), totalGb: enCurso.totalGb } : null;
-  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, familia: state === 'encendido' && currentFamily ? currentFamily : familia, paquete: paqueteModelo.id, descargado }, modelos: modelosStrata, paquetes, listos: modelosListos(ramGb, vramGb, espacio.carpeta), instalados: modelosInstalados(espacio.carpeta), ajustes: { enRouter: enRouter(), puerto: port(), modelo: familia, paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga };
+  return { soportado: supported(), instalado: installReady(), version: version(), tarea: task && { ...task, registro: [...task.registro] }, servidor: { estado: state, puerto: port(), error }, modelo: { id: state === 'encendido' ? modelId : null, familia: state === 'encendido' && currentFamily ? currentFamily : familia, paquete: paqueteModelo.id, descargado }, modelos: modelosStrata, paquetes, listos: modelosListos(ramGb, vramGb, espacio.carpeta), instalados: modelosInstalados(espacio.carpeta), ajustes: { enRouter: enRouter(), puerto: port(), modelo: familia, paquete: elegido, razonamiento: getRazonamientoStrata() }, hardware: { ramGb, vramGb, recomendado }, conflictoMotorLocal: Boolean(alcanceMotorLocalEncendido()), almacenamiento: espacio, descarga, actualizaciones };
 }
 
 export class ClaveStrataRechazadaError extends Error {}
@@ -649,6 +662,82 @@ export async function apagarStrata(): Promise<void> {
     await waitForExit(stop);
     pauseModels(); state = 'apagado'; modelId = null; currentPackage = null; currentFamily = null; error = null;
   } finally { child = undefined; closing = false; }
+}
+// Consulta el actualizador firmado de Strata y resume lo que hay para bajar. No aplica nada.
+export async function revisarActualizacionesStrata(): Promise<ActualizacionesStrata> {
+  if (!installReady()) throw new Error('Strata no está instalado.');
+  const salida = await new Promise<string>((resolve, reject) => {
+    execFile(pythonExe(), [strataScript(), 'update', '--check', '--output', 'json'], { timeout: 120_000, windowsHide: true, env: pythonEnv() }, (err, stdout) => {
+      if (err) reject(err);
+      else resolve(String(stdout));
+    });
+  });
+  let datos: { ok?: unknown; control?: unknown; engine?: unknown; shape_engines?: unknown };
+  try { datos = JSON.parse(salida) as typeof datos; }
+  catch { throw new Error('Strata devolvió una respuesta ilegible.'); }
+  if (!datos || datos.ok !== true) throw new Error('Strata no pudo consultar las actualizaciones.');
+  const componentes: ActualizacionesStrata['componentes'] = [];
+  const agregar = (id: string, nombre: string, item: unknown) => {
+    const valor = (item ?? {}) as { installed?: unknown; offered?: unknown; status?: unknown; download_bytes?: unknown };
+    const estado = valor.status === 'current' ? 'al-dia' : valor.status === 'available' ? 'disponible' : 'otro';
+    componentes.push({
+      id, nombre,
+      instalado: typeof valor.installed === 'string' ? valor.installed : null,
+      disponible: typeof valor.offered === 'string' ? valor.offered : null,
+      estado,
+      descargaBytes: typeof valor.download_bytes === 'number' ? valor.download_bytes : 0,
+    });
+  };
+  agregar('control', 'Strata', datos.control);
+  if (Array.isArray(datos.shape_engines)) {
+    for (const item of datos.shape_engines as { shape?: unknown }[]) agregar(String(item.shape), `Motor ${String(item.shape)}`, item);
+  }
+  const engine = datos.engine as { status?: unknown } | undefined;
+  if (engine && engine.status !== 'not-used') agregar('engine', 'Motor', engine);
+  const descargaBytes = componentes.filter(c => c.estado === 'disponible').reduce((total, c) => total + c.descargaBytes, 0);
+  actualizaciones = { revisado: new Date().toISOString(), hayActualizacion: componentes.some(c => c.estado === 'disponible'), descargaBytes, componentes };
+  return actualizaciones;
+}
+// Aplica las actualizaciones sin tocar la app de escritorio (`--app` no se pasa). Apaga Strata si estaba encendido y,
+// si el update termina bien, lo vuelve a encender.
+export function actualizarStrata(): void {
+  if (task) throw new Error('Ya hay una tarea en curso.');
+  const estabaEncendido = state === 'encendido';
+  task = { tipo: 'actualizar', registro: [] };
+  void (async () => {
+    try {
+      if (estabaEncendido) await apagarStrata();
+      await new Promise<void>((resolve, reject) => {
+        const update = runStrata(['update', '--yes', '--stop-model', '--output', 'jsonl']);
+        const tope = setTimeout(() => { update.kill(); reject(new Error('La actualización de Strata tardó demasiado.')); }, 30 * 60_000);
+        tope.unref();
+        const salida = (d: unknown) => log(String(d).trim());
+        update.stdout?.on('data', salida); update.stderr?.on('data', salida);
+        update.once('error', e => { clearTimeout(tope); reject(e); });
+        update.once('close', code => { clearTimeout(tope); if (code === 0) resolve(); else reject(new Error(`La actualización de Strata terminó con código ${code}.`)); });
+      });
+      // Lo revisado antes ya no vale: se vuelve a consultar (sin esperar) para que el panel muestre «al día».
+      actualizaciones = null;
+      void revisarActualizacionesStrata().catch(() => {});
+      if (estabaEncendido) { task = null; await encenderStrata(); return; }
+    } catch (e) {
+      error = safeError([e instanceof Error ? e.message : String(e), task?.registro.slice(-20).join('\n')].filter(Boolean).join('\n'));
+      log(error);
+    } finally {
+      if (task?.tipo === 'actualizar') task = null;
+    }
+  })();
+}
+// Revisión diaria: 2 min después del arranque y cada 24 h. Solo consulta (nunca aplica) y se ignora si hay una tarea.
+export function iniciarRevisionDiariaStrata(): void {
+  for (const timer of timersRevision) clearTimeout(timer);
+  timersRevision = [];
+  const correr = () => {
+    if (!installReady() || task) return;
+    void revisarActualizacionesStrata().catch(e => console.warn('No se pudieron consultar las actualizaciones de Strata.', e));
+  };
+  const primera = setTimeout(correr, 2 * 60_000); primera.unref(); timersRevision.push(primera);
+  const intervalo = setInterval(correr, 24 * 60 * 60_000); intervalo.unref(); timersRevision.push(intervalo);
 }
 export async function actualizarAjustesStrata(c: { enRouter?: boolean; puerto?: number; modelo?: string; paquete?: Paquete; carpeta?: string | null; razonamiento?: RazonamientoStrata }): Promise<EstadoStrata> {
   const running = strataActivo();
