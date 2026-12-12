@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { MutationCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { BookOpen, ChevronDown, KeyRound, LogOut, Menu, MoreHorizontal, RefreshCw, Search, Settings, Sparkles } from 'lucide-react'
+import { BookOpen, ChevronDown, KeyRound, LogOut, Menu, MoreHorizontal, Search, Settings, Sparkles } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -202,13 +202,11 @@ function AccountMenuItems({
   showLocalCredentials,
   upgradeLabel,
   settingsLabel,
-  updatesLabel,
   signOutLabel,
   changeEmailLabel,
   changePasswordLabel,
   onUpgrade,
   onOpenSettings,
-  onOpenUpdates,
   onChangeEmail,
   onChangePassword,
 }: {
@@ -216,13 +214,11 @@ function AccountMenuItems({
   showLocalCredentials: boolean
   upgradeLabel: string
   settingsLabel: string
-  updatesLabel: string
   signOutLabel: string
   changeEmailLabel: string
   changePasswordLabel: string
   onUpgrade: () => void
   onOpenSettings: () => void
-  onOpenUpdates: () => void
   onChangeEmail: () => void
   onChangePassword: () => void
 }) {
@@ -238,10 +234,6 @@ function AccountMenuItems({
       <DropdownMenuItem onClick={onOpenSettings}>
         <Settings />
         {settingsLabel}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={onOpenUpdates}>
-        <RefreshCw />
-        {updatesLabel}
       </DropdownMenuItem>
       {/* Desktop signs in with a hidden local account, so it has no credentials
           to change and no session to end. */}
@@ -387,13 +379,11 @@ function Navbar() {
                   showLocalCredentials={showLocalCredentials}
                   upgradeLabel={t('nav.upgrade')}
                   settingsLabel={t('nav.settings')}
-                  updatesLabel={t('settings.checkForUpdates')}
                   signOutLabel={t('nav.signOut')}
                   changeEmailLabel={t('auth.changeEmail')}
                   changePasswordLabel={t('auth.changePassword')}
                   onUpgrade={() => navigate('/premium')}
                   onOpenSettings={() => setSettingsOpen(true)}
-                  onOpenUpdates={() => setUpdatesOpen(true)}
                   onChangeEmail={() => setCredentialsMode('email')}
                   onChangePassword={() => setCredentialsMode('password')}
                 />
@@ -444,13 +434,11 @@ function Navbar() {
                   showLocalCredentials={showLocalCredentials}
                   upgradeLabel={t('nav.upgrade')}
                   settingsLabel={t('nav.settings')}
-                  updatesLabel={t('settings.checkForUpdates')}
                   signOutLabel={t('nav.signOut')}
                   changeEmailLabel={t('auth.changeEmail')}
                   changePasswordLabel={t('auth.changePassword')}
                   onUpgrade={() => navigate('/premium')}
                   onOpenSettings={() => setSettingsOpen(true)}
-                  onOpenUpdates={() => setUpdatesOpen(true)}
                   onChangeEmail={() => setCredentialsMode('email')}
                   onChangePassword={() => setCredentialsMode('password')}
                 />
