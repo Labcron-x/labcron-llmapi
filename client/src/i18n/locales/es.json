@@ -254,6 +254,8 @@
     "priorityModelMissing": "No aparece en la lista del CLI",
     "priorityModelListError": "No se pudo cargar la lista de modelos.",
     "priorityModelChoose": "Modelo de {name}",
+    "priorityReasoningChoose": "Razonamiento de {name}",
+    "priorityNoReasoning": "Este CLI no permite elegir el razonamiento",
     "profileDisabled": "Desactivado",
     "profileMissing": "El perfil elegido ya no existe. Las terminales del panel usarán auto:balanced.",
     "limits": "Límites de suscripción",
