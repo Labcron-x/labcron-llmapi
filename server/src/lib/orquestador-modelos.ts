@@ -1,13 +1,14 @@
 // Modelos que ofrece cada CLI del orquestador y el MODELO_DEF de su script de la skill. No ejecuta los .sh:
 // los lee como texto. Los CLI se lanzan con execFile sin shell y con argumentos fijos.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { IDS, type IdAgente } from './orquestador-prioridad.js';
 import { alcanceMotorLocalEncendido, getModelosLocales } from '../services/motor-local.js';
 import { strataActivo } from '../services/motor-strata.js';
 
-export type ListaModelos = { modelos: string[]; error?: string };
+export type ListaModelos = { modelos: string[]; razonamientos?: Record<string, string[]>; predeterminadoCli?: string; error?: string };
 
 const TOPE_MS = 20_000;
 const CACHE_MS = 10 * 60 * 1000;
@@ -97,6 +98,60 @@ async function listarModelosLocal(): Promise<ListaModelos> {
   return error ? { modelos, error } : { modelos };
 }
 
+function leerConfigToml(home: string): string | null {
+  try {
+    return fs.readFileSync(path.join(home, '.codex', 'config.toml'), 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+function leerModelsCache(home: string): { modelos: string[]; razonamientos: Record<string, string[]>; error?: string } | null {
+  try {
+    const cachePath = path.join(home, '.codex', 'models_cache.json');
+    const texto = fs.readFileSync(cachePath, 'utf8');
+    const datos = JSON.parse(texto) as { models: Array<{ slug: string; visibility: string; supported_reasoning_levels?: Array<{ effort: string }> }> };
+    const modelos: string[] = [];
+    const razonamientos: Record<string, string[]> = {};
+    for (const m of datos.models) {
+      if (m.visibility === 'list') {
+        modelos.push(m.slug);
+        if (m.supported_reasoning_levels) {
+          razonamientos[m.slug] = m.supported_reasoning_levels.map(r => r.effort);
+        }
+      }
+    }
+    return { modelos, razonamientos };
+  } catch {
+    return null;
+  }
+}
+
+function leerModeloPredeterminadoCodex(configToml: string | null): string | null {
+  if (!configToml) return null;
+  for (const linea of configToml.split(/\r?\n/)) {
+    // Solo el model de nivel superior: el de una sección ([profiles.x], …) es de otro perfil.
+    if (/^[ \t]*\[/.test(linea)) break;
+    const match = /^[ \t]*model[ \t]*=[ \t]*"([^"]*)"/.exec(linea);
+    if (match) return match[1].trim();
+  }
+  return null;
+}
+
+async function listarModelosCodex(home: string): Promise<ListaModelos> {
+  const configToml = leerConfigToml(home);
+  const cache = leerModelsCache(home);
+  if (!cache) {
+    const predeterminadoCli = leerModeloPredeterminadoCodex(configToml) ?? undefined;
+    return { modelos: [], razonamientos: {}, error: 'No se encontró ~/.codex/models_cache.json.', ...(predeterminadoCli && { predeterminadoCli }) };
+  }
+  return {
+    modelos: cache.modelos,
+    razonamientos: cache.razonamientos,
+    predeterminadoCli: leerModeloPredeterminadoCodex(configToml) ?? undefined,
+  };
+}
+
 export async function listarModelos(id: IdAgente): Promise<ListaModelos> {
   if (id === 'local') return listarModelosLocal();
 
@@ -105,7 +160,7 @@ export async function listarModelos(id: IdAgente): Promise<ListaModelos> {
 
   const fijos = FIJOS[id];
   if (fijos) {
-    const valor = { modelos: fijos };
+    const valor: ListaModelos = id === 'codex' ? await listarModelosCodex(os.homedir()) : { modelos: fijos };
     cache.set(id, { en: Date.now(), valor });
     return valor;
   }

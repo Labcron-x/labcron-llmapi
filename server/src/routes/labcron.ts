@@ -131,12 +131,22 @@ async function agentesConModelos(home: string) {
   // El agente local usa el motor que esté encendido: llama.cpp o Strata (nunca los dos a la vez).
   const motor = await getMotorPrioridadLocal() ?? getMotorPrioridadStrata();
   const modelos = leerModelos(home);
-  return leerPrioridad(home).map(agente => ({
-    ...agente,
-    modelo: modelos[agente.id] ?? null,
-    predeterminado: leerModeloPredeterminado(home, agente.id),
-    ...(agente.id === 'local' ? { motor } : {}),
-  }));
+  const listaModelosCodex = await listarModelos('codex');
+  // El esfuerzo por defecto es el del MODELO_DEF de la skill (p. ej. "@high"), no el del modelo en Codex.
+  const defCodex = leerModeloPredeterminado(home, 'codex');
+  const esfuerzoCodex = defCodex?.includes('@') ? defCodex.slice(defCodex.lastIndexOf('@') + 1) : '';
+  const modeloPredeterminadoCodex = listaModelosCodex.predeterminadoCli
+    ? `${listaModelosCodex.predeterminadoCli}${esfuerzoCodex ? ` @${esfuerzoCodex}` : ''}`
+    : defCodex;
+  return leerPrioridad(home).map(agente => {
+    const predeterminado = leerModeloPredeterminado(home, agente.id);
+    return {
+      ...agente,
+      modelo: modelos[agente.id] ?? null,
+      predeterminado: agente.id === 'codex' ? modeloPredeterminadoCodex : predeterminado,
+      ...(agente.id === 'local' ? { motor } : {}),
+    };
+  });
 }
 
 labcronRouter.route('/orquestador-prioridad')

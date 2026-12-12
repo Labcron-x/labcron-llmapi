@@ -25,6 +25,7 @@ beforeEach(() => {
   mocks.strataActivo.mockReturnValue(false);
   mocks.alcanceMotorLocalEncendido.mockReturnValue(null);
   mocks.getModelosLocales.mockResolvedValue([]);
+  vi.spyOn(os, 'homedir').mockReturnValue(home);
 });
 
 afterEach(() => {
@@ -39,6 +40,29 @@ function skill(id: string, contenido: string) {
   fs.writeFileSync(archivo, contenido);
 }
 
+function crearCodexCache(modelos: string[], configToml?: string) {
+  const codexDir = path.join(home, '.codex');
+  fs.mkdirSync(codexDir, { recursive: true });
+  
+  const cacheData = {
+    models: modelos.map((slug, i) => ({
+      slug,
+      display_name: `Model ${i + 1}`,
+      visibility: 'list',
+      supported_reasoning_levels: [
+        { effort: 'low' },
+        { effort: 'medium' },
+        { effort: 'high' },
+      ],
+    })),
+  };
+  fs.writeFileSync(path.join(codexDir, 'models_cache.json'), JSON.stringify(cacheData, null, 2));
+  
+  if (configToml) {
+    fs.writeFileSync(path.join(codexDir, 'config.toml'), configToml);
+  }
+}
+
 it('lee el MODELO_DEF de la skill como texto y devuelve null si no puede', () => {
   skill('agy', 'MODELO_DEF=${AGY_MODELO:-gemini-4-hydrogen-medium}\n');
   skill('gemini-cli', 'MODELO_DEF=${GEMINI_CLI_MODELO:-}\n');
@@ -49,8 +73,23 @@ it('lee el MODELO_DEF de la skill como texto y devuelve null si no puede', () =>
   expect(leerModeloPredeterminado(home, 'local')).toBe('strata/auto');
 });
 
+it('devuelve modelos de codex desde models_cache.json y config.toml', async () => {
+  crearCodexCache(['gpt-6.2-sol', 'gpt-6.1-terra'], `model = "gpt-6.2-sol"\n[profiles.labcron]\nmodel = "auto:smart"\n`);
+  const resultado = await listarModelos('codex');
+  expect(resultado.modelos).toEqual(['gpt-6.2-sol', 'gpt-6.1-terra']);
+  expect(resultado.predeterminadoCli).toBe('gpt-6.2-sol');
+  expect(resultado.razonamientos).toBeDefined();
+  expect(resultado.razonamientos?.['gpt-6.2-sol']).toContain('low');
+  expect(resultado.error).toBeUndefined();
+});
+
+it('devuelve error cuando no hay models_cache.json para codex', async () => {
+  const resultado = await listarModelos('codex');
+  expect(resultado.modelos).toEqual([]);
+  expect(resultado.error).toBe('No se encontró ~/.codex/models_cache.json.');
+});
+
 it('devuelve las listas fijas y [] con error cuando el CLI no está en el PATH', async () => {
-  expect(await listarModelos('codex')).toEqual({ modelos: ['@low', '@medium', '@high', '@xhigh'] });
   expect(await listarModelos('labcron')).toEqual({
     modelos: ['labcron/auto', 'labcron/auto:fast', 'labcron/auto:balanced', 'labcron/auto:smart', 'labcron/auto:reliable'],
   });
