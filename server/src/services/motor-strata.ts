@@ -716,6 +716,9 @@ export function actualizarStrata(): void {
         update.once('error', e => { clearTimeout(tope); reject(e); });
         update.once('close', code => { clearTimeout(tope); if (code === 0) resolve(); else reject(new Error(`La actualización de Strata terminó con código ${code}.`)); });
       });
+      // Lo revisado antes ya no vale: se vuelve a consultar (sin esperar) para que el panel muestre «al día».
+      actualizaciones = null;
+      void revisarActualizacionesStrata().catch(() => {});
       if (estabaEncendido) { task = null; await encenderStrata(); return; }
     } catch (e) {
       error = safeError([e instanceof Error ? e.message : String(e), task?.registro.slice(-20).join('\n')].filter(Boolean).join('\n'));
