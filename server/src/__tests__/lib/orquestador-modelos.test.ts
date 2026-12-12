@@ -86,7 +86,7 @@ it('devuelve modelos de codex desde models_cache.json y config.toml', async () =
 it('devuelve error cuando no hay models_cache.json para codex', async () => {
   const resultado = await listarModelos('codex');
   expect(resultado.modelos).toEqual([]);
-  expect(resultado.error).toBe('modelos_cache.json no disponible');
+  expect(resultado.error).toBe('No se encontró ~/.codex/models_cache.json.');
 });
 
 it('devuelve las listas fijas y [] con error cuando el CLI no está en el PATH', async () => {

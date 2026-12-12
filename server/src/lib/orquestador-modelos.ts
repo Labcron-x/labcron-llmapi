@@ -130,6 +130,8 @@ function leerModelsCache(home: string): { modelos: string[]; razonamientos: Reco
 function leerModeloPredeterminadoCodex(configToml: string | null): string | null {
   if (!configToml) return null;
   for (const linea of configToml.split(/\r?\n/)) {
+    // Solo el model de nivel superior: el de una sección ([profiles.x], …) es de otro perfil.
+    if (/^[ \t]*\[/.test(linea)) break;
     const match = /^[ \t]*model[ \t]*=[ \t]*"([^"]*)"/.exec(linea);
     if (match) return match[1].trim();
   }
@@ -140,8 +142,8 @@ async function listarModelosCodex(home: string): Promise<ListaModelos> {
   const configToml = leerConfigToml(home);
   const cache = leerModelsCache(home);
   if (!cache) {
-    const error = 'modelos_cache.json no disponible';
-    return { modelos: [], error: configToml ? undefined : error, ...(configToml ? { predeterminadoCli: leerModeloPredeterminadoCodex(configToml) ?? undefined } : {}) };
+    const predeterminadoCli = leerModeloPredeterminadoCodex(configToml) ?? undefined;
+    return { modelos: [], razonamientos: {}, error: 'No se encontró ~/.codex/models_cache.json.', ...(predeterminadoCli && { predeterminadoCli }) };
   }
   return {
     modelos: cache.modelos,

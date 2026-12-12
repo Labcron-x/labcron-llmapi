@@ -265,7 +265,7 @@ describe('rutas del orquestador', () => {
     expect((await fetch(url('otro'))).status).toBe(404);
     // Codex lee modelos desde models_cache.json; si no existe, devuelve error
     expect(await (await fetch(url('codex'))).json()).toEqual({
-      modelos: [],
+      modelos: [], razonamientos: {},
       error: expect.any(String),
     });
     expect(await (await fetch(url('labcron'))).json()).toEqual({

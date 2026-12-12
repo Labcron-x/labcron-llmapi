@@ -14,13 +14,11 @@ type Agente = {
   id: string
   activo: boolean
   modelo?: string | null
-  razonamiento?: string
   predeterminado?: string | null
   motor?: { nombre: 'llama.cpp' | 'Strata'; modelo: string } | null
 }
 type Prioridad = { agentes: Agente[] }
 type Modelos = { modelos: string[]; error?: string }
-type ModelosCodex = { modelos: string[]; razonamientos?: Record<string, string[]>; predeterminadoCli?: string; error?: string }
 const ruta = '/api/labcron/orquestador-prioridad'
 const rutaModelos = (id: string) => `/api/labcron/orquestador-modelos/${encodeURIComponent(id)}`
 const queryKey = ['labcron', 'orquestador-prioridad']
@@ -35,7 +33,7 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
   guardando: boolean
   mover: (offset: number) => void
   activar: (activo: boolean) => void
-  cambiarModelo: (modelo: string | null, razonamiento?: string) => void
+  cambiarModelo: (modelo: string | null) => void
 }) {
   const { t, locale } = useI18n()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -43,74 +41,35 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
   const [listaAbierta, setListaAbierta] = useState(false)
   const [otro, setOtro] = useState(false)
   const [textoOtro, setTextoOtro] = useState('')
-  const [razonamientoSeleccionado, setRazonamientoSeleccionado] = useState<string | null>(null)
-  const esCodex = agente.id === 'codex'
-  const modelosQuery = useQuery({
+  const modelos = useQuery({
     queryKey: ['labcron', 'orquestador-modelos', agente.id],
-    queryFn: ({ signal }) => esCodex
-      ? apiFetch<ModelosCodex>(rutaModelos(agente.id), { signal })
-      : apiFetch<Modelos>(rutaModelos(agente.id), { signal }),
+    queryFn: ({ signal }) => apiFetch<Modelos>(rutaModelos(agente.id), { signal }),
     enabled: listaAbierta,
-  }) as { data?: Modelos | ModelosCodex }
-  const opciones = (modelosQuery.data as Modelos | undefined)?.modelos ?? (modelosQuery.data as ModelosCodex | undefined)?.modelos ?? []
+  })
+  const posicion = t('orquestador.priorityPosition', { position: new Intl.NumberFormat(locale).format(indice + 1) })
+  const nombre = agente.id === 'local' ? t('modeloLocal.title') : NOMBRES.get(agente.id) ?? agente.id
+  const opciones = modelos.data?.modelos ?? []
   const guardado = agente.modelo ?? null
   const predeterminado = agente.predeterminado ?? null
-  const noAparece = guardado !== null && modelosQuery.data && !opciones.includes(guardado)
+  const noAparece = guardado !== null && modelos.data !== undefined && !opciones.includes(guardado)
   const textoModelo = guardado ?? (predeterminado
     ? t('orquestador.priorityModelDefault', { model: predeterminado })
     : t('orquestador.priorityModelDefaultEmpty'))
   const seleccion = otro ? OTRO : guardado ?? PREDETERMINADO
-  const razonamientosDelModelo = (modelosQuery.data as ModelosCodex | undefined)?.razonamientos?.[guardado ?? ''] ?? []
-  const [modeloSeleccionado, setModeloSeleccionado] = useState<string | null>(guardado ?? null)
 
-  const posicion = t('orquestador.priorityPosition', { position: new Intl.NumberFormat(locale).format(indice + 1) })
-  const nombre = agente.id === 'local' ? t('modeloLocal.title') : NOMBRES.get(agente.id) ?? agente.id
-
-  function elegirModelo(valor: string) {
+  function elegir(valor: string) {
     setListaAbierta(true)
     if (valor === PREDETERMINADO) {
       setOtro(false)
-      setTextoOtro('')
-      setModeloSeleccionado(null)
-      setRazonamientoSeleccionado(null)
       cambiarModelo(null)
     } else if (valor === OTRO) {
       setOtro(true)
       setTextoOtro(guardado ?? '')
-      if (!modeloSeleccionado) setModeloSeleccionado(guardado ?? null)
     } else {
       setOtro(false)
-      setTextoOtro('')
-      setModeloSeleccionado(valor)
-      setRazonamientoSeleccionado(null)
-      const valorFinal = razonamientoSeleccionado ? `${valor}@${razonamientoSeleccionado}` : valor
-      cambiarModelo(valorFinal)
+      cambiarModelo(valor)
     }
   }
-
-  function elegirRazonamiento(valor: string) {
-    if (valor === PREDETERMINADO) {
-      setRazonamientoSeleccionado(null)
-    } else {
-      setRazonamientoSeleccionado(valor)
-    }
-    if (!esCodex) return
-    if (!modeloSeleccionado) {
-      cambiarModelo(null, valor ? `@${valor}` : undefined)
-    } else {
-      const valorFinal = valoModeloATexto(modeloSeleccionado, valor ? `@${valor}` : undefined)
-      cambiarModelo(valorFinal)
-    }
-  }
-
-  function valoModeloATexto(modelo: string, razonamiento: string | undefined): string {
-    if (!razonamiento) return modelo
-    return `${modelo}${razonamiento}`
-  }
-
-  const opcionesRazonamiento = razonamientosDelModelo.length > 0
-    ? [{ valor: PREDETERMINADO, texto: t('orquestador.priorityReasoningDefault', { name: nombre }) }, ...razonamientosDelModelo.map(r => ({ valor: r, texto: `@${r}` }))]
-    : []
 
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -137,7 +96,7 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>{t('orquestador.priorityModel', { model: textoModelo })}</span>
             <select value={seleccion} disabled={guardando} onFocus={() => setListaAbierta(true)}
-              onMouseDown={() => setListaAbierta(true)} onChange={event => elegirModelo(event.target.value)}
+              onMouseDown={() => setListaAbierta(true)} onChange={event => elegir(event.target.value)}
               aria-label={t('orquestador.priorityModelChoose', { name: nombre })}
               className="max-w-full rounded-md border bg-background px-2 py-1 text-xs text-foreground">
               <option value={PREDETERMINADO}>{t('orquestador.priorityModelDefaultEmpty')}</option>
@@ -151,16 +110,8 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
                 aria-label={t('orquestador.priorityModelOther')}
                 className="w-44 rounded-md border bg-background px-2 py-1 text-xs text-foreground" />
             )}
-            {esCodex && opcionesRazonamiento.length > 0 && (
-              <select value={razonamientoSeleccionado ?? PREDETERMINADO} disabled={guardando}
-                onChange={event => elegirRazonamiento(event.target.value)}
-                aria-label={t('orquestador.priorityReasoning', { name: nombre })}
-                className="rounded-md border bg-background px-2 py-1 text-xs text-foreground">
-                {opcionesRazonamiento.map(r => <option key={r.valor} value={r.valor}>{r.texto}</option>)}
-              </select>
-            )}
             {noAparece && <span className="text-amber-600">{t('orquestador.priorityModelMissing')}</span>}
-            {modelosQuery.data?.error && <span>{t('orquestador.priorityModelListError')}</span>}
+            {modelos.data?.error && <span>{t('orquestador.priorityModelListError')}</span>}
           </div>
         )}
       </div>

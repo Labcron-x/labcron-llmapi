@@ -132,20 +132,19 @@ async function agentesConModelos(home: string) {
   const motor = await getMotorPrioridadLocal() ?? getMotorPrioridadStrata();
   const modelos = leerModelos(home);
   const listaModelosCodex = await listarModelos('codex');
+  // El esfuerzo por defecto es el del MODELO_DEF de la skill (p. ej. "@high"), no el del modelo en Codex.
+  const defCodex = leerModeloPredeterminado(home, 'codex');
+  const esfuerzoCodex = defCodex?.includes('@') ? defCodex.slice(defCodex.lastIndexOf('@') + 1) : '';
   const modeloPredeterminadoCodex = listaModelosCodex.predeterminadoCli
-    ? `${listaModelosCodex.predeterminadoCli} @${listaModelosCodex.razonamientos?.[listaModelosCodex.predeterminadoCli]?.[0] ?? 'high'}`
-    : null;
+    ? `${listaModelosCodex.predeterminadoCli}${esfuerzoCodex ? ` @${esfuerzoCodex}` : ''}`
+    : defCodex;
   return leerPrioridad(home).map(agente => {
     const predeterminado = leerModeloPredeterminado(home, agente.id);
-    const codexRazonamiento = agente.id === 'codex' && listaModelosCodex.predeterminadoCli
-      ? { predeterminado: modeloPredeterminadoCodex }
-      : {};
     return {
       ...agente,
       modelo: modelos[agente.id] ?? null,
-      predeterminado: predeterminado ?? (agente.id === 'codex' ? modeloPredeterminadoCodex : null),
+      predeterminado: agente.id === 'codex' ? modeloPredeterminadoCodex : predeterminado,
       ...(agente.id === 'local' ? { motor } : {}),
-      ...codexRazonamiento,
     };
   });
 }
