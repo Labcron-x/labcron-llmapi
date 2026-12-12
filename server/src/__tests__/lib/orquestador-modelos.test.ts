@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -15,7 +16,9 @@ vi.mock('../../services/motor-local.js', () => ({
   getModelosLocales: mocks.getModelosLocales,
 }));
 
-import { esIdModelo, leerModeloPredeterminado, listarModelos, olvidarModelos } from '../../lib/orquestador-modelos.js';
+import { esIdModelo, leerModeloPredeterminado, listarModelos, olvidarModelos, parsearAgy, parsearOpencodeVerbose } from '../../lib/orquestador-modelos.js';
+
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
 
 let home: string;
 
@@ -90,12 +93,12 @@ it('devuelve error cuando no hay models_cache.json para codex', async () => {
 });
 
 it('devuelve las listas fijas y [] con error cuando el CLI no está en el PATH', async () => {
+  vi.stubEnv('PATH', '');
   expect(await listarModelos('labcron')).toEqual({
     modelos: ['labcron/auto', 'labcron/auto:fast', 'labcron/auto:balanced', 'labcron/auto:smart', 'labcron/auto:reliable'],
   });
   expect(await listarModelos('gemini-cli')).toEqual({ modelos: [] });
 
-  vi.stubEnv('PATH', '');
   expect(esIdModelo('local')).toBe(true);
   const sinCli = await listarModelos('opencode');
   expect(sinCli.modelos).toEqual([]);
@@ -156,4 +159,23 @@ it('devuelve lista sin llamacpp/* y campo error si getModelosLocales falla', asy
     ],
     error: 'llama.cpp no responde',
   });
+});
+
+it('parsea la salida real de agy agrupando los esfuerzos por familia', () => {
+  const salida = fs.readFileSync(path.join(fixtures, 'agy-models.txt'), 'utf8');
+  const { modelos, razonamientos } = parsearAgy(salida);
+  expect(modelos).toEqual([
+    'gemini-4-hydrogen-high',
+    'gemini-4-hydrogen-xhigh',
+    'gemini-4-hydrogen-medium',
+    'gemini-4-hydrogen-low',
+  ]);
+  expect(razonamientos).toEqual({ 'gemini-4-hydrogen': ['high', 'xhigh', 'medium', 'low'] });
+});
+
+it('parsea opencode --verbose con variantes e ignora el bloque JSON roto', () => {
+  const salida = fs.readFileSync(path.join(fixtures, 'opencode-models-verbose.txt'), 'utf8');
+  const { modelos, razonamientos } = parsearOpencodeVerbose(salida);
+  expect(modelos).toEqual(['opencode/big-pickle', 'opencode/deepseek-v4.1-flash-free', 'opencode/roto']);
+  expect(razonamientos).toEqual({ 'opencode/deepseek-v4.1-flash-free': ['low', 'high', 'max'] });
 });
