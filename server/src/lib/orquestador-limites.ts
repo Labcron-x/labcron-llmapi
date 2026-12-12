@@ -7,6 +7,8 @@ type Ventana = { usado: number; renueva?: string };
 type Bloqueo = { tipo: string; desde: string };
 type Medidor = {
   disponible: boolean; motivo?: string; actualizado?: string; cincoHoras?: Ventana; semanal?: Ventana; bloqueo?: Bloqueo;
+  /** La lectura tiene más de 6 h: se muestra igual (con su hora), no se oculta. */
+  viejo?: boolean;
   statusLine?: ClaudeStatusLine; comandoStatusLine?: string;
 };
 
@@ -27,18 +29,25 @@ function leerConexionClaude(home: string): Pick<Medidor, 'statusLine' | 'comando
   return statusLine === 'otra' ? { statusLine, comandoStatusLine: comandoStatusLine().command } : { statusLine };
 }
 
-export function leerLimitesClaude(home: string): Medidor {
+// Una ventana que ya se renovó después de la lectura vuelve a 0 % (la próxima renovación no se sabe).
+function ventanaClaude(dato: any, ahora: number): Ventana | undefined {
+  const renueva = fecha(dato?.renueva);
+  if (renueva && Date.parse(renueva) <= ahora) return ventana(typeof dato?.usado === 'number' ? 0 : undefined);
+  return ventana(dato?.usado, renueva);
+}
+
+export function leerLimitesClaude(home: string, ahora = Date.now()): Medidor {
   const conexion = leerConexionClaude(home);
   try {
     const dato = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'orq-limites.json'), 'utf8'));
     const actualizado = fecha(dato?.actualizado);
     if (!actualizado) return { disponible: false, motivo: 'claudeMissing', ...conexion };
-    if (Date.now() - Date.parse(actualizado) > 6 * 60 * 60 * 1000) {
-      return { disponible: false, motivo: 'claudeStale', ...conexion };
-    }
-    const cincoHoras = ventana(dato.cincoHoras?.usado, fecha(dato.cincoHoras?.renueva));
-    const semanal = ventana(dato.semanal?.usado, fecha(dato.semanal?.renueva));
-    if (cincoHoras || semanal) return { disponible: true, actualizado, cincoHoras, semanal, ...conexion };
+    // Sin una sesión de Claude Code con suscripción no llegan lecturas nuevas (p. ej. al prender el router de mañana):
+    // se muestra la última con su hora en vez de ocultarla.
+    const viejo = ahora - Date.parse(actualizado) > 6 * 60 * 60 * 1000;
+    const cincoHoras = ventanaClaude(dato.cincoHoras, ahora);
+    const semanal = ventanaClaude(dato.semanal, ahora);
+    if (cincoHoras || semanal) return { disponible: true, actualizado, cincoHoras, semanal, ...(viejo && { viejo }), ...conexion };
   } catch { /* Archivo ausente o ilegible. */ }
   return { disponible: false, motivo: 'claudeMissing', ...conexion };
 }

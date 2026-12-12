@@ -10,7 +10,7 @@ import { PrioridadAgentes } from '@/components/orquestador/prioridad-agentes'
 type Proveedor = 'claude' | 'codex'
 type Ventana = { usado: number; renueva?: string }
 type Medidor = {
-  disponible: boolean; motivo?: 'claudeMissing' | 'claudeStale' | 'codexMissing'; actualizado?: string
+  disponible: boolean; motivo?: 'claudeMissing' | 'claudeStale' | 'codexMissing'; actualizado?: string; viejo?: boolean
   cincoHoras?: Ventana; semanal?: Ventana; bloqueo?: { tipo: string; desde: string }
   statusLine?: 'conectada' | 'ninguna' | 'otra'; comandoStatusLine?: string
 }
@@ -137,6 +137,9 @@ function MedidoresLimites() {
                 )}
                 {medidor.disponible && medidor.actualizado && (
                   <p className="text-xs text-muted-foreground">{t('orquestador.readAt', { hora: hora(medidor.actualizado) })}</p>
+                )}
+                {medidor.disponible && medidor.viejo && (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">{t('orquestador.claudeStale')}</p>
                 )}
               </div>
             )

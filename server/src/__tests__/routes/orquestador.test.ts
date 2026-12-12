@@ -433,10 +433,8 @@ describe('rutas del orquestador', () => {
       claude: { disponible: false, motivo: 'claudeMissing', statusLine: 'ninguna' },
       codex: { disponible: false, motivo: 'codexMissing' },
     });
-    guardar('.claude/orq-limites.json', JSON.stringify({
-      actualizado: new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString(),
-      cincoHoras: { usado: 99 },
-    }));
+    const viejo = new Date(Math.floor(Date.now() / 1000) * 1000 - 7 * 60 * 60 * 1000).toISOString();
+    guardar('.claude/orq-limites.json', JSON.stringify({ actualizado: viejo, cincoHoras: { usado: 99 } }));
     const actualizado = new Date(Math.floor(Date.now() / 1000) * 1000 - 60_000).toISOString();
     const tokenCount = (rate_limits: unknown) => JSON.stringify({
       type: 'event_msg', timestamp: actualizado, payload: { type: 'token_count', rate_limits },
@@ -450,7 +448,7 @@ describe('rutas del orquestador', () => {
       '{incompleto',
     ].join('\n'));
     expect(await get()).toEqual({
-      claude: { disponible: false, motivo: 'claudeStale', statusLine: 'ninguna' },
+      claude: { disponible: true, viejo: true, actualizado: viejo, cincoHoras: { usado: 99 }, statusLine: 'ninguna' },
       codex: {
         disponible: true, actualizado,
         cincoHoras: { usado: 90, renueva: new Date(Date.parse(actualizado) + 3_600_000).toISOString() },
@@ -460,6 +458,14 @@ describe('rutas del orquestador', () => {
     const ahora = new Date().toISOString();
     guardar('.claude/orq-limites.json', JSON.stringify({ actualizado: ahora, semanal: { usado: 85 } }));
     expect((await get()).claude).toEqual({ disponible: true, actualizado: ahora, semanal: { usado: 85 }, statusLine: 'ninguna' });
+    // Una ventana que ya se renovó después de la lectura vuelve a 0 %; la que sigue vigente se conserva.
+    const pasado = new Date(Date.now() - 60_000).toISOString(), futuro = new Date(Date.now() + 3_600_000).toISOString();
+    guardar('.claude/orq-limites.json', JSON.stringify({
+      actualizado: viejo, cincoHoras: { usado: 99, renueva: pasado }, semanal: { usado: 77, renueva: futuro },
+    }));
+    expect((await get()).claude).toEqual({
+      disponible: true, viejo: true, actualizado: viejo, cincoHoras: { usado: 0 }, semanal: { usado: 77, renueva: futuro }, statusLine: 'ninguna',
+    });
   });
 
   it('Codex cortado por créditos: muestra las ventanas de la última sesión que las trae y el bloqueo (T34)', async () => {

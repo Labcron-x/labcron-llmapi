@@ -265,7 +265,7 @@
     "connectError": "Could not connect Claude.",
     "connectedOther": "You already have your own status line; it was not changed.",
     "claudeHasOtherStatusLine": "You already have your own status line in Claude. Add Labcron’s command manually if you want to see limits:",
-    "claudeStale": "La última lectura de Claude tiene más de 6 horas. Haz otra llamada para actualizarla.",
+    "claudeStale": "Última lectura guardada, de hace más de 6 horas: abre Claude Code con tu cuenta para actualizarla.",
     "codexMissing": "La última sesión de Codex no registró límites de suscripción. Es habitual con API key o antes de la primera llamada.",
     "codexCreditsDepleted": "Codex sin créditos: se acabaron los créditos de tu usuario en el espacio de trabajo de ChatGPT. Pide más al administrador o espera a que se renueven.",
     "codexLimitReached": "Codex llegó a su límite ({tipo}).",
