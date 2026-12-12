@@ -71,14 +71,55 @@ function correr(archivo: string, args: string[]): Promise<string> {
   });
 }
 
-function parsear(id: IdAgente, salida: string): string[] {
-  return salida.split(/\r?\n/)
-    .map(linea => linea.trim())
-    .filter(Boolean)
-    .filter(linea => !/fetching/i.test(linea))
-    // agy imprime columnas (modelo, descripción); opencode, un modelo por línea.
-    .map(linea => id === 'agy' ? linea.split(/\s+/)[0] : linea)
-    .filter(Boolean);
+const SUFIJO_RAZONAMIENTO = /^(.*)-(minimal|low|medium|high|xhigh|max)$/;
+const LINEA_MODELO_OPENCODE = /^[\w.-]+\/[\w.:@-]+$/;
+
+/** agy imprime columnas (modelo, descripción); agrupa los esfuerzos por familia sin el sufijo final. */
+export function parsearAgy(salida: string): { modelos: string[]; razonamientos: Record<string, string[]> } {
+  const modelos: string[] = [];
+  const razonamientos: Record<string, string[]> = {};
+  for (const linea of salida.split(/\r?\n/)) {
+    const limpia = linea.trim();
+    if (!limpia || /fetching/i.test(limpia)) continue;
+    const modelo = limpia.split(/\s+/)[0];
+    if (!modelo) continue;
+    modelos.push(modelo);
+    const match = SUFIJO_RAZONAMIENTO.exec(modelo);
+    if (match) (razonamientos[match[1]] ??= []).push(match[2]);
+  }
+  return { modelos, razonamientos };
+}
+
+/** `opencode models --verbose`: una línea `<proveedor>/<id>` y debajo su bloque JSON multilínea. */
+export function parsearOpencodeVerbose(salida: string): { modelos: string[]; razonamientos: Record<string, string[]> } {
+  const modelos: string[] = [];
+  const razonamientos: Record<string, string[]> = {};
+  let actual: string | undefined;
+  let bloque: string[] = [];
+
+  const cerrar = () => {
+    if (actual === undefined) return;
+    try {
+      const json = JSON.parse(bloque.join('\n')) as { variants?: unknown };
+      const variantes = json.variants;
+      const claves = variantes && typeof variantes === 'object' ? Object.keys(variantes) : [];
+      if (claves.length > 0) razonamientos[actual] = claves;
+    } catch { /* JSON roto: el modelo queda sin razonamientos. */ }
+  };
+
+  for (const linea of salida.split(/\r?\n/)) {
+    const modelo = linea.trim();
+    if (LINEA_MODELO_OPENCODE.test(modelo)) {
+      cerrar();
+      actual = modelo;
+      modelos.push(modelo);
+      bloque = [];
+    } else if (actual !== undefined) {
+      bloque.push(linea);
+    }
+  }
+  cerrar();
+  return { modelos, razonamientos };
 }
 
 async function listarModelosLocal(): Promise<ListaModelos> {
@@ -152,11 +193,32 @@ async function listarModelosCodex(home: string): Promise<ListaModelos> {
   };
 }
 
+/** Lista fija de labcron; si opencode responde, añade sus razonamientos. Nunca falla por opencode. */
+async function listarModelosLabcron(fijos: string[]): Promise<ListaModelos> {
+  const archivo = buscarCli('opencode');
+  if (!archivo) return { modelos: fijos };
+  const nativo = NATIVO.opencode && path.join(path.dirname(archivo), ...NATIVO.opencode!);
+  const ejecutable = /\.(cmd|bat)$/i.test(archivo) && nativo && fs.existsSync(nativo) ? nativo : archivo;
+  if (/\.(cmd|bat)$/i.test(ejecutable)) return { modelos: fijos };
+  try {
+    const { razonamientos } = parsearOpencodeVerbose(await correr(ejecutable, ['models', 'labcron', '--verbose']));
+    return Object.keys(razonamientos).length > 0 ? { modelos: fijos, razonamientos } : { modelos: fijos };
+  } catch {
+    return { modelos: fijos };
+  }
+}
+
 export async function listarModelos(id: IdAgente): Promise<ListaModelos> {
   if (id === 'local') return listarModelosLocal();
 
   const guardado = cache.get(id);
   if (guardado && Date.now() - guardado.en < CACHE_MS) return guardado.valor;
+
+  if (id === 'labcron') {
+    const valor = await listarModelosLabcron(FIJOS.labcron!);
+    cache.set(id, { en: Date.now(), valor });
+    return valor;
+  }
 
   const fijos = FIJOS[id];
   if (fijos) {
@@ -190,7 +252,10 @@ export async function listarModelos(id: IdAgente): Promise<ListaModelos> {
   }
 
   try {
-    const valor: ListaModelos = { modelos: parsear(id, await correr(archivo, ['models'])) };
+    const { modelos, razonamientos } = id === 'agy'
+      ? parsearAgy(await correr(archivo, ['models']))
+      : parsearOpencodeVerbose(await correr(archivo, ['models', '--verbose']));
+    const valor: ListaModelos = { modelos, razonamientos };
     cache.set(id, { en: Date.now(), valor });
     return valor;
   } catch {
