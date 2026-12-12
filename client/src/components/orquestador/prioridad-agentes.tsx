@@ -47,7 +47,8 @@ function FilaAgente({ agente, indice, total, guardando, mover, activar, cambiarM
   const modelos = useQuery({
     queryKey: ['labcron', 'orquestador-modelos', agente.id],
     queryFn: ({ signal }) => apiFetch<Modelos>(rutaModelos(agente.id), { signal }),
-    enabled: listaAbierta || guardado !== null,
+    // Las filas con razonamiento necesitan la lista desde el inicio para mostrar el segundo selector.
+    enabled: listaAbierta || guardado !== null || ['codex', 'agy', 'opencode', 'labcron'].includes(agente.id),
   })
   const posicion = t('orquestador.priorityPosition', { position: new Intl.NumberFormat(locale).format(indice + 1) })
   const nombre = agente.id === 'local' ? t('modeloLocal.title') : NOMBRES.get(agente.id) ?? agente.id
