@@ -16,7 +16,7 @@ import {
   apagarMotorLocal, backendSugerido, cerrarMotorLocal, detectarHardware, encenderMotorLocal, getCatalogoLocal, nombresAssets,
 } from '../../services/motor-local.js';
 import { registerCustomModels } from '../../services/custom-model-register.js';
-import { reiniciarCachesStrata } from '../../services/motor-strata.js';
+import { actualizarStrata, iniciarRevisionDiariaStrata, reiniciarCachesStrata } from '../../services/motor-strata.js';
 import { customModelSeed } from '../../services/custom-model-seed.js';
 import { mintDashboardToken } from '../helpers/auth.js';
 
@@ -934,6 +934,140 @@ describe('/api/local', () => {
     expect(await enviar('chat/completions', strata)).toHaveProperty('reasoning_effort', 'none');
     expect(await enviar('chat/completions', otro)).not.toHaveProperty('reasoning_effort');
     expect(await enviar('responses', otro, { reasoning: { effort: 'xhigh' } })).toHaveProperty('reasoning_effort', 'high');
+  });
+
+  const feedActualizaciones = {
+    schema_version: 1,
+    ok: true,
+    feed: { source: 'https://github.com/Niko1221/Strata/releases/latest/download', sequence: 154, generated_at: '2026-12-08T18:15:42Z' },
+    engine: { installed: null, status: 'not-used', download_bytes: 0 },
+    shape_engines: [
+      { shape: 'inkling2', installed: '0.1.73', offered: '0.1.73', status: 'current', download_bytes: 0 },
+      { shape: 'q4_lite', installed: '0.1.77', offered: '0.1.77', status: 'current', download_bytes: 0 },
+    ],
+    control: { installed: '0.1.75.2', offered: '0.1.78', status: 'available', download_bytes: 63667055 },
+    app: { installed: null, offered: '0.2.29', status: 'unknown-installed', download_bytes: 104398241 },
+  };
+
+  it('consulta las actualizaciones de Strata y resume los componentes disponibles', async () => {
+    strataInstalado(200);
+    procesos.execFile.mockImplementationOnce((_exe, _args, _opts, cb) => cb(null, JSON.stringify(feedActualizaciones), ''));
+    const respuesta = await peticion('/strata/actualizaciones');
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body).toMatchObject({ hayActualizacion: true, descargaBytes: 63667055, revisado: expect.any(String) });
+    expect(respuesta.body.componentes).toEqual([
+      expect.objectContaining({ id: 'control', nombre: 'Strata', instalado: '0.1.75.2', disponible: '0.1.78', estado: 'disponible' }),
+      expect.objectContaining({ id: 'inkling2', nombre: 'Motor inkling2', estado: 'al-dia' }),
+      expect.objectContaining({ id: 'q4_lite', nombre: 'Motor q4_lite', estado: 'al-dia' }),
+    ]);
+    expect((await peticion('/strata')).body.actualizaciones).toMatchObject({ hayActualizacion: true });
+  });
+
+  it('responde 502 si el actualizador de Strata falla', async () => {
+    strataInstalado(200);
+    procesos.execFile.mockImplementationOnce((_exe, _args, _opts, cb) => cb(null, JSON.stringify({ ok: false }), ''));
+    expect(await peticion('/strata/actualizaciones')).toEqual({
+      status: 502, body: { error: { message: 'Strata no pudo consultar las actualizaciones.' } },
+    });
+  });
+
+  it('apaga, actualiza y vuelve a encender Strata al aplicar actualizaciones', async () => {
+    strataInstalado(200);
+    internet.mockImplementation(async input => String(input).endsWith('/health')
+      ? Response.json({ status: 'ok' }) : Response.json({ data: [{ id: 'strata/Qwen4-35B-A3B:compact' }] }));
+    const llamadas: string[][] = [];
+    procesos.spawn.mockImplementation((_exe, args) => {
+      llamadas.push(args);
+      const proceso = nuevoProceso();
+      if (args.includes('--stop')) proceso.exitCode = 0;
+      if (args.includes('update')) queueMicrotask(() => { proceso.exitCode = 0; proceso.emit('close', 0); });
+      hijo = proceso;
+      return proceso;
+    });
+    expect((await peticion('/strata/encender', 'POST')).status).toBe(202);
+    await vi.waitFor(async () => expect((await peticion('/strata')).body.servidor.estado).toBe('encendido'));
+    const antes = llamadas.length;
+    expect((await peticion('/strata/actualizar', 'POST')).status).toBe(202);
+    await vi.waitFor(async () => {
+      const body = (await peticion('/strata')).body;
+      expect(body.servidor.estado).toBe('encendido');
+      expect(body.tarea).toBeNull();
+    });
+    const durante = llamadas.slice(antes);
+    expect(durante.some(args => args.includes('update'))).toBe(true);
+    expect(durante.some(args => args.includes('--stop'))).toBe(true);
+    expect((await peticion('/strata/apagar', 'POST')).status).toBe(200);
+  });
+
+  it('rechaza aplicar actualizaciones si hay una tarea en curso', async () => {
+    strataInstalado(200);
+    let updateProc: ReturnType<typeof nuevoProceso> | undefined;
+    procesos.spawn.mockImplementation((_exe, args) => {
+      const proceso = nuevoProceso();
+      if (args.includes('--stop')) proceso.exitCode = 0;
+      if (args.includes('update')) updateProc = proceso;
+      hijo = proceso;
+      return proceso;
+    });
+    expect((await peticion('/strata/actualizar', 'POST')).status).toBe(202);
+    const segundo = await peticion('/strata/actualizar', 'POST');
+    expect(segundo.status).toBe(409);
+    expect(segundo.body.error.message).toBe('Ya hay una tarea en curso.');
+    updateProc!.exitCode = 0;
+    updateProc!.emit('close', 0);
+    await vi.waitFor(async () => expect((await peticion('/strata')).body.tarea).toBeNull());
+  });
+
+  it('revisa las actualizaciones a los 2 minutos y cada 24 horas y guarda el resultado', async () => {
+    strataInstalado(200);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
+    let consultas = 0;
+    procesos.execFile.mockImplementation((exe, args, _opts, cb) => {
+      if (args.includes('--check')) { consultas++; return cb(null, JSON.stringify(feedActualizaciones), ''); }
+      if (exe === 'nvidia-smi') return cb(null, { stdout: gpu, stderr: '' });
+      if (exe === 'powershell.exe') return cb(null, { stdout: videoControllers, stderr: '' });
+      cb(new Error(`Comando simulado sin resultado: ${exe}`));
+    });
+    try {
+      iniciarRevisionDiariaStrata();
+      expect(consultas).toBe(0);
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(consultas).toBe(1);
+      await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
+      expect(consultas).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await peticion('/strata')).body.actualizaciones).toMatchObject({ hayActualizacion: true });
+  });
+
+  it('no revisa a diario mientras hay una tarea en curso', async () => {
+    strataInstalado(200);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
+    let updateProc: ReturnType<typeof nuevoProceso> | undefined;
+    let consultas = 0;
+    procesos.execFile.mockImplementation((_exe, args, _opts, cb) => {
+      if (args.includes('--check')) { consultas++; return cb(null, JSON.stringify(feedActualizaciones), ''); }
+      cb(null, { stdout: '', stderr: '' });
+    });
+    procesos.spawn.mockImplementation((_exe, args) => {
+      const proceso = nuevoProceso();
+      if (args.includes('--stop')) proceso.exitCode = 0;
+      if (args.includes('update')) updateProc = proceso;
+      hijo = proceso;
+      return proceso;
+    });
+    try {
+      iniciarRevisionDiariaStrata();
+      actualizarStrata();
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(consultas).toBe(0);
+      updateProc!.exitCode = 0;
+      updateProc!.emit('close', 0);
+      await vi.advanceTimersByTimeAsync(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('responde 409 sin arrancar nada si no hay espacio para el modelo', async () => {

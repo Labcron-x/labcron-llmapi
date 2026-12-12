@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
-import StrataCard, { type EstadoStrata } from './strata-card'
+import StrataCard, { type ActualizacionesStrata, type EstadoStrata } from './strata-card'
 import type { InfoPaquete } from '@/pages/LocalModelsPage'
 
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
@@ -481,4 +481,38 @@ it('compact: sends you to Local models when Strata is not installed or downloade
   await mount(strata({ modelo: { id: null, paquete: 'balanced', descargado: false } }), true, true)
   expect(container.textContent).toContain('Set up Strata')
   expect(container.textContent).not.toContain('Download and start')
+})
+
+const actualizaciones: ActualizacionesStrata = {
+  revisado: '2026-12-08T18:15:42Z',
+  hayActualizacion: true,
+  descargaBytes: 63667055,
+  componentes: [
+    { id: 'control', nombre: 'Strata', instalado: '0.1.75.2', disponible: '0.1.78', estado: 'disponible', descargaBytes: 63667055 },
+    { id: 'inkling2', nombre: 'Motor inkling2', instalado: '0.1.73', disponible: '0.1.73', estado: 'al-dia', descargaBytes: 0 },
+    { id: 'q4_lite', nombre: 'Motor q4_lite', instalado: '0.1.77', disponible: '0.1.77', estado: 'al-dia', descargaBytes: 0 },
+  ],
+}
+
+it('checks for updates, lists the components and applies the update', async () => {
+  await mount(strata())
+  mocked.mockResolvedValueOnce(actualizaciones)
+  await click(button('Check for updates'))
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/actualizaciones')
+  expect(container.textContent).toContain('Strata')
+  expect(container.textContent).toContain('0.1.75.2 → 0.1.78')
+  expect(container.textContent).toContain('Checked:')
+  expect(container.textContent).toContain('Up to date')
+  await click(button('Update (61 MB)'))
+  expect(mocked).toHaveBeenCalledWith('/api/local/strata/actualizar', { method: 'POST' })
+})
+
+it('shows the update already found on load and hides the controls in the compact card', async () => {
+  await mount(strata({ actualizaciones }))
+  expect(container.textContent).toContain('Update (61 MB)')
+  act(() => root.unmount())
+  root = createRoot(container)
+  await mount(strata({ actualizaciones }), true, true)
+  expect(container.textContent).not.toContain('Check for updates')
+  expect(container.textContent).not.toContain('Update (61 MB)')
 })

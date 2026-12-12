@@ -173,7 +173,15 @@
       "smallModelsLink": "Están en Modelos Locales",
       "uninstall": "Desinstalar",
       "uninstallConfirm": "¿Desinstalar {nombre}? Se borran sus archivos ({gb} GB); si es el último tamaño de ese modelo, también lo compartido. Para usarlo otra vez se descarga de nuevo.",
-      "uninstallLocked": "Apaga Strata para desinstalar un modelo"
+      "uninstallLocked": "Apaga Strata para desinstalar un modelo",
+      "checkUpdates": "Buscar actualizaciones",
+      "upToDate": "Strata está al día",
+      "updateAvailable": "Actualización",
+      "current": "Al día",
+      "updateNow": "Actualizar ({mb} MB)",
+      "updating": "Actualizando Strata…",
+      "checkUpdatesError": "No se pudo consultar las actualizaciones de Strata.",
+      "checkedAt": "Revisado: {hora}"
     },
     "recommendedUnsloth": "Recomendados por Unsloth",
     "recommendedUnslothSource": "Fuente: recomendaciones GGUF de Unsloth para llama.cpp.",

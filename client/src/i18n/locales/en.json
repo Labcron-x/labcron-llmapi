@@ -173,7 +173,15 @@
       "smallModelsLink": "They are in Local Models",
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {nombre}? Its files ({gb} GB) are deleted; if it is the last size of that model, the shared files too. It downloads again the next time you use it.",
-      "uninstallLocked": "Turn Strata off to uninstall a model"
+      "uninstallLocked": "Turn Strata off to uninstall a model",
+      "checkUpdates": "Check for updates",
+      "upToDate": "Strata is up to date",
+      "updateAvailable": "Update",
+      "current": "Up to date",
+      "updateNow": "Update ({mb} MB)",
+      "updating": "Updating Strata…",
+      "checkUpdatesError": "Couldn't check for Strata updates.",
+      "checkedAt": "Checked: {hora}"
     },
     "recommendedUnsloth": "Recommended by Unsloth",
     "recommendedUnslothSource": "Source: Unsloth GGUF recommendations for llama.cpp.",
