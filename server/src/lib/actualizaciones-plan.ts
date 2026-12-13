@@ -82,7 +82,7 @@ export async function planActualizacion(home: string): Promise<PlanRepo[]> {
 
 const texto = (valor: unknown) => (typeof valor === 'string' && valor ? valor : null);
 
-// Últimos recibos, del más nuevo al más viejo. Uno «en curso» de hace más de 45 min se corta.
+// Últimos recibos, del más nuevo al más viejo. Uno «en curso» de hace más de 45 min se cortó.
 export function leerRecibos(dir = raizRouter(), ahora = Date.now()): Recibo[] {
   const carpeta = path.join(dir, '.labcron-recibos');
   let nombres: string[];
