@@ -70,6 +70,8 @@ import {
   type FusionPanelEntry,
 } from '@/lib/playground-conversations'
 import { useI18n } from '@/i18n'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { ChatAgente } from '@/components/agente/chat-agente'
 
 interface FallbackEntry {
   modelDbId: number
@@ -246,7 +248,7 @@ function systemDictationHintKey(models: TranscriptionModelRow[] | undefined) {
   if (desktop.__FREEAPI_PLATFORM__ === 'win32') return 'playground.dictationWindowsShortcut'
 }
 
-export default function PlaygroundPage() {
+function ProbarModelo() {
   const { t } = useI18n()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   // Optional system prompt for this Playground session. Client-side only:
@@ -1364,6 +1366,33 @@ export default function PlaygroundPage() {
         webSearchChain={usableEngines.map(e => e.displayName).join(' → ')}
       />
       )}
+    </div>
+  )
+}
+
+type ModoPruebas = 'modelo' | 'agente'
+const MODO_PRUEBAS_KEY = 'playground.modo'
+
+export default function PlaygroundPage() {
+  const { t } = useI18n()
+  const [modo, setModo] = useState<ModoPruebas>(() => {
+    try { return localStorage.getItem(MODO_PRUEBAS_KEY) === 'agente' ? 'agente' : 'modelo' } catch { return 'modelo' }
+  })
+  const cambiar = (valor: ModoPruebas) => {
+    setModo(valor)
+    try { localStorage.setItem(MODO_PRUEBAS_KEY, valor) } catch { /* sin almacenamiento */ }
+  }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex justify-center border-b border-border/60 py-2">
+        <SegmentedControl
+          ariaLabel={t('agent.modeLabel')}
+          value={modo}
+          onValueChange={cambiar}
+          options={[{ value: 'modelo', label: t('agent.modeModel') }, { value: 'agente', label: t('agent.modeAgent') }]}
+        />
+      </div>
+      {modo === 'agente' ? <ChatAgente /> : <ProbarModelo />}
     </div>
   )
 }
