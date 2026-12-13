@@ -15,7 +15,8 @@ export type Evento =
   | { tipo: 'fin'; costo: number | null; tokens: number | null }
   | { tipo: 'error'; mensaje: string }
   | { tipo: 'permiso'; id: string; herramienta: string; detalle: string }
-  | { tipo: 'permiso-respondido'; id: string; aprobado: boolean };
+  | { tipo: 'permiso-respondido'; id: string; aprobado: boolean }
+  | { tipo: 'sin-cuota' }
 
 export type Turno = { motor: MotorId; modelo?: string; cwd: string; mensaje: string; sesion?: string; permitirTodo: boolean };
 export type RutaRouter = { url: string; clave: string };
@@ -81,6 +82,10 @@ function textoResultado(content: unknown): string {
 }
 
 type Control = { id: string; subtipo: string; herramienta: string; entrada: unknown };
+
+// Mensajes de Claude Code, Codex y las APIs de pago cuando se acaba la cuota o el saldo.
+const FALTA_CUOTA = /usage limit|limit reached|hit your limit|quota|rate.?limit|insufficient_quota|credit balance|out of credits|\b429\b/i;
+export const esFaltaDeCuota = (mensaje: string) => FALTA_CUOTA.test(mensaje);
 
 // Pedido de control de Claude Code (stdout). Solo can_use_tool se contesta con aprobar o rechazar.
 export function pedidoControl(linea: string): Control | undefined {
@@ -195,6 +200,7 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
     // Claude Code espera más mensajes por stdin: al terminar el turno se cierra.
     if (e.tipo === 'fin' && programa === 'claude') hijo.stdin.end();
     alEvento(e);
+    if (e.tipo === 'error' && esFaltaDeCuota(e.mensaje)) alEvento({ tipo: 'sin-cuota' });
   };
   readline.createInterface({ input: hijo.stdout }).on('line', linea => {
     const control = programa === 'claude' ? pedidoControl(linea) : undefined;
