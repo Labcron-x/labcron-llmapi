@@ -13,6 +13,11 @@ import { conectarStatusLineClaude } from '../lib/claude-statusline.js';
 import {
   abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
 } from '../lib/instalacion.js';
+import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, type Ejecucion, type Evento, type MotorId, type Turno } from '../lib/chat-agente.js';
+import {
+  aplicarEvento, borrarConversacion, guardarConversacion, leerConversacion, listarConversaciones, nuevaConversacion, type Mensaje,
+} from '../lib/chat-agente-historial.js';
+import { esEndpointDePago } from '../services/router.js';
 import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizaciones.js';
 import { leerRecibos, planActualizacion } from '../lib/actualizaciones-plan.js';
 import { guardarPrioridad, leerModelos, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
@@ -768,4 +773,110 @@ labcronRouter.post('/actualizaciones/aplicar', async (req: Request, res: Respons
   } catch {
     res.status(500).json({ error: { message: 'No se pudo abrir el instalador.' } });
   }
+});
+
+const turnosEnCurso = new Map<string, Ejecucion>();
+const soloLocal = (req: Request, res: Response) => {
+  if (isLoopback(req)) return true;
+  res.status(403).json({ error: { message: 'El chat agente solo se puede usar desde la misma computadora donde corre Labcron.' } });
+  return false;
+};
+
+function modelosDePago() {
+  const filas = getDb().prepare("SELECT model_id, display_name, endpoint_scope FROM models WHERE platform = 'custom' AND enabled = 1")
+    .all() as { model_id: string; display_name: string; endpoint_scope: string | null }[];
+  return filas
+    .filter(f => f.endpoint_scope && esEndpointDePago(f.endpoint_scope) && esIdModeloAgente(f.model_id))
+    .map(f => ({ id: f.model_id, nombre: f.display_name || f.model_id }));
+}
+
+labcronRouter.get('/agente/motores', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const home = os.homedir();
+  res.json({ motores: motoresDisponibles(home, modelosDePago()), proyectos: proyectosOrquestador(home) });
+});
+
+labcronRouter.get('/agente/conversaciones', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  res.json({ conversaciones: listarConversaciones().map(c => ({ ...c, enCurso: turnosEnCurso.has(c.id) })) });
+});
+
+labcronRouter.get('/agente/conversaciones/:id', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const c = leerConversacion(String(req.params.id));
+  if (!c) { res.status(404).json({ error: { message: 'No existe esa conversación.' } }); return; }
+  const { sesion: _sesion, ...resto } = c;
+  res.json({ ...resto, enCurso: turnosEnCurso.has(c.id) });
+});
+
+labcronRouter.delete('/agente/conversaciones/:id', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const id = String(req.params.id);
+  if (turnosEnCurso.has(id)) { res.status(409).json({ error: { message: 'Detén la conversación antes de borrarla.' } }); return; }
+  res.status(borrarConversacion(id) ? 204 : 404).end();
+});
+
+labcronRouter.post('/agente/detener/:id', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const turno = turnosEnCurso.get(String(req.params.id));
+  if (!turno) { res.status(404).end(); return; }
+  turno.detener();
+  res.status(204).end();
+});
+
+const esMotor = (v: unknown): v is MotorId => v === 'claude' || v === 'codex' || v === 'router';
+
+labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const home = os.homedir();
+  const { conversacionId, motor, modelo, cwd, mensaje, permitirTodo } = req.body ?? {};
+  if (typeof mensaje !== 'string' || !mensaje.trim() || mensaje.length > 20_000) {
+    res.status(400).json({ error: { message: 'Escribe un mensaje (máximo 20 000 caracteres).' } }); return;
+  }
+  let conversacion = typeof conversacionId === 'string' ? leerConversacion(conversacionId) : undefined;
+  if (typeof conversacionId === 'string' && !conversacion) { res.status(404).json({ error: { message: 'No existe esa conversación.' } }); return; }
+  if (!conversacion) {
+    if (!esMotor(motor)) { res.status(400).json({ error: { message: 'Elige un motor.' } }); return; }
+    const motorInfo = motoresDisponibles(home, modelosDePago()).find(m => m.id === motor);
+    if (!motorInfo?.disponible) { res.status(400).json({ error: { message: 'Ese motor no está disponible.' } }); return; }
+    if (motor === 'router' && !motorInfo.modelos?.some(m => m.id === modelo)) {
+      res.status(400).json({ error: { message: 'Elige un modelo de pago del router.' } }); return;
+    }
+    if (motor !== 'router' && modelo !== undefined && !esIdModeloAgente(modelo)) { res.status(400).json({ error: { message: 'Modelo no válido.' } }); return; }
+    if (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd)) {
+      res.status(400).json({ error: { message: 'Selecciona una carpeta de proyecto de la lista.' } }); return;
+    }
+    conversacion = nuevaConversacion(motor, cwd, mensaje, typeof modelo === 'string' ? modelo : undefined);
+  }
+  const c = conversacion;
+  if (turnosEnCurso.has(c.id)) { res.status(409).json({ error: { message: 'Esta conversación ya está trabajando.' } }); return; }
+
+  const ahora = new Date().toISOString();
+  c.mensajes.push({ rol: 'usuario', texto: mensaje, pasos: [], fecha: ahora });
+  const respuesta: Mensaje = { rol: 'agente', texto: '', pasos: [], fecha: ahora };
+  c.mensajes.push(respuesta);
+  guardarConversacion(c);
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders();
+  const enviar = (dato: unknown) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(dato)}\n\n`); };
+  enviar({ tipo: 'conversacion', id: c.id, titulo: c.titulo });
+
+  const turno: Turno = {
+    motor: c.motor, modelo: c.modelo, cwd: c.cwd, mensaje, sesion: c.sesion, permitirTodo: permitirTodo === true,
+  };
+  const ejecucion = ejecutarTurno(turno, { url: routerUrl(req), clave: getUnifiedApiKey() }, home, (e: Evento) => {
+    aplicarEvento(c, respuesta, e);
+    if (e.tipo === 'herramienta' || e.tipo === 'sesion') guardarConversacion(c);
+    enviar(e);
+  });
+  turnosEnCurso.set(c.id, ejecucion);
+  void ejecucion.terminado.then(() => {
+    turnosEnCurso.delete(c.id);
+    guardarConversacion(c);
+    enviar({ tipo: 'listo' });
+    res.end();
+  });
 });

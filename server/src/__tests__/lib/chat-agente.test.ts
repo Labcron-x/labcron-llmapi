@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { argumentosTurno, entornoTurno, lectorClaude, lectorCodex, type Turno } from '../../lib/chat-agente.js';
+import {
+  aplicarEvento, guardarConversacion, leerConversacion, listarConversaciones, nuevaConversacion, borrarConversacion, type Mensaje,
+} from '../../lib/chat-agente-historial.js';
+
+const base: Turno = { motor: 'claude', cwd: 'C:/p', mensaje: 'hola', permitirTodo: false };
+
+describe('chat agente: argumentos y entorno', () => {
+  it('claude con modelo, sesión y sin permisos extra', () => {
+    expect(argumentosTurno({ ...base, modelo: 'gpt-6.2-sol', sesion: 'abc' }).args).toEqual([
+      '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', 'gpt-6.2-sol', '--resume', 'abc',
+    ]);
+    expect(argumentosTurno({ ...base, permitirTodo: true }).args).toContain('--dangerously-skip-permissions');
+  });
+  it('codex retoma con la sesión y lee el mensaje de stdin', () => {
+    const { programa, args } = argumentosTurno({ ...base, motor: 'codex', sesion: 't1' });
+    expect(programa).toBe('codex');
+    expect(args).toEqual(['exec', '--json', '--skip-git-repo-check', '-s', 'workspace-write', '-c', 'approval_policy=never', 'resume', 't1', '-']);
+  });
+  it('solo el motor router apunta Claude Code al router', () => {
+    const env = { ANTHROPIC_BASE_URL: 'x', ANTHROPIC_API_KEY: 'k', PATH: 'p' };
+    expect(entornoTurno(base, env, { url: 'http://r', clave: 'c' })).toEqual({ PATH: 'p' });
+    expect(entornoTurno({ ...base, motor: 'router' }, env, { url: 'http://r', clave: 'c' })).toMatchObject({
+      ANTHROPIC_BASE_URL: 'http://r', ANTHROPIC_AUTH_TOKEN: 'c', PATH: 'p',
+    });
+  });
+});
+
+describe('chat agente: lectores', () => {
+  it('claude: sesión, texto en vivo sin duplicar, herramienta, salida y fin', () => {
+    const leer = lectorClaude();
+    const l = (o: unknown) => leer(JSON.stringify(o));
+    expect(l({ type: 'system', subtype: 'init', session_id: 's1' })).toEqual([{ tipo: 'sesion', id: 's1' }]);
+    expect(l({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Ho' } } }))
+      .toEqual([{ tipo: 'texto', texto: 'Ho' }]);
+    expect(l({ type: 'assistant', message: { content: [{ type: 'text', text: 'Hola' }, { type: 'tool_use', id: 'u1', name: 'Bash', input: { command: 'ls' } }] } }))
+      .toEqual([{ tipo: 'herramienta', id: 'u1', nombre: 'Bash', detalle: 'ls' }]);
+    expect(l({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'u1', content: [{ type: 'text', text: 'a.txt' }] }] } }))
+      .toEqual([{ tipo: 'salida', id: 'u1', texto: 'a.txt', error: false }]);
+    expect(l({ type: 'result', subtype: 'success', total_cost_usd: 0.01, usage: { input_tokens: 10, output_tokens: 5 } }))
+      .toEqual([{ tipo: 'fin', costo: 0.01, tokens: 15 }]);
+    expect(leer('no es json')).toEqual([]);
+  });
+  it('codex: hilo, comando con salida, mensaje, error de cuota y fin', () => {
+    const leer = lectorCodex();
+    const l = (o: unknown) => leer(JSON.stringify(o));
+    expect(l({ type: 'thread.started', thread_id: 't1' })).toEqual([{ tipo: 'sesion', id: 't1' }]);
+    expect(l({ type: 'item.started', item: { id: 'i1', type: 'command_execution', command: 'ls' } }))
+      .toEqual([{ tipo: 'herramienta', id: 'i1', nombre: 'comando', detalle: 'ls' }]);
+    expect(l({ type: 'item.completed', item: { id: 'i1', type: 'command_execution', command: 'ls', aggregated_output: 'x', exit_code: 1 } }))
+      .toEqual([{ tipo: 'salida', id: 'i1', texto: 'x', error: true }]);
+    expect(l({ type: 'item.completed', item: { id: 'i2', type: 'agent_message', text: 'Listo' } })).toEqual([{ tipo: 'texto', texto: 'Listo\n' }]);
+    expect(l({ type: 'turn.failed', error: { message: 'Quota exceeded.' } })).toEqual([{ tipo: 'error', mensaje: 'Quota exceeded.' }]);
+    expect(l({ type: 'turn.completed', usage: { input_tokens: 7, output_tokens: 3 } })).toEqual([{ tipo: 'fin', costo: null, tokens: 10 }]);
+  });
+});
+
+describe('chat agente: historial', () => {
+  it('guarda, lista, aplica eventos y borra', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-agente-'));
+    const c = nuevaConversacion('codex', 'C:/p', '  Arregla   el login  ');
+    expect(c.titulo).toBe('Arregla el login');
+    const m: Mensaje = { rol: 'agente', texto: '', pasos: [], fecha: '' };
+    aplicarEvento(c, m, { tipo: 'sesion', id: 't9' });
+    aplicarEvento(c, m, { tipo: 'herramienta', id: 'i1', nombre: 'comando', detalle: 'ls' });
+    aplicarEvento(c, m, { tipo: 'salida', id: 'i1', texto: 'ok', error: false });
+    aplicarEvento(c, m, { tipo: 'texto', texto: 'Hecho' });
+    c.mensajes.push(m);
+    guardarConversacion(c, dir);
+    expect(leerConversacion(c.id, dir)).toMatchObject({ sesion: 't9', mensajes: [{ texto: 'Hecho', pasos: [{ salida: 'ok' }] }] });
+    expect(listarConversaciones(dir)).toEqual([expect.objectContaining({ id: c.id, mensajes: 1 })]);
+    expect(listarConversaciones(dir)[0]).not.toHaveProperty('sesion');
+    expect(leerConversacion('../x', dir)).toBeUndefined();
+    expect(borrarConversacion(c.id, dir)).toBe(true);
+    expect(listarConversaciones(dir)).toEqual([]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
