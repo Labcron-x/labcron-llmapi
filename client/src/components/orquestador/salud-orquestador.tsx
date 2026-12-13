@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck, CircleX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,8 +29,9 @@ export function AgentesSinCuota() {
     mutationFn: (agente: string) => apiFetch<Agotados>(`${rutaAgotados}/${encodeURIComponent(agente)}`, { method: 'DELETE' }),
     onSuccess: datos => queryClient.setQueryData(claveAgotados, datos),
   })
-  const [ahora] = useState(() => Date.now())
   const agotados = consulta.data?.agotados ?? []
+  // Hora de la última lectura (se refresca cada minuto): la cuenta regresiva avanza sin leer el reloj al renderizar.
+  const ahora = consulta.dataUpdatedAt
   const vuelve = (hasta: number) => {
     const total = Math.max(1, Math.ceil((hasta - ahora) / 60_000))
     const time = new Date(hasta).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
