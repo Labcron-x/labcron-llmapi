@@ -2004,5 +2004,31 @@
     "storageOption": "{carpeta} · {gb} GB free",
     "storageFree": "{gb} GB free in {carpeta}. Models already downloaded to another folder are not moved.",
     "motorNotConfigured": "llama.cpp engine is not configured. Go to Local Models to set it up."
+  },
+  "agent": {
+    "modeModel": "Try a model",
+    "modeAgent": "Labcron agent",
+    "new": "New conversation",
+    "delete": "Delete conversation",
+    "engineLabel": "Orchestrator",
+    "modelLabel": "Paid model",
+    "pickModel": "Pick a model",
+    "projectLabel": "Project",
+    "engine": { "claude": "Claude (your account)", "codex": "ChatGPT (your account, Codex)", "router": "Paid router model" },
+    "reason": { "no-instalado": "not installed", "sin-sesion": "not signed in", "sin-modelos-pago": "no paid keys" },
+    "allowAll": "Allow everything",
+    "allowAllHint": "The agent may edit, delete and run commands without asking. Use it only in projects backed up in git.",
+    "limits": "Usage: {cinco}% (5 h) · {semana}% (week)",
+    "emptyTitle": "Labcron agent",
+    "emptyDescription": "Works like the terminal orchestrator: uses your rules, your skills and your agents. Pick an orchestrator and a project, then say what you need.",
+    "placeholder": "Say what you need…",
+    "send": "Send",
+    "stop": "Stop",
+    "stopped": "Stopped.",
+    "working": "Working…",
+    "steps": "Steps: {count}",
+    "tokens": "{count} tokens",
+    "onlyLocal": "The Labcron agent can only be used on the same computer where Labcron runs.",
+    "loadError": "Could not load the agent. Check that Labcron is running."
   }
 }
