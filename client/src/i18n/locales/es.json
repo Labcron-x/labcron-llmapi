@@ -2004,5 +2004,32 @@
     "storageOption": "{carpeta} · {gb} GB libres",
     "storageFree": "{gb} GB libres en {carpeta}. Los modelos ya descargados en otra carpeta no se mueven.",
     "motorNotConfigured": "El motor llama.cpp no está configurado. Ve a Modelos Locales para configurarlo."
+  },
+  "agent": {
+    "modeModel": "Probar modelo",
+    "modeAgent": "Agente Labcron",
+    "modeLabel": "Modo de Pruebas",
+    "new": "Nueva conversación",
+    "delete": "Borrar conversación",
+    "engineLabel": "Orquestador",
+    "modelLabel": "Modelo de pago",
+    "pickModel": "Elige un modelo",
+    "projectLabel": "Proyecto",
+    "engine": { "claude": "Claude (tu cuenta)", "codex": "ChatGPT (tu cuenta, Codex)", "router": "Modelo de pago del router" },
+    "reason": { "no-instalado": "no instalado", "sin-sesion": "sin sesión iniciada", "sin-modelos-pago": "no hay keys de pago" },
+    "allowAll": "Permitir todo",
+    "allowAllHint": "El agente podrá editar, borrar y correr comandos sin preguntar. Úsalo solo en proyectos con respaldo en git.",
+    "limits": "Uso: {cinco} % (5 h) · {semana} % (semana)",
+    "emptyTitle": "Agente Labcron",
+    "emptyDescription": "Trabaja como el orquestador de la terminal: usa tus reglas, tus skills y tus agentes. Elige orquestador y proyecto, y escribe qué necesitas.",
+    "placeholder": "Escribe qué necesitas…",
+    "send": "Enviar",
+    "stop": "Detener",
+    "stopped": "Detenido.",
+    "working": "Trabajando…",
+    "steps": "Pasos: {count}",
+    "tokens": "{count} tokens",
+    "onlyLocal": "El agente Labcron solo se puede usar desde la misma computadora donde corre Labcron.",
+    "loadError": "No se pudo cargar el agente. Revisa que Labcron esté encendido."
   }
 }

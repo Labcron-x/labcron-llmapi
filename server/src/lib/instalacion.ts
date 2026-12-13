@@ -86,12 +86,16 @@ export function buscarGitBash(home: string): string | undefined {
   return undefined;
 }
 
-function loginClaude(home: string): boolean {
+export function loginClaude(home: string): boolean {
   if (esArchivo(path.join(home, '.claude', '.credentials.json'))) return true;
   try {
     const json = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'));
     return !!json && typeof json === 'object' && json.oauthAccount !== undefined;
   } catch { return false; }
+}
+
+export function loginCodex(home: string): boolean {
+  return esArchivo(path.join(codexHome(home), 'auth.json'));
 }
 
 function claveLabcronConfigurada(home: string): boolean {

@@ -1,0 +1,196 @@
+import readline from 'node:readline';
+import { spawn } from 'node:child_process';
+import { buscarEjecutable, loginClaude, loginCodex } from './instalacion.js';
+
+// Quién puede orquestar desde el chat del panel. Los modelos gratis del router no: se pierden en tareas largas.
+export type MotorId = 'claude' | 'codex' | 'router';
+export type ModeloPago = { id: string; nombre: string };
+export type Motor = { id: MotorId; disponible: boolean; motivo?: 'no-instalado' | 'sin-sesion' | 'sin-modelos-pago'; modelos?: ModeloPago[] };
+
+export type Evento =
+  | { tipo: 'sesion'; id: string }
+  | { tipo: 'texto'; texto: string }
+  | { tipo: 'herramienta'; id: string; nombre: string; detalle: string }
+  | { tipo: 'salida'; id: string; texto: string; error: boolean }
+  | { tipo: 'fin'; costo: number | null; tokens: number | null }
+  | { tipo: 'error'; mensaje: string };
+
+export type Turno = { motor: MotorId; modelo?: string; cwd: string; mensaje: string; sesion?: string; permitirTodo: boolean };
+export type RutaRouter = { url: string; clave: string };
+
+const ID_MODELO = /^[\w.:/@-]{1,120}$/;
+const ID_SESION = /^[\w-]{1,80}$/;
+export const esIdModeloAgente = (v: unknown): v is string => typeof v === 'string' && ID_MODELO.test(v);
+export const esIdSesionAgente = (v: unknown): v is string => typeof v === 'string' && ID_SESION.test(v);
+
+const corto = (texto: string, max: number) => (texto.length > max ? texto.slice(0, max) + '…' : texto);
+
+export function motoresDisponibles(home: string, modelosPago: ModeloPago[]): Motor[] {
+  const claude = !!buscarEjecutable('claude', home);
+  const codex = !!buscarEjecutable('codex', home);
+  const estado = (instalado: boolean, sesion: boolean) =>
+    !instalado ? { disponible: false, motivo: 'no-instalado' as const }
+      : !sesion ? { disponible: false, motivo: 'sin-sesion' as const } : { disponible: true };
+  return [
+    { id: 'claude', ...estado(claude, loginClaude(home)) },
+    { id: 'codex', ...estado(codex, loginCodex(home)) },
+    {
+      id: 'router', modelos: modelosPago,
+      ...(!claude ? { disponible: false, motivo: 'no-instalado' as const }
+        : modelosPago.length ? { disponible: true } : { disponible: false, motivo: 'sin-modelos-pago' as const }),
+    },
+  ];
+}
+
+export function argumentosTurno(t: Turno): { programa: 'claude' | 'codex'; args: string[] } {
+  if (t.motor === 'codex') {
+    const args = ['exec', '--json', '--skip-git-repo-check'];
+    args.push(...(t.permitirTodo ? ['--dangerously-bypass-approvals-and-sandbox'] : ['-s', 'workspace-write', '-c', 'approval_policy=never']));
+    if (t.sesion) args.push('resume', t.sesion);
+    args.push('-');
+    return { programa: 'codex', args };
+  }
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
+  if (t.modelo) args.push('--model', t.modelo);
+  if (t.sesion) args.push('--resume', t.sesion);
+  if (t.permitirTodo) args.push('--dangerously-skip-permissions');
+  return { programa: 'claude', args };
+}
+
+export function entornoTurno(t: Turno, base: NodeJS.ProcessEnv, ruta: RutaRouter): NodeJS.ProcessEnv {
+  const env = { ...base };
+  for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'CLAUDECODE']) delete env[k];
+  if (t.motor === 'router') Object.assign(env, { ANTHROPIC_BASE_URL: ruta.url, ANTHROPIC_AUTH_TOKEN: ruta.clave, CLAUDE_CODE_AUTO_MODE_SERVER: '0' });
+  return env;
+}
+
+function resumenEntrada(input: unknown): string {
+  if (!input || typeof input !== 'object') return '';
+  const o = input as Record<string, unknown>;
+  const valor = [o.command, o.file_path, o.pattern, o.url, o.query, o.description, o.prompt].find(v => typeof v === 'string');
+  return corto(typeof valor === 'string' ? valor : JSON.stringify(input), 300);
+}
+
+function textoResultado(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map(c => (c && typeof c === 'object' && typeof c.text === 'string' ? c.text : '')).join('\n');
+  return '';
+}
+
+// Lee la salida stream-json de Claude Code, una línea por llamada.
+export function lectorClaude() {
+  let conDeltas = false;
+  return (linea: string): Evento[] => {
+    let e: any;
+    try { e = JSON.parse(linea); } catch { return []; }
+    if (!e || typeof e !== 'object') return [];
+    if (e.type === 'system' && e.subtype === 'init' && typeof e.session_id === 'string') return [{ tipo: 'sesion', id: e.session_id }];
+    if (e.type === 'stream_event' && e.event?.type === 'content_block_delta' && e.event.delta?.type === 'text_delta') {
+      conDeltas = true;
+      return [{ tipo: 'texto', texto: String(e.event.delta.text ?? '') }];
+    }
+    if (e.type === 'assistant' && Array.isArray(e.message?.content)) {
+      const eventos: Evento[] = [];
+      for (const c of e.message.content) {
+        if (c?.type === 'text' && !conDeltas && c.text) eventos.push({ tipo: 'texto', texto: String(c.text) });
+        if (c?.type === 'tool_use') eventos.push({ tipo: 'herramienta', id: String(c.id), nombre: String(c.name), detalle: resumenEntrada(c.input) });
+      }
+      conDeltas = false;
+      return eventos;
+    }
+    if (e.type === 'user' && Array.isArray(e.message?.content)) {
+      return e.message.content
+        .filter((c: any) => c?.type === 'tool_result')
+        .map((c: any): Evento => ({ tipo: 'salida', id: String(c.tool_use_id), texto: corto(textoResultado(c.content), 2000), error: c.is_error === true }));
+    }
+    if (e.type === 'result') {
+      const u = e.usage ?? {};
+      const tokens = typeof u.input_tokens === 'number' ? u.input_tokens + (u.output_tokens ?? 0) : null;
+      const fin: Evento = { tipo: 'fin', costo: typeof e.total_cost_usd === 'number' ? e.total_cost_usd : null, tokens };
+      return e.is_error || e.subtype !== 'success'
+        ? [{ tipo: 'error', mensaje: corto(String(e.result || e.subtype || 'error'), 500) }, fin]
+        : [fin];
+    }
+    return [];
+  };
+}
+
+// Lee la salida --json de `codex exec`, una línea por llamada.
+export function lectorCodex() {
+  const vistos = new Set<string>();
+  const herramienta = (item: any, nombre: string, detalle: string): Evento[] => {
+    const id = String(item.id ?? '');
+    if (vistos.has(id)) return [];
+    vistos.add(id);
+    return [{ tipo: 'herramienta', id, nombre, detalle: corto(detalle, 300) }];
+  };
+  return (linea: string): Evento[] => {
+    let e: any;
+    try { e = JSON.parse(linea); } catch { return []; }
+    if (!e || typeof e !== 'object') return [];
+    if (e.type === 'thread.started' && typeof e.thread_id === 'string') return [{ tipo: 'sesion', id: e.thread_id }];
+    if (e.type === 'turn.completed') {
+      const u = e.usage ?? {};
+      return [{ tipo: 'fin', costo: null, tokens: typeof u.input_tokens === 'number' ? u.input_tokens + (u.output_tokens ?? 0) : null }];
+    }
+    if (e.type === 'turn.failed') return [{ tipo: 'error', mensaje: corto(String(e.error?.message ?? 'error'), 500) }];
+    if (e.type === 'error') return [{ tipo: 'error', mensaje: corto(String(e.message ?? 'error'), 500) }];
+    const item = e.item;
+    if (!item || typeof item !== 'object') return [];
+    if (e.type === 'item.started' && item.type === 'command_execution') return herramienta(item, 'comando', String(item.command ?? ''));
+    if (e.type !== 'item.completed') return [];
+    switch (item.type) {
+      case 'agent_message': return item.text ? [{ tipo: 'texto', texto: String(item.text) + '\n' }] : [];
+      case 'command_execution': return [
+        ...herramienta(item, 'comando', String(item.command ?? '')),
+        { tipo: 'salida', id: String(item.id ?? ''), texto: corto(String(item.aggregated_output ?? ''), 2000), error: typeof item.exit_code === 'number' && item.exit_code !== 0 },
+      ];
+      case 'file_change': return herramienta(item, 'archivo', (Array.isArray(item.changes) ? item.changes : []).map((c: any) => `${c?.kind ?? ''} ${c?.path ?? ''}`.trim()).join(', '));
+      case 'mcp_tool_call': return herramienta(item, 'mcp', `${item.server ?? ''} ${item.tool ?? ''}`.trim());
+      case 'web_search': return herramienta(item, 'web', String(item.query ?? ''));
+      case 'error': return [{ tipo: 'error', mensaje: corto(String(item.message ?? 'error'), 500) }];
+      default: return [];
+    }
+  };
+}
+
+export type Ejecucion = { detener: () => void; terminado: Promise<void> };
+
+export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento: (e: Evento) => void): Ejecucion {
+  const { programa, args } = argumentosTurno(t);
+  const ejecutable = buscarEjecutable(programa, home);
+  if (!ejecutable) {
+    alEvento({ tipo: 'error', mensaje: 'no-instalado' });
+    return { detener: () => {}, terminado: Promise.resolve() };
+  }
+  // Los .cmd de npm solo arrancan con shell. Los argumentos ya están validados (sin espacios ni comillas).
+  const conShell = /\.(cmd|bat)$/i.test(ejecutable);
+  const hijo = spawn(conShell ? `"${ejecutable}"` : ejecutable, args, {
+    cwd: t.cwd, env: entornoTurno(t, process.env, ruta), shell: conShell, windowsHide: true,
+  });
+  const leer = programa === 'claude' ? lectorClaude() : lectorCodex();
+  let cerrado = false;
+  let detenido = false;
+  let errores = '';
+  const emitir = (e: Evento) => {
+    if (e.tipo === 'fin' || e.tipo === 'error') cerrado = true;
+    alEvento(e);
+  };
+  readline.createInterface({ input: hijo.stdout }).on('line', linea => leer(linea).forEach(emitir));
+  hijo.stderr.on('data', (d: Buffer) => { errores = (errores + d.toString()).slice(-2000); });
+  hijo.stdin.on('error', () => { /* El proceso terminó antes de leer. */ });
+  hijo.stdin.end(t.mensaje);
+  const terminado = new Promise<void>(resolve => {
+    hijo.on('error', err => { if (!cerrado) emitir({ tipo: 'error', mensaje: err.message }); resolve(); });
+    hijo.on('close', code => {
+      if (!cerrado) emitir(detenido ? { tipo: 'error', mensaje: 'detenido' } : { tipo: 'error', mensaje: corto(errores.trim() || `terminó con código ${code}`, 500) });
+      resolve();
+    });
+  });
+  const detener = () => {
+    detenido = true;
+    if (process.platform === 'win32' && hijo.pid) spawn('taskkill', ['/pid', String(hijo.pid), '/T', '/F'], { windowsHide: true });
+    else hijo.kill('SIGTERM');
+  };
+  return { detener, terminado };
+}
