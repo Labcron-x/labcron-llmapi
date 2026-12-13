@@ -14,6 +14,7 @@ const rutaRevision = '/api/labcron/orquestador-revision'
 const claveAgotados = ['labcron', 'orquestador-agotados']
 const claveRevision = ['labcron', 'orquestador-revision']
 const NOMBRES = new Map([['labcron', 'Labcron LLM Router']])
+// Sin vidrio: estas secciones cambian de alto al cargar y Chrome dejaba un rectángulo oscuro con backdrop-filter.
 const ICONOS = { ok: CircleCheck, aviso: CircleAlert, falla: CircleX }
 const COLORES = { ok: 'text-emerald-600', aviso: 'text-amber-600', falla: 'text-destructive' }
 
@@ -41,7 +42,7 @@ export function AgentesSinCuota() {
   }
 
   return (
-    <section aria-labelledby="orquestador-sin-cuota" className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
+    <section aria-labelledby="orquestador-sin-cuota" className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6 backdrop-filter-none!">
       <div>
         <h2 id="orquestador-sin-cuota" className="text-lg font-semibold">{t('orquestador.quotaTitle')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('orquestador.quotaHelp')}</p>
@@ -93,7 +94,7 @@ export function RevisionSistema() {
   const ocupado = consulta.isFetching || arreglar.isPending
 
   return (
-    <section aria-labelledby="orquestador-revision" className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
+    <section aria-labelledby="orquestador-revision" className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6 backdrop-filter-none!">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="orquestador-revision" className="text-lg font-semibold">{t('orquestador.checkTitle')}</h2>
