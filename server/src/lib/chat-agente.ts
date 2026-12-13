@@ -2,6 +2,7 @@ import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { buscarEjecutable, loginClaude, loginCodex } from './instalacion.js';
 
+// Quién puede orquestar desde el chat del panel. Los modelos gratis del router no: se pierden en tareas largas.
 export type MotorId = 'claude' | 'codex' | 'router';
 export type ModeloPago = { id: string; nombre: string };
 export type Motor = { id: MotorId; disponible: boolean; motivo?: 'no-instalado' | 'sin-sesion' | 'sin-modelos-pago'; modelos?: ModeloPago[] };
@@ -76,6 +77,7 @@ function textoResultado(content: unknown): string {
   return '';
 }
 
+// Lee la salida stream-json de Claude Code, una línea por llamada.
 export function lectorClaude() {
   let conDeltas = false;
   return (linea: string): Evento[] => {
@@ -113,6 +115,7 @@ export function lectorClaude() {
   };
 }
 
+// Lee la salida --json de `codex exec`, una línea por llamada.
 export function lectorCodex() {
   const vistos = new Set<string>();
   const herramienta = (item: any, nombre: string, detalle: string): Evento[] => {
@@ -160,6 +163,7 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
     alEvento({ tipo: 'error', mensaje: 'no-instalado' });
     return { detener: () => {}, terminado: Promise.resolve() };
   }
+  // Los .cmd de npm solo arrancan con shell. Los argumentos ya están validados (sin espacios ni comillas).
   const conShell = /\.(cmd|bat)$/i.test(ejecutable);
   const hijo = spawn(conShell ? `"${ejecutable}"` : ejecutable, args, {
     cwd: t.cwd, env: entornoTurno(t, process.env, ruta), shell: conShell, windowsHide: true,
@@ -174,7 +178,7 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
   };
   readline.createInterface({ input: hijo.stdout }).on('line', linea => leer(linea).forEach(emitir));
   hijo.stderr.on('data', (d: Buffer) => { errores = (errores + d.toString()).slice(-2000); });
-  hijo.stdin.on('error', () => { });
+  hijo.stdin.on('error', () => { /* El proceso terminó antes de leer. */ });
   hijo.stdin.end(t.mensaje);
   const terminado = new Promise<void>(resolve => {
     hijo.on('error', err => { if (!cerrado) emitir({ tipo: 'error', mensaje: err.message }); resolve(); });

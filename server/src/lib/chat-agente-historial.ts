@@ -50,6 +50,7 @@ export function listarConversaciones(dir?: string): ResumenConversacion[] {
   return lista.sort((a, b) => b.actualizada.localeCompare(a.actualizada)).slice(0, 50);
 }
 
+// Aplica un evento al mensaje del agente en curso (y la sesión a la conversación).
 export function aplicarEvento(c: Conversacion, m: Mensaje, e: Evento): void {
   switch (e.tipo) {
     case 'sesion': c.sesion = e.id; break;

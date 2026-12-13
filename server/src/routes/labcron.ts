@@ -775,6 +775,7 @@ labcronRouter.post('/actualizaciones/aplicar', async (req: Request, res: Respons
   }
 });
 
+// ── Chat agente (página Pruebas → Agente Labcron). Solo desde la misma PC. ──
 const turnosEnCurso = new Map<string, Ejecucion>();
 const soloLocal = (req: Request, res: Response) => {
   if (isLoopback(req)) return true;
@@ -867,6 +868,7 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   const turno: Turno = {
     motor: c.motor, modelo: c.modelo, cwd: c.cwd, mensaje, sesion: c.sesion, permitirTodo: permitirTodo === true,
   };
+  // Si el panel se cierra, el turno sigue y se guarda: al volver se ve en el historial.
   const ejecucion = ejecutarTurno(turno, { url: routerUrl(req), clave: getUnifiedApiKey() }, home, (e: Evento) => {
     aplicarEvento(c, respuesta, e);
     if (e.tipo === 'herramienta' || e.tipo === 'sesion') guardarConversacion(c);
