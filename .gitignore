@@ -33,3 +33,7 @@ instalacion.log
 # Marcador local del Node con que se compiló better-sqlite3 (lo escribe labcron-llm.sh) y registro del botón Actualizar
 .labcron-node
 actualizacion.log
+# Actualización segura (labcron-llm.sh): recibos, respaldo temporal y candado
+.labcron-recibos/
+.labcron-respaldo/
+.labcron-actualizando
