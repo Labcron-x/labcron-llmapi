@@ -10,6 +10,7 @@ export type EventoAgente =
   | { tipo: 'error'; mensaje: string }
   | { tipo: 'listo' }
 
+// Separa los eventos SSE de un trozo de texto; devuelve los eventos completos y lo que sobra.
 export function partirEventos(bufer: string): { eventos: EventoAgente[]; resto: string } {
   const partes = bufer.split('\n\n')
   const resto = partes.pop() ?? ''

@@ -2008,6 +2008,7 @@
   "agent": {
     "modeModel": "Try a model",
     "modeAgent": "Labcron agent",
+    "modeLabel": "Playground mode",
     "new": "New conversation",
     "delete": "Delete conversation",
     "engineLabel": "Orchestrator",

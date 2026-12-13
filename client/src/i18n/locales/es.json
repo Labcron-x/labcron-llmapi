@@ -2008,6 +2008,7 @@
   "agent": {
     "modeModel": "Probar modelo",
     "modeAgent": "Agente Labcron",
+    "modeLabel": "Modo de Pruebas",
     "new": "Nueva conversación",
     "delete": "Borrar conversación",
     "engineLabel": "Orquestador",

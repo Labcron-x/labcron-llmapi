@@ -204,11 +204,8 @@ export function ChatAgente() {
                 {m.texto && <Markdown>{m.texto}</Markdown>}
                 {trabajando && i === mensajes.length - 1 && !m.error && <p className="animate-pulse text-xs text-muted-foreground">{t('agent.working')}</p>}
                 {m.error && <p className="text-sm text-destructive">{m.error === 'detenido' ? t('agent.stopped') : m.error}</p>}
-                {(m.tokens != null || m.costo != null) && (
-                  <p className="text-xs text-muted-foreground">
-                    {m.tokens != null && t('agent.tokens', { count: m.tokens })}{m.costo != null && ` · US$ ${m.costo.toFixed(4)}`}
-                  </p>
-                )}
+                {/* Sin costo: con suscripción no se cobra y con el router Claude Code no sabe el precio real. */}
+                {m.tokens != null && <p className="text-xs text-muted-foreground">{t('agent.tokens', { count: m.tokens })}</p>}
               </div>
             ))}
             <div ref={finRef} />

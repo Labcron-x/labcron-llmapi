@@ -1363,8 +1363,8 @@ function ProbarModelo() {
         onWebSearchChange={updateWebSearch}
         webSearchAvailable={webSearchAvailable}
         webSearchUnavailableHint={webSearchUnavailableHint}
-webSearchChain={usableEngines.map(e => e.displayName).join(' → ')}
-        />
+        webSearchChain={usableEngines.map(e => e.displayName).join(' → ')}
+      />
       )}
     </div>
   )
@@ -1380,13 +1380,13 @@ export default function PlaygroundPage() {
   })
   const cambiar = (valor: ModoPruebas) => {
     setModo(valor)
-    try { localStorage.setItem(MODO_PRUEBAS_KEY, valor) } catch { }
+    try { localStorage.setItem(MODO_PRUEBAS_KEY, valor) } catch { /* sin almacenamiento */ }
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex justify-center border-b border-border/60 py-2">
         <SegmentedControl
-          aria-label={t('agent.modeLabel')}
+          ariaLabel={t('agent.modeLabel')}
           value={modo}
           onValueChange={cambiar}
           options={[{ value: 'modelo', label: t('agent.modeModel') }, { value: 'agente', label: t('agent.modeAgent') }]}
