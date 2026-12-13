@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, RefreshCw, X } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { useServerUpdate } from '@/lib/docker-update'
 import { fetchLatestIndex, isNewBuild, loadedEntryScript } from '@/lib/new-build'
 import { useI18n } from '@/i18n'
@@ -14,6 +15,23 @@ type Item = { id: string; actual: string | null; nueva: string | null; hay: bool
 type Actualizaciones = { items: Item[]; aplicar: boolean }
 type CheckRouter = { status: string; localSha: string | null; remoteSha?: string; version?: string | null }
 type Fase = 'idle' | 'abriendo' | 'esperando' | 'fallo' | 'tope' | 'manual'
+type Cambio = { hash: string; titulo: string }
+type Plan = { id: string; total: number; cambios: Cambio[]; recompila: boolean; dependencias: boolean; migraciones: boolean }
+type Recibo = {
+  inicio: string | null
+  fin: string | null
+  resultado: 'en_curso' | 'correcta' | 'revertida' | 'fallida' | 'interrumpida'
+  etapa: string | null
+  motivo: string | null
+}
+const ETAPAS = ['descargar', 'detener', 'respaldar', 'compilar', 'arrancar']
+const COLOR_RECIBO: Record<Recibo['resultado'], string> = {
+  en_curso: 'text-muted-foreground',
+  correcta: 'text-muted-foreground',
+  revertida: 'text-amber-600',
+  fallida: 'text-destructive',
+  interrumpida: 'text-destructive',
+}
 
 export const DESCARTADAS = 'labcron.inicio.actualizacionesDescartadas'
 const ESPERA_MS = 10 * 60 * 1000
@@ -56,7 +74,7 @@ async function esperarRouter(): Promise<boolean> {
 }
 
 export function InicioActualizaciones() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [forzar, setForzar] = useState(0)
   const [abierto, setAbierto] = useState<boolean | null>(null)
   const [fase, setFase] = useState<Fase>('idle')
@@ -81,6 +99,27 @@ export function InicioActualizaciones() {
   // Al día se muestra la versión instalada del router (p. ej. v0.17.13) en vez de «todo al día».
   const version = router.data?.version ? `v${router.data.version.replace(/^v/, '')}` : null
   const mostrar = pendientes.length > 0 && (abierto ?? firma !== leerDescartadas())
+  const planes = useQuery({
+    queryKey: ['labcron', 'actualizaciones', 'plan', forzar],
+    queryFn: () => apiFetch<{ planes: Plan[] }>('/api/labcron/actualizaciones/plan'),
+    enabled: mostrar,
+    staleTime: Infinity,
+  })
+  const recibos = useQuery({
+    queryKey: ['labcron', 'actualizaciones', 'recibos', forzar],
+    queryFn: () => apiFetch<{ recibos: Recibo[] }>('/api/labcron/actualizaciones/recibos'),
+    staleTime: 60_000,
+  })
+  const plan = (id: string) => planes.data?.planes.find(p => p.id === id)
+  const planRouter = plan('router')
+  const ultimo = recibos.data?.recibos[0]
+  const textoUltimo = (r: Recibo) => {
+    const cuando = r.fin ?? r.inicio
+    const fecha = cuando ? new Date(cuando).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : ''
+    const etapa = r.etapa && ETAPAS.includes(r.etapa) ? t(`inicio.updates.stage.${r.etapa}`) : ''
+    const motivo = r.resultado === 'fallida' && r.motivo ? ` — ${r.motivo}` : ''
+    return t(`inicio.updates.last.${r.resultado}`, { etapa, fecha }) + motivo
+  }
 
   function ahoraNo() {
     try { localStorage.setItem(DESCARTADAS, firma) } catch { /* Sin almacenamiento: solo se cierra. */ }
@@ -118,6 +157,9 @@ export function InicioActualizaciones() {
             ? `${version ? `${version} · ` : ''}${t('inicio.updates.available', { count: pendientes.length })}`
             : version ?? t('inicio.updates.upToDate')}
       </p>
+      {ultimo && ultimo.resultado !== 'en_curso' && (
+        <p className={cn('text-xs', COLOR_RECIBO[ultimo.resultado])}>{textoUltimo(ultimo)}</p>
+      )}
       <div className="flex gap-2">
         {pendientes.length > 0 && !mostrar && (
           <Button size="sm" variant="outline" onClick={() => setAbierto(true)}>{t('inicio.updates.see')}</Button>
@@ -138,12 +180,32 @@ export function InicioActualizaciones() {
           </div>
           <ul className="space-y-1.5 text-sm">
             {pendientes.map(item => (
-              <li key={item.id} className="flex justify-between gap-3">
-                <span className="font-medium">{t(`inicio.updates.names.${clave(item.id)}`)}</span>
-                <span className="font-mono text-xs text-muted-foreground">{corto(item.actual)} → {corto(item.nueva)}</span>
+              <li key={item.id} className="space-y-1">
+                <div className="flex justify-between gap-3">
+                  <span className="font-medium">{t(`inicio.updates.names.${clave(item.id)}`)}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{corto(item.actual)} → {corto(item.nueva)}</span>
+                </div>
+                {plan(item.id) && (
+                  <details className="text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">{t('inicio.updates.changes', { count: plan(item.id)!.total })}</summary>
+                    <ul className="mt-1 space-y-0.5 ps-4">
+                      {plan(item.id)!.cambios.map(c => (
+                        <li key={c.hash}><span className="font-mono">{c.hash}</span> {c.titulo}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </li>
             ))}
           </ul>
+          {planRouter && (planRouter.recompila || planRouter.dependencias || planRouter.migraciones) && (
+            <ul className="space-y-1 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+              {planRouter.recompila && <li>{t('inicio.updates.planRestart')}</li>}
+              {planRouter.dependencias && <li>{t('inicio.updates.planDependencies')}</li>}
+              {planRouter.migraciones && <li>{t('inicio.updates.planDatabase')}</li>}
+              <li>{t('inicio.updates.planSafe')}</li>
+            </ul>
+          )}
           {faseServidor === 'esperando' && (
             <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />

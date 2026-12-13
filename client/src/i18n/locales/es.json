@@ -1948,6 +1948,25 @@
         "claude": "Claude Code",
         "opencode": "OpenCode",
         "gemini": "Gemini CLI"
+      },
+      "changes": "{count} cambios",
+      "planRestart": "El router se apaga mientras compila (unos 3 minutos) y vuelve solo.",
+      "planDependencies": "Trae dependencias nuevas: tarda un poco más.",
+      "planDatabase": "Actualiza la base de datos; antes se guarda una copia.",
+      "planSafe": "Si algo falla, Labcron vuelve solo a la versión que funciona.",
+      "last": {
+        "en_curso": "Actualizando…",
+        "correcta": "Última actualización: correcta ({fecha})",
+        "revertida": "Última actualización: falló al {etapa}; se volvió a la versión anterior ({fecha})",
+        "fallida": "Última actualización: falló al {etapa} ({fecha})",
+        "interrumpida": "Última actualización: no terminó ({fecha}). Vuelve a actualizar."
+      },
+      "stage": {
+        "descargar": "descargar",
+        "detener": "detener el router",
+        "respaldar": "guardar la versión actual",
+        "compilar": "compilar",
+        "arrancar": "arrancar"
       }
     }
   },
