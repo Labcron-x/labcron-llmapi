@@ -52,6 +52,7 @@ export function argumentosTurno(t: Turno): { programa: 'claude' | 'codex'; args:
     args.push('-');
     return { programa: 'codex', args };
   }
+  // stream-json de entrada: el panel contesta por stdin las preguntas de permiso (--permission-prompt-tool stdio).
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
   if (t.modelo) args.push('--model', t.modelo);
   if (t.sesion) args.push('--resume', t.sesion);
