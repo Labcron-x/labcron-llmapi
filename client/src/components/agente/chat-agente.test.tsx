@@ -45,6 +45,9 @@ it('muestra la opción deshabilitada de ChatGPT (your account, Codex) — not si
         codex: { disponible: false }
       })
     }
+    if (url.includes('/agente/tareas')) {
+      return Response.json({ tareas: [{ clave: 'r-T9', repo: 'r', id: 'T9', agente: 'agy', modelo: 'm', estado: 'corriendo', seg: 61, tokens: null, ultimo: 'Trabajando' }] })
+    }
     return Response.json({})
   }))
   const { container, esperar, cerrar } = montar()
@@ -52,6 +55,8 @@ it('muestra la opción deshabilitada de ChatGPT (your account, Codex) — not si
     await esperar(() => {
       expect(container.textContent).toContain('ChatGPT (your account, Codex) — not signed in')
       expect(container.textContent).toContain('demo')
+      expect(container.textContent).toContain('T9')
+      expect(container.textContent).toContain('working')
     })
   } finally { cerrar() }
 })
