@@ -54,6 +54,8 @@ async function mount() {
 
 function respuestas({ aplicar, codex, router }: { aplicar: boolean; codex: boolean; router: boolean }) {
   mocked.mockImplementation(async (ruta: string) => {
+    if (ruta.startsWith('/api/labcron/actualizaciones/plan')) return { planes: [] }
+    if (ruta.startsWith('/api/labcron/actualizaciones/recibos')) return { recibos: [] }
     if (ruta.startsWith('/api/labcron/actualizaciones?') || ruta === '/api/labcron/actualizaciones') {
       return { items: [{ id: 'codex', actual: '0.173.0', nueva: '0.174.0', hay: codex }], aplicar }
     }
@@ -128,4 +130,50 @@ it('sin nada nuevo no abre el diálogo y dice que todo está al día', async () 
 
   expect(document.body.textContent).not.toContain('Updates available')
   expect(container.textContent).toContain('everything up to date')
+})
+
+it('muestra qué trae la actualización y cómo salió la última', async () => {
+  mocked.mockImplementation(async (ruta: string) => {
+    if (ruta.startsWith('/api/labcron/actualizaciones/plan')) {
+      return { planes: [{ id: 'router', total: 2, recompila: true, dependencias: true, migraciones: false,
+        cambios: [{ hash: 'abc1234', titulo: 'feat: algo nuevo' }, { hash: 'def5678', titulo: 'fix: un arreglo' }] }] }
+    }
+    if (ruta.startsWith('/api/labcron/actualizaciones/recibos')) {
+      return { recibos: [{ inicio: '2026-12-12T09:00:00Z', fin: '2026-12-12T09:04:00Z', resultado: 'revertida',
+        etapa: 'compilar', motivo: 'falló la compilación', desde: 'aaa1111', hasta: 'bbb2222' }] }
+    }
+    if (ruta.startsWith('/api/labcron/actualizaciones')) return { items: [], aplicar: true }
+    if (ruta === '/api/update/check') return { status: 'available', localSha: 'a'.repeat(40), remoteSha: 'b'.repeat(40) }
+    throw new Error(`inesperado ${ruta}`)
+  })
+  await mount()
+
+  expect(container.textContent).toContain('Last update: failed while compiling; went back to the previous version')
+  const texto = document.body.textContent ?? ''
+  expect(texto).toContain('2 changes')
+  expect(texto).toContain('abc1234 feat: algo nuevo')
+  expect(texto).toContain('The router stops while it compiles')
+  expect(texto).toContain('It brings new dependencies')
+  expect(texto).not.toContain('It updates the database')
+  expect(texto).toContain('If anything fails, Labcron goes back to the working version on its own.')
+})
+
+it('una actualización fallida muestra el motivo; una correcta no lo muestra', async () => {
+  let recibo: object = { inicio: null, fin: '2026-12-12T09:04:00Z', resultado: 'fallida', etapa: 'descargar', motivo: 'no pude bajar la versión nueva' }
+  mocked.mockImplementation(async (ruta: string) => {
+    if (ruta.startsWith('/api/labcron/actualizaciones/recibos')) return { recibos: [recibo] }
+    if (ruta.startsWith('/api/labcron/actualizaciones/plan')) return { planes: [] }
+    if (ruta.startsWith('/api/labcron/actualizaciones')) return { items: [], aplicar: true }
+    if (ruta === '/api/update/check') return { status: 'current', localSha: 'a'.repeat(40) }
+    throw new Error(`inesperado ${ruta}`)
+  })
+  await mount()
+  expect(container.textContent).toContain('Last update: failed while downloading')
+  expect(container.textContent).toContain('— no pude bajar la versión nueva')
+  act(() => root.unmount())
+  root = createRoot(container)
+  recibo = { inicio: null, fin: '2026-12-12T09:04:00Z', resultado: 'correcta', etapa: null, motivo: 'x' }
+  await mount()
+  expect(container.textContent).toContain('Last update: successful')
+  expect(container.textContent).not.toContain('— x')
 })
