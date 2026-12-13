@@ -16,6 +16,7 @@ import {
 import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizaciones.js';
 import { guardarPrioridad, leerModelos, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
 import { esIdModelo, leerModeloPredeterminado, listarModelos } from '../lib/orquestador-modelos.js';
+import { leerAgotados, quitarAgotado, revisarSistema } from '../lib/orquestador-revision.js';
 import { abrirTerminal, carpetaConsultas, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
 import { getMotorPrioridadLocal } from '../services/motor-local.js';
 import { getMotorPrioridadStrata } from '../services/motor-strata.js';
@@ -171,6 +172,30 @@ labcronRouter.route('/orquestador-prioridad')
       res.status(500).json({ error: { message: 'No se pudo guardar la prioridad de agentes.' } });
     }
   });
+
+labcronRouter.get('/orquestador-agotados', (_req, res) => {
+  res.json({ agotados: leerAgotados(os.homedir()) });
+});
+
+labcronRouter.delete('/orquestador-agotados/:id', (req, res) => {
+  try {
+    if (!quitarAgotado(os.homedir(), req.params.id)) {
+      res.status(400).json({ error: { message: 'Agente desconocido.' } });
+      return;
+    }
+    res.json({ agotados: leerAgotados(os.homedir()) });
+  } catch {
+    res.status(500).json({ error: { message: 'No se pudo quitar la marca.' } });
+  }
+});
+
+labcronRouter.get('/orquestador-revision', async (_req, res) => {
+  res.json(await revisarSistema(os.homedir()));
+});
+
+labcronRouter.post('/orquestador-revision/arreglar', async (_req, res) => {
+  res.json(await revisarSistema(os.homedir(), true));
+});
 
 labcronRouter.get('/orquestador-modelos/:id', async (req, res) => {
   if (!isLoopback(req)) {
