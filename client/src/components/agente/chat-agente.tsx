@@ -232,7 +232,7 @@ export function ChatAgente() {
           )}
           <label className="flex items-center gap-1 text-xs text-muted-foreground" title={t('agent.allowAllHint')}>
             <input type="checkbox" checked={permitirTodo} onChange={e => setPermitirTodo(e.target.checked)} />{t('agent.allowAll')}
-            {motor === 'codex' && !permitirTodo && <span className="text-xs text-muted-foreground">{t('agent.codexNoApprovals')}</span>}
+            {(actual?.motor ?? motor) === 'codex' && !permitirTodo && <span className="text-xs text-muted-foreground">{t('agent.codexNoApprovals')}</span>}
           </label>
           {motorLimites?.disponible && (
             <span className="ms-auto text-xs text-muted-foreground">
