@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Plus, Square, Trash2 } from 'lucide-react'
+import { Bot, Check, ListTodo, Plus, Square, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Markdown } from '@/components/markdown'
@@ -8,11 +8,13 @@ import { useI18n } from '@/i18n'
 import { apiFetch, type ApiError } from '@/lib/api'
 import { enviarTurno, type EventoAgente } from '@/lib/agente-stream'
 import { cn } from '@/lib/utils'
+import { leerComando, COMANDOS, textoAyuda, textoConsumo, textoEstado, textoPrioridad, textoTareas, duracion } from './comandos-agente'
 
 type MotorId = 'claude' | 'codex' | 'router'
 type Motor = { id: MotorId; disponible: boolean; motivo?: string; modelos?: { id: string; nombre: string }[] }
 type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean }
-type Mensaje = { rol: 'usuario' | 'agente'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; fecha: string }
+type Mensaje = { rol: 'usuario' | 'agente' | 'sistema'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; fecha: string; permiso?: { id: string; herramienta: string; detalle: string } }
+type Tarea = { clave: string; repo: string; id: string; agente: string | null; modelo: string | null; estado: 'corriendo' | 'ok' | 'fallo' | 'cortada'; seg: number; tokens: number | null; ultimo: string }
 type Resumen = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; actualizada: string; enCurso: boolean }
 type Conversacion = Resumen & { mensajes: Mensaje[] }
 type Ventana = { usado: number }
@@ -20,14 +22,21 @@ type Limites = Record<'claude' | 'codex', { disponible: boolean; cincoHoras?: Ve
 
 const base = '/api/labcron/agente'
 const nombreCarpeta = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd
+const COLOR_TAREA: Record<Tarea['estado'], string> = {
+  corriendo: 'bg-emerald-500', ok: 'bg-muted-foreground', fallo: 'bg-red-500', cortada: 'bg-amber-500',
+}
 
 function aplicar(m: Mensaje, e: EventoAgente): Mensaje {
   switch (e.tipo) {
     case 'texto': return { ...m, texto: m.texto + e.texto }
     case 'herramienta': return { ...m, pasos: [...m.pasos, { id: e.id, nombre: e.nombre, detalle: e.detalle }] }
     case 'salida': return { ...m, pasos: m.pasos.map(p => (p.id === e.id ? { ...p, salida: e.texto, error: e.error } : p)) }
-    case 'fin': return { ...m, costo: e.costo, tokens: e.tokens }
-    case 'error': return { ...m, error: e.mensaje }
+    case 'permiso': return { ...m, permiso: { id: e.id, herramienta: e.herramienta, detalle: e.detalle } }
+    case 'permiso-respondido': return m.permiso?.id === e.id
+      ? { ...m, permiso: undefined, pasos: [...m.pasos, { id: `permiso-${e.id}`, nombre: 'permiso', detalle: `${m.permiso.herramienta}: ${m.permiso.detalle}`, salida: e.aprobado ? 'aprobado' : 'rechazado', error: !e.aprobado }] }
+      : m
+    case 'fin': return { ...m, costo: e.costo, tokens: e.tokens, permiso: undefined }
+    case 'error': return { ...m, error: e.mensaje, permiso: undefined }
     default: return m
   }
 }
@@ -41,8 +50,8 @@ function Pasos({ pasos }: { pasos: Paso[] }) {
       <ul className="mt-2 space-y-2">
         {pasos.map(p => (
           <li key={p.id} className="space-y-1">
-            <div><span className="font-medium text-foreground">{p.nombre}</span> <span className="font-mono">{p.detalle}</span></div>
-            {p.salida && <pre className={cn('max-h-40 overflow-auto whitespace-pre-wrap rounded bg-muted/60 p-2 font-mono', p.error && 'text-destructive')}>{p.salida}</pre>}
+            <div><span className="font-medium text-foreground">{p.nombre === 'permiso' ? t('agent.permissionStep') : p.nombre}</span> <span className="font-mono">{p.detalle}</span></div>
+            {p.salida && <pre className={cn('max-h-40 overflow-auto whitespace-pre-wrap rounded bg-muted/60 p-2 font-mono', p.error && 'text-destructive')}>{p.nombre === 'permiso' ? (p.salida === 'aprobado' ? t('agent.permissionApproved') : t('agent.permissionRejected')) : p.salida}</pre>}
           </li>
         ))}
       </ul>
@@ -61,6 +70,10 @@ export function ChatAgente() {
   const [permitirTodo, setPermitirTodo] = useState(false)
   const [texto, setTexto] = useState('')
   const [trabajando, setTrabajando] = useState(false)
+  const [verTareas, setVerTareas] = useState(() => {
+    try { return localStorage.getItem('agente.tareas') !== '0' } catch { return true }
+  })
+  const { locale } = useI18n()
   const finRef = useRef<HTMLDivElement>(null)
 
   const motores = useQuery({
@@ -77,8 +90,15 @@ export function ChatAgente() {
     queryKey: ['agente', 'conversacion', activa],
     queryFn: () => apiFetch<Conversacion>(`${base}/conversaciones/${activa}`),
     enabled: !!activa && !trabajando,
+    refetchInterval: q => (q.state.data?.enCurso ? 3000 : false),
   })
   const limites = useQuery({ queryKey: ['labcron', 'limites'], queryFn: () => apiFetch<Limites>('/api/labcron/limites'), enabled: motores.isSuccess })
+  const tareas = useQuery({
+    queryKey: ['agente', 'tareas'],
+    queryFn: () => apiFetch<{ tareas: Tarea[] }>(`${base}/tareas`),
+    enabled: motores.isSuccess && verTareas,
+    refetchInterval: 5000,
+  })
 
   useEffect(() => { if (conversacion.data && !trabajando) setMensajes(conversacion.data.mensajes) }, [conversacion.data, trabajando])
   useEffect(() => { finRef.current?.scrollIntoView({ block: 'end' }) }, [mensajes])
@@ -104,9 +124,42 @@ export function ChatAgente() {
     void queryClient.invalidateQueries({ queryKey: ['agente', 'conversaciones'] })
   }
   const detener = () => { if (activa) void apiFetch(`${base}/detener/${activa}`, { method: 'POST' }).catch(() => {}) }
+  const responderPermiso = async (permisoId: string, aprobar: boolean) => {
+    if (!activa) return
+    await apiFetch(`${base}/permiso/${activa}`, { method: 'POST', body: JSON.stringify({ permisoId, aprobar }) }).catch(() => {})
+    void queryClient.invalidateQueries({ queryKey: ['agente', 'conversacion', activa] })
+  }
+  const agregarSistema = (texto: string) =>
+    setMensajes(m => [...m, { rol: 'sistema', texto, pasos: [], fecha: new Date().toISOString() }])
+  const ejecutarComando = async (comando: ReturnType<typeof leerComando>) => {
+    try {
+      switch (comando) {
+        case 'estado': {
+          const [revision, agotados] = await Promise.all([
+            apiFetch<Parameters<typeof textoEstado>[1]>('/api/labcron/orquestador-revision'),
+            apiFetch<{ agotados: Parameters<typeof textoEstado>[2] }>('/api/labcron/orquestador-agotados'),
+          ])
+          agregarSistema(textoEstado(t, revision, agotados.agotados, locale)); break
+        }
+        case 'tareas': agregarSistema(textoTareas(t, (await apiFetch<{ tareas: Tarea[] }>(`${base}/tareas`)).tareas)); break
+        case 'consumo': {
+          const c = await apiFetch<{ hoy: Parameters<typeof textoConsumo>[1]; semana: Parameters<typeof textoConsumo>[2] }>(`${base}/consumo`)
+          agregarSistema(textoConsumo(t, c.hoy, c.semana)); break
+        }
+        case 'prioridad': agregarSistema(textoPrioridad(t, (await apiFetch<{ agentes: Parameters<typeof textoPrioridad>[1] }>('/api/labcron/orquestador-prioridad')).agentes)); break
+        case 'detener': if (trabajando) detener(); else agregarSistema(t('agent.cmd.nothingToStop')); break
+        default: agregarSistema(textoAyuda(t))
+      }
+    } catch (err) {
+      agregarSistema(t('agent.cmd.failed', { error: (err as Error).message }))
+    }
+  }
   const enviar = async () => {
     const mensaje = texto.trim()
-    if (!mensaje || trabajando) return
+    if (!mensaje) return
+    const comando = leerComando(mensaje)
+    if (comando) { setTexto(''); void ejecutarComando(comando); return }
+    if (trabajando) return
     if (!activa && (!cwd || (motor === 'router' && !modelo))) return
     setTexto('')
     setTrabajando(true)
@@ -179,12 +232,16 @@ export function ChatAgente() {
           )}
           <label className="flex items-center gap-1 text-xs text-muted-foreground" title={t('agent.allowAllHint')}>
             <input type="checkbox" checked={permitirTodo} onChange={e => setPermitirTodo(e.target.checked)} />{t('agent.allowAll')}
+            {(actual?.motor ?? motor) === 'codex' && !permitirTodo && <span className="text-xs text-muted-foreground">{t('agent.codexNoApprovals')}</span>}
           </label>
           {motorLimites?.disponible && (
             <span className="ms-auto text-xs text-muted-foreground">
               {t('agent.limits', { cinco: Math.round(motorLimites.cincoHoras?.usado ?? 0), semana: Math.round(motorLimites.semanal?.usado ?? 0) })}
             </span>
           )}
+          <Button size="sm" variant="ghost" aria-pressed={verTareas} aria-label={t('agent.tasks')} onClick={() => {
+            setVerTareas(v => { try { localStorage.setItem('agente.tareas', v ? '0' : '1') } catch { /* sin almacenamiento */ } return !v })
+          }}><ListTodo className="size-4" /></Button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
@@ -196,13 +253,25 @@ export function ChatAgente() {
                 <p className="text-sm text-muted-foreground">{t('agent.emptyDescription')}</p>
               </div>
             )}
-            {mensajes.map((m, i) => m.rol === 'usuario' ? (
+            {mensajes.map((m, i) => m.rol === 'sistema' ? (
+              <div key={i} className="rounded-xl border border-border/60 bg-muted/30 px-4 py-3"><Markdown>{m.texto}</Markdown></div>
+            ) : m.rol === 'usuario' ? (
               <div key={i} className="flex justify-end"><div className="max-w-[80%] whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2 text-sm">{m.texto}</div></div>
             ) : (
               <div key={i} className="space-y-2">
                 <Pasos pasos={m.pasos} />
                 {m.texto && <Markdown>{m.texto}</Markdown>}
-                {trabajando && i === mensajes.length - 1 && !m.error && <p className="animate-pulse text-xs text-muted-foreground">{t('agent.working')}</p>}
+                {m.permiso && (
+                  <div className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">
+                    <p>{t('agent.permissionAsk', { herramienta: m.permiso.herramienta })}</p>
+                    <p className="break-all font-mono text-xs text-muted-foreground">{m.permiso.detalle}</p>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => void responderPermiso(m.permiso!.id, true)}><Check className="size-4" />{t('agent.approve')}</Button>
+                      <Button size="sm" variant="outline" onClick={() => void responderPermiso(m.permiso!.id, false)}><X className="size-4" />{t('agent.reject')}</Button>
+                    </div>
+                  </div>
+                )}
+                {trabajando && i === mensajes.length - 1 && !m.error && !m.permiso && <p className="animate-pulse text-xs text-muted-foreground">{t('agent.working')}</p>}
                 {m.error && <p className="text-sm text-destructive">{m.error === 'detenido' ? t('agent.stopped') : m.error}</p>}
                 {/* Sin costo: con suscripción no se cobra y con el router Claude Code no sabe el precio real. */}
                 {m.tokens != null && <p className="text-xs text-muted-foreground">{t('agent.tokens', { count: m.tokens })}</p>}
@@ -213,7 +282,18 @@ export function ChatAgente() {
         </div>
 
         <div className="border-t border-border/60 p-4">
-          <div className="mx-auto flex w-full max-w-3xl items-end gap-2">
+          <div className="relative mx-auto flex w-full max-w-3xl items-end gap-2">
+            {texto.startsWith('/') && !texto.includes(' ') && (
+              <ul className="absolute bottom-full left-0 mb-2 w-72 rounded-lg border border-border/60 bg-popover p-1 text-sm shadow-md">
+                {COMANDOS.filter(c => `/${c}`.startsWith(texto)).map(c => (
+                  <li key={c}>
+                    <button className="w-full rounded px-2 py-1 text-left hover:bg-muted" onClick={() => setTexto(`/${c}`)}>
+                      <span className="font-mono">/{c}</span> <span className="text-xs text-muted-foreground">{t(`agent.cmd.help.${c}`)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <Textarea
               aria-label={t('agent.placeholder')}
               placeholder={t('agent.placeholder')}
@@ -231,6 +311,26 @@ export function ChatAgente() {
             )}
           </div>
         </div>
+        {verTareas && (
+          <aside className="flex w-72 shrink-0 flex-col border-l border-border/60" aria-label={t('agent.tasks')}>
+            <p className="border-b border-border/60 px-3 py-2 text-sm font-medium">{t('agent.tasks')}</p>
+            <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+              {!tareas.data?.tareas.length && <li className="text-muted-foreground">{t('agent.cmd.noTasks')}</li>}
+              {tareas.data?.tareas.map(x => (
+                <li key={x.clave} className="space-y-0.5 rounded-lg border border-border/60 p-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className={cn('inline-block size-2 rounded-full', COLOR_TAREA[x.estado], x.estado === 'corriendo' && 'animate-pulse')} />
+                    <span className="font-medium">{x.id}</span>
+                    <span className="truncate text-muted-foreground">{x.repo}</span>
+                    <span className="ms-auto text-muted-foreground">{duracion(x.seg)}</span>
+                  </div>
+                  <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${x.tokens.toLocaleString()} tokens` : ''}</div>
+                  <div className="truncate text-muted-foreground" title={x.ultimo}>{t(`agent.taskState.${x.estado}`)} — {x.ultimo}</div>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
       </div>
     </div>
   )
