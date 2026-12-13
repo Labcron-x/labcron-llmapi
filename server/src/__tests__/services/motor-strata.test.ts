@@ -339,13 +339,15 @@ describe('motor Strata', () => {
     const sinGpu = evaluarPaquetes(32, null); expect(sinGpu.recomendado).toBe('compact'); expect(sinGpu.paquetes[0].encaja).toBe('justo');
   });
 
-  it('otros modelos: catálogo sin los de 48 GB+, encaje según la RAM y Gyro con tarjeta + RAM', async () => {
+  it('otros modelos: catálogo hasta 64 GB, encaje según la RAM y Gyro con tarjeta + RAM', async () => {
     const estado = await getEstadoStrata();
-    expect(estado.modelos.map(m => m.id)).toEqual(['qwen4-35b-a3b', 'inkling-2-mini', 'ornith', 'qwen36', 'ling-3.2-air', 'gyro']);
+    expect(estado.modelos.map(m => m.id)).toEqual(['qwen4-35b-a3b', 'inkling-2-mini', 'ornith', 'qwen36', 'ling-3.2-air', 'gyro', 'qwen', 'swift', 'coder', 'unsloth', 'hy4-flash']);
     expect(estado.ajustes.modelo).toBe('qwen4-35b-a3b');
     // 8 GB de tarjeta + 32 GB de RAM (la PC del usuario)
     const ornith = evaluarOtroModelo('ornith', 32, 8);
     expect(ornith.paquetes.map(p => [p.id, p.encaja])).toEqual([['Q4_K_M', 'si'], ['Q5_K_M', 'si'], ['Q6_K', 'justo']]);
+    expect(evaluarOtroModelo('qwen', 64, 8).paquetes.find(p => p.id === 'IQ3_S')?.encaja).not.toBe('no');
+    expect(evaluarOtroModelo('qwen', 32, 8).paquetes.find(p => p.id === 'IQ3_S')?.encaja).toBe('no');
     expect(ornith.recomendado).toBe('Q5_K_M');
     expect(evaluarOtroModelo('qwen36', 32, 8).paquetes[0].encaja).toBe('justo');
     expect(evaluarOtroModelo('gyro', 32, 8).paquetes[0]).toMatchObject({ encaja: 'si', memoriaTotal: true });
@@ -407,7 +409,7 @@ describe('motor Strata', () => {
 
   it('cambia de modelo con el PUT: valida, vuelve al tamaño recomendado y lanza con su --family/--model', async () => {
     installTree();
-    await expect(actualizarAjustesStrata({ modelo: 'qwen' })).rejects.toThrow('no tiene ese modelo');
+    await expect(actualizarAjustesStrata({ modelo: 'modelo-que-no-existe' })).rejects.toThrow('no tiene ese modelo');
     setSetting('strata_paquete', 'compact');
     const estado = await actualizarAjustesStrata({ modelo: 'ornith' });
     expect(estado.ajustes).toMatchObject({ modelo: 'ornith', paquete: 'Q5_K_M' });
