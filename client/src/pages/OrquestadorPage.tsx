@@ -6,6 +6,7 @@ import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/page-header'
 import { PrioridadAgentes } from '@/components/orquestador/prioridad-agentes'
+import { AgentesSinCuota, RevisionSistema } from '@/components/orquestador/salud-orquestador'
 
 type Proveedor = 'claude' | 'codex'
 type Ventana = { usado: number; renueva?: string }
@@ -166,6 +167,8 @@ export default function OrquestadorPage() {
       <div className="space-y-6">
         <MedidoresLimites />
         <PrioridadAgentes />
+        <AgentesSinCuota />
+        <RevisionSistema />
       </div>
     </div>
   )
