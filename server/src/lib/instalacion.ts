@@ -66,7 +66,7 @@ export function buscarEjecutable(nombre: string, home: string): string | undefin
 }
 
 // Git Bash es el bin\bash.exe de Git for Windows. Nunca System32\bash.exe, que es WSL.
-function buscarGitBash(home: string): string | undefined {
+export function buscarGitBash(home: string): string | undefined {
   if (process.platform !== 'win32') return buscarEjecutable('bash', home);
   const candidatos: string[] = [];
   const git = buscarEjecutable('git', home);
