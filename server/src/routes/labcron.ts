@@ -14,6 +14,7 @@ import {
   abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
 } from '../lib/instalacion.js';
 import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizaciones.js';
+import { leerRecibos, planActualizacion } from '../lib/actualizaciones-plan.js';
 import { guardarPrioridad, leerModelos, leerPrioridad, validarPrioridad } from '../lib/orquestador-prioridad.js';
 import { esIdModelo, leerModeloPredeterminado, listarModelos } from '../lib/orquestador-modelos.js';
 import { leerAgotados, quitarAgotado, revisarSistema } from '../lib/orquestador-revision.js';
@@ -728,6 +729,22 @@ labcronRouter.get('/actualizaciones', async (req: Request, res: Response) => {
     return;
   }
   res.json(await estadoActualizaciones(os.homedir(), req.query.forzar === '1'));
+});
+
+labcronRouter.get('/actualizaciones/plan', async (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede ver desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  res.json({ planes: await planActualizacion(os.homedir()) });
+});
+
+labcronRouter.get('/actualizaciones/recibos', (req: Request, res: Response) => {
+  if (!isLoopback(req)) {
+    res.status(403).json({ error: { message: 'Solo se puede ver desde la misma computadora donde corre Labcron.' } });
+    return;
+  }
+  res.json({ recibos: leerRecibos() });
 });
 
 labcronRouter.post('/actualizaciones/aplicar', async (req: Request, res: Response) => {
