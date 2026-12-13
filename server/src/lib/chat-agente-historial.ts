@@ -5,7 +5,7 @@ import { getDefaultDbPath } from '../db/index.js';
 import type { Evento, MotorId } from './chat-agente.js';
 
 export type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean };
-export type Mensaje = { rol: 'usuario' | 'agente'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; fecha: string };
+export type Mensaje = { rol: 'usuario' | 'agente'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; permiso?: { id: string; herramienta: string; detalle: string }; fecha: string };
 export type Conversacion = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; sesion?: string; creada: string; actualizada: string; mensajes: Mensaje[] };
 export type ResumenConversacion = Omit<Conversacion, 'mensajes' | 'sesion'> & { mensajes: number };
 
@@ -61,7 +61,14 @@ export function aplicarEvento(c: Conversacion, m: Mensaje, e: Evento): void {
       if (paso) Object.assign(paso, { salida: e.texto, error: e.error });
       break;
     }
-    case 'fin': m.costo = e.costo; m.tokens = e.tokens; break;
-    case 'error': m.error = e.mensaje; break;
+    case 'permiso': m.permiso = { id: e.id, herramienta: e.herramienta, detalle: e.detalle }; break;
+    case 'permiso-respondido':
+      if (m.permiso?.id === e.id) {
+        m.pasos.push({ id: `permiso-${e.id}`, nombre: 'permiso', detalle: `${m.permiso.herramienta}: ${m.permiso.detalle}`, salida: e.aprobado ? 'aprobado' : 'rechazado', error: !e.aprobado });
+        delete m.permiso;
+      }
+      break;
+    case 'fin': m.costo = e.costo; m.tokens = e.tokens; delete m.permiso; break;
+    case 'error': m.error = e.mensaje; delete m.permiso; break;
   }
 }
