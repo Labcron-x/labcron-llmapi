@@ -239,7 +239,8 @@ export function evaluarPaquetes(ramGb: number, vramGb: number | null) {
 // Otros modelos que Strata 0.1.75 sabe correr (`setup.py --family/--model`). Datos de su propio código: `ram_gb` de
 // OWN_PATH_FAMILIES (ornith, qwen36), LING32_FAMILIES, `inkling_fit.BUILDS` (footprint_gb = file_gb) y MODELS (gyro:
 // `mem_total`, tarjeta + RAM juntas). Descarga = tamaño del archivo (Ling: 86,85 GB en `ling32_fit.py`). Fuera quedan las
-// familias que piden 48 GB de RAM o más (qwen, swift, coder, unsloth, nvfp4) y Hy4-Flash (220B, lee del disco).
+// Desde T164 entran los tamaños que piden hasta 64 GB (Strata 0.1.79); fuera quedan nvfp4 (80 GB), Unsloth Q5+ (108 GB+)
+// y Hy4-Flash SQ-96/SQ-128 y GGUF (96 GB+).
 type TamanoOtro = { id: string; descargaGb: number; memoriaGb: number; vramIdealGb: number; total?: boolean };
 const otrosModelos: (ModeloStrata & { tamanos: TamanoOtro[] })[] = [
   { id: 'inkling-2-mini', nombre: 'Inkling-2-Mini', descripcion: '26B MoE (3,4B activos): razonamiento y agentes, el más liviano', tamanos: [
@@ -260,8 +261,37 @@ const otrosModelos: (ModeloStrata & { tamanos: TamanoOtro[] })[] = [
   { id: 'ling-3.2-air', nombre: 'Ling-3.2-Air', descripcion: '104B MoE (7,4B activos); descarga de 87 GB y lento con poca memoria (5-9 t/s)', tamanos: [
     { id: 'SQ-96', descargaGb: 86.85, memoriaGb: 16, vramIdealGb: 32 },
   ] },
-  { id: 'gyro', nombre: 'Qwen3.8-Flash-Next (Gyro)', descripcion: 'el modelo grande de Qwen en su versión más chica; lento', tamanos: [
+  { id: 'gyro', nombre: 'Qwen3.8-Flash-Next (Gyro)', descripcion: 'el modelo grande de Qwen en sus versiones más chicas; lento', tamanos: [
     { id: 'Gyro-S', descargaGb: 58.5, memoriaGb: 27.6, vramIdealGb: 32, total: true },
+    { id: 'Gyro-M', descargaGb: 92, memoriaGb: 35, vramIdealGb: 32, total: true },
+  ] },
+  { id: 'qwen', nombre: 'Qwen3.8-Flash-Next', descripcion: 'el modelo grande de Qwen, original; con 64 GB Strata recomienda IQ3_S', tamanos: [
+    { id: 'Q2_0', descargaGb: 66.4, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'IQ2_XS', descargaGb: 68, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'IQ3_XXS', descargaGb: 75.8, memoriaGb: 60, vramIdealGb: 32, total: true },
+    { id: 'IQ3_S', descargaGb: 83.6, memoriaGb: 62, vramIdealGb: 32, total: true },
+  ] },
+  { id: 'swift', nombre: 'Swift 1.5', descripcion: 'Qwen3.8-Flash-Next afinado por UkisAI: piensa ~60 % menos y responde antes', tamanos: [
+    { id: 'IQ2_XS', descargaGb: 68.2, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'IQ3_XXS', descargaGb: 76, memoriaGb: 60, vramIdealGb: 32, total: true },
+    { id: 'IQ3_S', descargaGb: 83.7, memoriaGb: 62, vramIdealGb: 32, total: true },
+  ] },
+  { id: 'coder', nombre: 'Qwen3.8-Flash-Next Coder', descripcion: 'la mitad de los expertos (código, herramientas, imágenes): más rápido, flojo fuera de código', tamanos: [
+    { id: 'IQ1_M', descargaGb: 58.4, memoriaGb: 32, vramIdealGb: 32, total: true },
+  ] },
+  { id: 'unsloth', nombre: 'Qwen3.8-Flash-Next (Unsloth)', descripcion: 'cuantizaciones de Unsloth; Strata recomienda UD-Q4_K_XL o UD-IQ4_XS', tamanos: [
+    { id: 'UD-IQ1_M', descargaGb: 68, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'UD-Q2_0', descargaGb: 70.5, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'UD-IQ2_XS', descargaGb: 75.8, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'UD-Q2_K_XL', descargaGb: 79.6, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'UD-IQ3_XXS', descargaGb: 83.6, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'UD-Q3_K_XL', descargaGb: 89.5, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'UD-IQ4_XS', descargaGb: 93.7, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'UD-IQ4_XS-v31', descargaGb: 93.7, memoriaGb: 48, vramIdealGb: 32, total: true },
+    { id: 'UD-Q4_K_XL', descargaGb: 111.3, memoriaGb: 48, vramIdealGb: 32, total: true },
+  ] },
+  { id: 'hy4-flash', nombre: 'Hy4-Flash (Tencent)', descripcion: '220B MoE (12B activos): muy grande, lee parte del modelo del disco; lento', tamanos: [
+    { id: 'SQ-64', descargaGb: 62.03, memoriaGb: 32, vramIdealGb: 32 },
   ] },
 ];
 const modelosStrata: ModeloStrata[] = [
