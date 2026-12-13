@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { argumentosTurno, entornoTurno, lectorClaude, lectorCodex, type Turno } from '../../lib/chat-agente.js';
+import { argumentosTurno, entornoTurno, lectorClaude, lectorCodex, pedidoControl, type Turno } from '../../lib/chat-agente.js';
 import {
   aplicarEvento, guardarConversacion, leerConversacion, listarConversaciones, nuevaConversacion, borrarConversacion, type Mensaje,
 } from '../../lib/chat-agente-historial.js';
@@ -12,7 +12,8 @@ const base: Turno = { motor: 'claude', cwd: 'C:/p', mensaje: 'hola', permitirTod
 describe('chat agente: argumentos y entorno', () => {
   it('claude con modelo, sesión y sin permisos extra', () => {
     expect(argumentosTurno({ ...base, modelo: 'gpt-6.2-sol', sesion: 'abc' }).args).toEqual([
-      '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', 'gpt-6.2-sol', '--resume', 'abc',
+      '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+      '--model', 'gpt-6.2-sol', '--resume', 'abc', '--permission-prompt-tool', 'stdio',
     ]);
     expect(argumentosTurno({ ...base, permitirTodo: true }).args).toContain('--dangerously-skip-permissions');
   });
@@ -59,6 +60,14 @@ describe('chat agente: lectores', () => {
   });
 });
 
+describe('chat agente: lectores', () => {
+  it('reconoce la pregunta de permiso de Claude Code', () => {
+    const linea = JSON.stringify({ type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool', tool_name: 'Write', display_name: 'Write', input: { file_path: 'a.txt' } } });
+    expect(pedidoControl(linea)).toEqual({ id: 'r1', subtipo: 'can_use_tool', herramienta: 'Write', entrada: { file_path: 'a.txt' } });
+    expect(pedidoControl(JSON.stringify({ type: 'assistant' }))).toBeUndefined();
+  });
+});
+
 describe('chat agente: historial', () => {
   it('guarda, lista, aplica eventos y borra', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-agente-'));
@@ -69,9 +78,14 @@ describe('chat agente: historial', () => {
     aplicarEvento(c, m, { tipo: 'herramienta', id: 'i1', nombre: 'comando', detalle: 'ls' });
     aplicarEvento(c, m, { tipo: 'salida', id: 'i1', texto: 'ok', error: false });
     aplicarEvento(c, m, { tipo: 'texto', texto: 'Hecho' });
+    aplicarEvento(c, m, { tipo: 'permiso', id: 'p1', herramienta: 'Write', detalle: 'a.txt' });
+    expect(m.permiso).toEqual({ id: 'p1', herramienta: 'Write', detalle: 'a.txt' });
+    aplicarEvento(c, m, { tipo: 'permiso-respondido', id: 'p1', aprobado: false });
+    expect(m.permiso).toBeUndefined();
+    expect(m.pasos[1]).toMatchObject({ nombre: 'permiso', detalle: 'Write: a.txt', salida: 'rechazado', error: true });
     c.mensajes.push(m);
     guardarConversacion(c, dir);
-    expect(leerConversacion(c.id, dir)).toMatchObject({ sesion: 't9', mensajes: [{ texto: 'Hecho', pasos: [{ salida: 'ok' }] }] });
+    expect(leerConversacion(c.id, dir)).toMatchObject({ sesion: 't9', mensajes: [{ texto: 'Hecho', pasos: [{ salida: 'ok' }, { nombre: 'permiso' }] }] });
     expect(listarConversaciones(dir)).toEqual([expect.objectContaining({ id: c.id, mensajes: 1 })]);
     expect(listarConversaciones(dir)[0]).not.toHaveProperty('sesion');
     expect(leerConversacion('../x', dir)).toBeUndefined();

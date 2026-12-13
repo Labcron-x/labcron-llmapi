@@ -13,7 +13,9 @@ export type Evento =
   | { tipo: 'herramienta'; id: string; nombre: string; detalle: string }
   | { tipo: 'salida'; id: string; texto: string; error: boolean }
   | { tipo: 'fin'; costo: number | null; tokens: number | null }
-  | { tipo: 'error'; mensaje: string };
+  | { tipo: 'error'; mensaje: string }
+  | { tipo: 'permiso'; id: string; herramienta: string; detalle: string }
+  | { tipo: 'permiso-respondido'; id: string; aprobado: boolean };
 
 export type Turno = { motor: MotorId; modelo?: string; cwd: string; mensaje: string; sesion?: string; permitirTodo: boolean };
 export type RutaRouter = { url: string; clave: string };
@@ -50,10 +52,10 @@ export function argumentosTurno(t: Turno): { programa: 'claude' | 'codex'; args:
     args.push('-');
     return { programa: 'codex', args };
   }
-  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
+  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
   if (t.modelo) args.push('--model', t.modelo);
   if (t.sesion) args.push('--resume', t.sesion);
-  if (t.permitirTodo) args.push('--dangerously-skip-permissions');
+  args.push(...(t.permitirTodo ? ['--dangerously-skip-permissions'] : ['--permission-prompt-tool', 'stdio']));
   return { programa: 'claude', args };
 }
 
@@ -75,6 +77,19 @@ function textoResultado(content: unknown): string {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) return content.map(c => (c && typeof c === 'object' && typeof c.text === 'string' ? c.text : '')).join('\n');
   return '';
+}
+
+type Control = { id: string; subtipo: string; herramienta: string; entrada: unknown };
+
+// Pedido de control de Claude Code (stdout). Solo can_use_tool se contesta con aprobar o rechazar.
+export function pedidoControl(linea: string): Control | undefined {
+  let e: any;
+  try { e = JSON.parse(linea); } catch { return undefined; }
+  if (e?.type !== 'control_request' || typeof e.request_id !== 'string') return undefined;
+  return {
+    id: e.request_id, subtipo: String(e.request?.subtype ?? ''),
+    herramienta: String(e.request?.display_name ?? e.request?.tool_name ?? ''), entrada: e.request?.input,
+  };
 }
 
 // Lee la salida stream-json de Claude Code, una línea por llamada.
@@ -154,14 +169,14 @@ export function lectorCodex() {
   };
 }
 
-export type Ejecucion = { detener: () => void; terminado: Promise<void> };
+export type Ejecucion = { detener: () => void; responder: (id: string, aprobar: boolean) => boolean; terminado: Promise<void> };
 
 export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento: (e: Evento) => void): Ejecucion {
   const { programa, args } = argumentosTurno(t);
   const ejecutable = buscarEjecutable(programa, home);
   if (!ejecutable) {
     alEvento({ tipo: 'error', mensaje: 'no-instalado' });
-    return { detener: () => {}, terminado: Promise.resolve() };
+    return { detener: () => {}, responder: () => false, terminado: Promise.resolve() };
   }
   // Los .cmd de npm solo arrancan con shell. Los argumentos ya están validados (sin espacios ni comillas).
   const conShell = /\.(cmd|bat)$/i.test(ejecutable);
@@ -169,17 +184,35 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
     cwd: t.cwd, env: entornoTurno(t, process.env, ruta), shell: conShell, windowsHide: true,
   });
   const leer = programa === 'claude' ? lectorClaude() : lectorCodex();
+  const pendientes = new Map<string, Control>();
   let cerrado = false;
   let detenido = false;
   let errores = '';
+  const escribir = (o: unknown) => { if (hijo.stdin.writable) hijo.stdin.write(JSON.stringify(o) + '\n'); };
   const emitir = (e: Evento) => {
     if (e.tipo === 'fin' || e.tipo === 'error') cerrado = true;
+    // Claude Code espera más mensajes por stdin: al terminar el turno se cierra.
+    if (e.tipo === 'fin' && programa === 'claude') hijo.stdin.end();
     alEvento(e);
   };
-  readline.createInterface({ input: hijo.stdout }).on('line', linea => leer(linea).forEach(emitir));
+  readline.createInterface({ input: hijo.stdout }).on('line', linea => {
+    const control = programa === 'claude' ? pedidoControl(linea) : undefined;
+    if (!control) { leer(linea).forEach(emitir); return; }
+    if (control.subtipo !== 'can_use_tool') {
+      escribir({ type: 'control_response', response: { subtype: 'error', request_id: control.id, error: 'No disponible en el panel.' } });
+      return;
+    }
+    pendientes.set(control.id, control);
+    alEvento({ tipo: 'permiso', id: control.id, herramienta: control.herramienta, detalle: resumenEntrada(control.entrada) });
+  });
   hijo.stderr.on('data', (d: Buffer) => { errores = (errores + d.toString()).slice(-2000); });
   hijo.stdin.on('error', () => { /* El proceso terminó antes de leer. */ });
-  hijo.stdin.end(t.mensaje);
+  if (programa === 'claude') {
+    escribir({ type: 'control_request', request_id: 'inicio', request: { subtype: 'initialize' } });
+    escribir({ type: 'user', message: { role: 'user', content: t.mensaje } });
+  } else {
+    hijo.stdin.end(t.mensaje);
+  }
   const terminado = new Promise<void>(resolve => {
     hijo.on('error', err => { if (!cerrado) emitir({ tipo: 'error', mensaje: err.message }); resolve(); });
     hijo.on('close', code => {
@@ -192,5 +225,19 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
     if (process.platform === 'win32' && hijo.pid) spawn('taskkill', ['/pid', String(hijo.pid), '/T', '/F'], { windowsHide: true });
     else hijo.kill('SIGTERM');
   };
-  return { detener, terminado };
+  const responder = (id: string, aprobar: boolean) => {
+    const control = pendientes.get(id);
+    if (!control) return false;
+    pendientes.delete(id);
+    escribir({
+      type: 'control_response',
+      response: {
+        subtype: 'success', request_id: id,
+        response: aprobar ? { behavior: 'allow', updatedInput: control.entrada } : { behavior: 'deny', message: 'El usuario lo rechazó desde el panel de Labcron.' },
+      },
+    });
+    alEvento({ tipo: 'permiso-respondido', id, aprobado: aprobar });
+    return true;
+  };
+  return { detener, responder, terminado };
 }

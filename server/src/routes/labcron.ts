@@ -17,6 +17,7 @@ import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, type Ejecucion, ty
 import {
   aplicarEvento, borrarConversacion, guardarConversacion, leerConversacion, listarConversaciones, nuevaConversacion, type Mensaje,
 } from '../lib/chat-agente-historial.js';
+import { archivoConsumo, carpetaFondo, leerConsumo, leerTareas, resumenConsumo } from '../lib/chat-agente-tareas.js';
 import { esEndpointDePago } from '../services/router.js';
 import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizaciones.js';
 import { leerRecibos, planActualizacion } from '../lib/actualizaciones-plan.js';
@@ -823,6 +824,33 @@ labcronRouter.post('/agente/detener/:id', (req: Request, res: Response) => {
   if (!turno) { res.status(404).end(); return; }
   turno.detener();
   res.status(204).end();
+});
+
+labcronRouter.post('/agente/permiso/:id', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const turno = turnosEnCurso.get(String(req.params.id));
+  const { permisoId, aprobar } = req.body ?? {};
+  if (!turno || typeof permisoId !== 'string' || typeof aprobar !== 'boolean' || !turno.responder(permisoId, aprobar)) {
+    res.status(404).json({ error: { message: 'Esa pregunta ya no está pendiente.' } });
+    return;
+  }
+  res.status(204).end();
+});
+
+labcronRouter.get('/agente/tareas', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const ahora = Date.now();
+  res.json({ tareas: leerTareas(carpetaFondo(), leerConsumo(archivoConsumo(), ahora - 24 * 3600_000), ahora) });
+});
+
+labcronRouter.get('/agente/consumo', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const ahora = Date.now();
+  const medianoche = new Date(ahora);
+  medianoche.setHours(0, 0, 0, 0);
+  const semana = ahora - 7 * 24 * 3600_000;
+  const filas = leerConsumo(archivoConsumo(), semana);
+  res.json({ hoy: resumenConsumo(filas, medianoche.getTime()), semana: resumenConsumo(filas, semana) });
 });
 
 const esMotor = (v: unknown): v is MotorId => v === 'claude' || v === 'codex' || v === 'router';
