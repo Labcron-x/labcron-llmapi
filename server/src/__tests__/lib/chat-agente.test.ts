@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { argumentosTurno, entornoTurno, lectorClaude, lectorCodex, pedidoControl, esFaltaDeCuota, type Turno } from '../../lib/chat-agente.js';
+import { argumentosTurno, entornoTurno, lectorClaude, lectorCodex, pedidoControl, esFaltaDeCuota, modeloLabcron, type Turno } from '../../lib/chat-agente.js';
 import {
   aplicarEvento, guardarConversacion, leerConversacion, listarConversaciones, nuevaConversacion, borrarConversacion, mensajeRelevo, type Mensaje,
 } from '../../lib/chat-agente-historial.js';
@@ -23,10 +23,13 @@ describe('chat agente: argumentos y entorno', () => {
     expect(programa).toBe('codex');
     expect(args).toEqual(['exec', '--json', '--skip-git-repo-check', '-s', 'workspace-write', '-c', 'approval_policy=never', 'resume', 't1', '-']);
   });
-  it('solo el motor router apunta Claude Code al router', () => {
+  it('solo el motor router y labcron apuntan Claude Code al router', () => {
     const env = { ANTHROPIC_BASE_URL: 'x', ANTHROPIC_API_KEY: 'k', PATH: 'p' };
     expect(entornoTurno(base, env, { url: 'http://r', clave: 'c' })).toEqual({ PATH: 'p' });
     expect(entornoTurno({ ...base, motor: 'router' }, env, { url: 'http://r', clave: 'c' })).toMatchObject({
+      ANTHROPIC_BASE_URL: 'http://r', ANTHROPIC_AUTH_TOKEN: 'c', PATH: 'p',
+    });
+    expect(entornoTurno({ ...base, motor: 'labcron' }, env, { url: 'http://r', clave: 'c' })).toMatchObject({
       ANTHROPIC_BASE_URL: 'http://r', ANTHROPIC_AUTH_TOKEN: 'c', PATH: 'p',
     });
   });
@@ -34,6 +37,12 @@ describe('chat agente: argumentos y entorno', () => {
     const { programa, args } = argumentosTurno({ ...base, motor: 'router', modelo: 'auto' });
     expect(programa).toBe('claude');
     expect(args).toEqual(expect.arrayContaining(['--model', 'auto']));
+  });
+  it('Claude gratis (Labcron) usa el router y el perfil claude-primero si existe', () => {
+    expect(modeloLabcron(['balanced', 'claude-primero'])).toBe('auto:claude-primero');
+    expect(modeloLabcron(['balanced'])).toBe('auto');
+    const env = entornoTurno({ motor: 'labcron', cwd: 'C:/p', mensaje: 'x', permitirTodo: true }, {}, { url: 'http://localhost:3001', clave: 'k' });
+    expect(env).toMatchObject({ ANTHROPIC_BASE_URL: 'http://localhost:3001', ANTHROPIC_AUTH_TOKEN: 'k' });
   });
 });
 
