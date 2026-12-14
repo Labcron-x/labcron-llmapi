@@ -24,7 +24,9 @@ type Ventana = { usado: number }
 type Limites = Record<'claude' | 'codex', { disponible: boolean; cincoHoras?: Ventana; semanal?: Ventana }>
 
 const base = '/api/labcron/agente'
-const nombreCarpeta = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd
+const NOMBRES_VISIBLES: Record<string, string> = { 'labcron-llmapi': 'Labcron LLM Router' }
+const nombreVisible = (nombre: string) => NOMBRES_VISIBLES[nombre] ?? nombre
+const nombreCarpeta = (cwd: string) => nombreVisible(cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd)
 const COLOR_TAREA: Record<Tarea['estado'], string> = {
   corriendo: 'bg-emerald-500', ok: 'bg-muted-foreground', fallo: 'bg-red-500', cortada: 'bg-amber-500',
 }
@@ -506,7 +508,7 @@ export function ChatAgente() {
                   <div className="flex items-center gap-1.5">
                     <span className={cn('inline-block size-2 rounded-full', COLOR_TAREA[x.estado], x.estado === 'corriendo' && 'animate-pulse')} />
                     <span className="font-medium">{x.id}</span>
-                    <span className="truncate text-muted-foreground">{x.repo}</span>
+                    <span className="truncate text-muted-foreground" title={x.repo}>{nombreVisible(x.repo)}</span>
                     <span className="ms-auto text-muted-foreground">{duracion(x.seg)}</span>
                   </div>
                   <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${x.tokens.toLocaleString()} tokens` : ''}</div>
