@@ -14,7 +14,7 @@ import {
   abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
 } from '../lib/instalacion.js';
 import { archivosDeRespuesta, carpetaAdjuntos, guardarAdjunto, listarSkills, mensajeParaCodex, rutaPermitida } from '../lib/chat-agente-archivos.js';
-import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, type Ejecucion, type Evento, type MotorId, type Turno } from '../lib/chat-agente.js';
+import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, type Ejecucion, type Evento, type Motor, type MotorId, type Turno } from '../lib/chat-agente.js';
 import {
   aplicarEvento, borrarConversacion, guardarConversacion, leerConversacion, listarConversaciones, mensajeRelevo, nuevaConversacion, type Mensaje,
 } from '../lib/chat-agente-historial.js';
@@ -807,10 +807,15 @@ function modelosDePago() {
     .map(f => ({ id: f.model_id, nombre: f.display_name || f.model_id }));
 }
 
+// «Automático»: el router elige la mejor ruta y cae al siguiente modelo cuando uno se queda sin cuota (modelo `auto` del router).
+// Se añade solo al desplegable; la disponibilidad del motor sigue dependiendo de tener modelos de pago reales.
+const AUTO_MODELO = { id: 'auto', nombre: 'Automático' };
+const conAuto = (motores: Motor[]) => motores.map(m => (m.id === 'router' ? { ...m, modelos: [AUTO_MODELO, ...(m.modelos ?? [])] } : m));
+
 labcronRouter.get('/agente/motores', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
   const home = os.homedir();
-  res.json({ motores: motoresDisponibles(home, modelosDePago()), proyectos: proyectosOrquestador(home) });
+  res.json({ motores: conAuto(motoresDisponibles(home, modelosDePago())), proyectos: proyectosOrquestador(home) });
 });
 
 labcronRouter.get('/agente/conversaciones', (req: Request, res: Response) => {
@@ -886,7 +891,7 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   if (typeof conversacionId === 'string' && !conversacion) { res.status(404).json({ error: { message: 'No existe esa conversación.' } }); return; }
   if (!conversacion) {
     if (!esMotor(motor)) { res.status(400).json({ error: { message: 'Elige un motor.' } }); return; }
-    const motorInfo = motoresDisponibles(home, modelosDePago()).find(m => m.id === motor);
+    const motorInfo = conAuto(motoresDisponibles(home, modelosDePago())).find(m => m.id === motor);
     if (!motorInfo?.disponible) { res.status(400).json({ error: { message: 'Ese motor no está disponible.' } }); return; }
     if (motor === 'router' && !motorInfo.modelos?.some(m => m.id === modelo)) {
       res.status(400).json({ error: { message: 'Elige un modelo de pago del router.' } }); return;

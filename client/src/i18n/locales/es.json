@@ -2016,6 +2016,7 @@
     "pickModel": "Elige un modelo",
     "projectLabel": "Proyecto",
     "engine": { "claude": "Claude (tu cuenta)", "codex": "ChatGPT (tu cuenta, Codex)", "router": "Modelo de pago del router" },
+  "modelAuto": "Automático (elige el router)",
     "reason": { "no-instalado": "no instalado", "sin-sesion": "sin sesión iniciada", "sin-modelos-pago": "no hay keys de pago" },
     "allowAll": "Permitir todo",
     "allowAllHint": "El agente podrá editar, borrar y correr comandos sin preguntar. Úsalo solo en proyectos con respaldo en git.",

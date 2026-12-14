@@ -361,7 +361,7 @@ export function ChatAgente() {
               {motor === 'router' && (
                 <select aria-label={t('agent.modelLabel')} className={selectCls} value={modelo} onChange={e => setModelo(e.target.value)}>
                   <option value="">{t('agent.pickModel')}</option>
-                  {motorElegido?.modelos?.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+                  {motorElegido?.modelos?.map(m => <option key={m.id} value={m.id}>{m.id === 'auto' ? t('agent.modelAuto') : m.nombre}</option>)}
                 </select>
               )}
               <label className="flex items-center gap-1">{t('agent.projectLabel')}
