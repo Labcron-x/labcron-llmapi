@@ -27,6 +27,9 @@ import { installGracefulShutdown } from './lib/graceful-shutdown.js';
 import { cerrarMotorLocal } from './services/motor-local.js';
 import { adoptarStrataEnCurso, cerrarStrata, iniciarRevisionDiariaStrata } from './services/motor-strata.js';
 import { ordenarDefaultPorCapacidad, startCapacityScheduler } from './services/capacidad-modelos.js';
+import os from 'node:os';
+import { iniciarVigia } from './lib/avisos.js';
+import { reiniciarTelegram } from './lib/avisos-telegram.js';
 
 // Before any other statement runs, so no provider key can reach stdout — users
 // paste server output into bug reports. Module scope, not inside main(), so it
@@ -146,6 +149,9 @@ async function main() {
   const server = app.listen(Number(PORT), HOST, onReady(HOST));
   tuneKeepAlive(server);
   const servers = [server];
+  // Avisos: el vigía mira tareas, cuotas y actualizaciones; Telegram arranca si ya hay un bot guardado.
+  iniciarVigia(os.homedir());
+  reiniciarTelegram();
   process.once('SIGINT', () => { cerrarStrata(); cerrarMotorLocal(); });
   process.once('SIGTERM', () => { cerrarStrata(); cerrarMotorLocal(); });
   installGracefulShutdown({ servers: () => servers.filter(s => s.listening), closeDb: () => getDb().close?.() });

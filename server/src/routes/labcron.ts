@@ -26,6 +26,8 @@ import { guardarPrioridad, leerModelos, leerPrioridad, validarPrioridad } from '
 import { esIdModelo, leerModeloPredeterminado, listarModelos } from '../lib/orquestador-modelos.js';
 import { leerAgotados, quitarAgotado, revisarSistema } from '../lib/orquestador-revision.js';
 import { abrirTerminal, carpetaConsultas, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
+import { publicarAviso, suscribirAvisos } from '../lib/avisos.js';
+import { alResponderPermiso, estadoTelegram, esTokenTelegram, guardarToken, nuevoCodigo, olvidarTelegram } from '../lib/avisos-telegram.js';
 import { getMotorPrioridadLocal } from '../services/motor-local.js';
 import { getMotorPrioridadStrata } from '../services/motor-strata.js';
 
@@ -920,6 +922,8 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   const ejecucion = ejecutarTurno(turno, { url: routerUrl(req), clave: getUnifiedApiKey() }, home, (e: Evento) => {
     aplicarEvento(c, respuesta, e);
     if (e.tipo === 'herramienta' || e.tipo === 'sesion') guardarConversacion(c);
+    if (e.tipo === 'permiso') publicarAviso({ tipo: 'permiso', ok: true, titulo: `Permiso pedido: ${c.titulo}`, detalle: `${e.herramienta}: ${e.detalle}`, conversacion: c.id, permiso: e.id });
+    if (e.tipo === 'sin-cuota') publicarAviso({ tipo: 'sin-cuota', ok: false, titulo: `Sin cuota: ${c.titulo}`, detalle: 'Abre el chat agente para seguir con otra cuenta.', conversacion: c.id });
     enviar(e);
   });
   turnosEnCurso.set(c.id, ejecucion);
@@ -930,6 +934,11 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     if (archivos.length) respuesta.archivos = archivos;
     turnosEnCurso.delete(c.id);
     guardarConversacion(c);
+    publicarAviso({
+      tipo: 'turno-fin', ok: !respuesta.error, conversacion: c.id,
+      titulo: `${respuesta.error ? 'El agente se detuvo' : 'El agente terminó'}: ${c.titulo}`,
+      detalle: (respuesta.error ?? respuesta.texto).trim().slice(0, 300),
+    });
     enviar({ tipo: 'listo' });
     res.end();
   });
@@ -962,4 +971,54 @@ labcronRouter.get('/agente/archivo', (req: Request, res: Response) => {
   const real = c && typeof req.query.ruta === 'string' ? rutaPermitida(req.query.ruta, [c.cwd, carpetaAdjuntos()]) : undefined;
   if (!real) { res.status(404).json({ error: { message: 'No se puede abrir ese archivo.' } }); return; }
   res.sendFile(real);
+});
+
+// ── Avisos (navegador por SSE y Telegram). Solo desde la misma PC. ──
+alResponderPermiso((conversacion, permiso, aprobar) => turnosEnCurso.get(conversacion)?.responder(permiso, aprobar) ?? false);
+
+labcronRouter.get('/avisos/stream', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders();
+  const desuscribir = suscribirAvisos(a => res.write(`data: ${JSON.stringify(a)}\n\n`));
+  const latido = setInterval(() => res.write(': ping\n\n'), 25_000);
+  req.on('close', () => { clearInterval(latido); desuscribir(); });
+});
+
+labcronRouter.post('/avisos/probar', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  publicarAviso({ tipo: 'prueba', ok: true, titulo: 'Aviso de prueba de Labcron', detalle: 'Si ves esto, los avisos funcionan.' });
+  res.status(204).end();
+});
+
+labcronRouter.get('/avisos/telegram', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  res.json(estadoTelegram());
+});
+
+labcronRouter.put('/avisos/telegram', async (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const token = req.body?.token;
+  if (!esTokenTelegram(token)) { res.status(400).json({ error: { message: 'Ese no parece un token de bot de Telegram (número:letras).' } }); return; }
+  try {
+    await guardarToken(token);
+    res.json(estadoTelegram());
+  } catch (err) {
+    res.status(400).json({ error: { message: `Telegram no aceptó el token: ${(err as Error).message}` } });
+  }
+});
+
+labcronRouter.delete('/avisos/telegram', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  olvidarTelegram();
+  res.json(estadoTelegram());
+});
+
+labcronRouter.post('/avisos/telegram/codigo', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  if (!estadoTelegram().configurado) { res.status(400).json({ error: { message: 'Primero guarda el token del bot.' } }); return; }
+  nuevoCodigo();
+  res.json(estadoTelegram());
 });
