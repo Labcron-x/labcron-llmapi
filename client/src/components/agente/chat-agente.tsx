@@ -546,7 +546,7 @@ export function ChatAgente() {
                     <span className="truncate text-muted-foreground" title={x.repo}>{nombreVisible(x.repo)}</span>
                     <span className="ms-auto text-muted-foreground">{duracion(x.seg)}</span>
                   </div>
-                  <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${tokensCortos(x.tokens, locale)}` : ''}</div>
+                  <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${tokensCortos(x.tokens, locale)} tokens` : ''}</div>
                   <div className="truncate text-muted-foreground" title={x.ultimo}>{t(`agent.taskState.${x.estado}`)} — {x.ultimo}</div>
                 </li>
               ))}
