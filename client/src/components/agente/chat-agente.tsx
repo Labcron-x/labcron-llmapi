@@ -13,9 +13,9 @@ import { leerComando, COMANDOS, textoAyuda, textoConsumo, textoEstado, textoPrio
 type MotorId = 'claude' | 'codex' | 'router'
 type Motor = { id: MotorId; disponible: boolean; motivo?: string; modelos?: { id: string; nombre: string }[] }
 type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean }
-type Mensaje = { rol: 'usuario' | 'agente' | 'sistema'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; fecha: string; permiso?: { id: string; herramienta: string; detalle: string } }
+type Mensaje = { rol: 'usuario' | 'agente' | 'sistema'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; sinCuota?: boolean; fecha: string; permiso?: { id: string; herramienta: string; detalle: string } }
 type Tarea = { clave: string; repo: string; id: string; agente: string | null; modelo: string | null; estado: 'corriendo' | 'ok' | 'fallo' | 'cortada'; seg: number; tokens: number | null; ultimo: string }
-type Resumen = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; actualizada: string; enCurso: boolean }
+type Resumen = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; actualizada: string; enCurso: boolean; relevoDe?: string; relevoA?: string }
 type Conversacion = Resumen & { mensajes: Mensaje[] }
 type Ventana = { usado: number }
 type Limites = Record<'claude' | 'codex', { disponible: boolean; cincoHoras?: Ventana; semanal?: Ventana }>
@@ -35,6 +35,7 @@ function aplicar(m: Mensaje, e: EventoAgente): Mensaje {
     case 'permiso-respondido': return m.permiso?.id === e.id
       ? { ...m, permiso: undefined, pasos: [...m.pasos, { id: `permiso-${e.id}`, nombre: 'permiso', detalle: `${m.permiso.herramienta}: ${m.permiso.detalle}`, salida: e.aprobado ? 'aprobado' : 'rechazado', error: !e.aprobado }] }
       : m
+    case 'sin-cuota': return { ...m, sinCuota: true }
     case 'fin': return { ...m, costo: e.costo, tokens: e.tokens, permiso: undefined }
     case 'error': return { ...m, error: e.mensaje, permiso: undefined }
     default: return m
@@ -117,6 +118,9 @@ export function ChatAgente() {
   const motorElegido = motores.data?.motores.find(m => m.id === motor)
   const motorLimites = (actual?.motor ?? motor) === 'codex' ? limites.data?.codex : (actual?.motor ?? motor) === 'claude' ? limites.data?.claude : undefined
 
+  const usoMaximo = Math.max(motorLimites?.cincoHoras?.usado ?? 0, motorLimites?.semanal?.usado ?? 0)
+  const otrosMotores = (motores.data?.motores ?? []).filter(m => m.disponible && (m.id !== actual?.motor || m.id === 'router'))
+
   const nueva = () => { setActiva(null); setMensajes([]); setTexto('') }
   const borrar = async (id: string) => {
     await apiFetch(`${base}/conversaciones/${id}`, { method: 'DELETE' }).catch(() => {})
@@ -154,20 +158,10 @@ export function ChatAgente() {
       agregarSistema(t('agent.cmd.failed', { error: (err as Error).message }))
     }
   }
-  const enviar = async () => {
-    const mensaje = texto.trim()
-    if (!mensaje) return
-    const comando = leerComando(mensaje)
-    if (comando) { setTexto(''); void ejecutarComando(comando); return }
-    if (trabajando) return
-    if (!activa && (!cwd || (motor === 'router' && !modelo))) return
-    setTexto('')
+  const correrTurno = async (cuerpo: Record<string, unknown>, mensaje: string) => {
     setTrabajando(true)
     const ahora = new Date().toISOString()
     setMensajes(m => [...m, { rol: 'usuario', texto: mensaje, pasos: [], fecha: ahora }, { rol: 'agente', texto: '', pasos: [], fecha: ahora }])
-    const cuerpo = activa
-      ? { conversacionId: activa, mensaje, permitirTodo }
-      : { motor, ...(motor === 'router' ? { modelo } : {}), cwd, mensaje, permitirTodo }
     try {
       await enviarTurno(cuerpo, e => {
         if (e.tipo === 'conversacion') { setActiva(e.id); return }
@@ -180,9 +174,49 @@ export function ChatAgente() {
       void queryClient.invalidateQueries({ queryKey: ['agente'] })
     }
   }
+  const enviar = async () => {
+    const mensaje = texto.trim()
+    if (!mensaje) return
+    const comando = leerComando(mensaje)
+    if (comando) { setTexto(''); void ejecutarComando(comando); return }
+    if (trabajando) return
+    if (!activa && (!cwd || (motor === 'router' && !modelo))) return
+    setTexto('')
+    await correrTurno(activa
+      ? { conversacionId: activa, mensaje, permitirTodo }
+      : { motor, ...(motor === 'router' ? { modelo } : {}), cwd, mensaje, permitirTodo }, mensaje)
+  }
+  // Relevo: otra cuenta retoma la conversación en la misma carpeta (lee ESTADO.md y lo último que se habló).
+  const seguirCon = async (nuevoMotor: MotorId, nuevoModelo?: string) => {
+    if (!actual || trabajando) return
+    try {
+      const { mensaje } = await apiFetch<{ mensaje: string }>(`${base}/relevo/${actual.id}`)
+      const cuerpo = { motor: nuevoMotor, ...(nuevoModelo ? { modelo: nuevoModelo } : {}), cwd: actual.cwd, mensaje, permitirTodo, relevoDe: actual.id }
+      setActiva(null)
+      setMensajes([])
+      await correrTurno(cuerpo, mensaje)
+    } catch (err) {
+      agregarSistema(t('agent.cmd.failed', { error: (err as Error).message }))
+    }
+  }
+  const prepararRelevo = () => {
+    if (!activa || trabajando) return
+    const mensaje = t('agent.prepareHandoffPrompt')
+    void correrTurno({ conversacionId: activa, mensaje, permitirTodo }, mensaje)
+  }
 
   const etiquetaMotor = (id: MotorId) => t(`agent.engine.${id}`)
   const selectCls = 'h-9 rounded-md border border-input bg-background px-2 text-sm'
+  const OpcionesRelevo = () => (
+    <div className="flex flex-wrap gap-2">
+      {otrosMotores.flatMap(m => m.id === 'router'
+        ? (m.modelos ?? []).filter(x => x.id !== actual?.modelo).map(x => (
+          <Button key={`router-${x.id}`} size="sm" variant="outline" onClick={() => void seguirCon('router', x.id)}>{x.nombre}</Button>
+        ))
+        : [<Button key={m.id} size="sm" variant="outline" onClick={() => void seguirCon(m.id)}>{etiquetaMotor(m.id)}</Button>])}
+      {!otrosMotores.length && <span className="text-xs text-muted-foreground">{t('agent.noOtherEngine')}</span>}
+    </div>
+  )
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -203,9 +237,14 @@ export function ChatAgente() {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-2 text-sm">
           {actual ? (
-            <span className="text-muted-foreground">
-              {etiquetaMotor(actual.motor)}{actual.modelo ? ` · ${actual.modelo}` : ''} · <span title={actual.cwd}>{nombreCarpeta(actual.cwd)}</span>
-            </span>
+            <>
+              <span className="text-muted-foreground">
+                {etiquetaMotor(actual.motor)}{actual.modelo ? ` · ${actual.modelo}` : ''} · <span title={actual.cwd}>{nombreCarpeta(actual.cwd)}</span>
+              </span>
+              {actual.relevoDe && (
+                <button className="ms-2 text-xs text-primary underline" onClick={() => setActiva(actual.relevoDe!)}>{t('agent.continuesFrom')}</button>
+              )}
+            </>
           ) : (
             <>
               <label className="flex items-center gap-1">{t('agent.engineLabel')}
@@ -244,6 +283,17 @@ export function ChatAgente() {
           }}><ListTodo className="size-4" /></Button>
         </div>
 
+        {actual && !actual.relevoA && usoMaximo >= 90 && (
+          <div className="space-y-2 border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm">
+            <p>{t('agent.lowQuota', { motor: etiquetaMotor(actual.motor), uso: Math.round(usoMaximo) })}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={prepararRelevo} disabled={trabajando}>{t('agent.prepareHandoff')}</Button>
+              <span className="text-xs text-muted-foreground">{t('agent.continueWith')}</span>
+              <OpcionesRelevo />
+            </div>
+          </div>
+        )}
+
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
           <div className="mx-auto w-full max-w-3xl space-y-4">
             {mensajes.length === 0 && (
@@ -273,6 +323,16 @@ export function ChatAgente() {
                 )}
                 {trabajando && i === mensajes.length - 1 && !m.error && !m.permiso && <p className="animate-pulse text-xs text-muted-foreground">{t('agent.working')}</p>}
                 {m.error && <p className="text-sm text-destructive">{m.error === 'detenido' ? t('agent.stopped') : m.error}</p>}
+                {m.sinCuota && i === mensajes.length - 1 && !trabajando && (
+                  actual?.relevoA ? (
+                    <button className="text-sm text-primary underline" onClick={() => setActiva(actual.relevoA!)}>{t('agent.continuedIn')}</button>
+                  ) : (
+                    <div className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">
+                      <p>{t('agent.outOfQuota', { motor: etiquetaMotor(actual?.motor ?? motor) })}</p>
+                      <OpcionesRelevo />
+                    </div>
+                  )
+                )}
                 {/* Sin costo: con suscripción no se cobra y con el router Claude Code no sabe el precio real. */}
                 {m.tokens != null && <p className="text-xs text-muted-foreground">{t('agent.tokens', { count: m.tokens })}</p>}
               </div>
