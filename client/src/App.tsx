@@ -38,6 +38,7 @@ const LocalModelsPage = lazy(() => import('@/pages/LocalModelsPage'))
 const MonitorPage = lazy(() => import('@/pages/MonitorPage'))
 const ModelConfigPage = lazy(() => import('@/pages/ModelConfigPage'))
 const PlaygroundPage = lazy(() => import('@/pages/PlaygroundPage'))
+const ProbarModeloPage = lazy(() => import('@/pages/PlaygroundPage').then(m => ({ default: m.ProbarModelo })))
 const FallbackPage = lazy(() => import('@/pages/FallbackPage'))
 const ModelDetailPage = lazy(() => import('@/pages/ModelDetailPage'))
 const FusionPage = lazy(() => import('@/pages/FusionPage'))
@@ -95,6 +96,8 @@ const navItems = [
   { to: '/skills', labelKey: 'nav.skills', label: 'Skills' },
   { to: '/rea', labelKey: 'nav.rea', label: 'REA' },
   { to: '/playground', labelKey: 'nav.playground' },
+  // Probar un modelo suelto: en escritorio vive en el menú de tres puntos; Pruebas es el chat agente.
+  { to: '/probar', labelKey: 'agent.modeModel' },
   { to: '/analytics', labelKey: 'nav.analytics' },
   // Premium oculto para los usuarios de Labcron (es la suscripción del autor original). La página sigue en
   // /premium para el dueño; reactivar aquí cuando Labcron ofrezca su propio servicio.
@@ -102,7 +105,9 @@ const navItems = [
 
 // Analytics lives in the three-dots menu on desktop to free space in the top bar; the
 // mobile menu below still lists every entry in navItems.
-const desktopNavItems = navItems.filter((item) => item.to !== '/analytics')
+const desktopNavItems = navItems.filter((item) => item.to !== '/analytics' && item.to !== '/probar')
+// Lo que muestra el menú de tres puntos en escritorio, encima de la cuenta.
+const menuTresPuntos = [{ to: '/probar', labelKey: 'agent.modeModel' }]
 
 // The modality pages behind "Models"; surfaced in the nav dropdown and
 // the mobile submenu so Fusion/Embeddings/Image/Audio are discoverable without
@@ -364,7 +369,7 @@ function Navbar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuGroup>
-                  {analyticsItems.map((entry) => (
+                  {[...menuTresPuntos, ...analyticsItems].map((entry) => (
                     <DropdownMenuItem
                       key={entry.to}
                       onClick={() => navigate(entry.to)}
@@ -473,7 +478,7 @@ function PageBoundary({ children }: { children: ReactNode }) {
 // padded column. Only the Playground so far: its three columns run edge to edge
 // and the transcript scrolls inside its own pane, so the page must be exactly
 // as tall as what is left under the navbar — not a centred card with margins.
-const FULL_BLEED_ROUTES = new Set(['/playground'])
+const FULL_BLEED_ROUTES = new Set(['/playground', '/probar'])
 
 // The shell's content container. A full-bleed route drops the max-width and the
 // padding and becomes a flex child that fills the rest of the screen; every
@@ -550,6 +555,7 @@ function App() {
                       <Route path="/models/search" element={<SearchPage />} />
                       <Route path="/models/decision" element={<DecisionPage />} />
                       <Route path="/playground" element={<PlaygroundPage />} />
+                      <Route path="/probar" element={<ProbarModeloPage />} />
                       <Route path="/keys" element={<KeysPage />} />
                       <Route path="/locales" element={<LocalModelsPage />} />
                       <Route path="/monitor" element={<MonitorPage />} />

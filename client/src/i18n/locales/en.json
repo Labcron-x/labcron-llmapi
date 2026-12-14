@@ -361,7 +361,7 @@
   "nav": {
     "modelConfig": "Model profiles",
     "models": "Cloud Models",
-    "playground": "Playground",
+    "playground": "Agent",
     "keys": "API Keys",
     "localModels": "Local Models",
     "monitor": "Monitor",
