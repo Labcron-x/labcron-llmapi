@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/page-header'
 import { PrioridadAgentes } from '@/components/orquestador/prioridad-agentes'
 import { AgentesSinCuota, RevisionSistema } from '@/components/orquestador/salud-orquestador'
+import { AvisosConfig } from '@/components/avisos/avisos-config'
 
 type Proveedor = 'claude' | 'codex'
 type Ventana = { usado: number; renueva?: string }
@@ -169,6 +170,7 @@ export default function OrquestadorPage() {
         <PrioridadAgentes />
         <AgentesSinCuota />
         <RevisionSistema />
+        <AvisosConfig />
       </div>
     </div>
   )

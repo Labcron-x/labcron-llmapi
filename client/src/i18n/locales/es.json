@@ -2088,5 +2088,24 @@
         "ayuda": "esta lista"
       }
     }
+  },
+  "alerts": {
+    "title": "Avisos",
+    "help": "Te avisa cuando el chat agente termina o pide permiso, cuando una tarea de un agente termina, cuando un agente se queda sin cuota y cuando termina una actualización.",
+    "test": "Enviar aviso de prueba",
+    "testSent": "Aviso de prueba enviado.",
+    "browser": "Avisos en este navegador",
+    "browserHelp": "Si la pestaña de Labcron está abierta pero no a la vista, verás una notificación del sistema.",
+    "browserDenied": "El navegador bloqueó las notificaciones. Permítelas en la configuración del sitio y vuelve a activar.",
+    "browserUnsupported": "Este navegador no permite notificaciones.",
+    "telegramStep1": "1. En Telegram, habla con @BotFather, envía /newbot y copia el token que te da. 2. Pégalo aquí.",
+    "token": "Token del bot de Telegram",
+    "save": "Guardar",
+    "botSaved": "Bot {bot} guardado. Ahora vincula tu chat:",
+    "link": "Vincular mi chat",
+    "sendCode": "Envía al bot:",
+    "openTelegram": "abrir en Telegram",
+    "linked": "Listo: los avisos llegan a tu chat con {bot}. Los permisos traen botones para aprobar o rechazar.",
+    "forget": "Quitar Telegram"
   }
 }
