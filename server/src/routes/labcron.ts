@@ -15,7 +15,7 @@ import {
 } from '../lib/instalacion.js';
 import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, type Ejecucion, type Evento, type MotorId, type Turno } from '../lib/chat-agente.js';
 import {
-  aplicarEvento, borrarConversacion, guardarConversacion, leerConversacion, listarConversaciones, nuevaConversacion, type Mensaje,
+  aplicarEvento, borrarConversacion, guardarConversacion, leerConversacion, listarConversaciones, mensajeRelevo, nuevaConversacion, type Mensaje,
 } from '../lib/chat-agente-historial.js';
 import { archivoConsumo, carpetaFondo, leerConsumo, leerTareas, resumenConsumo } from '../lib/chat-agente-tareas.js';
 import { esEndpointDePago } from '../services/router.js';
@@ -858,9 +858,9 @@ const esMotor = (v: unknown): v is MotorId => v === 'claude' || v === 'codex' ||
 labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
   const home = os.homedir();
-  const { conversacionId, motor, modelo, cwd, mensaje, permitirTodo } = req.body ?? {};
-  if (typeof mensaje !== 'string' || !mensaje.trim() || mensaje.length > 20_000) {
-    res.status(400).json({ error: { message: 'Escribe un mensaje (máximo 20 000 caracteres).' } }); return;
+  const { conversacionId, motor, modelo, cwd, mensaje, permitirTodo, relevoDe } = req.body ?? {};
+  if (typeof mensaje !== 'string' || !mensaje.trim() || mensaje.length > 30_000) {
+    res.status(400).json({ error: { message: 'Escribe un mensaje (máximo 30 000 caracteres).' } }); return;
   }
   let conversacion = typeof conversacionId === 'string' ? leerConversacion(conversacionId) : undefined;
   if (typeof conversacionId === 'string' && !conversacion) { res.status(404).json({ error: { message: 'No existe esa conversación.' } }); return; }
@@ -875,7 +875,17 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     if (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd)) {
       res.status(400).json({ error: { message: 'Selecciona una carpeta de proyecto de la lista.' } }); return;
     }
+    const anterior = typeof relevoDe === 'string' ? leerConversacion(relevoDe) : undefined;
+    if (relevoDe !== undefined && (!anterior || anterior.cwd !== cwd)) {
+      res.status(400).json({ error: { message: 'La conversación a relevar no existe o es de otra carpeta.' } }); return;
+    }
     conversacion = nuevaConversacion(motor, cwd, mensaje, typeof modelo === 'string' ? modelo : undefined);
+    if (anterior) {
+      conversacion.relevoDe = anterior.id;
+      conversacion.titulo = anterior.titulo;
+      anterior.relevoA = conversacion.id;
+      guardarConversacion(anterior);
+    }
   }
   const c = conversacion;
   if (turnosEnCurso.has(c.id)) { res.status(409).json({ error: { message: 'Esta conversación ya está trabajando.' } }); return; }
@@ -909,4 +919,11 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     enviar({ tipo: 'listo' });
     res.end();
   });
+});
+
+labcronRouter.get('/agente/relevo/:id', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const c = leerConversacion(String(req.params.id));
+  if (!c) { res.status(404).json({ error: { message: 'No existe esa conversación.' } }); return; }
+  res.json({ mensaje: mensajeRelevo(c), cwd: c.cwd, motor: c.motor });
 });
