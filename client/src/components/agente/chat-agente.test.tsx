@@ -108,3 +108,47 @@ it('ofrece seguir con otra cuenta cuando se acabó la cuota', async () => {
     })
   } finally { cerrar() }
 })
+
+it('muestra archivos adjuntos y resultados del agente', async () => {
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
+  const conversacion = { id: 'c1', titulo: 'Test', motor: 'claude', cwd: 'C:/p/demo', actualizada: '2026-12-13T00:00:00Z', enCurso: false, mensajes: [
+    { rol: 'usuario', texto: 'haz la portada', pasos: [], fecha: '', adjuntos: ['C:/datos/adjuntos/171-pin.png'] },
+    { rol: 'agente', texto: 'Lista.', pasos: [], fecha: '', archivos: ['C:/p/demo/portada.png'] },
+  ]}
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/agente/motores')) {
+      return Response.json({
+        motores: [{ id: 'claude', disponible: true }],
+        proyectos: ['C:/p/demo'],
+      })
+    }
+    if (url.includes('/agente/conversaciones/c1')) {
+      return Response.json(conversacion)
+    }
+    if (url.includes('/agente/conversaciones')) {
+      return Response.json({ conversaciones: [conversacion] })
+    }
+    if (url.includes('/agente/tareas')) return Response.json({ tareas: [] })
+    if (url.includes('/agente/skills')) {
+      return Response.json({ skills: [{ nombre: 'disenar-posts', descripcion: 'Posts' }] })
+    }
+    if (url.includes('/agente/archivo')) {
+      return new Response(new Blob(['x'], { type: 'image/png' }))
+    }
+    if (url.includes('/limites')) return Response.json({ claude: { disponible: false }, codex: { disponible: false } })
+    return Response.json({})
+  }))
+  const { container, esperar, cerrar } = montar()
+  try {
+    await esperar(() => {
+      const btn = [...container.querySelectorAll('button')].find(b => b.textContent === 'Test')
+      expect(btn).toBeTruthy()
+      act(() => (btn as HTMLButtonElement).click())
+    })
+    await esperar(() => {
+      expect(container.textContent).toContain('pin.png')
+      const img = document.querySelector('img[alt="portada.png"]')
+      expect(img).toBeTruthy()
+    })
+  } finally { cerrar() }
+})

@@ -1,7 +1,7 @@
 // Labcron · Orquestador: seguir una conversación de Claude Code con los modelos del router cuando se
 // acaban los tokens de Claude. Lista las conversaciones locales (~/.claude/projects) y abre una en una
 // terminal nueva con ANTHROPIC_BASE_URL apuntando a este router: misma conversación, mismo historial.
-import { Router, type Request, type Response } from 'express';
+import express, { Router, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +13,7 @@ import { conectarStatusLineClaude } from '../lib/claude-statusline.js';
 import {
   abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
 } from '../lib/instalacion.js';
+import { archivosDeRespuesta, carpetaAdjuntos, guardarAdjunto, listarSkills, mensajeParaCodex, rutaPermitida } from '../lib/chat-agente-archivos.js';
 import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, type Ejecucion, type Evento, type MotorId, type Turno } from '../lib/chat-agente.js';
 import {
   aplicarEvento, borrarConversacion, guardarConversacion, leerConversacion, listarConversaciones, mensajeRelevo, nuevaConversacion, type Mensaje,
@@ -858,9 +859,14 @@ const esMotor = (v: unknown): v is MotorId => v === 'claude' || v === 'codex' ||
 labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
   const home = os.homedir();
-  const { conversacionId, motor, modelo, cwd, mensaje, permitirTodo, relevoDe } = req.body ?? {};
+  const { conversacionId, motor, modelo, cwd, mensaje, permitirTodo, relevoDe, adjuntos } = req.body ?? {};
   if (typeof mensaje !== 'string' || !mensaje.trim() || mensaje.length > 30_000) {
     res.status(400).json({ error: { message: 'Escribe un mensaje (máximo 30 000 caracteres).' } }); return;
+  }
+  const listaAdjuntos = Array.isArray(adjuntos) ? adjuntos : [];
+  const rutasAdjuntos = listaAdjuntos.slice(0, 10).map(a => (typeof a === 'string' ? rutaPermitida(a, [carpetaAdjuntos()]) : undefined));
+  if (listaAdjuntos.length > 10 || rutasAdjuntos.some(r => !r)) {
+    res.status(400).json({ error: { message: 'Algún adjunto no es válido (máximo 10).' } }); return;
   }
   let conversacion = typeof conversacionId === 'string' ? leerConversacion(conversacionId) : undefined;
   if (typeof conversacionId === 'string' && !conversacion) { res.status(404).json({ error: { message: 'No existe esa conversación.' } }); return; }
@@ -891,7 +897,7 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   if (turnosEnCurso.has(c.id)) { res.status(409).json({ error: { message: 'Esta conversación ya está trabajando.' } }); return; }
 
   const ahora = new Date().toISOString();
-  c.mensajes.push({ rol: 'usuario', texto: mensaje, pasos: [], fecha: ahora });
+  c.mensajes.push({ rol: 'usuario', texto: mensaje, pasos: [], fecha: ahora, ...(rutasAdjuntos.length ? { adjuntos: rutasAdjuntos as string[] } : {}) });
   const respuesta: Mensaje = { rol: 'agente', texto: '', pasos: [], fecha: ahora };
   c.mensajes.push(respuesta);
   guardarConversacion(c);
@@ -903,8 +909,12 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   const enviar = (dato: unknown) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(dato)}\n\n`); };
   enviar({ tipo: 'conversacion', id: c.id, titulo: c.titulo });
 
+  const conAdjuntos = rutasAdjuntos.length
+    ? `${mensaje}\n\nArchivos adjuntos (léelos con tus herramientas):\n${rutasAdjuntos.map(r => `- ${r}`).join('\n')}`
+    : mensaje;
   const turno: Turno = {
-    motor: c.motor, modelo: c.modelo, cwd: c.cwd, mensaje, sesion: c.sesion, permitirTodo: permitirTodo === true,
+    motor: c.motor, modelo: c.modelo, cwd: c.cwd, sesion: c.sesion, permitirTodo: permitirTodo === true, leerTambien: carpetaAdjuntos(),
+    mensaje: c.motor === 'codex' ? mensajeParaCodex(conAdjuntos, listarSkills(home, true)) : conAdjuntos,
   };
   // Si el panel se cierra, el turno sigue y se guarda: al volver se ve en el historial.
   const ejecucion = ejecutarTurno(turno, { url: routerUrl(req), clave: getUnifiedApiKey() }, home, (e: Evento) => {
@@ -914,6 +924,10 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   });
   turnosEnCurso.set(c.id, ejecucion);
   void ejecucion.terminado.then(() => {
+    const archivos = archivosDeRespuesta(
+      [respuesta.texto, ...respuesta.pasos.flatMap(p => [p.detalle, p.salida ?? ''])], [c.cwd, carpetaAdjuntos()],
+    );
+    if (archivos.length) respuesta.archivos = archivos;
     turnosEnCurso.delete(c.id);
     guardarConversacion(c);
     enviar({ tipo: 'listo' });
@@ -926,4 +940,26 @@ labcronRouter.get('/agente/relevo/:id', (req: Request, res: Response) => {
   const c = leerConversacion(String(req.params.id));
   if (!c) { res.status(404).json({ error: { message: 'No existe esa conversación.' } }); return; }
   res.json({ mensaje: mensajeRelevo(c), cwd: c.cwd, motor: c.motor });
+});
+
+labcronRouter.get('/agente/skills', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  res.json({ skills: listarSkills(os.homedir(), req.query.motor === 'codex') });
+});
+
+labcronRouter.post('/agente/adjuntos', express.raw({ type: () => true, limit: '25mb' }), (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const nombre = typeof req.query.nombre === 'string' ? req.query.nombre : '';
+  if (!nombre || !Buffer.isBuffer(req.body) || !req.body.length) {
+    res.status(400).json({ error: { message: 'Falta el archivo o su nombre (máximo 25 MB).' } }); return;
+  }
+  res.json({ ruta: guardarAdjunto(nombre, req.body) });
+});
+
+labcronRouter.get('/agente/archivo', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const c = typeof req.query.conversacion === 'string' ? leerConversacion(req.query.conversacion) : undefined;
+  const real = c && typeof req.query.ruta === 'string' ? rutaPermitida(req.query.ruta, [c.cwd, carpetaAdjuntos()]) : undefined;
+  if (!real) { res.status(404).json({ error: { message: 'No se puede abrir ese archivo.' } }); return; }
+  res.sendFile(real);
 });

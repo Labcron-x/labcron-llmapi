@@ -120,3 +120,11 @@ describe('chat agente: relevo', () => {
     expect(texto.endsWith('[Usuario] Arregla el login\n[Orquestador] Lancé T12 con agy.')).toBe(true);
   });
 });
+
+describe('claude con modelo, sesión y sin permisos extra', () => {
+  const base: Turno = { motor: 'claude', cwd: 'C:/p', mensaje: 'hola', permitirTodo: false };
+  it('agrega --add-dir cuando leerTambien es válido', () => {
+    expect(argumentosTurno({ ...base, leerTambien: 'C:/datos/adjuntos' }).args).toContain('--add-dir');
+    expect(argumentosTurno({ ...base, leerTambien: 'C:/mis datos/adjuntos' }).args).not.toContain('--add-dir');
+  });
+});

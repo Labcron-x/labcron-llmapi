@@ -18,7 +18,7 @@ export type Evento =
   | { tipo: 'permiso-respondido'; id: string; aprobado: boolean }
   | { tipo: 'sin-cuota' }
 
-export type Turno = { motor: MotorId; modelo?: string; cwd: string; mensaje: string; sesion?: string; permitirTodo: boolean };
+export type Turno = { motor: MotorId; modelo?: string; cwd: string; mensaje: string; sesion?: string; permitirTodo: boolean; leerTambien?: string };
 export type RutaRouter = { url: string; clave: string };
 
 const ID_MODELO = /^[\w.:/@-]{1,120}$/;
@@ -50,6 +50,7 @@ export function argumentosTurno(t: Turno): { programa: 'claude' | 'codex'; args:
     const args = ['exec', '--json', '--skip-git-repo-check'];
     args.push(...(t.permitirTodo ? ['--dangerously-bypass-approvals-and-sandbox'] : ['-s', 'workspace-write', '-c', 'approval_policy=never']));
     if (t.sesion) args.push('resume', t.sesion);
+    if (t.leerTambien && /^[^\s"&|<>^%]+$/.test(t.leerTambien)) args.push('--add-dir', t.leerTambien);
     args.push('-');
     return { programa: 'codex', args };
   }
@@ -57,6 +58,8 @@ export function argumentosTurno(t: Turno): { programa: 'claude' | 'codex'; args:
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
   if (t.modelo) args.push('--model', t.modelo);
   if (t.sesion) args.push('--resume', t.sesion);
+  // Carpeta extra que Claude Code puede leer (adjuntos). Solo sin espacios ni caracteres de shell: puede ir por cmd.exe.
+  if (t.leerTambien && /^[^\s"&|<>^%]+$/.test(t.leerTambien)) args.push('--add-dir', t.leerTambien);
   args.push(...(t.permitirTodo ? ['--dangerously-skip-permissions'] : ['--permission-prompt-tool', 'stdio']));
   return { programa: 'claude', args };
 }
