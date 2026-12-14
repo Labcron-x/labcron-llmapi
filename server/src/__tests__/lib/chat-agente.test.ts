@@ -30,6 +30,11 @@ describe('chat agente: argumentos y entorno', () => {
       ANTHROPIC_BASE_URL: 'http://r', ANTHROPIC_AUTH_TOKEN: 'c', PATH: 'p',
     });
   });
+  it('router automático manda --model auto (elige el router)', () => {
+    const { programa, args } = argumentosTurno({ ...base, motor: 'router', modelo: 'auto' });
+    expect(programa).toBe('claude');
+    expect(args).toEqual(expect.arrayContaining(['--model', 'auto']));
+  });
 });
 
 describe('chat agente: lectores', () => {
