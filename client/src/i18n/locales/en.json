@@ -2016,7 +2016,7 @@
     "pickModel": "Pick a model",
     "projectLabel": "Project",
     "engine": { "claude": "Claude (your account)", "codex": "ChatGPT (your account, Codex)", "router": "Paid router model" },
-  "modelAuto": "Automatic (router chooses)",
+    "modelAuto": "Automatic (router chooses)",
     "reason": { "no-instalado": "not installed", "sin-sesion": "not signed in", "sin-modelos-pago": "no paid keys" },
     "allowAll": "Allow everything",
     "allowAllHint": "The agent may edit, delete and run commands without asking. Use it only in projects backed up in git.",
