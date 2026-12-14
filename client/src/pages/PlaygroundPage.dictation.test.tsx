@@ -7,7 +7,7 @@ import { I18nProvider } from '@/i18n'
 import en from '@/i18n/locales/en.json'
 import { toast } from '@/lib/toast'
 import type { TranscriptionModelRow } from '@/lib/transcription'
-import PlaygroundPage from './PlaygroundPage'
+import { ProbarModelo as PlaygroundPage } from './PlaygroundPage'
 
 const provider: TranscriptionModelRow = {
   id: 1, platform: 'groq', modelId: 'whisper', displayName: 'Whisper',
