@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { argumentosTurno, entornoTurno, lectorClaude, lectorCodex, pedidoControl, type Turno } from '../../lib/chat-agente.js';
+import { argumentosTurno, entornoTurno, lectorClaude, lectorCodex, pedidoControl, esFaltaDeCuota, type Turno } from '../../lib/chat-agente.js';
 import {
-  aplicarEvento, guardarConversacion, leerConversacion, listarConversaciones, nuevaConversacion, borrarConversacion, type Mensaje,
+  aplicarEvento, guardarConversacion, leerConversacion, listarConversaciones, nuevaConversacion, borrarConversacion, mensajeRelevo, type Mensaje,
 } from '../../lib/chat-agente-historial.js';
 
 const base: Turno = { motor: 'claude', cwd: 'C:/p', mensaje: 'hola', permitirTodo: false };
@@ -92,5 +92,31 @@ describe('chat agente: historial', () => {
     expect(borrarConversacion(c.id, dir)).toBe(true);
     expect(listarConversaciones(dir)).toEqual([]);
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('chat agente: relevo', () => {
+  it('reconoce los errores de cuota', () => {
+    expect(esFaltaDeCuota('Quota exceeded. Check your plan and billing details.')).toBe(true);
+    expect(esFaltaDeCuota('Claude AI usage limit reached|1797200000')).toBe(true);
+    expect(esFaltaDeCuota("You've hit your limit · resets 9pm")).toBe(true);
+    expect(esFaltaDeCuota('Error 429: Too Many Requests')).toBe(true);
+    expect(esFaltaDeCuota('ENOENT: no such file')).toBe(false);
+  });
+
+  it('marca el mensaje sin cuota y arma el relevo con lo último', () => {
+    const c = nuevaConversacion('claude', 'C:/p', 'Arregla el login');
+    const m: Mensaje = { rol: 'agente', texto: '', pasos: [], fecha: '' };
+    aplicarEvento(c, m, { tipo: 'sin-cuota' });
+    expect(m.sinCuota).toBe(true);
+    c.mensajes.push(
+      { rol: 'usuario', texto: 'Arregla el login', pasos: [], fecha: '' },
+      { rol: 'agente', texto: 'Lancé T12 con agy.', pasos: [], fecha: '' },
+      { rol: 'agente', texto: '', pasos: [], fecha: '', error: 'usage limit', sinCuota: true },
+    );
+    const texto = mensajeRelevo({ ...c, modelo: 'opus' });
+    expect(texto).toContain('otro orquestador (claude · opus)');
+    expect(texto).toContain('docs/agentes/ESTADO.md');
+    expect(texto.endsWith('[Usuario] Arregla el login\n[Orquestador] Lancé T12 con agy.')).toBe(true);
   });
 });

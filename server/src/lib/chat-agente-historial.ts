@@ -5,8 +5,8 @@ import { getDefaultDbPath } from '../db/index.js';
 import type { Evento, MotorId } from './chat-agente.js';
 
 export type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean };
-export type Mensaje = { rol: 'usuario' | 'agente'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; permiso?: { id: string; herramienta: string; detalle: string }; fecha: string };
-export type Conversacion = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; sesion?: string; creada: string; actualizada: string; mensajes: Mensaje[] };
+export type Mensaje = { rol: 'usuario' | 'agente'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; permiso?: { id: string; herramienta: string; detalle: string }; sinCuota?: boolean; fecha: string };
+export type Conversacion = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; sesion?: string; relevoDe?: string; relevoA?: string; creada: string; actualizada: string; mensajes: Mensaje[] };
 export type ResumenConversacion = Omit<Conversacion, 'mensajes' | 'sesion'> & { mensajes: number };
 
 const ID = /^[0-9a-f-]{36}$/;
@@ -70,5 +70,30 @@ export function aplicarEvento(c: Conversacion, m: Mensaje, e: Evento): void {
       break;
     case 'fin': m.costo = e.costo; m.tokens = e.tokens; delete m.permiso; break;
     case 'error': m.error = e.mensaje; delete m.permiso; break;
+    case 'sin-cuota': m.sinCuota = true; break;
   }
+}
+
+// Mensaje para que otro orquestador retome una conversación que se quedó sin cuota.
+export function mensajeRelevo(c: Conversacion): string {
+  const quien = c.modelo ? `${c.motor} · ${c.modelo}` : c.motor;
+  const ultimos: string[] = [];
+  let largo = 0;
+  for (const m of [...c.mensajes].reverse()) {
+    if (!m.texto.trim()) continue;
+    const texto = m.texto.trim().length > 1200 ? m.texto.trim().slice(0, 1200) + '…' : m.texto.trim();
+    const linea = `[${m.rol === 'usuario' ? 'Usuario' : 'Orquestador'}] ${texto}`;
+    if (largo + linea.length > 6000 || ultimos.length === 8) break;
+    ultimos.unshift(linea);
+    largo += linea.length;
+  }
+  return [
+    `Sigues una conversación que empezó otro orquestador (${quien}) en esta misma carpeta; se quedó sin cuota.`,
+    '1. Si existe docs/agentes/ESTADO.md, léelo primero: es el estado guardado.',
+    '2. Revisa git status y git log -5 para ver lo último que se hizo.',
+    '3. Continúa con lo pendiente siguiendo tus reglas (CLAUDE.md o AGENTS.md y la skill del orquestador). Si no queda claro qué sigue, resume el estado y pregúntame.',
+    '',
+    'Lo último de la conversación anterior:',
+    ...ultimos,
+  ].join('\n');
 }
