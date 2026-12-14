@@ -72,3 +72,39 @@ it('muestra el texto de agent.onlyLocal en inglés cuando /agente/motores respon
     })
   } finally { cerrar() }
 })
+
+it('ofrece seguir con otra cuenta cuando se acabó la cuota', async () => {
+  const conversacion = { id: 'c1', titulo: 'Login', motor: 'claude', cwd: 'C:/p/demo', actualizada: '2026-12-13T00:00:00Z', enCurso: false }
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/agente/motores')) {
+      return Response.json({
+        motores: [{ id: 'claude', disponible: true }, { id: 'codex', disponible: false, motivo: 'sin-sesion' },
+          { id: 'router', disponible: true, modelos: [{ id: 'gpt-6.2-sol', nombre: 'GPT Sol' }] }],
+        proyectos: ['C:/p/demo'],
+      })
+    }
+    if (url.includes('/agente/conversaciones/c1')) {
+      return Response.json({ ...conversacion, mensajes: [
+        { rol: 'usuario', texto: 'hola', pasos: [], fecha: '' },
+        { rol: 'agente', texto: '', pasos: [], fecha: '', error: 'usage limit', sinCuota: true },
+      ] })
+    }
+    if (url.includes('/agente/conversaciones')) return Response.json({ conversaciones: [conversacion] })
+    if (url.includes('/agente/tareas')) return Response.json({ tareas: [] })
+    if (url.includes('/limites')) return Response.json({ claude: { disponible: false }, codex: { disponible: false } })
+    return Response.json({})
+  }))
+  const { container, esperar, cerrar } = montar()
+  try {
+    let login: HTMLButtonElement | undefined
+    await esperar(() => {
+      login = [...container.querySelectorAll('button')].find(b => b.textContent === 'Login')
+      expect(login).toBeTruthy()
+    })
+    act(() => login!.click())
+    await esperar(() => {
+      expect(container.textContent).toContain('Claude (your account) ran out of quota.')
+      expect([...container.querySelectorAll('button')].some(b => b.textContent === 'GPT Sol')).toBe(true)
+    })
+  } finally { cerrar() }
+})
