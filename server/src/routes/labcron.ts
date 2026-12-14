@@ -14,7 +14,7 @@ import {
   abrirInstalador, crearAccesoDirecto, esArchivo, estadoInstalacion, guardarClaveLabcron, rutaInstalador, rutaLanzador,
 } from '../lib/instalacion.js';
 import { archivosDeRespuesta, carpetaAdjuntos, guardarAdjunto, listarSkills, mensajeParaCodex, rutaPermitida } from '../lib/chat-agente-archivos.js';
-import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, type Ejecucion, type Evento, type Motor, type MotorId, type Turno } from '../lib/chat-agente.js';
+import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, modeloLabcron, type Ejecucion, type Evento, type MotorId, type Turno } from '../lib/chat-agente.js';
 import {
   aplicarEvento, borrarConversacion, guardarConversacion, leerConversacion, listarConversaciones, mensajeRelevo, nuevaConversacion, type Mensaje,
 } from '../lib/chat-agente-historial.js';
@@ -807,15 +807,16 @@ function modelosDePago() {
     .map(f => ({ id: f.model_id, nombre: f.display_name || f.model_id }));
 }
 
-// «Automático»: el router elige la mejor ruta y cae al siguiente modelo cuando uno se queda sin cuota (modelo `auto` del router).
-// Se añade solo al desplegable; la disponibilidad del motor sigue dependiendo de tener modelos de pago reales.
-const AUTO_MODELO = { id: 'auto', nombre: 'Automático' };
-const conAuto = (motores: Motor[]) => motores.map(m => (m.id === 'router' ? { ...m, modelos: [AUTO_MODELO, ...(m.modelos ?? [])] } : m));
+function perfilesRouter(): string[] {
+  try {
+    return (getDb().prepare('SELECT name FROM profiles').all() as { name: string }[]).map(p => p.name.toLowerCase());
+  } catch { return []; }
+}
 
 labcronRouter.get('/agente/motores', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
   const home = os.homedir();
-  res.json({ motores: conAuto(motoresDisponibles(home, modelosDePago())), proyectos: proyectosOrquestador(home) });
+  res.json({ motores: motoresDisponibles(home, modelosDePago()), proyectos: proyectosOrquestador(home) });
 });
 
 labcronRouter.get('/agente/conversaciones', (req: Request, res: Response) => {
@@ -873,7 +874,7 @@ labcronRouter.get('/agente/consumo', (req: Request, res: Response) => {
   res.json({ hoy: resumenConsumo(filas, medianoche.getTime()), semana: resumenConsumo(filas, semana) });
 });
 
-const esMotor = (v: unknown): v is MotorId => v === 'claude' || v === 'codex' || v === 'router';
+const esMotor = (v: unknown): v is MotorId => v === 'claude' || v === 'codex' || v === 'router' || v === 'labcron';
 
 labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
@@ -891,12 +892,19 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   if (typeof conversacionId === 'string' && !conversacion) { res.status(404).json({ error: { message: 'No existe esa conversación.' } }); return; }
   if (!conversacion) {
     if (!esMotor(motor)) { res.status(400).json({ error: { message: 'Elige un motor.' } }); return; }
-    const motorInfo = conAuto(motoresDisponibles(home, modelosDePago())).find(m => m.id === motor);
+    const motores = motoresDisponibles(home, modelosDePago());
+    const motorInfo = motores.find(m => m.id === motor);
     if (!motorInfo?.disponible) { res.status(400).json({ error: { message: 'Ese motor no está disponible.' } }); return; }
     if (motor === 'router' && !motorInfo.modelos?.some(m => m.id === modelo)) {
       res.status(400).json({ error: { message: 'Elige un modelo de pago del router.' } }); return;
     }
-    if (motor !== 'router' && modelo !== undefined && !esIdModeloAgente(modelo)) { res.status(400).json({ error: { message: 'Modelo no válido.' } }); return; }
+    if (motor === 'labcron') {
+      // El modelo lo pone el servidor (modeloLabcron), no el panel
+    } else if (motor === 'router' || motor === 'claude' || motor === 'codex') {
+      if (modelo !== undefined && !esIdModeloAgente(modelo)) { res.status(400).json({ error: { message: 'Modelo no válido.' } }); return; }
+    } else if (modelo !== undefined) {
+      if (!esIdModeloAgente(modelo)) { res.status(400).json({ error: { message: 'Modelo no válido.' } }); return; }
+    }
     if (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd)) {
       res.status(400).json({ error: { message: 'Selecciona una carpeta de proyecto de la lista.' } }); return;
     }
@@ -904,7 +912,8 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     if (relevoDe !== undefined && (!anterior || anterior.cwd !== cwd)) {
       res.status(400).json({ error: { message: 'La conversación a relevar no existe o es de otra carpeta.' } }); return;
     }
-    conversacion = nuevaConversacion(motor, cwd, mensaje, typeof modelo === 'string' ? modelo : undefined);
+    const modeloParaCrear = motor === 'labcron' ? modeloLabcron(perfilesRouter()) : (typeof modelo === 'string' ? modelo : undefined);
+    conversacion = nuevaConversacion(motor, cwd, mensaje, modeloParaCrear);
     if (anterior) {
       conversacion.relevoDe = anterior.id;
       conversacion.titulo = anterior.titulo;

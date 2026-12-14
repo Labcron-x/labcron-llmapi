@@ -14,7 +14,7 @@ import { PanelReglas } from './panel-reglas'
 import { PanelRegistro } from './panel-registro'
 import { queHace, tokensCortos } from './chat-agente-helpers'
 
-type MotorId = 'claude' | 'codex' | 'router'
+type MotorId = 'claude' | 'codex' | 'router' | 'labcron'
 type Motor = { id: MotorId; disponible: boolean; motivo?: string; modelos?: { id: string; nombre: string }[] }
 type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean; origen?: 'panel' | 'telegram' | 'regla' }
 type Mensaje = { rol: 'usuario' | 'agente' | 'sistema'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; sinCuota?: boolean; fecha: string; permiso?: { id: string; herramienta: string; detalle: string }; adjuntos?: string[]; archivos?: string[] }
@@ -302,16 +302,21 @@ export function ChatAgente() {
 
   const etiquetaMotor = (id: MotorId) => t(`agent.engine.${id}`)
   const selectCls = 'h-9 rounded-md border border-input bg-background px-2 text-sm'
-  const OpcionesRelevo = () => (
-    <div className="flex flex-wrap gap-2">
-      {otrosMotores.flatMap(m => m.id === 'router'
-        ? (m.modelos ?? []).filter(x => x.id !== actual?.modelo).map(x => (
-          <Button key={`router-${x.id}`} size="sm" variant="outline" onClick={() => void seguirCon('router', x.id)}>{x.nombre}</Button>
-        ))
-        : [<Button key={m.id} size="sm" variant="outline" onClick={() => void seguirCon(m.id)}>{etiquetaMotor(m.id)}</Button>])}
-      {!otrosMotores.length && <span className="text-xs text-muted-foreground">{t('agent.noOtherEngine')}</span>}
-    </div>
-  )
+  const OpcionesRelevo = () => {
+    const motoresSinLabcron = otrosMotores.filter(m => m.id !== 'labcron');
+    const labcron = otrosMotores.find(m => m.id === 'labcron');
+    return (
+      <div className="flex flex-wrap gap-2">
+        {motoresSinLabcron.flatMap(m => m.id === 'router'
+          ? (m.modelos ?? []).filter(x => x.id !== actual?.modelo).map(x => (
+            <Button key={`router-${x.id}`} size="sm" variant="outline" onClick={() => void seguirCon('router', x.id)}>{x.nombre}</Button>
+          ))
+          : [<Button key={m.id} size="sm" variant="outline" onClick={() => void seguirCon(m.id)}>{etiquetaMotor(m.id)}</Button>])}
+        {labcron && <Button key="labcron" size="sm" variant="outline" onClick={() => void seguirCon('labcron')}>{etiquetaMotor('labcron')}</Button>}
+        {!otrosMotores.length && <span className="text-xs text-muted-foreground">{t('agent.noOtherEngine')}</span>}
+      </div>
+    )
+  }
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -361,7 +366,7 @@ export function ChatAgente() {
               {motor === 'router' && (
                 <select aria-label={t('agent.modelLabel')} className={selectCls} value={modelo} onChange={e => setModelo(e.target.value)}>
                   <option value="">{t('agent.pickModel')}</option>
-                  {motorElegido?.modelos?.map(m => <option key={m.id} value={m.id}>{m.id === 'auto' ? t('agent.modelAuto') : m.nombre}</option>)}
+                  {motorElegido?.modelos?.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
                 </select>
               )}
               <label className="flex items-center gap-1">{t('agent.projectLabel')}

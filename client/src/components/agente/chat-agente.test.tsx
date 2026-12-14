@@ -198,3 +198,36 @@ it('tokensCortos abrevia', () => {
   expect(tokensCortos(10772118, 'en')).toBe('10.8M')
   expect(tokensCortos(60400, 'en')).toBe('60.4K')
 })
+
+it('muestra la opción Free Claude (Labcron) cuando el motor labcron está disponible', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/api/labcron/agente/motores')) {
+      return Response.json({
+        motores: [
+          { id: 'claude', disponible: true },
+          { id: 'labcron', disponible: true }
+        ],
+        proyectos: ['C:/p/demo']
+      })
+    }
+    if (url.includes('/api/labcron/agente/conversaciones')) {
+      return Response.json({ conversaciones: [] })
+    }
+    if (url.includes('/api/labcron/limites')) {
+      return Response.json({ claude: { disponible: false }, codex: { disponible: false } })
+    }
+    if (url.includes('/agente/tareas')) {
+      return Response.json({ tareas: [] })
+    }
+    if (url.includes('/agente/reglas')) {
+      return Response.json({ autoAprobar: [], bloquear: [] })
+    }
+    return Response.json({})
+  }))
+  const { container, esperar, cerrar } = montar()
+  try {
+    await esperar(() => {
+      expect(container.textContent).toContain('Free Claude (Labcron)')
+    })
+  } finally { cerrar() }
+})
