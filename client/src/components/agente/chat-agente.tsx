@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, ListTodo, Plus, Square, Trash2, X } from 'lucide-react'
+import { Bot, Check, ListTodo, Paperclip, Plus, Square, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Markdown } from '@/components/markdown'
 import { useI18n } from '@/i18n'
-import { apiFetch, type ApiError } from '@/lib/api'
+import { apiFetch, API_BASE, getToken, type ApiError } from '@/lib/api'
 import { enviarTurno, type EventoAgente } from '@/lib/agente-stream'
 import { cn } from '@/lib/utils'
 import { leerComando, COMANDOS, textoAyuda, textoConsumo, textoEstado, textoPrioridad, textoTareas, duracion } from './comandos-agente'
+import { ArchivoAgente } from './archivo-agente'
 
 type MotorId = 'claude' | 'codex' | 'router'
 type Motor = { id: MotorId; disponible: boolean; motivo?: string; modelos?: { id: string; nombre: string }[] }
 type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean }
-type Mensaje = { rol: 'usuario' | 'agente' | 'sistema'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; sinCuota?: boolean; fecha: string; permiso?: { id: string; herramienta: string; detalle: string } }
+type Mensaje = { rol: 'usuario' | 'agente' | 'sistema'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; sinCuota?: boolean; fecha: string; permiso?: { id: string; herramienta: string; detalle: string }; adjuntos?: string[]; archivos?: string[] }
 type Tarea = { clave: string; repo: string; id: string; agente: string | null; modelo: string | null; estado: 'corriendo' | 'ok' | 'fallo' | 'cortada'; seg: number; tokens: number | null; ultimo: string }
 type Resumen = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; actualizada: string; enCurso: boolean; relevoDe?: string; relevoA?: string }
 type Conversacion = Resumen & { mensajes: Mensaje[] }
@@ -70,6 +71,9 @@ export function ChatAgente() {
   const [cwd, setCwd] = useState('')
   const [permitirTodo, setPermitirTodo] = useState(false)
   const [texto, setTexto] = useState('')
+  const [adjuntos, setAdjuntos] = useState<{ nombre: string; ruta: string }[]>([])
+  const [subiendo, setSubiendo] = useState(false)
+  const archivoRef = useRef<HTMLInputElement>(null)
   const [trabajando, setTrabajando] = useState(false)
   const [verTareas, setVerTareas] = useState(() => {
     try { return localStorage.getItem('agente.tareas') !== '0' } catch { return true }
@@ -99,6 +103,12 @@ export function ChatAgente() {
     queryFn: () => apiFetch<{ tareas: Tarea[] }>(`${base}/tareas`),
     enabled: motores.isSuccess && verTareas,
     refetchInterval: 5000,
+  })
+  const skills = useQuery({
+    queryKey: ['agente', 'skills', motor === 'codex' ? 'codex' : 'claude'],
+    queryFn: () => apiFetch<{ skills: { nombre: string; descripcion: string }[] }>(`${base}/skills?motor=${motor === 'codex' ? 'codex' : 'claude'}`),
+    enabled: motores.isSuccess,
+    staleTime: 60_000,
   })
 
   useEffect(() => { if (conversacion.data && !trabajando) setMensajes(conversacion.data.mensajes) }, [conversacion.data, trabajando])
@@ -161,7 +171,7 @@ export function ChatAgente() {
   const correrTurno = async (cuerpo: Record<string, unknown>, mensaje: string) => {
     setTrabajando(true)
     const ahora = new Date().toISOString()
-    setMensajes(m => [...m, { rol: 'usuario', texto: mensaje, pasos: [], fecha: ahora }, { rol: 'agente', texto: '', pasos: [], fecha: ahora }])
+    setMensajes(m => [...m, { rol: 'usuario', texto: mensaje, pasos: [], fecha: ahora, adjuntos: Array.isArray(cuerpo.adjuntos) ? cuerpo.adjuntos as string[] : undefined }, { rol: 'agente', texto: '', pasos: [], fecha: ahora }])
     try {
       await enviarTurno(cuerpo, e => {
         if (e.tipo === 'conversacion') { setActiva(e.id); return }
@@ -174,17 +184,36 @@ export function ChatAgente() {
       void queryClient.invalidateQueries({ queryKey: ['agente'] })
     }
   }
+  const subir = async (archivos: FileList | File[]) => {
+    setSubiendo(true)
+    try {
+      for (const archivo of [...archivos].slice(0, 10 - adjuntos.length)) {
+        const token = getToken()
+        const res = await fetch(`${API_BASE}${base}/adjuntos?nombre=${encodeURIComponent(archivo.name)}`, {
+          method: 'POST', body: archivo,
+          headers: { 'Content-Type': 'application/octet-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        })
+        if (!res.ok) { agregarSistema(t('agent.uploadFailed', { nombre: archivo.name })); continue }
+        const { ruta } = await res.json() as { ruta: string }
+        setAdjuntos(a => [...a, { nombre: archivo.name, ruta }])
+      }
+    } finally {
+      setSubiendo(false)
+    }
+  }
+  const esSkill = (mensaje: string) => skills.data?.skills.some(s => `/${s.nombre}` === mensaje.trim()) ?? false
   const enviar = async () => {
     const mensaje = texto.trim()
     if (!mensaje) return
     const comando = leerComando(mensaje)
-    if (comando) { setTexto(''); void ejecutarComando(comando); return }
+    if (comando && !(comando === 'desconocido' && esSkill(mensaje))) { setTexto(''); void ejecutarComando(comando); return }
     if (trabajando) return
     if (!activa && (!cwd || (motor === 'router' && !modelo))) return
     setTexto('')
+    const rutas = adjuntos.map(a => a.ruta); setAdjuntos([])
     await correrTurno(activa
-      ? { conversacionId: activa, mensaje, permitirTodo }
-      : { motor, ...(motor === 'router' ? { modelo } : {}), cwd, mensaje, permitirTodo }, mensaje)
+      ? { conversacionId: activa, mensaje, permitirTodo, adjuntos: rutas }
+      : { motor, ...(motor === 'router' ? { modelo } : {}), cwd, mensaje, permitirTodo, adjuntos: rutas }, mensaje)
   }
   // Relevo: otra cuenta retoma la conversación en la misma carpeta (lee ESTADO.md y lo último que se habló).
   const seguirCon = async (nuevoMotor: MotorId, nuevoModelo?: string) => {
@@ -306,11 +335,25 @@ export function ChatAgente() {
             {mensajes.map((m, i) => m.rol === 'sistema' ? (
               <div key={i} className="rounded-xl border border-border/60 bg-muted/30 px-4 py-3"><Markdown>{m.texto}</Markdown></div>
             ) : m.rol === 'usuario' ? (
-              <div key={i} className="flex justify-end"><div className="max-w-[80%] whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2 text-sm">{m.texto}</div></div>
+              <div key={i} className="flex justify-end">
+                <div className="max-w-[80%] space-y-1 rounded-2xl bg-muted px-4 py-2 text-sm">
+                  <div className="whitespace-pre-wrap">{m.texto}</div>
+                  {m.adjuntos?.length ? (
+                    <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
+                      {m.adjuntos.map(a => <span key={a} className="rounded bg-background/60 px-1.5 py-0.5" title={a}>📎 {a.split(/[\\/]/).pop()?.replace(/^\d+-/, '')}</span>)}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
             ) : (
               <div key={i} className="space-y-2">
                 <Pasos pasos={m.pasos} />
                 {m.texto && <Markdown>{m.texto}</Markdown>}
+                {activa && m.archivos?.length ? (
+                  <div className="grid gap-3">
+                    {m.archivos.map(r => <ArchivoAgente key={r} conversacion={activa} ruta={r} />)}
+                  </div>
+                ) : null}
                 {m.permiso && (
                   <div className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">
                     <p>{t('agent.permissionAsk', { herramienta: m.permiso.herramienta })}</p>
@@ -344,7 +387,7 @@ export function ChatAgente() {
         <div className="border-t border-border/60 p-4">
           <div className="relative mx-auto flex w-full max-w-3xl items-end gap-2">
             {texto.startsWith('/') && !texto.includes(' ') && (
-              <ul className="absolute bottom-full left-0 mb-2 w-72 rounded-lg border border-border/60 bg-popover p-1 text-sm shadow-md">
+              <ul className="absolute bottom-full left-0 mb-2 max-h-72 w-80 overflow-y-auto rounded-lg border border-border/60 bg-popover p-1 text-sm shadow-md">
                 {COMANDOS.filter(c => `/${c}`.startsWith(texto)).map(c => (
                   <li key={c}>
                     <button className="w-full rounded px-2 py-1 text-left hover:bg-muted" onClick={() => setTexto(`/${c}`)}>
@@ -352,14 +395,28 @@ export function ChatAgente() {
                     </button>
                   </li>
                 ))}
+                {skills.data?.skills.filter(s => `/${s.nombre}`.startsWith(texto)).map(s => (
+                  <li key={`skill-${s.nombre}`}>
+                    <button className="w-full rounded px-2 py-1 text-left hover:bg-muted" onClick={() => setTexto(`/${s.nombre} `)} title={s.descripcion}>
+                      <span className="font-mono">/{s.nombre}</span> <span className="text-xs text-muted-foreground">{t('agent.skill')}</span>
+                    </button>
+                  </li>
+                ))}
               </ul>
             )}
+            <input ref={archivoRef} type="file" multiple hidden onChange={e => { if (e.target.files) void subir(e.target.files); e.target.value = '' }} />
+            <Button variant="ghost" size="icon" aria-label={t('agent.attach')} disabled={subiendo || adjuntos.length >= 10} onClick={() => archivoRef.current?.click()}>
+              <Paperclip className="size-4" />
+            </Button>
             <Textarea
               aria-label={t('agent.placeholder')}
               placeholder={t('agent.placeholder')}
               value={texto}
               rows={2}
               onChange={e => setTexto(e.target.value)}
+              onPaste={e => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); void subir(files) } }}
+              onDrop={e => { if (e.dataTransfer.files.length) { e.preventDefault(); void subir(e.dataTransfer.files) } }}
+              onDragOver={e => e.preventDefault()}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar() } }}
             />
             {trabajando ? (
@@ -368,6 +425,17 @@ export function ChatAgente() {
               <Button onClick={() => void enviar()} disabled={!texto.trim() || (!activa && (!cwd || !motorElegido?.disponible || (motor === 'router' && !modelo)))}>
                 {t('agent.send')}
               </Button>
+            )}
+            {(adjuntos.length > 0 || subiendo) && (
+              <div className="mx-auto mt-2 flex w-full max-w-3xl flex-wrap gap-1 text-xs">
+                {adjuntos.map(a => (
+                  <span key={a.ruta} className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5">
+                    📎 {a.nombre}
+                    <button aria-label={t('agent.removeAttachment', { nombre: a.nombre })} onClick={() => setAdjuntos(l => l.filter(x => x.ruta !== a.ruta))}><X className="size-3" /></button>
+                  </span>
+                ))}
+                {subiendo && <span className="animate-pulse text-muted-foreground">{t('agent.uploading')}</span>}
+              </div>
             )}
           </div>
         </div>
