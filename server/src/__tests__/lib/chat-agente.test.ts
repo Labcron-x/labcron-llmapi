@@ -15,7 +15,8 @@ describe('chat agente: argumentos y entorno', () => {
       '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
       '--model', 'gpt-6.2-sol', '--resume', 'abc', '--permission-prompt-tool', 'stdio',
     ]);
-    expect(argumentosTurno({ ...base, permitirTodo: true }).args).toContain('--dangerously-skip-permissions');
+    expect(argumentosTurno({ ...base, permitirTodo: true }).args).not.toContain('--dangerously-skip-permissions');
+    expect(argumentosTurno({ ...base, permitirTodo: true }).args).toContain('--permission-prompt-tool');
   });
   it('codex retoma con la sesión y lee el mensaje de stdin', () => {
     const { programa, args } = argumentosTurno({ ...base, motor: 'codex', sesion: 't1' });
@@ -80,9 +81,9 @@ describe('chat agente: historial', () => {
     aplicarEvento(c, m, { tipo: 'texto', texto: 'Hecho' });
     aplicarEvento(c, m, { tipo: 'permiso', id: 'p1', herramienta: 'Write', detalle: 'a.txt' });
     expect(m.permiso).toEqual({ id: 'p1', herramienta: 'Write', detalle: 'a.txt' });
-    aplicarEvento(c, m, { tipo: 'permiso-respondido', id: 'p1', aprobado: false });
+    aplicarEvento(c, m, { tipo: 'permiso-respondido', id: 'p1', aprobado: false, origen: 'telegram' });
     expect(m.permiso).toBeUndefined();
-    expect(m.pasos[1]).toMatchObject({ nombre: 'permiso', detalle: 'Write: a.txt', salida: 'rechazado', error: true });
+    expect(m.pasos[1]).toMatchObject({ nombre: 'permiso', detalle: 'Write: a.txt', salida: 'rechazado', error: true, origen: 'telegram' });
     c.mensajes.push(m);
     guardarConversacion(c, dir);
     expect(leerConversacion(c.id, dir)).toMatchObject({ sesion: 't9', mensajes: [{ texto: 'Hecho', pasos: [{ salida: 'ok' }, { nombre: 'permiso' }] }] });

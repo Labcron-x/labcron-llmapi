@@ -2047,6 +2047,26 @@
     "reject": "Reject",
     "codexNoApprovals": "With ChatGPT (Codex) there are no approvals: it only works inside the project folder.",
     "taskState": { "corriendo": "working", "ok": "finished", "fallo": "failed", "cortada": "cut off" },
+    "rules": {
+      "title": "Project rules",
+      "help": "What the agent may do in this folder without asking you. Blocked items are always rejected, even with \"Allow everything\".",
+      "auto": "Approve automatically",
+      "block": "Always reject (one per line: command fragment or tool name)",
+      "save": "Save rules",
+      "saved": "Rules saved.",
+      "codexNote": "ChatGPT (Codex) never asks, so these rules do not apply to it.",
+      "pickProject": "Pick a project to see its rules."
+    },
+    "log": {
+      "title": "Log",
+      "onlyProject": "Only this project",
+      "empty": "No actions logged yet.",
+      "turnStart": "Request",
+      "turnEnd": "Turn finished",
+      "tool": "Tool",
+      "permission": "Permission"
+    },
+    "origin": { "panel": "from the panel", "telegram": "from Telegram", "regla": "by rule" },
     "outOfQuota": "{motor} ran out of quota. Continue with another account: it will pick up from ESTADO.md and the latest messages.",
     "lowQuota": "{motor} is running low: {uso}% used. Save the state before it runs out.",
     "prepareHandoff": "Prepare handoff",

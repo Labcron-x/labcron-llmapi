@@ -2047,6 +2047,26 @@
     "reject": "Rechazar",
     "codexNoApprovals": "Con ChatGPT (Codex) no hay aprobaciones: trabaja solo dentro de la carpeta del proyecto.",
     "taskState": { "corriendo": "trabajando", "ok": "terminó bien", "fallo": "falló", "cortada": "se cortó" },
+    "rules": {
+      "title": "Reglas del proyecto",
+      "help": "Qué puede hacer el agente en esta carpeta sin preguntarte. Lo bloqueado se rechaza siempre, incluso con «Permitir todo».",
+      "auto": "Aprobar solas",
+      "block": "Rechazar siempre (una por línea: trozo de comando o nombre de herramienta)",
+      "save": "Guardar reglas",
+      "saved": "Reglas guardadas.",
+      "codexNote": "Con ChatGPT (Codex) no hay preguntas, así que estas reglas no se aplican.",
+      "pickProject": "Elige un proyecto para ver sus reglas."
+    },
+    "log": {
+      "title": "Registro",
+      "onlyProject": "Solo este proyecto",
+      "empty": "Todavía no hay acciones registradas.",
+      "turnStart": "Pedido",
+      "turnEnd": "Fin del turno",
+      "tool": "Herramienta",
+      "permission": "Permiso"
+    },
+    "origin": { "panel": "desde el panel", "telegram": "desde Telegram", "regla": "por regla" },
     "outOfQuota": "Se acabó la cuota de {motor}. Sigue con otra cuenta: retomará desde ESTADO.md y lo último que hablaron.",
     "lowQuota": "A {motor} le queda poco: {uso} % usado. Conviene guardar el estado antes de que se acabe.",
     "prepareHandoff": "Preparar relevo",

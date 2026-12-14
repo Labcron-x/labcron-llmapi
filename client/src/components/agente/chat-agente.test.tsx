@@ -152,3 +152,37 @@ it('muestra archivos adjuntos y resultados del agente', async () => {
     })
   } finally { cerrar() }
 })
+
+it('agrupa las conversaciones por proyecto y muestra las reglas del proyecto', async () => {
+  localStorage.clear()
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/agente/motores')) {
+      return Response.json({ motores: [{ id: 'claude', disponible: true }], proyectos: ['C:/p/demo', 'C:/p/web'] })
+    }
+    if (url.includes('/agente/reglas')) return Response.json({ autoAprobar: ['Read'], bloquear: ['git push --force'] })
+    if (url.includes('/agente/conversaciones')) {
+      return Response.json({ conversaciones: [
+        { id: 'c1', titulo: 'Login', motor: 'claude', cwd: 'C:/p/demo', actualizada: '2026-12-13T00:00:00Z', enCurso: true },
+        { id: 'c2', titulo: 'Portada', motor: 'codex', cwd: 'C:/p/web', actualizada: '2026-12-12T00:00:00Z', enCurso: false },
+      ] })
+    }
+    if (url.includes('/agente/tareas')) return Response.json({ tareas: [] })
+    if (url.includes('/agente/skills')) return Response.json({ skills: [] })
+    if (url.includes('/limites')) return Response.json({ claude: { disponible: false }, codex: { disponible: false } })
+    return Response.json({})
+  }))
+  const { container, esperar, cerrar } = montar()
+  try {
+    await esperar(() => {
+      const encabezados = [...container.querySelectorAll('aside p')].map(p => p.textContent)
+      expect(encabezados).toEqual(expect.arrayContaining(['demo', 'web']))
+    })
+    const reglas = [...container.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Project rules')!
+    act(() => reglas.click())
+    await esperar(() => {
+      const read = [...container.querySelectorAll('label')].find(l => l.textContent === 'Read')?.querySelector('input')
+      expect(read?.checked).toBe(true)
+      expect((container.querySelector('textarea[placeholder^="git push"]') as HTMLTextAreaElement | null)?.value).toContain('git push --force')
+    })
+  } finally { cerrar() }
+})
