@@ -5,7 +5,7 @@ import { getDefaultDbPath } from '../db/index.js';
 import type { Evento, MotorId } from './chat-agente.js';
 
 export type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean };
-export type Mensaje = { rol: 'usuario' | 'agente'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; permiso?: { id: string; herramienta: string; detalle: string }; sinCuota?: boolean; fecha: string };
+export type Mensaje = { rol: 'usuario' | 'agente'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; permiso?: { id: string; herramienta: string; detalle: string }; sinCuota?: boolean; adjuntos?: string[]; archivos?: string[]; fecha: string };
 export type Conversacion = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; sesion?: string; relevoDe?: string; relevoA?: string; creada: string; actualizada: string; mensajes: Mensaje[] };
 export type ResumenConversacion = Omit<Conversacion, 'mensajes' | 'sesion'> & { mensajes: number };
 
