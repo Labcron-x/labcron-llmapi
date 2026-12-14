@@ -182,7 +182,7 @@ it('agrupa las conversaciones por proyecto y muestra las reglas del proyecto', a
     await esperar(() => {
       const read = [...container.querySelectorAll('label')].find(l => l.textContent === 'Read')?.querySelector('input')
       expect(read?.checked).toBe(true)
-      expect(container.querySelector('textarea[placeholder^="git push"]')?.textContent ?? (container.querySelector('textarea[placeholder^="git push"]') as HTMLTextAreaElement | null)?.value).toContain('git push --force')
+      expect((container.querySelector('textarea[placeholder^="git push"]') as HTMLTextAreaElement | null)?.value).toContain('git push --force')
     })
   } finally { cerrar() }
 })
