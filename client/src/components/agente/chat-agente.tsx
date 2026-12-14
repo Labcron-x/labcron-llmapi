@@ -81,7 +81,14 @@ export function ChatAgente() {
   const [motor, setMotor] = useState<MotorId>('claude')
   const [modelo, setModelo] = useState('')
   const [cwd, setCwd] = useState('')
-  const [permitirTodo, setPermitirTodo] = useState(false)
+  // Por defecto el agente trabaja sin preguntar (las reglas del proyecto siguen bloqueando lo prohibido). Se recuerda la elección.
+  const [permitirTodo, setPermitirTodoEstado] = useState(() => {
+    try { return localStorage.getItem('agente.permitirTodo') !== '0' } catch { return true }
+  })
+  const setPermitirTodo = (v: boolean) => {
+    setPermitirTodoEstado(v)
+    try { localStorage.setItem('agente.permitirTodo', v ? '1' : '0') } catch { /* sin almacenamiento */ }
+  }
   const [texto, setTexto] = useState('')
   const [adjuntos, setAdjuntos] = useState<{ nombre: string; ruta: string }[]>([])
   const [subiendo, setSubiendo] = useState(false)

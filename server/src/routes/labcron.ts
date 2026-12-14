@@ -925,7 +925,8 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   // Si el panel se cierra, el turno sigue y se guarda: al volver se ve en el historial.
   const ejecucion = ejecutarTurno(turno, { url: routerUrl(req), clave: getUnifiedApiKey() }, home, (e: Evento) => {
     aplicarEvento(c, respuesta, e);
-    if (e.tipo === 'herramienta' || e.tipo === 'sesion') guardarConversacion(c);
+    // La pregunta pendiente también se guarda: así se ve en otra pestaña o tras recargar el panel.
+    if (e.tipo === 'herramienta' || e.tipo === 'sesion' || e.tipo === 'permiso' || e.tipo === 'permiso-respondido') guardarConversacion(c);
     if (e.tipo === 'herramienta') registrar({ ...registroBase, tipo: 'herramienta', detalle: `${e.nombre}: ${e.detalle}` });
     if (e.tipo === 'permiso' && !e.auto) publicarAviso({ tipo: 'permiso', ok: true, titulo: `Permiso pedido: ${c.titulo}`, detalle: `${e.herramienta}: ${e.detalle}`, conversacion: c.id, permiso: e.id });
     if (e.tipo === 'permiso-respondido') {
