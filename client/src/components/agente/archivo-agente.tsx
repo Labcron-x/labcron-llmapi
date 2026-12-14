@@ -12,6 +12,7 @@ const tipoDe = (ruta: string) => {
   return 'otro'
 }
 
+// Muestra un archivo de la conversación: lo pide con el token y lo enseña como imagen, video, PDF o enlace de descarga.
 export function ArchivoAgente({ conversacion, ruta }: { conversacion: string; ruta: string }) {
   const { t } = useI18n()
   const [url, setUrl] = useState<string | null>(null)
