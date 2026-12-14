@@ -371,27 +371,27 @@ export function ChatAgente() {
             )}
           </div>
         </div>
-        {verTareas && (
-          <aside className="flex w-72 shrink-0 flex-col border-l border-border/60" aria-label={t('agent.tasks')}>
-            <p className="border-b border-border/60 px-3 py-2 text-sm font-medium">{t('agent.tasks')}</p>
-            <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
-              {!tareas.data?.tareas.length && <li className="text-muted-foreground">{t('agent.cmd.noTasks')}</li>}
-              {tareas.data?.tareas.map(x => (
-                <li key={x.clave} className="space-y-0.5 rounded-lg border border-border/60 p-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className={cn('inline-block size-2 rounded-full', COLOR_TAREA[x.estado], x.estado === 'corriendo' && 'animate-pulse')} />
-                    <span className="font-medium">{x.id}</span>
-                    <span className="truncate text-muted-foreground">{x.repo}</span>
-                    <span className="ms-auto text-muted-foreground">{duracion(x.seg)}</span>
-                  </div>
-                  <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${x.tokens.toLocaleString()} tokens` : ''}</div>
-                  <div className="truncate text-muted-foreground" title={x.ultimo}>{t(`agent.taskState.${x.estado}`)} — {x.ultimo}</div>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
       </div>
+      {verTareas && (
+        <aside className="flex w-72 shrink-0 flex-col border-l border-border/60" aria-label={t('agent.tasks')}>
+          <p className="border-b border-border/60 px-3 py-2 text-sm font-medium">{t('agent.tasks')}</p>
+          <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+            {!tareas.data?.tareas.length && <li className="text-muted-foreground">{t('agent.cmd.noTasks')}</li>}
+            {tareas.data?.tareas.map(x => (
+              <li key={x.clave} className="space-y-0.5 rounded-lg border border-border/60 p-2">
+                <div className="flex items-center gap-1.5">
+                  <span className={cn('inline-block size-2 rounded-full', COLOR_TAREA[x.estado], x.estado === 'corriendo' && 'animate-pulse')} />
+                  <span className="font-medium">{x.id}</span>
+                  <span className="truncate text-muted-foreground">{x.repo}</span>
+                  <span className="ms-auto text-muted-foreground">{duracion(x.seg)}</span>
+                </div>
+                <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${x.tokens.toLocaleString()} tokens` : ''}</div>
+                <div className="truncate text-muted-foreground" title={x.ultimo}>{t(`agent.taskState.${x.estado}`)} — {x.ultimo}</div>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
     </div>
   )
 }
