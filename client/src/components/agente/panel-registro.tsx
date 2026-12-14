@@ -9,6 +9,7 @@ type Entrada = {
   tipo: 'turno-inicio' | 'turno-fin' | 'herramienta' | 'permiso'; detalle: string; aprobado?: boolean; origen?: 'panel' | 'telegram' | 'regla'; ok?: boolean
 }
 
+// Qué hizo el chat agente, cuándo y con qué cuenta. Por defecto solo el proyecto abierto.
 export function PanelRegistro({ cwd, abrir }: { cwd: string; abrir: (conversacion: string) => void }) {
   const { t, locale } = useI18n()
   const [soloProyecto, setSoloProyecto] = useState(true)

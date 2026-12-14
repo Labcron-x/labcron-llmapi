@@ -84,6 +84,7 @@ export function ChatAgente() {
   const [adjuntos, setAdjuntos] = useState<{ nombre: string; ruta: string }[]>([])
   const [subiendo, setSubiendo] = useState(false)
   const archivoRef = useRef<HTMLInputElement>(null)
+  // Conversaciones con un turno transmitiéndose desde este panel, y si hay una nueva todavía sin id.
   const [enVivo, setEnVivo] = useState<Set<string>>(() => new Set())
   const [creando, setCreando] = useState(false)
   const activaRef = useRef<string | null>(null)
@@ -203,6 +204,7 @@ export function ChatAgente() {
     if (id) marcar(true); else setCreando(true)
     const ahora = new Date().toISOString()
     setMensajes(m => [...m, { rol: 'usuario', texto: mensaje, pasos: [], fecha: ahora, adjuntos: Array.isArray(cuerpo.adjuntos) ? cuerpo.adjuntos as string[] : undefined }, { rol: 'agente', texto: '', pasos: [], fecha: ahora }])
+    // Solo se pinta si esta conversación sigue abierta; si el usuario cambió de chat, el servidor la guarda igual.
     const aLaVista = () => activaRef.current === id
     try {
       await enviarTurno(cuerpo, e => {
