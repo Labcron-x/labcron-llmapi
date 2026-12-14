@@ -807,6 +807,7 @@ function modelosDePago() {
     .map(f => ({ id: f.model_id, nombre: f.display_name || f.model_id }));
 }
 
+// Perfiles del router (para elegir el modelo de «Claude gratis (Labcron)»).
 function perfilesRouter(): string[] {
   try {
     return (getDb().prepare('SELECT name FROM profiles').all() as { name: string }[]).map(p => p.name.toLowerCase());
@@ -898,13 +899,8 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     if (motor === 'router' && !motorInfo.modelos?.some(m => m.id === modelo)) {
       res.status(400).json({ error: { message: 'Elige un modelo de pago del router.' } }); return;
     }
-    if (motor === 'labcron') {
-      // El modelo lo pone el servidor (modeloLabcron), no el panel
-    } else if (motor === 'router' || motor === 'claude' || motor === 'codex') {
-      if (modelo !== undefined && !esIdModeloAgente(modelo)) { res.status(400).json({ error: { message: 'Modelo no válido.' } }); return; }
-    } else if (modelo !== undefined) {
-      if (!esIdModeloAgente(modelo)) { res.status(400).json({ error: { message: 'Modelo no válido.' } }); return; }
-    }
+    // Con «Claude gratis (Labcron)» el modelo lo pone el servidor (modeloLabcron): se ignora el que mande el panel.
+    if (motor !== 'labcron' && motor !== 'router' && modelo !== undefined && !esIdModeloAgente(modelo)) { res.status(400).json({ error: { message: 'Modelo no válido.' } }); return; }
     if (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd)) {
       res.status(400).json({ error: { message: 'Selecciona una carpeta de proyecto de la lista.' } }); return;
     }
