@@ -7,6 +7,8 @@ import { toast } from '@/lib/toast'
 export const CLAVE_AVISOS_NAVEGADOR = 'avisos.navegador'
 type Aviso = { id: number; tipo: string; titulo: string; detalle: string; ok: boolean; conversacion?: string }
 
+// Escucha los avisos del servidor mientras el panel está abierto. Con la pestaña oculta y permiso concedido, usa las
+// notificaciones del sistema; con la pestaña a la vista, un toast. Si no es la misma PC (403), no hace nada.
 export function AvisosNavegador() {
   const navigate = useNavigate()
   useEffect(() => {
