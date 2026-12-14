@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, ListTodo, Paperclip, Plus, Square, Trash2, X } from 'lucide-react'
+import { Bot, Check, ListTodo, Paperclip, Plus, ScrollText, Shield, Square, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Markdown } from '@/components/markdown'
@@ -10,10 +10,12 @@ import { enviarTurno, type EventoAgente } from '@/lib/agente-stream'
 import { cn } from '@/lib/utils'
 import { leerComando, COMANDOS, textoAyuda, textoConsumo, textoEstado, textoPrioridad, textoTareas, duracion } from './comandos-agente'
 import { ArchivoAgente } from './archivo-agente'
+import { PanelReglas } from './panel-reglas'
+import { PanelRegistro } from './panel-registro'
 
 type MotorId = 'claude' | 'codex' | 'router'
 type Motor = { id: MotorId; disponible: boolean; motivo?: string; modelos?: { id: string; nombre: string }[] }
-type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean }
+type Paso = { id: string; nombre: string; detalle: string; salida?: string; error?: boolean; origen?: 'panel' | 'telegram' | 'regla' }
 type Mensaje = { rol: 'usuario' | 'agente' | 'sistema'; texto: string; pasos: Paso[]; costo?: number | null; tokens?: number | null; error?: string; sinCuota?: boolean; fecha: string; permiso?: { id: string; herramienta: string; detalle: string }; adjuntos?: string[]; archivos?: string[] }
 type Tarea = { clave: string; repo: string; id: string; agente: string | null; modelo: string | null; estado: 'corriendo' | 'ok' | 'fallo' | 'cortada'; seg: number; tokens: number | null; ultimo: string }
 type Resumen = { id: string; titulo: string; motor: MotorId; modelo?: string; cwd: string; actualizada: string; enCurso: boolean; relevoDe?: string; relevoA?: string }
@@ -32,10 +34,15 @@ function aplicar(m: Mensaje, e: EventoAgente): Mensaje {
     case 'texto': return { ...m, texto: m.texto + e.texto }
     case 'herramienta': return { ...m, pasos: [...m.pasos, { id: e.id, nombre: e.nombre, detalle: e.detalle }] }
     case 'salida': return { ...m, pasos: m.pasos.map(p => (p.id === e.id ? { ...p, salida: e.texto, error: e.error } : p)) }
-    case 'permiso': return { ...m, permiso: { id: e.id, herramienta: e.herramienta, detalle: e.detalle } }
-    case 'permiso-respondido': return m.permiso?.id === e.id
-      ? { ...m, permiso: undefined, pasos: [...m.pasos, { id: `permiso-${e.id}`, nombre: 'permiso', detalle: `${m.permiso.herramienta}: ${m.permiso.detalle}`, salida: e.aprobado ? 'aprobado' : 'rechazado', error: !e.aprobado }] }
-      : m
+    case 'permiso': return e.auto ? m : { ...m, permiso: { id: e.id, herramienta: e.herramienta, detalle: e.detalle } }
+    case 'permiso-respondido': return {
+      ...m,
+      permiso: m.permiso?.id === e.id ? undefined : m.permiso,
+      pasos: [...m.pasos, {
+        id: `permiso-${e.id}`, nombre: 'permiso', detalle: m.permiso?.id === e.id ? `${m.permiso.herramienta}: ${m.permiso.detalle}` : '',
+        salida: e.aprobado ? 'aprobado' : 'rechazado', error: !e.aprobado, origen: e.origen,
+      }],
+    }
     case 'sin-cuota': return { ...m, sinCuota: true }
     case 'fin': return { ...m, costo: e.costo, tokens: e.tokens, permiso: undefined }
     case 'error': return { ...m, error: e.mensaje, permiso: undefined }
@@ -52,7 +59,7 @@ function Pasos({ pasos }: { pasos: Paso[] }) {
       <ul className="mt-2 space-y-2">
         {pasos.map(p => (
           <li key={p.id} className="space-y-1">
-            <div><span className="font-medium text-foreground">{p.nombre === 'permiso' ? t('agent.permissionStep') : p.nombre}</span> <span className="font-mono">{p.detalle}</span></div>
+            <div><span className="font-medium text-foreground">{p.nombre === 'permiso' ? t('agent.permissionStep') : p.nombre}</span> <span className="font-mono">{p.detalle}</span>{p.origen && <span className="ms-1 text-muted-foreground">({t(`agent.origin.${p.origen}`)})</span>}</div>
             {p.salida && <pre className={cn('max-h-40 overflow-auto whitespace-pre-wrap rounded bg-muted/60 p-2 font-mono', p.error && 'text-destructive')}>{p.nombre === 'permiso' ? (p.salida === 'aprobado' ? t('agent.permissionApproved') : t('agent.permissionRejected')) : p.salida}</pre>}
           </li>
         ))}
@@ -60,6 +67,9 @@ function Pasos({ pasos }: { pasos: Paso[] }) {
     </details>
   )
 }
+
+const agrupar = (lista: Resumen[]) =>
+  lista.reduce<Record<string, Resumen[]>>((grupos, c) => { (grupos[c.cwd] ??= []).push(c); return grupos }, {})
 
 export function ChatAgente() {
   const { t } = useI18n()
@@ -74,9 +84,21 @@ export function ChatAgente() {
   const [adjuntos, setAdjuntos] = useState<{ nombre: string; ruta: string }[]>([])
   const [subiendo, setSubiendo] = useState(false)
   const archivoRef = useRef<HTMLInputElement>(null)
-  const [trabajando, setTrabajando] = useState(false)
-  const [verTareas, setVerTareas] = useState(() => {
-    try { return localStorage.getItem('agente.tareas') !== '0' } catch { return true }
+  const [enVivo, setEnVivo] = useState<Set<string>>(() => new Set())
+  const [creando, setCreando] = useState(false)
+  const activaRef = useRef<string | null>(null)
+  useEffect(() => { activaRef.current = activa }, [activa])
+  type PanelDerecho = 'tareas' | 'registro' | 'reglas'
+  const [panel, setPanel] = useState<PanelDerecho | null>(() => {
+    try {
+      const v = localStorage.getItem('agente.panel')
+      return v === 'registro' || v === 'reglas' || v === 'tareas' ? v : v === 'ninguno' ? null : 'tareas'
+    } catch { return 'tareas' }
+  })
+  const elegirPanel = (p: PanelDerecho) => setPanel(actualPanel => {
+    const nuevo = actualPanel === p ? null : p
+    try { localStorage.setItem('agente.panel', nuevo ?? 'ninguno') } catch { /* sin almacenamiento */ }
+    return nuevo
   })
   const { locale } = useI18n()
   const finRef = useRef<HTMLDivElement>(null)
@@ -94,14 +116,15 @@ export function ChatAgente() {
   const conversacion = useQuery({
     queryKey: ['agente', 'conversacion', activa],
     queryFn: () => apiFetch<Conversacion>(`${base}/conversaciones/${activa}`),
-    enabled: !!activa && !trabajando,
+    enabled: !!activa && !enVivo.has(activa),
     refetchInterval: q => (q.state.data?.enCurso ? 3000 : false),
   })
+  const trabajando = activa ? enVivo.has(activa) || !!conversacion.data?.enCurso : creando
   const limites = useQuery({ queryKey: ['labcron', 'limites'], queryFn: () => apiFetch<Limites>('/api/labcron/limites'), enabled: motores.isSuccess })
   const tareas = useQuery({
     queryKey: ['agente', 'tareas'],
     queryFn: () => apiFetch<{ tareas: Tarea[] }>(`${base}/tareas`),
-    enabled: motores.isSuccess && verTareas,
+    enabled: motores.isSuccess && panel === 'tareas',
     refetchInterval: 5000,
   })
   const skills = useQuery({
@@ -111,7 +134,9 @@ export function ChatAgente() {
     staleTime: 60_000,
   })
 
-  useEffect(() => { if (conversacion.data && !trabajando) setMensajes(conversacion.data.mensajes) }, [conversacion.data, trabajando])
+  useEffect(() => {
+    if (conversacion.data && !(activa && enVivo.has(activa))) setMensajes(conversacion.data.mensajes)
+  }, [conversacion.data, activa, enVivo])
   useEffect(() => { finRef.current?.scrollIntoView({ block: 'end' }) }, [mensajes])
   useEffect(() => {
     const disponibles = motores.data?.motores.filter(m => m.disponible) ?? []
@@ -131,7 +156,7 @@ export function ChatAgente() {
   const usoMaximo = Math.max(motorLimites?.cincoHoras?.usado ?? 0, motorLimites?.semanal?.usado ?? 0)
   const otrosMotores = (motores.data?.motores ?? []).filter(m => m.disponible && (m.id !== actual?.motor || m.id === 'router'))
 
-  const nueva = () => { setActiva(null); setMensajes([]); setTexto('') }
+  const nueva = () => { activaRef.current = null; setActiva(null); setMensajes([]); setTexto('') }
   const borrar = async (id: string) => {
     await apiFetch(`${base}/conversaciones/${id}`, { method: 'DELETE' }).catch(() => {})
     if (id === activa) nueva()
@@ -169,18 +194,33 @@ export function ChatAgente() {
     }
   }
   const correrTurno = async (cuerpo: Record<string, unknown>, mensaje: string) => {
-    setTrabajando(true)
+    let id = typeof cuerpo.conversacionId === 'string' ? cuerpo.conversacionId : null
+    const marcar = (valor: boolean) => setEnVivo(s => {
+      const n = new Set(s)
+      if (id) { if (valor) n.add(id); else n.delete(id) }
+      return n
+    })
+    if (id) marcar(true); else setCreando(true)
     const ahora = new Date().toISOString()
     setMensajes(m => [...m, { rol: 'usuario', texto: mensaje, pasos: [], fecha: ahora, adjuntos: Array.isArray(cuerpo.adjuntos) ? cuerpo.adjuntos as string[] : undefined }, { rol: 'agente', texto: '', pasos: [], fecha: ahora }])
+    const aLaVista = () => activaRef.current === id
     try {
       await enviarTurno(cuerpo, e => {
-        if (e.tipo === 'conversacion') { setActiva(e.id); return }
-        setMensajes(m => [...m.slice(0, -1), aplicar(m[m.length - 1], e)])
+        if (e.tipo === 'conversacion') {
+          const eraNueva = id === null
+          id = e.id
+          marcar(true)
+          setCreando(false)
+          if (eraNueva && activaRef.current === null) { activaRef.current = e.id; setActiva(e.id) }
+          return
+        }
+        if (aLaVista()) setMensajes(m => [...m.slice(0, -1), aplicar(m[m.length - 1], e)])
       })
     } catch (err) {
-      setMensajes(m => [...m.slice(0, -1), { ...m[m.length - 1], error: (err as Error).message }])
+      if (aLaVista()) setMensajes(m => [...m.slice(0, -1), { ...m[m.length - 1], error: (err as Error).message }])
     } finally {
-      setTrabajando(false)
+      marcar(false)
+      setCreando(false)
       void queryClient.invalidateQueries({ queryKey: ['agente'] })
     }
   }
@@ -222,6 +262,7 @@ export function ChatAgente() {
       const { mensaje } = await apiFetch<{ mensaje: string }>(`${base}/relevo/${actual.id}`)
       const cuerpo = { motor: nuevoMotor, ...(nuevoModelo ? { modelo: nuevoModelo } : {}), cwd: actual.cwd, mensaje, permitirTodo, relevoDe: actual.id }
       setActiva(null)
+      activaRef.current = null
       setMensajes([])
       await correrTurno(cuerpo, mensaje)
     } catch (err) {
@@ -252,12 +293,19 @@ export function ChatAgente() {
       <aside className="flex w-64 shrink-0 flex-col border-r border-border/60">
         <div className="p-3"><Button className="w-full" variant="outline" onClick={nueva}><Plus className="size-4" />{t('agent.new')}</Button></div>
         <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 text-sm">
-          {lista.data?.conversaciones.map(c => (
-            <li key={c.id} className={cn('group flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-muted/60', c.id === activa && 'bg-muted')}>
-              <button className="min-w-0 flex-1 truncate text-left" onClick={() => setActiva(c.id)} title={c.cwd}>
-                {c.enCurso && <span className="me-1 inline-block size-2 rounded-full bg-emerald-500" />}{c.titulo}
-              </button>
-              <button aria-label={t('agent.delete')} className="opacity-0 group-hover:opacity-100" onClick={() => void borrar(c.id)}><Trash2 className="size-3.5" /></button>
+          {Object.entries(agrupar(lista.data?.conversaciones ?? [])).map(([carpeta, convs]) => (
+            <li key={carpeta}>
+              <p className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground" title={carpeta}>{nombreCarpeta(carpeta)}</p>
+              <ul>
+                {convs.map(c => (
+                  <li key={c.id} className={cn('group flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-muted/60', c.id === activa && 'bg-muted')}>
+                    <button className="min-w-0 flex-1 truncate text-left" onClick={() => setActiva(c.id)} title={c.cwd}>
+                      {(c.enCurso || enVivo.has(c.id)) && <span className="me-1 inline-block size-2 animate-pulse rounded-full bg-emerald-500" />}{c.titulo}
+                    </button>
+                    <button aria-label={t('agent.delete')} className="opacity-0 group-hover:opacity-100" onClick={() => void borrar(c.id)}><Trash2 className="size-3.5" /></button>
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>
@@ -307,9 +355,11 @@ export function ChatAgente() {
               {t('agent.limits', { cinco: Math.round(motorLimites.cincoHoras?.usado ?? 0), semana: Math.round(motorLimites.semanal?.usado ?? 0) })}
             </span>
           )}
-          <Button size="sm" variant="ghost" aria-pressed={verTareas} aria-label={t('agent.tasks')} onClick={() => {
-            setVerTareas(v => { try { localStorage.setItem('agente.tareas', v ? '0' : '1') } catch { /* sin almacenamiento */ } return !v })
-          }}><ListTodo className="size-4" /></Button>
+          {([['tareas', ListTodo, 'agent.tasks'], ['registro', ScrollText, 'agent.log.title'], ['reglas', Shield, 'agent.rules.title']] as const).map(([p, Icono, clave]) => (
+            <Button key={p} size="sm" variant={panel === p ? 'secondary' : 'ghost'} aria-pressed={panel === p} aria-label={t(clave)} title={t(clave)} onClick={() => elegirPanel(p)}>
+              <Icono className="size-4" />
+            </Button>
+          ))}
         </div>
 
         {actual && !actual.relevoA && usoMaximo >= 90 && (
@@ -440,24 +490,31 @@ export function ChatAgente() {
           </div>
         </div>
       </div>
-      {verTareas && (
-        <aside className="flex w-72 shrink-0 flex-col border-l border-border/60" aria-label={t('agent.tasks')}>
-          <p className="border-b border-border/60 px-3 py-2 text-sm font-medium">{t('agent.tasks')}</p>
-          <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
-            {!tareas.data?.tareas.length && <li className="text-muted-foreground">{t('agent.cmd.noTasks')}</li>}
-            {tareas.data?.tareas.map(x => (
-              <li key={x.clave} className="space-y-0.5 rounded-lg border border-border/60 p-2">
-                <div className="flex items-center gap-1.5">
-                  <span className={cn('inline-block size-2 rounded-full', COLOR_TAREA[x.estado], x.estado === 'corriendo' && 'animate-pulse')} />
-                  <span className="font-medium">{x.id}</span>
-                  <span className="truncate text-muted-foreground">{x.repo}</span>
-                  <span className="ms-auto text-muted-foreground">{duracion(x.seg)}</span>
-                </div>
-                <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${x.tokens.toLocaleString()} tokens` : ''}</div>
-                <div className="truncate text-muted-foreground" title={x.ultimo}>{t(`agent.taskState.${x.estado}`)} — {x.ultimo}</div>
-              </li>
-            ))}
-          </ul>
+      {panel && (
+        <aside className="flex w-72 shrink-0 flex-col border-l border-border/60" aria-label={t(panel === 'tareas' ? 'agent.tasks' : panel === 'registro' ? 'agent.log.title' : 'agent.rules.title')}>
+          <p className="border-b border-border/60 px-3 py-2 text-sm font-medium">
+            {t(panel === 'tareas' ? 'agent.tasks' : panel === 'registro' ? 'agent.log.title' : 'agent.rules.title')}
+            {panel === 'reglas' && (actual?.cwd ?? cwd) && <span className="ms-1 font-normal text-muted-foreground">· {nombreCarpeta(actual?.cwd ?? cwd)}</span>}
+          </p>
+          {panel === 'tareas' && (
+            <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+              {!tareas.data?.tareas.length && <li className="text-muted-foreground">{t('agent.cmd.noTasks')}</li>}
+              {tareas.data?.tareas.map(x => (
+                <li key={x.clave} className="space-y-0.5 rounded-lg border border-border/60 p-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className={cn('inline-block size-2 rounded-full', COLOR_TAREA[x.estado], x.estado === 'corriendo' && 'animate-pulse')} />
+                    <span className="font-medium">{x.id}</span>
+                    <span className="truncate text-muted-foreground">{x.repo}</span>
+                    <span className="ms-auto text-muted-foreground">{duracion(x.seg)}</span>
+                  </div>
+                  <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${x.tokens.toLocaleString()} tokens` : ''}</div>
+                  <div className="truncate text-muted-foreground" title={x.ultimo}>{t(`agent.taskState.${x.estado}`)} — {x.ultimo}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {panel === 'registro' && <PanelRegistro cwd={actual?.cwd ?? cwd} abrir={id => setActiva(id)} />}
+          {panel === 'reglas' && <PanelReglas cwd={actual?.cwd ?? cwd} />}
         </aside>
       )}
     </div>
