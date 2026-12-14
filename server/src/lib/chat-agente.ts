@@ -3,9 +3,13 @@ import { spawn } from 'node:child_process';
 import { buscarEjecutable, loginClaude, loginCodex } from './instalacion.js';
 
 // Quién puede orquestar desde el chat del panel. Los modelos gratis del router no: se pierden en tareas largas.
-export type MotorId = 'claude' | 'codex' | 'router';
+export type MotorId = 'claude' | 'codex' | 'router' | 'labcron';
 export type ModeloPago = { id: string; nombre: string };
 export type Motor = { id: MotorId; disponible: boolean; motivo?: 'no-instalado' | 'sin-sesion' | 'sin-modelos-pago'; modelos?: ModeloPago[] };
+
+// «Claude gratis (Labcron)»: Claude Code con los modelos gratuitos del router, como el botón del Orquestador.
+// Usa el perfil «claude-primero» si existe (Claude primero y gratuitos de respaldo); si no, el auto del router.
+export const modeloLabcron = (perfiles: string[]) => (perfiles.includes('claude-primero') ? 'auto:claude-primero' : 'auto');
 
 export type Evento =
   | { tipo: 'sesion'; id: string }
@@ -46,6 +50,8 @@ export function motoresDisponibles(home: string, modelosPago: ModeloPago[]): Mot
       ...(!claude ? { disponible: false, motivo: 'no-instalado' as const }
         : modelosPago.length ? { disponible: true } : { disponible: false, motivo: 'sin-modelos-pago' as const }),
     },
+    // No necesita sesión ni saldo: solo Claude Code instalado y el router encendido.
+    { id: 'labcron', ...(claude ? { disponible: true } : { disponible: false, motivo: 'no-instalado' as const }) },
   ];
 }
 
@@ -72,7 +78,7 @@ export function argumentosTurno(t: Turno): { programa: 'claude' | 'codex'; args:
 export function entornoTurno(t: Turno, base: NodeJS.ProcessEnv, ruta: RutaRouter): NodeJS.ProcessEnv {
   const env = { ...base };
   for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'CLAUDECODE']) delete env[k];
-  if (t.motor === 'router') Object.assign(env, { ANTHROPIC_BASE_URL: ruta.url, ANTHROPIC_AUTH_TOKEN: ruta.clave, CLAUDE_CODE_AUTO_MODE_SERVER: '0' });
+  if (t.motor === 'router' || t.motor === 'labcron') Object.assign(env, { ANTHROPIC_BASE_URL: ruta.url, ANTHROPIC_AUTH_TOKEN: ruta.clave, CLAUDE_CODE_AUTO_MODE_SERVER: '0' });
   return env;
 }
 
