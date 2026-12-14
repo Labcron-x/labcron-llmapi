@@ -918,7 +918,7 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     motor: c.motor, modelo: c.modelo, cwd: c.cwd, sesion: c.sesion, permitirTodo: permitirTodo === true, leerTambien: carpetaAdjuntos(),
     mensaje: c.motor === 'codex' ? mensajeParaCodex(conAdjuntos, listarSkills(home, true)) : conAdjuntos,
   };
-// Si el panel se cierra, el turno sigue y se guarda: al volver se ve en el historial.
+  // Si el panel se cierra, el turno sigue y se guarda: al volver se ve en el historial.
   const ejecucion = ejecutarTurno(turno, { url: routerUrl(req), clave: getUnifiedApiKey() }, home, (e: Evento) => {
     aplicarEvento(c, respuesta, e);
     if (e.tipo === 'herramienta' || e.tipo === 'sesion') guardarConversacion(c);
