@@ -14,11 +14,14 @@ export type Evento =
   | { tipo: 'salida'; id: string; texto: string; error: boolean }
   | { tipo: 'fin'; costo: number | null; tokens: number | null }
   | { tipo: 'error'; mensaje: string }
-  | { tipo: 'permiso'; id: string; herramienta: string; detalle: string }
-  | { tipo: 'permiso-respondido'; id: string; aprobado: boolean }
+  | { tipo: 'permiso'; id: string; herramienta: string; detalle: string; auto?: boolean }
+  | { tipo: 'permiso-respondido'; id: string; aprobado: boolean; origen: 'panel' | 'telegram' | 'regla' }
   | { tipo: 'sin-cuota' }
 
-export type Turno = { motor: MotorId; modelo?: string; cwd: string; mensaje: string; sesion?: string; permitirTodo: boolean; leerTambien?: string };
+export type Turno = {
+  motor: MotorId; modelo?: string; cwd: string; mensaje: string; sesion?: string; permitirTodo: boolean; leerTambien?: string;
+  decidir?: (herramienta: string, entrada: unknown) => 'aprobar' | 'rechazar' | 'preguntar';
+};
 export type RutaRouter = { url: string; clave: string };
 
 const ID_MODELO = /^[\w.:/@-]{1,120}$/;
@@ -60,7 +63,8 @@ export function argumentosTurno(t: Turno): { programa: 'claude' | 'codex'; args:
   if (t.sesion) args.push('--resume', t.sesion);
   // Carpeta extra que Claude Code puede leer (adjuntos). Solo sin espacios ni caracteres de shell: puede ir por cmd.exe.
   if (t.leerTambien && /^[^\s"&|<>^%]+$/.test(t.leerTambien)) args.push('--add-dir', t.leerTambien);
-  args.push(...(t.permitirTodo ? ['--dangerously-skip-permissions'] : ['--permission-prompt-tool', 'stdio']));
+  // Siempre pregunta al panel: «Permitir todo» lo resuelve el servidor, que así puede seguir rechazando lo bloqueado.
+  args.push('--permission-prompt-tool', 'stdio');
   return { programa: 'claude', args };
 }
 
@@ -178,7 +182,7 @@ export function lectorCodex() {
   };
 }
 
-export type Ejecucion = { detener: () => void; responder: (id: string, aprobar: boolean) => boolean; terminado: Promise<void> };
+export type Ejecucion = { detener: () => void; responder: (id: string, aprobar: boolean, origen?: 'panel' | 'telegram' | 'regla') => boolean; terminado: Promise<void> };
 
 export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento: (e: Evento) => void): Ejecucion {
   const { programa, args } = argumentosTurno(t);
@@ -205,6 +209,20 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
     alEvento(e);
     if (e.tipo === 'error' && esFaltaDeCuota(e.mensaje)) alEvento({ tipo: 'sin-cuota' });
   };
+  function responder(id: string, aprobar: boolean, origen: 'panel' | 'telegram' | 'regla' = 'panel'): boolean {
+    const control = pendientes.get(id);
+    if (!control) return false;
+    pendientes.delete(id);
+    escribir({
+      type: 'control_response',
+      response: {
+        subtype: 'success', request_id: id,
+        response: aprobar ? { behavior: 'allow', updatedInput: control.entrada } : { behavior: 'deny', message: 'El usuario lo rechazó desde el panel de Labcron.' },
+      },
+    });
+    alEvento({ tipo: 'permiso-respondido', id, aprobado: aprobar, origen });
+    return true;
+  }
   readline.createInterface({ input: hijo.stdout }).on('line', linea => {
     const control = programa === 'claude' ? pedidoControl(linea) : undefined;
     if (!control) { leer(linea).forEach(emitir); return; }
@@ -213,7 +231,9 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
       return;
     }
     pendientes.set(control.id, control);
-    alEvento({ tipo: 'permiso', id: control.id, herramienta: control.herramienta, detalle: resumenEntrada(control.entrada) });
+    const decision = t.decidir?.(control.herramienta, control.entrada) ?? 'preguntar';
+    alEvento({ tipo: 'permiso', id: control.id, herramienta: control.herramienta, detalle: resumenEntrada(control.entrada), ...(decision !== 'preguntar' ? { auto: true } : {}) });
+    if (decision !== 'preguntar') responder(control.id, decision === 'aprobar', 'regla');
   });
   hijo.stderr.on('data', (d: Buffer) => { errores = (errores + d.toString()).slice(-2000); });
   hijo.stdin.on('error', () => { /* El proceso terminó antes de leer. */ });
@@ -234,20 +254,6 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
     detenido = true;
     if (process.platform === 'win32' && hijo.pid) spawn('taskkill', ['/pid', String(hijo.pid), '/T', '/F'], { windowsHide: true });
     else hijo.kill('SIGTERM');
-  };
-  const responder = (id: string, aprobar: boolean) => {
-    const control = pendientes.get(id);
-    if (!control) return false;
-    pendientes.delete(id);
-    escribir({
-      type: 'control_response',
-      response: {
-        subtype: 'success', request_id: id,
-        response: aprobar ? { behavior: 'allow', updatedInput: control.entrada } : { behavior: 'deny', message: 'El usuario lo rechazó desde el panel de Labcron.' },
-      },
-    });
-    alEvento({ tipo: 'permiso-respondido', id, aprobado: aprobar });
-    return true;
   };
   return { detener, responder, terminado };
 }

@@ -18,6 +18,7 @@ import { ejecutarTurno, esIdModeloAgente, motoresDisponibles, type Ejecucion, ty
 import {
   aplicarEvento, borrarConversacion, guardarConversacion, leerConversacion, listarConversaciones, mensajeRelevo, nuevaConversacion, type Mensaje,
 } from '../lib/chat-agente-historial.js';
+import { decidir, guardarReglas, leerRegistro, leerReglas, registrar, validarReglas } from '../lib/chat-agente-reglas.js';
 import { archivoConsumo, carpetaFondo, leerConsumo, leerTareas, resumenConsumo } from '../lib/chat-agente-tareas.js';
 import { esEndpointDePago } from '../services/router.js';
 import { estadoActualizaciones, olvidarActualizaciones } from '../lib/actualizaciones.js';
@@ -833,7 +834,7 @@ labcronRouter.post('/agente/permiso/:id', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
   const turno = turnosEnCurso.get(String(req.params.id));
   const { permisoId, aprobar } = req.body ?? {};
-  if (!turno || typeof permisoId !== 'string' || typeof aprobar !== 'boolean' || !turno.responder(permisoId, aprobar)) {
+  if (!turno || typeof permisoId !== 'string' || typeof aprobar !== 'boolean' || !turno.responder(permisoId, aprobar, 'panel')) {
     res.status(404).json({ error: { message: 'Esa pregunta ya no está pendiente.' } });
     return;
   }
@@ -916,13 +917,21 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     : mensaje;
   const turno: Turno = {
     motor: c.motor, modelo: c.modelo, cwd: c.cwd, sesion: c.sesion, permitirTodo: permitirTodo === true, leerTambien: carpetaAdjuntos(),
+    decidir: (herramienta, entrada) => decidir(leerReglas(c.cwd), herramienta, entrada, permitirTodo === true),
     mensaje: c.motor === 'codex' ? mensajeParaCodex(conAdjuntos, listarSkills(home, true)) : conAdjuntos,
   };
+  const registroBase = { conversacion: c.id, titulo: c.titulo, cwd: c.cwd, motor: c.motor, modelo: c.modelo };
+  registrar({ ...registroBase, tipo: 'turno-inicio', detalle: mensaje.slice(0, 300) });
   // Si el panel se cierra, el turno sigue y se guarda: al volver se ve en el historial.
   const ejecucion = ejecutarTurno(turno, { url: routerUrl(req), clave: getUnifiedApiKey() }, home, (e: Evento) => {
     aplicarEvento(c, respuesta, e);
     if (e.tipo === 'herramienta' || e.tipo === 'sesion') guardarConversacion(c);
-    if (e.tipo === 'permiso') publicarAviso({ tipo: 'permiso', ok: true, titulo: `Permiso pedido: ${c.titulo}`, detalle: `${e.herramienta}: ${e.detalle}`, conversacion: c.id, permiso: e.id });
+    if (e.tipo === 'herramienta') registrar({ ...registroBase, tipo: 'herramienta', detalle: `${e.nombre}: ${e.detalle}` });
+    if (e.tipo === 'permiso' && !e.auto) publicarAviso({ tipo: 'permiso', ok: true, titulo: `Permiso pedido: ${c.titulo}`, detalle: `${e.herramienta}: ${e.detalle}`, conversacion: c.id, permiso: e.id });
+    if (e.tipo === 'permiso-respondido') {
+      const paso = respuesta.pasos.find(p => p.id === `permiso-${e.id}`);
+      registrar({ ...registroBase, tipo: 'permiso', detalle: paso?.detalle ?? '', aprobado: e.aprobado, origen: e.origen });
+    }
     if (e.tipo === 'sin-cuota') publicarAviso({ tipo: 'sin-cuota', ok: false, titulo: `Sin cuota: ${c.titulo}`, detalle: 'Abre el chat agente para seguir con otra cuenta.', conversacion: c.id });
     enviar(e);
   });
@@ -1021,4 +1030,29 @@ labcronRouter.post('/avisos/telegram/codigo', (req: Request, res: Response) => {
   if (!estadoTelegram().configurado) { res.status(400).json({ error: { message: 'Primero guarda el token del bot.' } }); return; }
   nuevoCodigo();
   res.json(estadoTelegram());
+});
+
+labcronRouter.get('/agente/reglas', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const cwd = typeof req.query.cwd === 'string' ? req.query.cwd : '';
+  if (!proyectosOrquestador(os.homedir()).includes(cwd)) { res.status(400).json({ error: { message: 'Elige una carpeta de proyecto de la lista.' } }); return; }
+  res.json(leerReglas(cwd));
+});
+
+labcronRouter.put('/agente/reglas', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const cwd = typeof req.body?.cwd === 'string' ? req.body.cwd : '';
+  const reglas = validarReglas(req.body?.reglas);
+  if (!proyectosOrquestador(os.homedir()).includes(cwd) || !reglas) {
+    res.status(400).json({ error: { message: 'Reglas no válidas (hasta 50 por lista, 120 caracteres cada una).' } }); return;
+  }
+  guardarReglas(cwd, reglas);
+  res.json(reglas);
+});
+
+labcronRouter.get('/agente/registro', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const cwd = typeof req.query.cwd === 'string' && req.query.cwd ? req.query.cwd : undefined;
+  const limite = Number(req.query.limite) || 200;
+  res.json({ registro: leerRegistro({ cwd, limite }) });
 });
