@@ -471,8 +471,16 @@ export function codexCommand(sessionId: string, conCadena: boolean, url: string)
   return ['codex', ...argumentosCodex(url, conCadena ? 'auto:codex-primero' : 'auto:smart', sessionId)].join(' ');
 }
 
+// Carpetas del sistema y temporales no son proyectos: el agente no debe trabajar ahí por error.
+function esCarpetaDeProyecto(carpeta: string): boolean {
+  const normal = path.resolve(carpeta).toLowerCase();
+  const prohibidas = [os.tmpdir(), process.env.SystemRoot, process.env.windir, 'C:\\Program Files', 'C:\\Program Files (x86)']
+    .filter((x): x is string => !!x).map(x => path.resolve(x).toLowerCase());
+  return !prohibidas.some(p => normal === p || normal.startsWith(p + path.sep)) && !/[\\/]wt-[^\\/]+$/.test(normal);
+}
+
 function proyectosOrquestador(home: string): string[] {
-  return carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]);
+  return carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]).filter(esCarpetaDeProyecto);
 }
 
 labcronRouter.get('/limites', async (_req: Request, res: Response) => {
@@ -925,7 +933,8 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
   // Si el panel se cierra, el turno sigue y se guarda: al volver se ve en el historial.
   const ejecucion = ejecutarTurno(turno, { url: routerUrl(req), clave: getUnifiedApiKey() }, home, (e: Evento) => {
     aplicarEvento(c, respuesta, e);
-    if (e.tipo === 'herramienta' || e.tipo === 'sesion') guardarConversacion(c);
+    // La pregunta pendiente también se guarda: así se ve en otra pestaña o tras recargar el panel.
+    if (e.tipo === 'herramienta' || e.tipo === 'sesion' || e.tipo === 'permiso' || e.tipo === 'permiso-respondido') guardarConversacion(c);
     if (e.tipo === 'herramienta') registrar({ ...registroBase, tipo: 'herramienta', detalle: `${e.nombre}: ${e.detalle}` });
     if (e.tipo === 'permiso' && !e.auto) publicarAviso({ tipo: 'permiso', ok: true, titulo: `Permiso pedido: ${c.titulo}`, detalle: `${e.herramienta}: ${e.detalle}`, conversacion: c.id, permiso: e.id });
     if (e.tipo === 'permiso-respondido') {

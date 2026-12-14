@@ -12,6 +12,7 @@ import { leerComando, COMANDOS, textoAyuda, textoConsumo, textoEstado, textoPrio
 import { ArchivoAgente } from './archivo-agente'
 import { PanelReglas } from './panel-reglas'
 import { PanelRegistro } from './panel-registro'
+import { queHace, tokensCortos } from './chat-agente-helpers'
 
 type MotorId = 'claude' | 'codex' | 'router'
 type Motor = { id: MotorId; disponible: boolean; motivo?: string; modelos?: { id: string; nombre: string }[] }
@@ -81,7 +82,14 @@ export function ChatAgente() {
   const [motor, setMotor] = useState<MotorId>('claude')
   const [modelo, setModelo] = useState('')
   const [cwd, setCwd] = useState('')
-  const [permitirTodo, setPermitirTodo] = useState(false)
+  // Por defecto el agente trabaja sin preguntar (las reglas del proyecto siguen bloqueando lo prohibido). Se recuerda la elección.
+  const [permitirTodo, setPermitirTodoEstado] = useState(() => {
+    try { return localStorage.getItem('agente.permitirTodo') !== '0' } catch { return true }
+  })
+  const setPermitirTodo = (v: boolean) => {
+    setPermitirTodoEstado(v)
+    try { localStorage.setItem('agente.permitirTodo', v ? '1' : '0') } catch { /* sin almacenamiento */ }
+  }
   const [texto, setTexto] = useState('')
   const [adjuntos, setAdjuntos] = useState<{ nombre: string; ruta: string }[]>([])
   const [subiendo, setSubiendo] = useState(false)
@@ -89,6 +97,8 @@ export function ChatAgente() {
   // Conversaciones con un turno transmitiéndose desde este panel, y si hay una nueva todavía sin id.
   const [enVivo, setEnVivo] = useState<Set<string>>(() => new Set())
   const [creando, setCreando] = useState(false)
+  // Mensajes escritos mientras el agente trabaja: se envían solos, en orden, cuando termina el turno.
+  const [cola, setCola] = useState<Record<string, string[]>>({})
   const activaRef = useRef<string | null>(null)
   useEffect(() => { activaRef.current = activa }, [activa])
   type PanelDerecho = 'tareas' | 'registro' | 'reglas'
@@ -146,7 +156,13 @@ export function ChatAgente() {
     if (disponibles.length && !disponibles.some(m => m.id === motor)) setMotor(disponibles[0].id)
     if (!cwd && motores.data?.proyectos.length) setCwd(motores.data.proyectos[0])
   }, [motores.data, motor, cwd])
-
+  // Al terminar el turno de la conversación abierta, manda el siguiente mensaje en cola.
+  useEffect(() => {
+    if (!activa || trabajando || !cola[activa]?.length) return
+    const [siguiente, ...resto] = cola[activa]
+    setCola(c => ({ ...c, [activa]: resto }))
+    void correrTurno({ conversacionId: activa, mensaje: siguiente, permitirTodo }, siguiente)
+  }, [activa, trabajando, cola]) // eslint-disable-line react-hooks/exhaustive-deps
   if (motores.isError) {
     const status = (motores.error as ApiError).status
     return <p className="m-auto max-w-md p-6 text-center text-sm text-muted-foreground">{status === 403 ? t('agent.onlyLocal') : t('agent.loadError')}</p>
@@ -251,7 +267,12 @@ export function ChatAgente() {
     if (!mensaje) return
     const comando = leerComando(mensaje)
     if (comando && !(comando === 'desconocido' && esSkill(mensaje))) { setTexto(''); void ejecutarComando(comando); return }
-    if (trabajando) return
+    if (trabajando) {
+      if (!activa) return
+      setTexto('')
+      setCola(c => ({ ...c, [activa]: [...(c[activa] ?? []), mensaje] }))
+      return
+    }
     if (!activa && (!cwd || (motor === 'router' && !modelo))) return
     setTexto('')
     const rutas = adjuntos.map(a => a.ruta); setAdjuntos([])
@@ -418,7 +439,11 @@ export function ChatAgente() {
                     </div>
                   </div>
                 )}
-                {trabajando && i === mensajes.length - 1 && !m.error && !m.permiso && <p className="animate-pulse text-xs text-muted-foreground">{t('agent.working')}</p>}
+                {trabajando && i === mensajes.length - 1 && !m.error && !m.permiso && (() => {
+                  const ahora = queHace(m.pasos)
+                  const detalle = !ahora ? '' : 'agente' in ahora ? t('agent.workingAgent', { agente: ahora.agente, tarea: ahora.tarea }) : ahora.paso
+                  return <p className="animate-pulse text-xs text-muted-foreground">{t('agent.working')}{detalle && <span className="font-mono"> · {detalle}</span>}</p>
+                })()}
                 {m.error && <p className="text-sm text-destructive">{m.error === 'detenido' ? t('agent.stopped') : m.error}</p>}
                 {m.sinCuota && i === mensajes.length - 1 && !trabajando && (
                   actual?.relevoA ? (
@@ -462,6 +487,17 @@ export function ChatAgente() {
             <Button variant="ghost" size="icon" aria-label={t('agent.attach')} disabled={subiendo || adjuntos.length >= 10} onClick={() => archivoRef.current?.click()}>
               <Paperclip className="size-4" />
             </Button>
+            {activa && !!cola[activa]?.length && (
+              <ul className="mx-auto mb-1 w-full max-w-3xl space-y-1 text-xs" aria-label={t('agent.queued')}>
+                {cola[activa].map((m, i) => (
+                  <li key={`${i}-${m}`} className="flex items-center gap-2 rounded bg-muted px-2 py-1">
+                    <span className="text-muted-foreground">{t('agent.queued')}</span>
+                    <span className="min-w-0 flex-1 truncate">{m}</span>
+                    <button aria-label={t('agent.removeQueued')} onClick={() => setCola(c => ({ ...c, [activa]: c[activa].filter((_, j) => j !== i) }))}><X className="size-3" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <Textarea
               aria-label={t('agent.placeholder')}
               placeholder={t('agent.placeholder')}
@@ -473,13 +509,12 @@ export function ChatAgente() {
               onDragOver={e => e.preventDefault()}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar() } }}
             />
-            {trabajando ? (
-              <Button variant="outline" onClick={detener}><Square className="size-4" />{t('agent.stop')}</Button>
-            ) : (
-              <Button onClick={() => void enviar()} disabled={!texto.trim() || (!activa && (!cwd || !motorElegido?.disponible || (motor === 'router' && !modelo)))}>
-                {t('agent.send')}
+            <div className="flex flex-col gap-1">
+              <Button onClick={() => void enviar()} disabled={!texto.trim() || (!activa && (trabajando || !cwd || !motorElegido?.disponible || (motor === 'router' && !modelo)))}>
+                {trabajando ? t('agent.queue') : t('agent.send')}
               </Button>
-            )}
+              {trabajando && <Button variant="outline" onClick={detener}><Square className="size-4" />{t('agent.stop')}</Button>}
+            </div>
             {(adjuntos.length > 0 || subiendo) && (
               <div className="mx-auto mt-2 flex w-full max-w-3xl flex-wrap gap-1 text-xs">
                 {adjuntos.map(a => (
@@ -511,7 +546,7 @@ export function ChatAgente() {
                     <span className="truncate text-muted-foreground" title={x.repo}>{nombreVisible(x.repo)}</span>
                     <span className="ms-auto text-muted-foreground">{duracion(x.seg)}</span>
                   </div>
-                  <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${x.tokens.toLocaleString()} tokens` : ''}</div>
+                  <div className="truncate text-muted-foreground">{[x.agente, x.modelo].filter(Boolean).join(' · ')}{x.tokens != null ? ` · ${tokensCortos(x.tokens, locale)} tokens` : ''}</div>
                   <div className="truncate text-muted-foreground" title={x.ultimo}>{t(`agent.taskState.${x.estado}`)} — {x.ultimo}</div>
                 </li>
               ))}

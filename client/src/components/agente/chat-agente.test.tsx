@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { ChatAgente } from './chat-agente'
+import { queHace, tokensCortos } from './chat-agente-helpers'
 
 HTMLElement.prototype.scrollIntoView = vi.fn()
 
@@ -185,4 +186,15 @@ it('agrupa las conversaciones por proyecto y muestra las reglas del proyecto', a
       expect((container.querySelector('textarea[placeholder^="git push"]') as HTMLTextAreaElement | null)?.value).toContain('git push --force')
     })
   } finally { cerrar() }
+})
+
+it('queHace dice qué agente trabaja o el último paso', () => {
+  expect(queHace([{ id: '1', nombre: 'Bash', detalle: 'bash ~/.claude/skills/orquestar-agentes/scripts/lanzar.sh labcron T189 -' }])).toEqual({ agente: 'labcron', tarea: 'T189' })
+  expect(queHace([{ id: '1', nombre: 'Bash', detalle: 'npm test', salida: 'ok' }, { id: '2', nombre: 'Read', detalle: 'a.ts' }])).toEqual({ paso: 'Read: a.ts' })
+  expect(queHace([{ id: '1', nombre: 'Bash', detalle: 'ls', salida: '' }])).toBeNull()
+})
+
+it('tokensCortos abrevia', () => {
+  expect(tokensCortos(10772118, 'en')).toBe('10.8M')
+  expect(tokensCortos(60400, 'en')).toBe('60.4K')
 })
