@@ -14,6 +14,7 @@ export type EntradaRegistro = {
 const REGLAS_VACIAS: Reglas = { autoAprobar: [], bloquear: [] };
 const archivoReglas = (dir?: string) => path.join(carpetaHistorial(dir), 'reglas.json');
 const archivoRegistro = (dir?: string) => path.join(carpetaHistorial(dir), 'registro.jsonl');
+// En Windows la misma carpeta puede llegar con / o \ y otras mayúsculas.
 const claveCarpeta = (cwd: string) => {
   const r = path.resolve(cwd);
   return process.platform === 'win32' ? r.toLowerCase() : r;
@@ -44,6 +45,7 @@ export function guardarReglas(cwd: string, reglas: Reglas, dir?: string): void {
   fs.writeFileSync(archivoReglas(dir), JSON.stringify(todas, null, 2));
 }
 
+// Lo bloqueado gana siempre; después «Permitir todo»; después la lista de autoaprobadas; el resto se pregunta.
 export function decidir(reglas: Reglas, herramienta: string, entrada: unknown, permitirTodo: boolean): Decision {
   const comando = entrada && typeof entrada === 'object' && typeof (entrada as Record<string, unknown>).command === 'string'
     ? ((entrada as Record<string, unknown>).command as string).toLowerCase() : '';

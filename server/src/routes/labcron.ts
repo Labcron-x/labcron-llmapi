@@ -942,6 +942,7 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     );
     if (archivos.length) respuesta.archivos = archivos;
     turnosEnCurso.delete(c.id);
+    registrar({ ...registroBase, tipo: 'turno-fin', ok: !respuesta.error, detalle: (respuesta.error ?? respuesta.texto).trim().slice(0, 300) });
     guardarConversacion(c);
     publicarAviso({
       tipo: 'turno-fin', ok: !respuesta.error, conversacion: c.id,
@@ -983,7 +984,7 @@ labcronRouter.get('/agente/archivo', (req: Request, res: Response) => {
 });
 
 // ── Avisos (navegador por SSE y Telegram). Solo desde la misma PC. ──
-alResponderPermiso((conversacion, permiso, aprobar) => turnosEnCurso.get(conversacion)?.responder(permiso, aprobar) ?? false);
+alResponderPermiso((conversacion, permiso, aprobar) => turnosEnCurso.get(conversacion)?.responder(permiso, aprobar, 'telegram') ?? false);
 
 labcronRouter.get('/avisos/stream', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;

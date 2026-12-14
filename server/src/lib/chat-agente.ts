@@ -20,6 +20,7 @@ export type Evento =
 
 export type Turno = {
   motor: MotorId; modelo?: string; cwd: string; mensaje: string; sesion?: string; permitirTodo: boolean; leerTambien?: string;
+  // Decide un permiso sin preguntar al usuario (reglas del proyecto). Sin esta función, se pregunta todo.
   decidir?: (herramienta: string, entrada: unknown) => 'aprobar' | 'rechazar' | 'preguntar';
 };
 export type RutaRouter = { url: string; clave: string };
@@ -217,7 +218,7 @@ export function ejecutarTurno(t: Turno, ruta: RutaRouter, home: string, alEvento
       type: 'control_response',
       response: {
         subtype: 'success', request_id: id,
-        response: aprobar ? { behavior: 'allow', updatedInput: control.entrada } : { behavior: 'deny', message: 'El usuario lo rechazó desde el panel de Labcron.' },
+        response: aprobar ? { behavior: 'allow', updatedInput: control.entrada } : { behavior: 'deny', message: origen === 'regla' ? 'Una regla de este proyecto en Labcron lo bloquea; no lo intentes de otra forma.' : 'El usuario lo rechazó desde el panel de Labcron.' },
       },
     });
     alEvento({ tipo: 'permiso-respondido', id, aprobado: aprobar, origen });
