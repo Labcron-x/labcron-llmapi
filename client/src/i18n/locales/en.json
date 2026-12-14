@@ -2088,5 +2088,24 @@
         "ayuda": "this list"
       }
     }
+  },
+  "alerts": {
+    "title": "Alerts",
+    "help": "Lets you know when the agent chat finishes or asks for permission, when an agent task finishes, when an agent runs out of quota and when an update finishes.",
+    "test": "Send test alert",
+    "testSent": "Test alert sent.",
+    "browser": "Alerts in this browser",
+    "browserHelp": "If the Labcron tab is open but not in view, you will get a system notification.",
+    "browserDenied": "The browser blocked notifications. Allow them in the site settings and turn this on again.",
+    "browserUnsupported": "This browser does not support notifications.",
+    "telegramStep1": "1. In Telegram, talk to @BotFather, send /newbot and copy the token it gives you. 2. Paste it here.",
+    "token": "Telegram bot token",
+    "save": "Save",
+    "botSaved": "Bot {bot} saved. Now link your chat:",
+    "link": "Link my chat",
+    "sendCode": "Send the bot:",
+    "openTelegram": "open in Telegram",
+    "linked": "Done: alerts reach your chat with {bot}. Permissions come with buttons to approve or reject.",
+    "forget": "Remove Telegram"
   }
 }
