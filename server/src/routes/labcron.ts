@@ -471,8 +471,16 @@ export function codexCommand(sessionId: string, conCadena: boolean, url: string)
   return ['codex', ...argumentosCodex(url, conCadena ? 'auto:codex-primero' : 'auto:smart', sessionId)].join(' ');
 }
 
+// Carpetas del sistema y temporales no son proyectos: el agente no debe trabajar ahí por error.
+function esCarpetaDeProyecto(carpeta: string): boolean {
+  const normal = path.resolve(carpeta).toLowerCase();
+  const prohibidas = [os.tmpdir(), process.env.SystemRoot, process.env.windir, 'C:\\Program Files', 'C:\\Program Files (x86)']
+    .filter((x): x is string => !!x).map(x => path.resolve(x).toLowerCase());
+  return !prohibidas.some(p => normal === p || normal.startsWith(p + path.sep)) && !/[\\/]wt-[^\\/]+$/.test(normal);
+}
+
 function proyectosOrquestador(home: string): string[] {
-  return carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]);
+  return carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]).filter(esCarpetaDeProyecto);
 }
 
 labcronRouter.get('/limites', async (_req: Request, res: Response) => {
