@@ -42,7 +42,7 @@ export function guardarAdjunto(nombre: string, datos: Buffer, dir = carpetaAdjun
 }
 
 const EXT = 'png|jpe?g|gif|webp|svg|mp4|webm|mov|pdf|docx|xlsx|pptx|csv|md|html|txt';
-// Las rutas de Windows suelen tener espacios («C:\\Users\\Juan Pérez\\...»): se aceptan, pero no saltos de línea ni tabuladores.
+// Las rutas de Windows suelen tener espacios («C:\Users\Juan Pérez\...»): se aceptan, pero no saltos de línea ni tabuladores.
 const RUTA = new RegExp(String.raw`(?:[A-Za-z]:[\\/]|/)[^\r\n\t"'\`<>|*?()\[\]]+?\.(?:${EXT})(?![\w.])`, 'gi');
 
 export function rutasEnTexto(texto: string): string[] {
