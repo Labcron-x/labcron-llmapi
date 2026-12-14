@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
+import { AvisosNavegador } from '@/components/avisos/avisos-navegador'
 import { BrowserRouter, Routes, Route, Navigate, NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { MutationCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { BookOpen, ChevronDown, KeyRound, LogOut, Menu, MoreHorizontal, Search, Settings, Sparkles } from 'lucide-react'
@@ -527,6 +528,7 @@ function App() {
                   flow, and a padded route stretches to nothing it can show. */}
               <AppShell>
                 <Navbar />
+                <AvisosNavegador />
                 <PageContainer>
                   <PageBoundary>
                     <Suspense fallback={<RouteFallback />}>
