@@ -472,15 +472,18 @@ export function codexCommand(sessionId: string, conCadena: boolean, url: string)
 }
 
 // Carpetas del sistema y temporales no son proyectos: el agente no debe trabajar ahí por error.
-function esCarpetaDeProyecto(carpeta: string): boolean {
+// Si la carpeta personal está dentro de una de ellas (pruebas con un home temporal), esa no cuenta.
+function esCarpetaDeProyecto(carpeta: string, home: string): boolean {
   const normal = path.resolve(carpeta).toLowerCase();
+  const casa = path.resolve(home).toLowerCase();
   const prohibidas = [os.tmpdir(), process.env.SystemRoot, process.env.windir, 'C:\\Program Files', 'C:\\Program Files (x86)']
-    .filter((x): x is string => !!x).map(x => path.resolve(x).toLowerCase());
+    .filter((x): x is string => !!x).map(x => path.resolve(x).toLowerCase())
+    .filter(p => casa !== p && !casa.startsWith(p + path.sep));
   return !prohibidas.some(p => normal === p || normal.startsWith(p + path.sep)) && !/[\\/]wt-[^\\/]+$/.test(normal);
 }
 
 function proyectosOrquestador(home: string): string[] {
-  return carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]).filter(esCarpetaDeProyecto);
+  return carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]).filter(c => esCarpetaDeProyecto(c, home));
 }
 
 labcronRouter.get('/limites', async (_req: Request, res: Response) => {
