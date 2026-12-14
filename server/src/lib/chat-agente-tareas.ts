@@ -7,7 +7,10 @@ export type Tarea = {
   clave: string; repo: string; id: string; agente: string | null; modelo: string | null; base: string | null;
   estado: 'corriendo' | 'ok' | 'fallo' | 'cortada'; codigo: number | null; inicio: number; seg: number; tokens: number | null; ultimo: string;
 };
-export type Consumo = { fecha: string; repo: string; id: string; agente?: string; entrada?: number; salida?: number; seg?: number };
+export type Consumo = {
+  fecha: string; repo: string; id: string; agente?: string; modelo?: string; tipo?: string;
+  entrada?: number; cache?: number; salida?: number; seg?: number; codigo?: number;
+};
 export type FilaConsumo = { agente: string; tareas: number; tokens: number; seg: number };
 
 export const carpetaFondo = (home = os.homedir()) => process.env.ORQ_FONDO || path.join(home, '.cache', 'orquestar-agentes', 'fondo');
@@ -33,9 +36,23 @@ export function leerConsumo(archivo: string, desde: number): Consumo[] {
   return filas;
 }
 
+// Tokens que de verdad se procesaron: la caché es contexto repetido que el proveedor no vuelve a cobrar.
+export const tokensNuevos = (c: Consumo) => Math.max(0, (c.entrada ?? 0) - (c.cache ?? 0)) + (c.salida ?? 0);
+
+// Última frase útil de la salida: sin encabezados, viñetas, bloques de código ni secciones vacías.
+export function ultimaFrase(salida: string): string {
+  const lineas = salida.split('\n').map(l => l.trim()).filter(Boolean);
+  for (let i = lineas.length - 1; i >= 0; i--) {
+    if (lineas[i].startsWith('```')) continue;
+    const limpia = lineas[i].replace(/^[#>*\-+\d.)\s]+/, '').replace(/[*_`]/g, '').trim();
+    if (limpia.length >= 12 && !/^(dudas|verificaci[oó]n|resumen|lint|tests?|build)\b.{0,20}$/i.test(limpia)) return limpia.slice(0, 200);
+  }
+  return '';
+}
+
 export function leerTareas(dir: string, consumo: Consumo[], ahora = Date.now(), vivo = procesoVivo): Tarea[] {
   let nombres: string[] = [];
-  try { nombres = fs.readdirSync(dir).filter(n => n.endsWith('.inicio')); } catch { return []; }
+  try { nombres = fs.readdirSync(dir).filter(n => n.endsWith('.inicio')); } catch { nombres = []; }
   const tareas: Tarea[] = [];
   for (const n of nombres) {
     const clave = n.slice(0, -'.inicio'.length);
@@ -59,12 +76,24 @@ export function leerTareas(dir: string, consumo: Consumo[], ahora = Date.now(), 
       estado = pid && vivo(pid) ? 'corriendo' : 'cortada';
     }
     const uso = consumo.filter(c => c.repo === repo && c.id === id && Date.parse(c.fecha) >= inicio).pop();
-    const lineas = salida.split('\n').map(l => l.trim()).filter(Boolean);
     tareas.push({
       clave, repo, id, agente: lanzado?.[1] ?? null, modelo: lanzado?.[2] ?? null, base: lanzado?.[3] ?? null, estado, codigo, inicio,
       seg: Math.max(0, Math.round((fin - inicio) / 1000)),
-      tokens: uso ? (uso.entrada ?? 0) + (uso.salida ?? 0) : null,
-      ultimo: (lineas[lineas.length - 1] ?? '').slice(0, 200),
+      tokens: uso ? tokensNuevos(uso) : null,
+      ultimo: ultimaFrase(salida),
+    });
+  }
+  // Las lanzadas con lanzar.sh (sin fondo) solo dejan su fila en consumo.jsonl: también se muestran.
+  const vistas = new Set(tareas.map(t => `${t.repo}-${t.id}`));
+  for (const c of consumo) {
+    const clave = `${c.repo}-${c.id}`;
+    const fin = Date.parse(c.fecha);
+    if (c.tipo !== 'lanzar' || vistas.has(clave) || !fin || ahora - fin > 24 * 3600_000) continue;
+    vistas.add(clave);
+    tareas.push({
+      clave, repo: c.repo, id: c.id, agente: c.agente ?? null, modelo: c.modelo ?? null, base: null,
+      estado: c.codigo === undefined || c.codigo === 0 ? 'ok' : 'fallo', codigo: c.codigo ?? null,
+      inicio: fin - (c.seg ?? 0) * 1000, seg: c.seg ?? 0, tokens: tokensNuevos(c), ultimo: '',
     });
   }
   return tareas.sort((a, b) => b.inicio - a.inicio).slice(0, 20);
@@ -77,7 +106,7 @@ export function resumenConsumo(consumo: Consumo[], desde: number): FilaConsumo[]
     const agente = c.agente ?? '?';
     const fila = porAgente.get(agente) ?? { agente, tareas: 0, tokens: 0, seg: 0 };
     fila.tareas++;
-    fila.tokens += (c.entrada ?? 0) + (c.salida ?? 0);
+    fila.tokens += tokensNuevos(c);
     fila.seg += c.seg ?? 0;
     porAgente.set(agente, fila);
   }

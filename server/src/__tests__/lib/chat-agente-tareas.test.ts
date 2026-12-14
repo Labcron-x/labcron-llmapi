@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { leerConsumo, leerTareas, resumenConsumo } from '../../lib/chat-agente-tareas.js';
+import { leerConsumo, leerTareas, resumenConsumo, ultimaFrase, tokensNuevos } from '../../lib/chat-agente-tareas.js';
 
 describe('chat agente: tareas y consumo', () => {
   it('lee las tareas de fondo con estado, agente, modelo y tokens', () => {
@@ -20,7 +20,7 @@ describe('chat agente: tareas y consumo', () => {
     const consumo = [{ fecha: '2026-12-13T19:58:00Z', repo: 'labcron-llmapi', id: 'T177', agente: 'labcron', entrada: 100, salida: 20, seg: 230 }];
     const tareas = leerTareas(dir, consumo, ahora, pid => pid === 4242);
     expect(tareas.map(t => t.clave)).toEqual(['orquestar-agentes-T9', 'labcron-llmapi-T177']);
-    expect(tareas[0]).toMatchObject({ repo: 'orquestar-agentes', id: 'T9', agente: 'agy', modelo: 'gemini-3-pro', base: null, estado: 'corriendo', seg: 60, ultimo: 'Trabajando' });
+    expect(tareas[0]).toMatchObject({ repo: 'orquestar-agentes', id: 'T9', agente: 'agy', modelo: 'gemini-3-pro', base: null, estado: 'corriendo', seg: 60 });
     expect(tareas[1]).toMatchObject({ repo: 'labcron-llmapi', id: 'T177', agente: 'labcron', base: 'feat/chat-agente', estado: 'ok', codigo: 0, tokens: 120 });
     expect(leerTareas(dir, [], ahora, () => false)[0].estado).toBe('cortada');
     fs.rmSync(dir, { recursive: true, force: true });
@@ -39,5 +39,24 @@ describe('chat agente: tareas y consumo', () => {
     expect(filas).toHaveLength(2);
     expect(resumenConsumo(filas, 0)).toEqual([{ agente: 'labcron', tareas: 2, tokens: 100, seg: 150 }]);
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  describe('tareas: resumen, tokens y lanzadas sin fondo', () => {
+    it('ultimaFrase salta encabezados, bloques y secciones vacías', () => {
+      expect(ultimaFrase('Hecho todo bien.\n## Dudas\n```\n')).toBe('Hecho todo bien.');
+      expect(ultimaFrase('- **Ninguna.** La implementación sigue la receta.')).toBe('Ninguna. La implementación sigue la receta.');
+      expect(ultimaFrase('### Lint\n')).toBe('');
+    });
+    it('tokensNuevos descuenta la caché', () => {
+      expect(tokensNuevos({ fecha: '', repo: 'r', id: 'T1', entrada: 1000, cache: 900, salida: 50 })).toBe(150);
+    });
+    it('muestra las tareas que solo están en consumo.jsonl', () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fondo-'));
+      const ahora = Date.parse('2026-12-14T12:00:00Z');
+      const consumo = [{ fecha: '2026-12-14T11:56:40Z', repo: 'labcron-llmapi', id: 'T189', tipo: 'lanzar', agente: 'labcron', modelo: 'labcron/auto:balanced', entrada: 547717, cache: 488992, salida: 1675, codigo: 0, seg: 137 }];
+      const [t] = leerTareas(dir, consumo, ahora, () => false);
+      expect(t).toMatchObject({ id: 'T189', agente: 'labcron', estado: 'ok', seg: 137, tokens: 60400 });
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
   });
 });
