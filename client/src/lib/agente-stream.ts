@@ -6,8 +6,8 @@ export type EventoAgente =
   | { tipo: 'texto'; texto: string }
   | { tipo: 'herramienta'; id: string; nombre: string; detalle: string }
   | { tipo: 'salida'; id: string; texto: string; error: boolean }
-  | { tipo: 'permiso'; id: string; herramienta: string; detalle: string }
-  | { tipo: 'permiso-respondido'; id: string; aprobado: boolean }
+  | { tipo: 'permiso'; id: string; herramienta: string; detalle: string; auto?: boolean }
+  | { tipo: 'permiso-respondido'; id: string; aprobado: boolean; origen?: 'panel' | 'telegram' | 'regla' }
   | { tipo: 'sin-cuota' }
   | { tipo: 'fin'; costo: number | null; tokens: number | null }
   | { tipo: 'error'; mensaje: string }
