@@ -188,34 +188,6 @@ it('agrupa las conversaciones por proyecto y muestra las reglas del proyecto', a
   } finally { cerrar() }
 })
 
-it('muestra el selector de proyecto con "Sin proyecto", agregar, crear y quitar', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.includes('/api/labcron/agente/motores')) {
-      return Response.json({
-        motores: [{ id: 'claude', disponible: true }],
-        proyectos: ['C:/p/demo'],
-        sinProyecto: 'C:/Users/u/.labcron/consultas'
-      })
-    }
-    if (url.includes('/api/labcron/agente/conversaciones')) {
-      return Response.json({ conversaciones: [] })
-    }
-    if (url.includes('/api/labcron/limites')) {
-      return Response.json({ claude: { disponible: false }, codex: { disponible: false } })
-    }
-    return Response.json({})
-  }))
-  const { container, esperar, cerrar } = montar()
-  try {
-    await esperar(() => {
-      expect(container.textContent).toContain('No project (loose tasks)')
-      expect(container.textContent).toContain('demo')
-      expect(container.textContent).toContain('➕ Add folder…')
-      expect(container.textContent).toContain('✨ Create new project…')
-    })
-  } finally { cerrar() }
-})
-
 it('queHace dice qué agente trabaja o el último paso', () => {
   expect(queHace([{ id: '1', nombre: 'Bash', detalle: 'bash ~/.claude/skills/orquestar-agentes/scripts/lanzar.sh labcron T189 -' }])).toEqual({ agente: 'labcron', tarea: 'T189' })
   expect(queHace([{ id: '1', nombre: 'Bash', detalle: 'npm test', salida: 'ok' }, { id: '2', nombre: 'Read', detalle: 'a.ts' }])).toEqual({ paso: 'Read: a.ts' })
@@ -257,5 +229,34 @@ it('muestra la opción Free Claude (Labcron) cuando el motor labcron está dispo
     await esperar(() => {
       expect(container.textContent).toContain('Free Claude (Labcron)')
     })
+  } finally { cerrar() }
+})
+
+it('el selector de proyecto ofrece «Sin proyecto», agregar y crear', async () => {
+  localStorage.clear()
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/agente/motores')) {
+      return Response.json({ motores: [{ id: 'claude', disponible: true }], proyectos: ['C:/p/demo'], sinProyecto: 'C:/Users/u/.labcron/consultas' })
+    }
+    if (url.includes('/agente/conversaciones')) return Response.json({ conversaciones: [] })
+    if (url.includes('/agente/tareas')) return Response.json({ tareas: [] })
+    if (url.includes('/agente/skills')) return Response.json({ skills: [] })
+    if (url.includes('/limites')) return Response.json({ claude: { disponible: false }, codex: { disponible: false } })
+    return Response.json({})
+  }))
+  const { container, esperar, cerrar } = montar()
+  try {
+    let selector: HTMLSelectElement | undefined
+    await esperar(() => {
+      selector = container.querySelector('select[aria-label="Project"]') as HTMLSelectElement
+      expect([...selector.options].map(o => o.textContent)).toEqual(['No project (loose tasks)', 'demo', '➕ Add folder…', '✨ Create new project…'])
+      expect(selector.value).toBe('C:/Users/u/.labcron/consultas')
+    })
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+      set.call(selector, '__crear__')
+      selector!.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await esperar(() => expect(container.querySelector('input[placeholder="Project name"]')).not.toBeNull())
   } finally { cerrar() }
 })

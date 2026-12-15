@@ -12,6 +12,7 @@ const AGREGAR = '__agregar__'
 const CREAR = '__crear__'
 const nombreCarpeta = (ruta: string) => ruta.split(/[\\/]/).filter(Boolean).pop() ?? ruta
 
+// Selector de proyecto: «Sin proyecto» (tareas sueltas), las carpetas de la lista, y opciones para agregar o crear una.
 export function ProyectoAgente({ cwd, setCwd, proyectos, sinProyecto, className }: {
   cwd: string; setCwd: (c: string) => void; proyectos: string[]; sinProyecto?: string; className?: string
 }) {
