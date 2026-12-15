@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { I18nProvider } from '@/i18n'
 import type { Locale } from '@/i18n/locale-config'
 import en from '@/i18n/locales/en.json'
-import de from '@/i18n/locales/de.json'
+import es from '@/i18n/locales/es.json'
 import { KeyCheckNotice } from './key-check-notice'
 import { noAutoCheckHintKey } from './key-check-hint'
 
@@ -61,7 +61,7 @@ describe('KeyCheckNotice (#1545)', () => {
   })
 
   it('is localized', async () => {
-    await mount({ autoHealthCheck: false, keyCheckUnavailable: 'quota', status: 'unknown', lastHealthError: null }, 'de', de.keys.noAutoCheckQuotaHint)
+    await mount({ autoHealthCheck: false, keyCheckUnavailable: 'quota', status: 'unknown', lastHealthError: null }, 'es', es.keys.noAutoCheckQuotaHint)
   })
 
   it('picks the hint key from the reason', () => {

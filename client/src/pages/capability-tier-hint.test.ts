@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 // (custom-model-seed.ts, #488). The reworded tooltip drops the score claim
 // entirely, which is also what makes a stale locale detectable here: every
 // pre-#891 translation carried that literal "0" and none of the current ones
-// do. The first fix shipped in six locales only; these tests hold all 60.
+// do. The first fix shipped in six locales only; these tests hold both locales.
 const here = path.dirname(fileURLToPath(import.meta.url))
 const localeDir = path.join(here, '../i18n/locales')
 const scoring = readFileSync(
@@ -29,8 +29,6 @@ function models(locale: string): Record<string, string> {
 const locales = readdirSync(localeDir)
   .filter(name => name.endsWith('.json'))
   .map(name => name.slice(0, -5))
-
-const english = models('en')
 
 describe('capability-tier hint', () => {
   it('leaves intelligence as one weighted axis, not a routing veto', () => {
@@ -56,7 +54,8 @@ describe('capability-tier hint', () => {
   })
 
   it('translates both strings in every locale, distinct from the English source', () => {
-    expect(locales.length).toBeGreaterThan(50)
+    expect(locales.length).toBe(2)
+    const english = models('en')
     for (const locale of locales) {
       const strings = models(locale)
       for (const key of KEYS) {
