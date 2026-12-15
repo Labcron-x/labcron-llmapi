@@ -6,14 +6,7 @@ const localeDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../src/i18n/locales',
 )
-const expectedLocales = [
-  'en', 'zh-CN', 'es', 'fr', 'pt-BR', 'it', 'hi', 'ar', 'bn', 'ru',
-  'ur', 'id', 'de', 'ja', 'sw', 'mr', 'te', 'tr', 'ta', 'vi',
-  'ko', 'fa', 'th', 'gu', 'pl', 'uk', 'kn', 'ml', 'or', 'my',
-  'pa', 'ro', 'nl', 'ms', 'tl', 'ha', 'yo', 'ig', 'am', 'uz',
-  'az', 'si', 'ne', 'km', 'el', 'cs', 'hu', 'sv', 'he', 'da',
-  'fi', 'no', 'sk', 'bg', 'hr', 'sr', 'lt', 'zh-TW', 'pt-PT', 'ka',
-]
+const expectedLocales = ['en', 'es']
 
 // Solo estos idiomas deben tener todas las claves. En los demás, una clave que falta es un aviso: el panel
 // muestra el texto en inglés (fallback de I18nProvider). Claves sobrantes, tipos y {marcadores} siguen siendo error.

@@ -20,8 +20,8 @@ const locales = readdirSync(localeDir)
 const disclosureStart = page.indexOf('{!optionsCollapsed && (')
 
 describe('routing strategy "More options" disclosure', () => {
-  it('has its label in every locale', () => {
-    expect(locales.length).toBeGreaterThan(50)
+  it('has its label in both locales', () => {
+    expect(locales.length).toBe(2)
     for (const name of locales) {
       const dictionary = JSON.parse(readFileSync(path.join(localeDir, `${name}.json`), 'utf8'))
       expect(typeof dictionary.strategies.moreOptions, `${name} is missing strategies.moreOptions`)

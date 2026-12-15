@@ -276,7 +276,7 @@ it('si falla el guardado automático permite un reintento manual', async () => {
   expect(boton('Save key')).toBeUndefined()
 })
 
-it('incluye los textos nuevos de Inicio en los 60 idiomas', () => {
+it('incluye los textos nuevos de Inicio en los dos idiomas', () => {
   const directorio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../i18n/locales')
   const idiomas = readdirSync(directorio).filter(nombre => nombre.endsWith('.json'))
   const claves = [
@@ -285,7 +285,7 @@ it('incluye los textos nuevos de Inicio en los 60 idiomas', () => {
     'items.accesoDirecto.name', 'items.accesoDirecto.fix',
     'agents.inProject', 'agents.newChat', 'agents.where',
   ]
-  expect(idiomas).toHaveLength(60)
+  expect(idiomas).toHaveLength(2)
   for (const idioma of idiomas) {
     const { inicio } = JSON.parse(readFileSync(path.join(directorio, idioma), 'utf8'))
     for (const clave of claves) {

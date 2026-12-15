@@ -191,10 +191,10 @@ it('guarda el modelo de un agente sin enviar el razonamiento de local', async ()
   }
 })
 
-it('tiene los textos del modelo en todos los idiomas', () => {
+it('tiene los textos del modelo en ambos idiomas', () => {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../i18n/locales')
   const files = readdirSync(dir).filter(file => file.endsWith('.json'))
-  expect(files).toHaveLength(60)
+  expect(files).toHaveLength(2)
   const keys = ['priorityModel', 'priorityModelDefault', 'priorityModelDefaultEmpty', 'priorityModelOther',
     'priorityModelMissing', 'priorityModelListError', 'priorityModelChoose']
   for (const file of files) {
