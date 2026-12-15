@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, ListTodo, Paperclip, Plus, ScrollText, Shield, Square, Trash2, X } from 'lucide-react'
+import { Check, ListTodo, Paperclip, Plus, ScrollText, Shield, Square, Trash2, X } from 'lucide-react'
 import { ProyectoAgente } from './proyecto-agente'
+import { RobotAnimado } from './robot-animado'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Markdown } from '@/components/markdown'
@@ -407,7 +408,7 @@ export function ChatAgente() {
           <div className="mx-auto w-full max-w-3xl space-y-4">
             {mensajes.length === 0 && (
               <div className="space-y-2 pt-16 text-center">
-                <Bot className="mx-auto size-8 text-muted-foreground" />
+                <RobotAnimado className="mx-auto size-12 text-primary" />
                 <p className="text-base font-medium">{t('agent.emptyTitle')}</p>
                 <p className="text-sm text-muted-foreground">{t('agent.emptyDescription')}</p>
               </div>
