@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { AvisosNavegador } from '@/components/avisos/avisos-navegador'
 import { BrowserRouter, Routes, Route, Navigate, NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { MutationCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { BookOpen, ChevronDown, KeyRound, LogOut, Menu, MoreHorizontal, Search, Settings, Sparkles } from 'lucide-react'
+import { BookOpen, Bot, ChevronDown, KeyRound, LogOut, Menu, MoreHorizontal, Search, Settings, Sparkles } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -342,7 +342,10 @@ function Navbar() {
                 </div>
               ) : (
                 <NavItem key={item.to} to={item.to}>
-                  {('label' in item && item.label) || t(item.labelKey)}
+                  {item.to === '/playground' ? (
+                    // Agente: el mismo robot del chat, para que se vea que es el agente de IA.
+                    <span className="inline-flex items-center gap-1.5"><Bot className="size-4" />{t(item.labelKey)}</span>
+                  ) : ('label' in item && item.label) || t(item.labelKey)}
                 </NavItem>
               )
             })}
