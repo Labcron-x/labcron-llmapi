@@ -27,6 +27,7 @@ import { guardarPrioridad, leerModelos, leerPrioridad, validarPrioridad } from '
 import { esIdModelo, leerModeloPredeterminado, listarModelos } from '../lib/orquestador-modelos.js';
 import { leerAgotados, quitarAgotado, revisarSistema } from '../lib/orquestador-revision.js';
 import { abrirTerminal, carpetaConsultas, carpetasOrquestador, leerKeyCodex, modoOrquestador } from '../lib/orquestador-terminal.js';
+import { agregar as agregarProyecto, combinar, crearProyecto, examinarCarpeta, leerLista, quitar as quitarProyecto } from '../lib/proyectos-agente.js';
 import { publicarAviso, suscribirAvisos } from '../lib/avisos.js';
 import { alResponderPermiso, estadoTelegram, esTokenTelegram, guardarToken, nuevoCodigo, olvidarTelegram } from '../lib/avisos-telegram.js';
 import { getMotorPrioridadLocal } from '../services/motor-local.js';
@@ -483,7 +484,13 @@ function esCarpetaDeProyecto(carpeta: string, home: string): boolean {
 }
 
 function proyectosOrquestador(home: string): string[] {
-  return carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]).filter(c => esCarpetaDeProyecto(c, home));
+  const detectadas = carpetasOrquestador(home, [...listClaudeSessions(), ...listCodexSessions()]).filter(c => esCarpetaDeProyecto(c, home));
+  return combinar(detectadas, leerLista());
+}
+
+// «Sin proyecto»: la carpeta de consultas, como hace Hermes con su carpeta de trabajo fija.
+function carpetaValidaAgente(home: string, cwd: unknown): cwd is string {
+  return typeof cwd === 'string' && (proyectosOrquestador(home).includes(cwd) || cwd === carpetaConsultas(home));
 }
 
 labcronRouter.get('/limites', async (_req: Request, res: Response) => {
@@ -817,7 +824,7 @@ function perfilesRouter(): string[] {
 labcronRouter.get('/agente/motores', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
   const home = os.homedir();
-  res.json({ motores: motoresDisponibles(home, modelosDePago()), proyectos: proyectosOrquestador(home) });
+  res.json({ motores: motoresDisponibles(home, modelosDePago()), proyectos: proyectosOrquestador(home), sinProyecto: carpetaConsultas(home) });
 });
 
 labcronRouter.get('/agente/conversaciones', (req: Request, res: Response) => {
@@ -901,7 +908,7 @@ labcronRouter.post('/agente/turno', (req: Request, res: Response) => {
     }
     // Con «Claude gratis (Labcron)» el modelo lo pone el servidor (modeloLabcron): se ignora el que mande el panel.
     if (motor !== 'labcron' && motor !== 'router' && modelo !== undefined && !esIdModeloAgente(modelo)) { res.status(400).json({ error: { message: 'Modelo no válido.' } }); return; }
-    if (typeof cwd !== 'string' || !proyectosOrquestador(home).includes(cwd)) {
+    if (!carpetaValidaAgente(home, cwd)) {
       res.status(400).json({ error: { message: 'Selecciona una carpeta de proyecto de la lista.' } }); return;
     }
     const anterior = typeof relevoDe === 'string' ? leerConversacion(relevoDe) : undefined;
@@ -1058,7 +1065,7 @@ labcronRouter.post('/avisos/telegram/codigo', (req: Request, res: Response) => {
 labcronRouter.get('/agente/reglas', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
   const cwd = typeof req.query.cwd === 'string' ? req.query.cwd : '';
-  if (!proyectosOrquestador(os.homedir()).includes(cwd)) { res.status(400).json({ error: { message: 'Elige una carpeta de proyecto de la lista.' } }); return; }
+  if (!carpetaValidaAgente(os.homedir(), cwd)) { res.status(400).json({ error: { message: 'Elige una carpeta de proyecto de la lista.' } }); return; }
   res.json(leerReglas(cwd));
 });
 
@@ -1066,7 +1073,7 @@ labcronRouter.put('/agente/reglas', (req: Request, res: Response) => {
   if (!soloLocal(req, res)) return;
   const cwd = typeof req.body?.cwd === 'string' ? req.body.cwd : '';
   const reglas = validarReglas(req.body?.reglas);
-  if (!proyectosOrquestador(os.homedir()).includes(cwd) || !reglas) {
+  if (!carpetaValidaAgente(os.homedir(), cwd) || !reglas) {
     res.status(400).json({ error: { message: 'Reglas no válidas (hasta 50 por lista, 120 caracteres cada una).' } }); return;
   }
   guardarReglas(cwd, reglas);
@@ -1078,4 +1085,41 @@ labcronRouter.get('/agente/registro', (req: Request, res: Response) => {
   const cwd = typeof req.query.cwd === 'string' && req.query.cwd ? req.query.cwd : undefined;
   const limite = Number(req.query.limite) || 200;
   res.json({ registro: leerRegistro({ cwd, limite }) });
+});
+
+labcronRouter.post('/agente/proyectos', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const home = os.homedir();
+  const ruta = typeof req.body?.ruta === 'string' ? req.body.ruta.trim().replace(/^"(.*)"$/, '$1') : '';
+  let esCarpeta = false;
+  try { esCarpeta = path.isAbsolute(ruta) && fs.statSync(ruta).isDirectory(); } catch { /* No existe. */ }
+  if (!esCarpeta || !esCarpetaDeProyecto(ruta, home)) {
+    res.status(400).json({ error: { message: 'Esa carpeta no existe o es del sistema. Pega la ruta completa, por ejemplo C:\\Users\\tu\\proyecto.' } }); return;
+  }
+  agregarProyecto(ruta);
+  res.json({ proyectos: proyectosOrquestador(home), carpeta: path.resolve(ruta) });
+});
+
+labcronRouter.post('/agente/proyectos/nuevo', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const home = os.homedir();
+  const r = crearProyecto(home, typeof req.body?.nombre === 'string' ? req.body.nombre : '');
+  if ('error' in r) { res.status(400).json({ error: { message: r.error } }); return; }
+  agregarProyecto(r.carpeta);
+  res.json({ proyectos: proyectosOrquestador(home), carpeta: r.carpeta });
+});
+
+labcronRouter.post('/agente/proyectos/examinar', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const ruta = examinarCarpeta();
+  if (ruta === undefined) { res.status(501).json({ error: { message: 'El selector de carpetas solo está en Windows: pega la ruta.' } }); return; }
+  res.json({ ruta });
+});
+
+labcronRouter.delete('/agente/proyectos', (req: Request, res: Response) => {
+  if (!soloLocal(req, res)) return;
+  const ruta = typeof req.query.ruta === 'string' ? req.query.ruta : '';
+  if (!ruta) { res.status(400).json({ error: { message: 'Falta la carpeta.' } }); return; }
+  quitarProyecto(ruta);
+  res.json({ proyectos: proyectosOrquestador(os.homedir()) });
 });
