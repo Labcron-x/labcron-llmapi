@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nProvider } from '@/i18n'
 import { apiFetch } from '@/lib/api'
@@ -66,7 +66,10 @@ async function mount() {
       <QueryClientProvider client={client}>
         <I18nProvider initialLocale="en">
           <MemoryRouter>
-            <InicioPage />
+            <Routes>
+              <Route path="/" element={<InicioPage />} />
+              <Route path="/playground" element={<div>Playground</div>} />
+            </Routes>
           </MemoryRouter>
         </I18nProvider>
       </QueryClientProvider>
@@ -290,6 +293,20 @@ it('incluye los textos nuevos de Inicio en los 60 idiomas', () => {
       expect(typeof texto === 'string' && texto.trim().length > 0, `${idioma}: inicio.${clave}`).toBe(true)
     }
   }
+})
+
+it('muestra el título "Web Agent" y navega a /playground al pulsar "Start"', async () => {
+  mocked.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/labcron/instalacion') return instalacion([], true)
+    throw new Error(`inesperado ${ruta}`)
+  })
+  await mount()
+
+  expect(container.textContent).toContain('Web Agent')
+  expect(boton('Start')).toBeTruthy()
+  await act(async () => boton('Start')!.click())
+  await flush()
+  expect(container.textContent).toContain('Playground')
 })
 
 it('ofrece el asistente de configuración hasta terminarlo o mientras no haya keys de proveedores', async () => {

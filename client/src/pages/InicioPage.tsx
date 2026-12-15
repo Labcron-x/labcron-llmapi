@@ -15,6 +15,7 @@ import { ListaConversaciones } from '@/components/orquestador/lista-conversacion
 import { setupCompleted } from '@/components/labcron-setup-wizard'
 import ModeloLocalCard from '@/components/local/modelo-local-card'
 import MonitorPc from '@/components/local/monitor-pc'
+import { RobotAnimado } from '@/components/agente/robot-animado'
 import { TokenUsageBar } from '@/components/token-usage-bar'
 import type { TokenUsageData } from '@/lib/routing'
 
@@ -81,6 +82,22 @@ function TarjetaRouter({ instalacion }: { instalacion?: Instalacion }) {
       {!ofrecerAsistente && presupuesto.data && presupuesto.data.totalBudget > 0 && (
         <div className="pt-2"><TokenUsageBar data={presupuesto.data} compacto /></div>
       )}
+    </section>
+  )
+}
+
+// El agente web (pestaña Agente): chat con tus reglas, skills y agentes, sin abrir una terminal.
+function TarjetaAgenteWeb() {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  return (
+    <section aria-labelledby="inicio-agente-web" className="flex flex-col items-center justify-center gap-3 rounded-3xl border bg-card p-6 text-center">
+      <RobotAnimado className="size-24 text-primary" />
+      <div className="space-y-1">
+        <h2 id="inicio-agente-web" className="text-lg font-semibold">{t('inicio.agentWeb.title')}</h2>
+        <p className="text-sm text-muted-foreground">{t('inicio.agentWeb.subtitle')}</p>
+      </div>
+      <Button size="lg" className="min-w-40" onClick={() => navigate('/playground')}>{t('inicio.agentWeb.start')}</Button>
     </section>
   )
 }
@@ -304,7 +321,8 @@ export default function InicioPage() {
         <TarjetaStrata />
         <MonitorPc />
       </div>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-4">
+        <TarjetaAgenteWeb />
         <TarjetaAgentes />
         <ListaConversaciones />
       </div>

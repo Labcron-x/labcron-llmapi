@@ -1840,6 +1840,11 @@
       "codexApi": "Codex con API key",
       "noProjects": "No hay carpetas todavía: crea una en ~/proyectos o abre Claude una vez en tu proyecto."
     },
+    "agentWeb": {
+      "title": "Agente Web",
+      "subtitle": "Con orquestador (Labcron)",
+      "start": "Arrancar"
+    },
     "missing": {
       "login": "Iniciar sesión",
       "loginOpened": "Se abrió una terminal: inicia sesión y vuelve a revisar",
