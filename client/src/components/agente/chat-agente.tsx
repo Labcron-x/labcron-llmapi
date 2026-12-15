@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, Check, ListTodo, Paperclip, Plus, ScrollText, Shield, Square, Trash2, X } from 'lucide-react'
+import { ProyectoAgente } from './proyecto-agente'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Markdown } from '@/components/markdown'
@@ -118,7 +119,7 @@ export function ChatAgente() {
 
   const motores = useQuery({
     queryKey: ['agente', 'motores'],
-    queryFn: () => apiFetch<{ motores: Motor[]; proyectos: string[] }>(`${base}/motores`),
+    queryFn: () => apiFetch<{ motores: Motor[]; proyectos: string[]; sinProyecto?: string }>(`${base}/motores`),
     retry: false,
   })
   const lista = useQuery({
@@ -154,7 +155,8 @@ export function ChatAgente() {
   useEffect(() => {
     const disponibles = motores.data?.motores.filter(m => m.disponible) ?? []
     if (disponibles.length && !disponibles.some(m => m.id === motor)) setMotor(disponibles[0].id)
-    if (!cwd && motores.data?.proyectos.length) setCwd(motores.data.proyectos[0])
+    // Sin proyecto elegido, empieza en «Sin proyecto» (tareas sueltas) o, si no hay, en el primero de la lista.
+    if (!cwd && motores.data) setCwd(motores.data.sinProyecto ?? motores.data.proyectos[0] ?? '')
   }, [motores.data, motor, cwd])
   // Al terminar el turno de la conversación abierta, manda el siguiente mensaje en cola.
   useEffect(() => {
@@ -325,7 +327,7 @@ export function ChatAgente() {
         <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 text-sm">
           {Object.entries(agrupar(lista.data?.conversaciones ?? [])).map(([carpeta, convs]) => (
             <li key={carpeta}>
-              <p className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground" title={carpeta}>{nombreCarpeta(carpeta)}</p>
+              <p className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground" title={carpeta}>{carpeta === motores.data?.sinProyecto ? t('agent.project.none') : nombreCarpeta(carpeta)}</p>
               <ul>
                 {convs.map(c => (
                   <li key={c.id} className={cn('group flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-muted/60', c.id === activa && 'bg-muted')}>
@@ -346,7 +348,7 @@ export function ChatAgente() {
           {actual ? (
             <>
               <span className="text-muted-foreground">
-                {etiquetaMotor(actual.motor)}{actual.modelo ? ` · ${actual.modelo}` : ''} · <span title={actual.cwd}>{nombreCarpeta(actual.cwd)}</span>
+                {etiquetaMotor(actual.motor)}{actual.modelo ? ` · ${actual.modelo}` : ''} · {actual.cwd === motores.data?.sinProyecto ? t('agent.project.none') : nombreCarpeta(actual.cwd)}
               </span>
               {actual.relevoDe && (
                 <button className="ms-2 text-xs text-primary underline" onClick={() => setActiva(actual.relevoDe!)}>{t('agent.continuesFrom')}</button>
@@ -370,9 +372,7 @@ export function ChatAgente() {
                 </select>
               )}
               <label className="flex items-center gap-1">{t('agent.projectLabel')}
-                <select aria-label={t('agent.projectLabel')} className={cn(selectCls, 'max-w-56')} value={cwd} onChange={e => setCwd(e.target.value)}>
-                  {motores.data?.proyectos.map(p => <option key={p} value={p} title={p}>{nombreCarpeta(p)}</option>)}
-                </select>
+                <ProyectoAgente cwd={cwd} setCwd={setCwd} proyectos={motores.data?.proyectos ?? []} sinProyecto={motores.data?.sinProyecto} className={selectCls} />
               </label>
             </>
           )}
