@@ -231,3 +231,32 @@ it('muestra la opción Free Claude (Labcron) cuando el motor labcron está dispo
     })
   } finally { cerrar() }
 })
+
+it('el selector de proyecto ofrece «Sin proyecto», agregar y crear', async () => {
+  localStorage.clear()
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/agente/motores')) {
+      return Response.json({ motores: [{ id: 'claude', disponible: true }], proyectos: ['C:/p/demo'], sinProyecto: 'C:/Users/u/.labcron/consultas' })
+    }
+    if (url.includes('/agente/conversaciones')) return Response.json({ conversaciones: [] })
+    if (url.includes('/agente/tareas')) return Response.json({ tareas: [] })
+    if (url.includes('/agente/skills')) return Response.json({ skills: [] })
+    if (url.includes('/limites')) return Response.json({ claude: { disponible: false }, codex: { disponible: false } })
+    return Response.json({})
+  }))
+  const { container, esperar, cerrar } = montar()
+  try {
+    let selector: HTMLSelectElement | undefined
+    await esperar(() => {
+      selector = container.querySelector('select[aria-label="Project"]') as HTMLSelectElement
+      expect([...selector.options].map(o => o.textContent)).toEqual(['No project (loose tasks)', 'demo', '➕ Add folder…', '✨ Create new project…'])
+      expect(selector.value).toBe('C:/Users/u/.labcron/consultas')
+    })
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+      set.call(selector, '__crear__')
+      selector!.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await esperar(() => expect(container.querySelector('input[placeholder="Project name"]')).not.toBeNull())
+  } finally { cerrar() }
+})
