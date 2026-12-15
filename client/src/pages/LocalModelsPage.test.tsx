@@ -308,24 +308,17 @@ it('polls more quickly during an active download, including while the server is 
   expect(mocked).toHaveBeenCalledWith('/api/local/modelos')
 })
 
-it('includes the local model keys in all 60 locales', () => {
+it('includes the local model keys in both locales', () => {
   const directory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../i18n/locales')
   const files = readdirSync(directory).filter(file => file.endsWith('.json'))
   const en = JSON.parse(readFileSync(path.join(directory, 'en.json'), 'utf8'))
   const es = JSON.parse(readFileSync(path.join(directory, 'es.json'), 'utf8'))
-  const onlyEsEn = [
-    'bestForPc', 'recommendedUnsloth', 'recommendedUnslothSource', 'recommendedUnslothHardware',
-    'recommendedUnslothHardwareNoGpu', 'recommendedUnslothLegend',
-  ]
-  expect(files).toHaveLength(60)
+  expect(files).toHaveLength(2)
   expect(Object.keys(es.localModels).sort()).toEqual(Object.keys(en.localModels).sort())
   for (const file of files) {
     const dictionary = JSON.parse(readFileSync(path.join(directory, file), 'utf8'))
     expect(dictionary.nav.localModels, file).toEqual(expect.any(String))
-    const expected = file === 'en.json' || file === 'es.json'
-      ? Object.keys(en.localModels).sort()
-      : Object.keys(en.localModels).filter(k => !onlyEsEn.includes(k)).sort()
-    expect(Object.keys(dictionary.localModels).sort(), file).toEqual(expected)
+    expect(Object.keys(dictionary.localModels).sort(), file).toEqual(Object.keys(en.localModels).sort())
     expect(dictionary.localModels.modelState.error, file).toBe('Error')
     expect(dictionary.localModels.retry, file).toBe(file === 'es.json' ? 'Reintentar' : 'Retry')
   }

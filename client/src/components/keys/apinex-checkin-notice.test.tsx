@@ -5,10 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { I18nProvider } from '@/i18n'
 import type { Locale } from '@/i18n/locale-config'
 import en from '@/i18n/locales/en.json'
-import ru from '@/i18n/locales/ru.json'
 import es from '@/i18n/locales/es.json'
-import ar from '@/i18n/locales/ar.json'
-import zh from '@/i18n/locales/zh-CN.json'
 import { ApinexCheckinNotice } from './apinex-checkin-notice'
 
 let root: Root
@@ -37,7 +34,7 @@ async function mount(locale: Locale, expected: string, resuming = false) {
 }
 
 describe.each([
-  ['en', en], ['ru', ru], ['es', es], ['ar', ar], ['zh-CN', zh],
+  ['en', en], ['es', es],
 ] as const)('APINex check-in notice in %s', (locale, dictionary) => {
   it('localizes the explanation, provider link and Resume action', async () => {
     await mount(locale, dictionary.keys.apinexCheckinRequired)
